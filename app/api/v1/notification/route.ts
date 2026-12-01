@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Sorting
-    const allowedSortFields = ["id", "createTime", "title", "content", "appointmentId", "state"] as const;
+    const allowedSortFields = ["id", "createTime", "title", "content", "appointmentId"] as const;
     const sortingResult = parseSorting(searchParams, allowedSortFields);
     if (!sortingResult.success) {
         return NextResponse.json(

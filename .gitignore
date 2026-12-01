@@ -42,3 +42,6 @@ next-env.d.ts
 
 # agent-only notes, kept locally
 MEMORY.md
+
+# Sanitized configuration template
+!.env.example

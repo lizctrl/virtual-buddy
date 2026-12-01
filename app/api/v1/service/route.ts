@@ -6,8 +6,9 @@ import { parseRanges } from "@/app/lib/api/ranges";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { parseSorting } from "@/app/lib/api/sorting";
 import { getCurrentUser } from "@/app/lib/auth";
-import { visibleAppointments } from "@/app/lib/booking";
+import { ownedService, visibleAppointments } from "@/app/lib/booking";
 import { defaultDuration, maxDuration } from "@/app/lib/calendar";
+import { publicBusinessWhere } from "@/app/lib/public-business";
 import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Sorting
-    const allowedSortFields = ["id", "name", "description"] as const;
+    const allowedSortFields = ["id", "name"] as const;
     const sortingResult = parseSorting(searchParams, allowedSortFields);
     if (!sortingResult.success) {
         return NextResponse.json(
@@ -90,17 +91,27 @@ export async function GET(req: NextRequest) {
 
     const { from: idFrom, to: idTo, excluded: excludedIds } = rangesResult;
 
-    const state = stateResult.value ?? false;
+    const state = stateResult.value ?? true;
     const catalog = catalogResult.value ?? false;
     const availability = availabilityResult.value ?? false;
     const workingHours = workingHoursResult.value ?? false;
-    const appointmentUser = appointmentsResult.value ? await getCurrentUser() : null;
+    const internalSchedule = availability || workingHours;
+    const session = internalSchedule || appointmentsResult.value ? await getCurrentUser() : null;
+    if (internalSchedule && !session) {
+        return NextResponse.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
+    }
+    const appointmentUser = appointmentsResult.value ? session : null;
 
     const { page, limit, skip } = paginationResult;
 
 
     // Dynamic WHERE
-    const where: Prisma.ServiceWhereInput = {};
+    const where: Prisma.ServiceWhereInput = {
+        AND: [{
+            state: true,
+            catalog: { state: true, business: publicBusinessWhere }
+        }, ...(internalSchedule && session ? [ownedService(session.id)] : [])]
+    };
 
     if (name) {
         where.name = {
@@ -132,8 +143,9 @@ export async function GET(req: NextRequest) {
                 catalogId: true,
                 state: true,
                 appointments: appointmentUser ? { where: { state: true, ...visibleAppointments(appointmentUser.id) } } : false,
-                availability,
-                workingHours,
+                durationMinutes: true,
+                availability: availability ? { where: { state: true } } : false,
+                workingHours: workingHours ? { where: { state: true } } : false,
                 catalog
             },
             orderBy: [{ [sortBy]: sortOrder }]

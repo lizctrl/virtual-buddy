@@ -5,6 +5,7 @@ import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { lockCalendar, ownedService, visibleAppointments } from "@/app/lib/booking";
 import { maxDuration } from "@/app/lib/calendar";
+import { publicBusinessWhere } from "@/app/lib/public-business";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -92,7 +93,9 @@ async function getService(
 ) {
     return prisma.service.findUnique({
         where: {
-            id: serviceId, state: true
+            id: serviceId, state: true,
+            catalog: { state: true, business: publicBusinessWhere },
+            ...((availability || workingHours) && ownedService(userId))
         },
         select: {
             id: true,
@@ -104,8 +107,8 @@ async function getService(
                 state: true,
                 ...visibleAppointments(userId)
             } } : false,
-            availability,
-            workingHours,
+            availability: availability ? { where: { state: true } } : false,
+            workingHours: workingHours ? { where: { state: true } } : false,
             catalog
         }
     });

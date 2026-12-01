@@ -339,11 +339,29 @@ message is rejected at `git commit` time. Bypass deliberately with
 
 - The audit and proposed implementation gates are in AUDITORIA_APP.md and
   ROADMAP_IMPLEMENTACION.md. Findings describe the audited working tree,
-  including existing untracked availability files. Corrections require the
-  implementation approval requested by the owner for this audit phase.
+  including existing untracked availability files at that time. Subsequent
+  launch preparation is authorized by the owner and tracked in RELEASE_PLAN.md.
 - Run destructive test setup only against a dedicated disposable test
   database. The audit used a newly created database instead of the existing
   development or shared test databases.
 
 - A Spanish infographic summarizing the production audit was generated for
   sharing. Its status labels reflect AUDITORIA_APP.md, dated 2026-11-30.
+
+## Commercial launch preparation
+
+- PRODUCT_BACKLOG.md records story status and evidence. BUSINESS_RULES.md
+  distinguishes current rules from proposals. Release gates and decisions
+  are in PRODUCTION_CHECKLIST.md and DECISION_LOG.md.
+- The owner approved an accompanied pilot. The proposed PostgreSQL table
+  for distributed rate limiting remains pending by the owner's express
+  decision. No rate-limiting table was added.
+- Legacy service GET returns only published active data. Internal schedule
+  expansions and availability/workingHours reads are scoped to the owner.
+- proxy.ts checks write origins and adds a fresh request ID. Authorization
+  stays in route handlers. CSP currently restricts framing, base and objects.
+- prisma/proposals/0001_baseline.sql is a review proposal, outside the
+  migrations directory. Do not apply it to existing databases as a migration.
+- CI is prepared with an isolated PostgreSQL container and no deployment
+  step. Remote CI, staging HTTPS, backup restoration and email delivery
+  remain unverified until those environments and credentials are supplied.

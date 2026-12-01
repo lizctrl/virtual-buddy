@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Virtual Buddy
 
-## Getting Started
+Autoagendamiento para profesionales y negocios de Costa Rica. Una cuenta
+puede administrar negocios y reservar servicios como cliente.
 
-First, run the development server:
+## Documentación de producto
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- [Visión](PRODUCT_VISION.md)
+- [Backlog y criterios por historia](PRODUCT_BACKLOG.md)
+- [Reglas de negocio](BUSINESS_RULES.md)
+- [Roles y permisos](USER_ROLES_PERMISSIONS.md)
+- [Plan de release](RELEASE_PLAN.md)
+- [Checklist de producción](PRODUCTION_CHECKLIST.md)
+- [Plan y evidencia de pruebas](TEST_PLAN.md)
+- [Decisiones](DECISION_LOG.md)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La auditoría original se conserva en [AUDITORIA_APP.md](AUDITORIA_APP.md).
+Su roadmap se consulta en [ROADMAP_IMPLEMENTACION.md](ROADMAP_IMPLEMENTACION.md).
+El avance posterior se registra en los documentos de producto.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Desarrollo local
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requiere PostgreSQL local, Node compatible con Next y Prisma, y npm.
+La CI propuesta utiliza Node 24. La validación local de este bloque se
+realizó con Node 25.8.1. La ejecución remota de CI sigue pendiente.
 
-## Learn More
+1. Ejecutar npm ci.
+2. Copiar .env.example a .env y configurar la conexión local y un JWT_SECRET
+   aleatorio propio. Las variables reales están excluidas de Git.
+3. Ejecutar npm run db:generate.
+4. En una base local propia de desarrollo, revisar el esquema y ejecutar
+   npm run db:push y npm run db:constraints.
+5. Ejecutar npm run dev y abrir http://localhost:3000.
 
-To learn more about Next.js, take a look at the following resources:
+npm run db:seed crea fixtures de desarrollo con credenciales conocidas.
+Úsalo únicamente en una base local de demostración.
+El flujo de migraciones de producción está pendiente de aprobación y ensayo,
+según DECISION_LOG.md. La propuesta SQL está en prisma/proposals y no se
+ejecuta automáticamente.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Verificaciones
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- npm run lint
+- npm run build -- --webpack
+- npx tsc --noEmit
+- npm test
 
-## Deploy on Vercel
+La suite vacía las tablas de la base de pruebas. TEST_DATABASE_URL debe
+apuntar a una base local nueva y exclusiva con sufijo _test. Si no se indica,
+Vitest deriva la conexión de DATABASE_URL añadiendo _test al nombre.
+Confirma el destino antes de ejecutar las pruebas.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Correo y publicación
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+La reserva se confirma antes de solicitar el envío a Resend.
+RESEND_API_KEY y BOOKING_EMAIL_FROM habilitan el envío.
+Configurar una clave no acredita entrega. El checklist exige comprobar ambos
+destinatarios, remitente y resultado de entrega.
+
+El primer lanzamiento aprobado es un piloto acompañado. La publicación,
+contratación de servicios y uso de datos reales requieren autorización.
+Consulta los bloqueantes abiertos en PRODUCTION_CHECKLIST.md.

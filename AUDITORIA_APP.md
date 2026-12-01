@@ -1,5 +1,7 @@
 # Auditoría integral de Virtual Buddy
 
+El diagnóstico siguiente es histórico. Los cambios posteriores, pruebas y bloqueantes vigentes se registran en [RELEASE_PLAN.md](RELEASE_PLAN.md) y [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).
+
 Fecha de referencia de la auditoría · 30 de noviembre de 2026  
 Repositorio local · virtual-buddy  
 HEAD al iniciar · 291a817  

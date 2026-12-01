@@ -13,6 +13,8 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) return NextResponse.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const { searchParams } = req.nextUrl;
 
     // Pagination
@@ -59,7 +61,7 @@ export async function GET(req: NextRequest) {
 
 
     // Dynamic WHERE
-    const where: Prisma.WorkingHoursWhereInput = { serviceId, state: true, venueId: null };
+    const where: Prisma.WorkingHoursWhereInput = { serviceId, state: true, venueId: null, service: ownedService(currentUser.id) };
 
 
     if (idFrom !== null || idTo !== null || excludedIds.length > 0) {

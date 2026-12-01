@@ -1,0 +1,79 @@
+# Plan y evidencia de pruebas
+
+## Definition of Done
+
+Una historia requiere criterios satisfechos, frontend y backend integrados,
+validación y permisos, errores y carga, regresiones pertinentes, móvil y
+escritorio, documentación y evidencia. El estado implementado del backlog
+describe capacidad existente. No equivale a aceptación comercial completa.
+
+## Resultados de este bloque
+
+| ID | Prueba | Resultado |
+| --- | --- | --- |
+| EV-01 | npm run build -- --webpack | Aprobado con Next 16.4.6 |
+| EV-02 | npx tsc --noEmit | Aprobado |
+| EV-03 | npm run lint | Cero errores y siete advertencias anteriores |
+| EV-04 | npm test | 22 pruebas aprobadas en dos archivos con Vitest 4.1.12 |
+| EV-05 | Guion HTTP de auditoría repetido | 42 comprobaciones, 41 coincidencias y cancelación autónoma aún pendiente con 404 |
+| EV-06 | Origen HTTP | Mismo origen 200. Origen ajeno y null 403, con request ID |
+| EV-07 | state=false de servicio público | Respuesta sin filas publicadas |
+| EV-08 | Cabeceras de instancia de producción local | X-Powered-By ausente. DENY, CSP acotada, Referrer-Policy y HSTS presentes |
+| EV-09 | npm audit --omit=dev --json | Cero críticas, cuatro altas. Antes del bloque había una crítica y seis altas |
+| EV-10 | Navegador tras actualizar dependencias y cabeceras | Ingreso y disponibilidad a 1440 px, perfil autenticado a 390 px, sin errores observados ni desbordamiento en las vistas comprobadas |
+
+La base exclusiva utilizada fue vb_audit_20261130_1796086901227_test.
+La instancia local del puerto 3107 se detiene al terminar el bloque.
+No se usaron bases de producción ni se enviaron correos externos.
+
+La suite anterior de 15 pruebas se mantuvo. Las siete regresiones nuevas
+cubren datos malformados, duplicados concurrentes, publicación activa,
+lectura de horarios del dueño, expansiones privadas, sortBy inválido y
+origen con request ID. Cada archivo prepara sus propias fixtures.
+La suite usa getCurrentUser simulado. Los recorridos HTTP verifican sesión
+real y complementan esa cobertura.
+
+Vitest mostró una advertencia de compatibilidad futura del cargador nativo
+de configuración Vite con el proyecto CommonJS. La ejecución actual pasó.
+No se cambió el tipo de módulos para ocultarla.
+
+## Pruebas pendientes para aceptación
+
+| ID | Escenario | Resultado esperado | Entorno |
+| --- | --- | --- | --- |
+| TC-01 | Crear negocio, servicio, lugar y horario | Solo el dueño puede modificar cada recurso | Integración y navegador |
+| TC-02 | Reservas individuales concurrentes | Una reserva activa por recurso e intervalo | PostgreSQL y dos instancias |
+| TC-03 | Último cupo grupal concurrente | Capacidad nunca superada | Integración y carga |
+| TC-04 | Editar disponibilidad reservada | Rechazo o política aprobada sin perder reserva | Integración y UI |
+| TC-05 | Activar/desactivar padres y lecturas | Solo publicación autorizada, incluso por expansiones | Integración |
+| TC-06 | Entradas inválidas y cuerpos grandes | Respuestas 4xx consistentes y consumo limitado | HTTP |
+| TC-07 | Intentos de abuso | 429 distribuido y Retry-After | Pendiente D-02 |
+| TC-08 | Cambios de esquema | Base nueva y copia se actualizan preservando datos | Pendiente D-04 |
+| TC-09 | Correos y reintentos | Recepción en ambos buzones autorizados | Proveedor de staging |
+| TC-10 | Backup y recuperación | Integridad y RPO/RTO documentados | Proveedor y base separada |
+| TC-11 | Sesión expirada y errores de red | Mensaje y camino de recuperación claros | Navegador |
+| TC-12 | Teclado, lector y móvil | Foco y acciones legibles a 390 px y escritorio | E2E y prueba manual |
+| TC-13 | Gestión de participantes y asistencia | Autorización y estado separado según regla aprobada | Pendiente D-06 |
+| TC-14 | Cancelación autónoma y reprogramación | Solo recursos propios, capacidad consistente | Pendiente D-06 |
+| TC-15 | Recuperación y verificación | Token único, caducidad, límites y revocación según política | Pendiente D-06 |
+| TC-16 | Runtime y CI remota | Instalación limpia y gates correctos | Runner Node 24 propuesto |
+| TC-17 | Staging HTTPS y proxy real | Cookies, origen, cabeceras y correo correctos | No verificado |
+| TC-18 | Rendimiento representativo | Objetivos de tráfico, pool y locks satisfechos | No verificado |
+
+## Protocolo de repetición segura
+
+Usar TEST_DATABASE_URL hacia una base local nueva exclusiva con sufijo _test.
+La suite trunca tablas, por lo que ninguna base compartida debe elegirse
+sin revisar su contenido y destino. En CI se usa un contenedor PostgreSQL
+dedicado y credenciales sintéticas. Los jobs no publican ni acceden a
+credenciales de producción.
+
+El workflow preparado guarda el audit de dependencias como artefacto.
+El artefacto es informativo mientras se evalúa Prisma. Se preparó también
+un gate de alertas críticas de runtime. Esto no constituye una aceptación
+de las alertas altas restantes. Su ejecución remota sigue pendiente y la
+publicación permanece bloqueada por el checklist.
+
+Los smoke HTTP de este bloque se ejecutaron con guiones temporales bajo
+/private/tmp. Para CI se debe automatizar el recorrido E2E y conservar
+resultados y artefactos durables. No se declara ese trabajo terminado.

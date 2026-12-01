@@ -14,6 +14,8 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) return NextResponse.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const { searchParams } = req.nextUrl;
 
     // Pagination
@@ -80,22 +82,21 @@ export async function GET(req: NextRequest) {
 
     const { from: idFrom, to: idTo, excluded: excludedIds } = rangesResult;
 
-    const state = stateResult.value ?? false;
+    const state = stateResult.value ?? true;
     const service = serviceResult.value ?? false;
 
     const { page, limit, skip } = paginationResult;
 
 
     // Dynamic WHERE
-    const where: Prisma.AvailabilityWhereInput = {};
+    const where: Prisma.AvailabilityWhereInput = { service: ownedService(currentUser.id) };
 
-    if (dateFrom !== null || dateTo !== null) {
-        where.date = {
-            ...(dateFrom !== null && { gte: dateFrom }),
-            ...(dateTo !== null && { lte: dateTo })
-        };
-
+    const from = dateFrom === null ? null : parseDay(dateFrom);
+    const to = dateTo === null ? null : parseDay(dateTo);
+    if ((dateFrom !== null && !from) || (dateTo !== null && !to) || (from && to && from > to)) {
+        return NextResponse.json(ApiResponse.invalidRange("Revisa el rango de fechas."), { status: 400 });
     }
+    if (from || to) where.date = { ...(from && { gte: from }), ...(to && { lte: to }) };
 
     if (idFrom !== null || idTo !== null || excludedIds.length > 0) {
         where.id = {

@@ -1,5 +1,7 @@
 # Roadmap de implementación de Virtual Buddy
 
+La propietaria autorizó comenzar los cambios no destructivos y eligió un piloto acompañado. El avance de los bloques está en [RELEASE_PLAN.md](RELEASE_PLAN.md). El rate limiting con tabla PostgreSQL permanece pendiente por decisión expresa. El resto de decisiones se registra en [DECISION_LOG.md](DECISION_LOG.md).
+
 Fecha de referencia · 30 de noviembre de 2026  
 Base del plan · [AUDITORIA_APP.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/AUDITORIA_APP.md)  
 Estado · Propuesta para aprobación. La fase de auditoría preservó el código fuente.

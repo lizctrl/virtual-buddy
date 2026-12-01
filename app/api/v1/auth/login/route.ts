@@ -1,59 +1,28 @@
-import { ApiResponse } from "@/app/lib/api/responses"
-import { comparePassword, generateToken, hashPassword } from "@/app/lib/auth"
-import { prisma } from "@/app/lib/db"
-import { NextResponse } from "next/server"
+import { ApiResponse } from "@/app/lib/api/responses";
+import { authCredentials } from "@/app/lib/api/auth-input";
+import { comparePassword, generateToken } from "@/app/lib/auth";
+import { prisma } from "@/app/lib/db";
+import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
+    const data = authCredentials(await request.json().catch(() => null));
+    if (!data) {
+        return NextResponse.json(ApiResponse.invalidParameter("Escribe un correo y una contraseña válidos."), { status: 400 });
+    }
     try {
-        const body = await request.json()
-        const { email, password } = body
-        if (!email || !password) {
-            return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+        const user = await prisma.user.findUnique({ where: { email: data.email, state: true } });
+        if (!user || !await comparePassword(data.password, user.password)) {
+            return NextResponse.json(ApiResponse.unauthenticated("Correo o contraseña incorrectos."), { status: 401 });
         }
-        // Check if user exists
-        // Stored emails are lowercase (CHECK users_email_lowercase), so an exact match is case-insensitive.
-        const user = await prisma.user.findUnique({
-            where: { email: String(email).toLowerCase().trim(), state: true }
-        })
-        if (!user) {
-            return NextResponse.json(
-                ApiResponse.unauthenticated("Invalid email or password"),
-                { status: 401 }
-            )
-        }
-        // Check if password is correct
-        const { password: hashPassword, ...curatedUser } = user;
-        const isPasswordCorrect = await comparePassword(password, user.password)
-        if (!isPasswordCorrect) {
-            return NextResponse.json(
-                ApiResponse.unauthenticated("Invalid email or password"),
-                { status: 401 })
-        }
-        // Generate token
-        const token = await generateToken(user.id)
-
-        // Return response
-        const response = NextResponse.json(
-            ApiResponse.success(
-                "User logged in successfully",
-                { user: curatedUser }
-            ),
-            { status: 200 }
-        )
-        response.cookies.set("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60
-        })
-        return response
+        const response = NextResponse.json(ApiResponse.success("Sesión iniciada.", {
+            user: { id: user.id, name: user.name, last_name: user.last_name, phone: user.phone, email: user.email, state: user.state }
+        }));
+        response.cookies.set("token", await generateToken(user.id), {
+            httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 3600
+        });
+        return response;
+    } catch {
+        console.error("Login failed", { code: "internal" });
+        return NextResponse.json(ApiResponse.internalServerError("No se pudo iniciar sesión."), { status: 500 });
     }
-    catch (error) {
-        return NextResponse.json(
-            ApiResponse.internalServerError("Something went wrong"),
-            { status: 500 }
-        )
-    }
-
-
 }

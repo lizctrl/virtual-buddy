@@ -1,0 +1,123 @@
+# Plan de release
+
+## Estado y alcance del bloque inicial
+
+La base del repositorio quedó consolidada por la propietaria en a2292d8.
+Este bloque organiza el producto y corrige riesgos técnicos compatibles con
+el esquema actual. El primer lanzamiento será un piloto acompañado, aprobado
+por la propietaria.
+
+Los resultados históricos permanecen en la auditoría. El estado de historias
+y criterios vive en [PRODUCT_BACKLOG.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/PRODUCT_BACKLOG.md).
+
+## Registro del bloque
+
+| Entrega | Qué se reutilizó | Archivos principales | Resultado y límites |
+| --- | --- | --- | --- |
+| Publicación y permisos | publicBusinessWhere, ownedService, sesión y cliente API | Rutas service, availability y workingHours | Regresiones de aislamiento pasan. Se conserva contrato catalogs de la colección antigua |
+| Autenticación | bcryptjs, JWT, ApiResponse, Prisma | auth-input.ts, login/register y api/client.ts | Tipos y JSON inválido devuelven 400. P2002 gestionado. Validación de otros CRUD sigue abierta |
+| Seguridad HTTP | Next Proxy y headers | proxy.ts, next.config.ts | Origen, request ID y cabeceras probados localmente. Rate limiting pendiente |
+| Dependencias | Arquitectura Next/Prisma y suite existente | package.json, package-lock.json | Next 16.4.6 y Vitest 4.1.12. Cero críticas y cuatro altas en audit sin dev |
+| Calidad | Vitest y PostgreSQL | production-security.test.ts, .github/workflows/ci.yml | 22 pruebas locales. CI remota pendiente |
+| Producto y operación | Auditoría y roadmap originales | Ocho documentos de producto, README y .env.example | Backlog consolidado y decisiones trazables |
+| Migraciones | Esquema actual y CHECK de correo | prisma/proposals/0001_baseline.sql | Propuesta revisable. No aplicada |
+
+### Estado de los P0 originales
+
+| P0 | Estado al terminar el bloque |
+| --- | --- |
+| P0-01 Consolidación | Parcial. Código previo en commit y workflow preparado. Instalación limpia y runtime objetivo pendientes |
+| P0-02 Dependencias | Parcial. Next y Vitest actualizados. Cadena de Prisma pendiente D-05 |
+| P0-03 Publicación | Corrección implementada y regresiones locales. Falta aceptación de versión final en staging |
+| P0-04 Validación y abuso | Parcial. Autenticación, ordenación y origen corregidos. Otros CRUD, límites y rate limiting pendientes |
+| P0-05 Base y migraciones | Propuesta, pendiente aprobación e infraestructura |
+| P0-06 Backups | No verificado |
+| P0-07 Correo | Integración existente, entrega real no verificada |
+| P0-08 Seguridad y operación | Parcial. Cabeceras y correlación preparadas. Alertas, soporte y políticas pendientes |
+| P0-09 Gates y piloto | Workflow preparado. Staging, ejecución remota y aprobación de publicación pendientes |
+
+## Secuencia de ejecución
+
+1. Aprobar los contratos y decisiones pendientes del bloque.
+2. Completar validación restante y decidir remediación de Prisma.
+3. Aprobar y ensayar baseline y controles distribuidos cuando corresponda.
+4. Configurar proveedores y secretos con intervención de la propietaria.
+5. Ensayar migración, backup y restauración en entornos separados.
+6. Ejecutar CI y E2E en staging HTTPS con datos sintéticos.
+7. Verificar correo, alertas, accesibilidad y carga.
+8. Aprobar operación manual del piloto y obtener permiso de publicación.
+9. Incorporar pocos negocios, revisar métricas e incidencias y decidir apertura posterior.
+
+## Staging propuesto
+
+Base y secretos exclusivos. Remitente de prueba y destinatarios autorizados.
+Datos sintéticos con identificación visible y sin información real de clientes.
+La URL y el proveedor requieren credenciales y eventual aprobación de coste.
+No se creó un entorno remoto.
+
+## Manual mínimo de operación propuesto
+
+| Situación | Acción del operador autorizado | Evidencia necesaria |
+| --- | --- | --- |
+| Caída de aplicación o base | Revisar health, proveedor y despliegue. Escalar al responsable | Hora, versión y request ID cuando exista |
+| Reserva confirmada con correo fallido | Consultar reserva y estado de comunicación. Reintento controlado | Reserva y resultado del proveedor |
+| Cliente solicita cancelación | Identificarlo por el procedimiento aprobado y pedir al dueño la acción | Referencia de reserva, autorización y resultado |
+| Cuenta sin acceso | Aplicar proceso de soporte aprobado. Escalar recuperación | Incidencia y validación de identidad |
+| Fuga de secreto | Revocar y rotar acceso afectado, evaluar sesiones y alcance | Cronología y responsable |
+| Conflicto de agenda | Preservar evidencias, revisar turno y transacciones | Citas y request IDs redactados |
+
+El request ID actual se devuelve y propaga desde Proxy. Falta una solución
+completa de logging centralizado para correlacionar todas las mutaciones.
+La propuesta de soporte no concede acceso global a notas ni contactos.
+
+## Rollback propuesto
+
+Conservar el último artefacto aprobado y su configuración. Antes de promover,
+comprobar compatibilidad con el esquema y practicar reversión de aplicación.
+Un cambio de datos requiere estrategia de recuperación propia y backup probado.
+No asumir que revertir el commit revierte datos o efectos de correo.
+La restauración debe ensayarse en una base independiente y contar con
+autorización antes de reemplazar datos reales.
+
+## Próxima tarea
+
+Revisar D-04 y D-05. Completar la validación de CRUD y ejecutar el workflow
+en un runner limpio. D-02 permanece pendiente conforme a la decisión de la
+propietaria. Ver [DECISION_LOG.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/DECISION_LOG.md).
+
+## Archivos del bloque para revisión
+
+- .env.example
+- .github/workflows/ci.yml
+- .gitignore
+- AGENTS.md
+- AUDITORIA_APP.md
+- BUSINESS_RULES.md
+- DECISION_LOG.md
+- PRODUCTION_CHECKLIST.md
+- PRODUCT_BACKLOG.md
+- PRODUCT_VISION.md
+- README.md
+- RELEASE_PLAN.md
+- ROADMAP_IMPLEMENTACION.md
+- TEST_PLAN.md
+- USER_ROLES_PERMISSIONS.md
+- app/api/v1/auth/login/route.ts
+- app/api/v1/auth/register/route.ts
+- app/api/v1/availability/[availabilityId]/route.ts
+- app/api/v1/availability/route.ts
+- app/api/v1/notification/route.ts
+- app/api/v1/service/[serviceId]/route.ts
+- app/api/v1/service/route.ts
+- app/api/v1/workingHours/[workingHoursId]/route.ts
+- app/api/v1/workingHours/route.ts
+- app/lib/api/auth-input.ts
+- app/lib/api/client.ts
+- next.config.ts
+- package-lock.json
+- package.json
+- prisma/proposals/0001_baseline.sql
+- proxy.ts
+- tests/production-security.test.ts
+
+MEMORY.md se actualizó como nota local ignorada por Git.

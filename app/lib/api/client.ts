@@ -40,9 +40,8 @@ function isEnvelope(payload: unknown): payload is {
 
 function readMessage(payload: unknown): string | null {
     if (typeof payload !== "object" || payload === null) return null;
-    if (!("message" in payload)) return null;
-
-    const message = (payload as { message?: unknown }).message;
+    const record = payload as { message?: unknown; error?: unknown };
+    const message = record.message ?? record.error;
     return typeof message === "string" && message.length > 0
         ? message
         : null;

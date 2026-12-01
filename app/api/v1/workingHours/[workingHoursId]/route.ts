@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ work
     }
     const service = serviceResult.value ?? false;
 
-    const workingHours = await getWorkingHours(id, service);
+    const workingHours = await getWorkingHours(id, currentUser.id, service);
     if (!workingHours) {
         return NextResponse.json(
             ApiResponse.notFound("Working hours not found"),
@@ -173,10 +173,10 @@ export async function DELETE(
     });
 }
 
-async function getWorkingHours(workingHoursId: number, service: boolean = false) {
+async function getWorkingHours(workingHoursId: number, userId: number, service: boolean = false) {
     return prisma.workingHours.findUnique({
         where: {
-            id: workingHoursId, venueId: null
+            id: workingHoursId, venueId: null, state: true, service: ownedService(userId)
         },
         select: {
             id: true,

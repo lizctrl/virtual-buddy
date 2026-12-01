@@ -1,80 +1,39 @@
-import { ApiResponse } from "@/app/lib/api/responses"
-import { generateToken, hashPassword } from "@/app/lib/auth"
-import { prisma } from "@/app/lib/db"
-import { NextRequest, NextResponse } from "next/server"
+import { Prisma } from "@prisma/client";
+import { ApiResponse } from "@/app/lib/api/responses";
+import { registrationInput } from "@/app/lib/api/auth-input";
+import { generateToken, hashPassword } from "@/app/lib/auth";
+import { prisma } from "@/app/lib/db";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
+    const data = registrationInput(await request.json().catch(() => null));
+    if (!data) {
+        return NextResponse.json(ApiResponse.invalidParameter(
+            "Revisa tus datos, el correo y una contraseña de entre 8 y 100 caracteres."
+        ), { status: 400 });
+    }
+
     try {
-        const body = await request.json()
-        const { email, password, name, last_name, phone } = body
-        if (email === undefined) {
-            return NextResponse.json(ApiResponse.missingField("Missing email field"), { status: 400 })
-        }
-        if (password === undefined) {
-            return NextResponse.json(ApiResponse.missingField("Missing password field"), { status: 400 })
-        }
-        if (name === undefined) {
-            return NextResponse.json(ApiResponse.missingField("Missing name field"), { status: 400 })
-        }
-        if (last_name === undefined) {
-            return NextResponse.json(ApiResponse.missingField("Missing last_name field"), { status: 400 })
-        }
-        if (phone === undefined) {
-            return NextResponse.json(ApiResponse.missingField("Missing phone field"), { status: 400 })
-        }
-        if (password.length < 8) {
-            return NextResponse.json(ApiResponse.invalidParameter("Password must be at least 8 characters"), { status: 400 })
-        }
-        if (password.length > 100) {
-            return NextResponse.json(ApiResponse.invalidParameter("Password must be at most 100 characters"), { status: 400 })
-        }
-
-        if (!email.includes("@")) {
-            return NextResponse.json(ApiResponse.invalidParameter("Invalid email address"), { status: 400 })
-        }
-        if (email.trim().includes(" ")) {
-            return NextResponse.json(ApiResponse.invalidParameter("Email cannot contain spaces"), { status: 400 })
-        }
-        // Check if user already exists
-        const existingUser = await prisma.user.findUnique({
-            where: {
-                email: email.toLowerCase().trim()
-            }
-        })
-        if (existingUser) {
-            return NextResponse.json({ error: "User with this email already exists" }, { status: 400 })
-        }
-
-        const hashedPassword = await hashPassword(password)
-
-        // Create new user
+        const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
+        if (existing) return duplicateEmail();
         const newUser = await prisma.user.create({
-            data: {
-                email: email.toLowerCase().trim(),
-                name,
-                password: hashedPassword,
-                last_name: body.last_name,
-                state: true,
-                phone: body.phone
-            }
-        })
-        const token = await generateToken(newUser.id)
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { password: _hash, ...user } = newUser
-        const response = NextResponse.json({ user }, { status: 201 })
+            data: { ...data, password: await hashPassword(data.password), state: true },
+            select: { id: true, name: true, last_name: true, phone: true, email: true, state: true }
+        });
+        const token = await generateToken(newUser.id);
+        // Preserve the existing bare registration response for current callers.
+        const response = NextResponse.json({ user: newUser }, { status: 201 });
         response.cookies.set("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60
-        })
-        return response
+            httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 3600
+        });
+        return response;
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return duplicateEmail();
+        console.error("Registration failed", { code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "internal" });
+        return NextResponse.json(ApiResponse.internalServerError("No se pudo crear la cuenta."), { status: 500 });
     }
-    catch (error) {
-        console.log(error)
-        return NextResponse.json({ error: "Internal server error, Something went wrong" }, { status: 500 })
-    }
-
-
 }
 
+function duplicateEmail() {
+    return NextResponse.json(ApiResponse.invalidParameter("Ya existe una cuenta con ese correo."), { status: 400 });
+}

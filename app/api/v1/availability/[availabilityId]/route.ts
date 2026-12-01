@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ avai
         );
     }
 
-    const availability = await getAvailability(id);
+    const availability = await getAvailability(id, currentUser.id);
     if (!availability) {
         return NextResponse.json(
             ApiResponse.notFound("Availability not found"),
@@ -176,10 +176,10 @@ export async function DELETE(
         );
     });
 }
-async function getAvailability(availabilityId: number) {
+async function getAvailability(availabilityId: number, userId: number) {
     return prisma.availability.findUnique({
         where: {
-            id: availabilityId
+            id: availabilityId, state: true, service: ownedService(userId)
         },
         select: {
             id: true,
