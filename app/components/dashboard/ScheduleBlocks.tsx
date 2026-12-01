@@ -21,7 +21,7 @@ function blockLabel(block: Block) {
     return { kind: first === last ? "Día completo" : "Días completos", range: first === last ? first : `${first} – ${last}` };
 }
 
-export default function ScheduleBlocks({ businessId }: { businessId: number }) {
+export default function ScheduleBlocks({ businessId, onChange }: { businessId: number; onChange: () => void }) {
     const endpoint = `/api/v1/schedule-block?businessId=${businessId}`;
     const [blocks, setBlocks] = useState<Block[] | null>(null);
     const [editing, setEditing] = useState(false);
@@ -75,6 +75,7 @@ export default function ScheduleBlocks({ businessId }: { businessId: number }) {
                 .sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
             setEditing(false);
             setNotice("Horario bloqueado.");
+            onChange();
         } else setError(result.message);
         setBusy(false);
     }
@@ -87,6 +88,7 @@ export default function ScheduleBlocks({ businessId }: { businessId: number }) {
         if (result.ok) {
             setBlocks(previous => previous?.filter(block => block.id !== id) ?? null);
             setNotice("Bloqueo eliminado.");
+            onChange();
         } else setError(result.message);
         setBusy(false);
     }

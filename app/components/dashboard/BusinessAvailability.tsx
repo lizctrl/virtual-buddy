@@ -37,7 +37,7 @@ interface DatedWindow extends TimeWindow {
 
 type ScheduleResource = "workingHours" | "availability";
 
-export default function BusinessAvailability({ businessId }: { businessId: number }) {
+export default function BusinessAvailability({ businessId, onChange }: { businessId: number; onChange: () => void }) {
     const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
     const [serviceId, setServiceId] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -59,25 +59,10 @@ export default function BusinessAvailability({ businessId }: { businessId: numbe
     const selected = services.find(service => service.value === serviceId) ?? services[0];
 
     return (
-        <section lang="es" aria-labelledby="availability-title" className="rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-            <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                    <span className="shrink-0 rounded-xl bg-indigo-100 p-2.5 text-indigo-700">
-                        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5l3 1.5" />
-                        </svg>
-                    </span>
-                    <div>
-                        <h2 id="availability-title" className="text-lg font-bold text-slate-900">Disponibilidad</h2>
-                        <p className="text-xs text-slate-600">Define cuándo tus clientes pueden reservar.</p>
-                    </div>
-                </div>
-                <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
-            </header>
-
-            <div className="space-y-4 p-3 sm:p-4">
-                <ScheduleBlocks businessId={businessId} />
-
+        <div className="space-y-3">
+            <ScheduleBlocks businessId={businessId} onChange={onChange} />
+            <details className="rounded-xl border border-indigo-100 bg-white p-3">
+                <summary className="cursor-pointer px-1 py-2 font-semibold text-slate-900">Horarios anteriores y aperturas puntuales</summary>
                 <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
                     <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
                         <div>
@@ -101,19 +86,19 @@ export default function BusinessAvailability({ businessId }: { businessId: numbe
                     ) : !catalogs ? (
                         <p role="status" className="p-4 text-sm text-slate-600">Cargando servicios…</p>
                     ) : selected ? (
-                        <ServiceSchedule key={selected.value} serviceId={selected.value} />
+                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} />
                     ) : (
                         <p className="m-4 rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
                             Agrega un servicio en Catálogos y servicios para configurar su horario.
                         </p>
                     )}
                 </section>
-            </div>
-        </section>
+            </details>
+        </div>
     );
 }
 
-function ServiceSchedule({ serviceId }: { serviceId: number }) {
+function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange: () => void }) {
     const [weekly, setWeekly] = useState<WeeklyWindow[] | null>(null);
     const [dated, setDated] = useState<DatedWindow[] | null>(null);
     const [editor, setEditor] = useState<ScheduleResource | null>(null);
@@ -175,6 +160,7 @@ function ServiceSchedule({ serviceId }: { serviceId: number }) {
             }
             setDated(previous => [...(previous ?? []), result.data.availability]);
         }
+        onChange();
         setEditor(null);
         setSaving(false);
         setNotice(resource === "workingHours" ? "Horario semanal agregado." : "Apertura agregada.");
@@ -189,6 +175,7 @@ function ServiceSchedule({ serviceId }: { serviceId: number }) {
         else {
             if (resource === "workingHours") setWeekly(previous => previous?.filter(window => window.id !== id) ?? null);
             else setDated(previous => previous?.filter(window => window.id !== id) ?? null);
+            onChange();
             setNotice(resource === "workingHours" ? "Horario eliminado." : "Apertura eliminada.");
         }
         setSaving(false);

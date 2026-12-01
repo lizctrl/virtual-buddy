@@ -3,26 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
-import { calendarDate, calendarInstant, parseDay } from "@/app/lib/calendar";
+import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import AgendaDay from "./AgendaDay";
 import { businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const weekdays = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-function dayKey(day: Date) {
-    return day.toISOString().slice(0, 10);
-}
-
-function monthDays(month: Date) {
-    const offset = (month.getUTCDay() + 6) % 7;
-    const start = +month - offset * dayLength;
-    const nextMonth = new Date(month);
-    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-    const weeks = Math.ceil((+nextMonth - start) / (7 * dayLength));
-    return Array.from({ length: weeks * 7 }, (_, i) => new Date(start + i * dayLength));
-}
 
 async function loadAppointments(params: URLSearchParams) {
     const appointments: Appointment[] = [];

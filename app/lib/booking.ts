@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { toTimeString } from "@/app/lib/api/times";
-import { calendarDate, calendarDays, calendarInstant, defaultDuration, parseDay, weekDays } from "@/app/lib/calendar";
+import { calendarDate, calendarDays, calendarInstant, defaultDuration, dayKey, parseDay, weekDays } from "@/app/lib/calendar";
 import { prisma } from "@/app/lib/db";
+
+import { calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
+import { venueSummary, type BookingSlot } from "./flexible-schedule";
 
 const dayLength = 24 * 60 * 60_000;
 
@@ -26,9 +29,15 @@ export function visibleAppointments(userId: number) {
     } satisfies Prisma.AppointmentWhereInput;
 }
 
-// Reserve capacity across every service of the business.
+// Reserve time across the professional’s businesses.
 export async function lockCalendar(db: Prisma.TransactionClient, businessId: number) {
-    await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67201, ${businessId}::int)`;
+    const { namespace, key } = await calendarScope(db, businessId);
+    if (namespace === 67202) return lockProfessionalCalendar(db, key);
+    await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67201, ${key}::int)`;
+}
+
+export async function lockProfessionalCalendar(db: Prisma.TransactionClient, ownerId: number) {
+    await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67202, ${ownerId}::int)`;
 }
 
 export async function findBookingService(db: Prisma.TransactionClient, id: number) {
@@ -48,90 +57,147 @@ export async function findBookingService(db: Prisma.TransactionClient, id: numbe
     });
 }
 
-export async function availableStarts(
-    db: Prisma.TransactionClient,
-    serviceId: number,
-    businessId: number,
-    from: Date,
-    days: number,
-    durationMinutes: number,
-    excludedId?: number
-) {
-    const length = durationMinutes * 60_000;
-    if (!Number.isFinite(length) || length <= 0) return [];
+type BookingCandidate = Omit<BookingSlot, "startsAt" | "endsAt" | "remaining"> & {
+    startsAt: Date; endsAt: Date; capacity: number;
+};
 
-    const legacyLength = defaultDuration * 60_000;
+async function availableSlots(
+    db: Prisma.TransactionClient, serviceId: number, businessId: number, from: Date, days: number, durationMinutes: number,
+    request?: { slotId?: number; userId: number; excludedId?: number }
+) {
     const now = new Date();
     const today = parseDay(calendarDate(now))!;
     const until = new Date(Math.min(+from + days * dayLength, +today + calendarDays * dayLength));
-    if (+from >= +until || +until <= +today) return [];
-    const begin = calendarInstant(from.toISOString().slice(0, 10), "00:00");
-    const end = new Date(+begin + (+until - +from));
-    const [hours, exceptions, blocks, appointments] = await Promise.all([
-        db.workingHours.findMany({ where: { serviceId, state: true } }),
-        db.availability.findMany({ where: {
-            serviceId, state: true, date: { gte: from, lt: until }
-        } }),
-        db.scheduleBlock.findMany({ where: {
-            businessId, state: true, startsAt: { lt: end }, endsAt: { gt: begin }
-        } }),
+    if (from >= until || until <= today) return [];
+    const begin = calendarInstant(dayKey(from), "00:00");
+    const end = calendarInstant(dayKey(until), "00:00");
+    const range = overlappingSlots(begin, end);
+    const { businesses } = await calendarScope(db, businessId);
+    const [hours, exceptions, blocks, appointments, fixedSlots, replacements] = await Promise.all([
+        db.workingHours.findMany({
+            where: { serviceId, state: true },
+            include: { venue: { select: { ...venueSummary, state: true } } },
+            orderBy: { id: "asc" }
+        }),
+        db.availability.findMany({ where: { serviceId, state: true, date: { gte: from, lt: until } } }),
+        db.scheduleBlock.findMany({ where: { businessId, ...range } }),
         db.appointment.findMany({
             where: {
-                state: true,
-                status: { in: ["confirmed", "pending"] },
-                ...(excludedId !== undefined && { id: { not: excludedId } }),
-                dueDate: { lt: end },
-                OR: [
-                    { endsAt: { gt: begin } },
-                    { endsAt: null, dueDate: { gt: new Date(+begin - legacyLength) } }
-                ],
-                service: { catalog: { businessId } }
+                ...overlappingAppointments(begin, end),
+                ...(request?.excludedId !== undefined && { id: { not: request.excludedId } }),
+                service: { catalog: { business: businesses } }
             },
-            select: { dueDate: true, endsAt: true }
+            select: { flexibleSlotId: true, userId: true, dueDate: true, endsAt: true }
+        }),
+        db.flexibleSlot.findMany({
+            where: { ...range, availability: publishedSlots(businesses) },
+            select: { id: true, startsAt: true, endsAt: true, availability: { select: {
+                serviceId: true, capacity: true, mode: true, durationMinutes: true,
+                venue: { select: { ...venueSummary, businessId: true } }
+            } } }
+        }),
+        db.flexibleAvailability.findMany({
+            where: { ...publishedSlots({ id: businessId }), replacesWeekly: true, date: { gte: from, lt: until } },
+            select: { date: true }
         })
     ]);
-    const occupied = [
-        ...blocks.map(block => [ +block.startsAt, +block.endsAt ]),
-        ...appointments.map(appointment => [ +appointment.dueDate, appointment.endsAt ? +appointment.endsAt : +appointment.dueDate + legacyLength ])
-    ];
-    const result = new Set<number>();
+    const reserved = appointments.map(row => ({
+        ...row, endsAt: row.endsAt ?? new Date(+row.dueDate + defaultDuration * 60_000)
+    }));
+    const replacesWeekly = new Set(replacements.map(row => dayKey(row.date)));
+    const managed = hours.some(row => row.venueId !== null);
+    const length = durationMinutes * 60_000;
+    const result = new Map<number, BookingSlot>();
 
-    for (let day = +from; day < +until; day += dayLength) {
-        if (day < +today) continue;
+    for (let day = Math.max(+from, +today); day < +until; day += dayLength) {
         const date = new Date(day);
-        const key = date.toISOString().slice(0, 10);
-        const dated = exceptions.filter(row => row.date.toISOString().slice(0, 10) === key);
-        const windows = [
-            ...hours.filter(row => row.weekDay.toLowerCase() === weekDays[date.getUTCDay()].toLowerCase()),
-            ...dated.filter(row => row.status === "available")
-        ];
-        const unavailable = [
-            ...occupied,
-            ...dated.filter(row => row.status !== "available").map(row => [
-                +calendarInstant(key, toTimeString(row.startTime)),
-                +calendarInstant(key, toTimeString(row.endTime))
-            ])
-        ];
-
-        for (const window of windows) {
-            const start = +calendarInstant(key, toTimeString(window.startTime));
-            const end = +calendarInstant(key, toTimeString(window.endTime));
-            for (let at = start; at + length <= end; at += length) {
-                if (at > +now && !unavailable.some(([a, b]) => at < b && at + length > a)) {
-                    result.add(at);
+        const key = dayKey(date);
+        const dayStart = calendarInstant(key, "00:00");
+        const dayEnd = new Date(+dayStart + dayLength);
+        const dated = exceptions.filter(row => dayKey(row.date) === key);
+        const closed = [
+            ...blocks,
+            ...dated.filter(row => row.status !== "available").map(row => ({
+                startsAt: calendarInstant(key, toTimeString(row.startTime)),
+                endsAt: calendarInstant(key, toTimeString(row.endTime))
+            }))
+        ].filter(item => overlaps(dayStart, dayEnd, item.startsAt, item.endsAt));
+        const booked = reserved.filter(row => overlaps(dayStart, dayEnd, row.dueDate, row.endsAt));
+        const fixed = fixedSlots.filter(slot => overlaps(dayStart, dayEnd, slot.startsAt, slot.endsAt));
+        const candidates: BookingCandidate[] = [];
+        if (!request || request.slotId === undefined) {
+            const windows = [
+                ...hours.filter(row => !replacesWeekly.has(key) &&
+                    (managed ? row.venue?.state : row.venueId === null) &&
+                    row.weekDay.toLowerCase() === weekDays[date.getUTCDay()].toLowerCase()),
+                ...dated.filter(row => row.status === "available").map(row => ({ ...row, venue: null }))
+            ];
+            if (Number.isFinite(length) && length > 0) {
+                for (const window of windows) {
+                    const start = +calendarInstant(key, toTimeString(window.startTime));
+                    const end = +calendarInstant(key, toTimeString(window.endTime));
+                    const venue = window.venue;
+                    for (let at = start; at + length <= end; at += length) {
+                        candidates.push({
+                            id: null, startsAt: new Date(at), endsAt: new Date(at + length),
+                            mode: null, capacity: 1, durationMinutes,
+                            venue: venue ? { id: venue.id, name: venue.name, address: venue.address, information: venue.information } : null
+                        });
+                    }
                 }
             }
         }
-    }
+        if (!request || request.slotId !== undefined) {
+            for (const { id, startsAt, endsAt, availability } of fixed) {
+                if (availability.serviceId !== serviceId || availability.venue.businessId !== businessId ||
+                    (request && id !== request.slotId)) continue;
+                const { id: venueId, name, address, information } = availability.venue;
+                candidates.push({
+                    id, startsAt, endsAt, venue: { id: venueId, name, address, information },
+                    capacity: availability.capacity, mode: availability.mode, durationMinutes: availability.durationMinutes
+                });
+            }
+        }
 
-    return [...result].sort((a, b) => a - b).map(at => new Date(at).toISOString());
+        for (const { startsAt, endsAt, capacity, ...slot } of candidates) {
+            if (startsAt <= now || result.has(+startsAt) ||
+                closed.some(row => overlaps(startsAt, endsAt, row.startsAt, row.endsAt)) ||
+                fixed.some(row => row.id !== slot.id && overlaps(startsAt, endsAt, row.startsAt, row.endsAt))) continue;
+            const seats = slot.id === null ? [] : booked.filter(row => row.flexibleSlotId === slot.id);
+            if (seats.length >= capacity || seats.some(row => row.userId === request?.userId) ||
+                booked.some(row => (slot.id === null || row.flexibleSlotId !== slot.id) &&
+                    overlaps(startsAt, endsAt, row.dueDate, row.endsAt))) continue;
+            result.set(+startsAt, {
+                ...slot, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), remaining: capacity - seats.length
+            });
+        }
+    }
+    return [...result.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
 export async function listBookingStarts(serviceId: number) {
     const service = await findBookingService(prisma, serviceId);
     if (!service) return null;
-    const starts = await availableStarts(
-        prisma, serviceId, service.catalog.business.id, parseDay(calendarDate(new Date()))!, calendarDays, service.durationMinutes
+    const { business } = service.catalog;
+    const slots = await availableSlots(
+        prisma, serviceId, business.id, parseDay(calendarDate(new Date()))!, calendarDays, service.durationMinutes
     );
-    return { service: { id: service.id, name: service.name, durationMinutes: service.durationMinutes, business: service.catalog.business.name }, starts };
+    return {
+        service: { id: service.id, name: service.name, durationMinutes: service.durationMinutes, business: business.name },
+        starts: slots.map(slot => slot.startsAt),
+        slots
+    };
+}
+
+export async function findReservableSlot(
+    db: Prisma.TransactionClient,
+    booking: { businessId: number; serviceId: number; dueDate: Date; durationMinutes: number;
+        slotId?: number; venueId?: number | null; userId: number; excludedId?: number }
+) {
+    const { businessId, serviceId, dueDate, durationMinutes, venueId } = booking;
+    const day = parseDay(calendarDate(dueDate));
+    if (!day) return undefined;
+    const candidates = await availableSlots(db, serviceId, businessId, day, 1, durationMinutes, booking);
+    return candidates.find(slot => slot.startsAt === dueDate.toISOString() &&
+        (venueId === undefined || (slot.venue?.id ?? null) === venueId));
 }

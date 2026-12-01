@@ -3,8 +3,9 @@
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
-import { availableStarts, lockCalendar, visibleAppointments } from "@/app/lib/booking";
-import { calendarDate, defaultDuration, parseDay } from "@/app/lib/calendar";
+import { findReservableSlot, lockCalendar, visibleAppointments } from "@/app/lib/booking";
+import { defaultDuration } from "@/app/lib/calendar";
+import { validId } from "@/app/lib/flexible-schedule";
 import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -89,7 +90,7 @@ const appointmentStatuses = ["confirmed", "rejected", "cancelled"];
 
 export async function PUT(req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
     const data = await req.json().catch(() => null);
-    return updateAppointment(context, data?.status, data?.dueDate);
+    return updateAppointment(context, data?.status, data?.dueDate, data?.slotId);
 }
 
 export async function DELETE(_req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
@@ -99,7 +100,8 @@ export async function DELETE(_req: NextRequest, context: RouteContext<"/api/v1/a
 async function updateAppointment(
     context: RouteContext<"/api/v1/appointment/[appointmentId]">,
     status: unknown,
-    date?: unknown
+    date?: unknown,
+    slotId?: unknown
 ) {
     const user = await getCurrentUser();
     if (!user) return Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
@@ -108,6 +110,7 @@ async function updateAppointment(
     if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647 ||
         (status !== undefined && (typeof status !== "string" || !appointmentStatuses.includes(status))) ||
         (date !== undefined && (!dueDate || !Number.isFinite(+dueDate) || dueDate <= new Date())) ||
+        (slotId !== undefined && (!dueDate || !validId(slotId))) ||
         (status === undefined && !dueDate)) {
         return Response.json(ApiResponse.invalidParameter("Cita, estado u horario inválido."), { status: 400 });
     }
@@ -139,14 +142,12 @@ async function updateAppointment(
         const duration = current.endsAt
             ? (+current.endsAt - +current.dueDate) / 60_000
             : defaultDuration;
-        if (dueDate) {
-            const day = parseDay(calendarDate(dueDate));
-            const starts = day
-                ? await availableStarts(tx, current.serviceId, businessId, day, 1, duration, id)
-                : [];
-            if (!starts.includes(dueDate.toISOString())) {
-                return Response.json(ApiResponse.error("Ese horario ya no está disponible."), { status: 409 });
-            }
+        const slot = dueDate ? await findReservableSlot(tx, {
+            businessId, serviceId: current.serviceId, dueDate, durationMinutes: duration,
+            slotId, userId: current.userId, excludedId: id
+        }) : null;
+        if (dueDate && !slot) {
+            return Response.json(ApiResponse.error("Ese horario ya no está disponible."), { status: 409 });
         }
 
         const title = nextStatus === "cancelled" ? "Cita cancelada" : "Cita actualizada";
@@ -154,7 +155,7 @@ async function updateAppointment(
             where: { id },
             data: {
                 status: nextStatus,
-                ...(dueDate && { dueDate, endsAt: new Date(+dueDate + duration * 60_000) }),
+                ...(slot && dueDate && { dueDate, endsAt: new Date(slot.endsAt), flexibleSlotId: slot.id, venueId: slot.venue?.id ?? null }),
                 notifications: { create: { title, content: `Se actualizó la reserva #${id}.` } }
             },
             include: { notifications: true, service: true }

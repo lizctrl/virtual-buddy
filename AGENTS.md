@@ -140,7 +140,7 @@ message is rejected at `git commit` time. Bypass deliberately with
 
 - Public availability comes from `GET /api/v1/service/[serviceId]/slots`. Use
   its timestamps when posting a booking. The API confirms automatically and
-  checks the timestamp again under a PostgreSQL transaction lock per business.
+  checks the timestamp again under the professional’s PostgreSQL transaction lock.
 - Weekly hours and dated openings use Costa Rica wall-clock values. Bookings
   and business-wide blocks store instants. Format those with
   `app/lib/calendar.ts` so browser timezones do not change what users see.
@@ -154,6 +154,8 @@ message is rejected at `git commit` time. Bypass deliberately with
 
 ## Hydration diagnostics
 
+- RootLayout tolerates extension-injected attributes on the root html element
+  with suppressHydrationWarning. Keep this exception scoped to html.
 - If a development hydration diff shows unfamiliar attributes on `html` or
   `body`, compare the server response with the live DOM in a clean browser
   context. Browser extensions can modify the DOM before React hydrates.
@@ -309,3 +311,39 @@ message is rejected at `git commit` time. Bypass deliberately with
   3. Deploy the code. The app host runs neither `db push` nor this SQL.
 - Notifications are written by the server inside booking transactions; the
   notification API is read-only.
+
+## Unified business availability
+
+- Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
+  shared set of weekday hours and one venue per business, for the chosen
+  services, using WorkingHours with venueId. Legacy rows stay stored and
+  apply to services without a managed schedule. Legacy endpoints edit only
+  rows without a venue.
+- FlexibleAvailability stores an independent configuration per date, with
+  concrete FlexibleSlot rows. A replacement suppresses weekly hours for the
+  selected business on that date. Dated openings and other flexible entries
+  still apply. Published flexible slots take priority over overlapping weekly
+  turns. Reservations and business blocks always take priority.
+- Public availability and booking share availableSlots in app/lib/booking.ts.
+  Booking, cancellations and schedule edits serialize under the PostgreSQL
+  advisory lock for the owner account. Businesses without an owner use their
+  business lock. One group event has one slot and capacity shared across
+  confirmed and pending appointments. Cancelled appointments release seats.
+- Appointment.venueId preserves the assigned venue when schedules change.
+  Edits to dated configurations with active reservations are rejected. Venue
+  changes that would affect upcoming reservations are also rejected.
+- The Prisma change is additive. Run db:generate and db:push, then restart
+  any running Next development server so it uses the generated Prisma client.
+
+## Production audit
+
+- The audit and proposed implementation gates are in AUDITORIA_APP.md and
+  ROADMAP_IMPLEMENTACION.md. Findings describe the audited working tree,
+  including existing untracked availability files. Corrections require the
+  implementation approval requested by the owner for this audit phase.
+- Run destructive test setup only against a dedicated disposable test
+  database. The audit used a newly created database instead of the existing
+  development or shared test databases.
+
+- A Spanish infographic summarizing the production audit was generated for
+  sharing. Its status labels reflect AUDITORIA_APP.md, dated 2026-11-30.

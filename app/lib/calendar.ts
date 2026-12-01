@@ -36,3 +36,17 @@ export function formatAppointment(value: Date | string) {
         timeStyle: "short"
     }).format(new Date(value));
 }
+
+export function dayKey(day: Date) {
+    return day.toISOString().slice(0, 10);
+}
+
+export function monthDays(month: Date) {
+    const dayLength = 86_400_000;
+    const offset = (month.getUTCDay() + 6) % 7;
+    const start = +month - offset * dayLength;
+    const nextMonth = new Date(month);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const weeks = Math.ceil((+nextMonth - start) / (7 * dayLength));
+    return Array.from({ length: weeks * 7 }, (_, i) => new Date(start + i * dayLength));
+}

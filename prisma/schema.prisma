@@ -47,6 +47,7 @@ model Service {
   appointments Appointment[]
   availability Availability[]
   workingHours WorkingHours[]
+  flexibleAvailability FlexibleAvailability[]
 
   catalog Catalog @relation(fields: [catalogId], references: [id])
 
@@ -67,6 +68,7 @@ model Business {
   inventories Inventory[]
   moderations Moderation[]
   scheduleBlocks ScheduleBlock[]
+  venues Venue[]
 
   @@map("businesses")
 }
@@ -82,13 +84,77 @@ model Appointment {
   endsAt    DateTime?
   description String?
   state     Boolean @default(true)
+  venueId Int?
+  venue Venue? @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  flexibleSlotId Int?
+  flexibleSlot FlexibleSlot? @relation(fields: [flexibleSlotId], references: [id], onDelete: Restrict)
 
   notifications Notification[]
 
   user    User    @relation(fields: [userId], references: [id])
   service Service @relation(fields: [serviceId], references: [id])
 
+  @@index([flexibleSlotId])
   @@map("appointments")
+}
+
+model Venue {
+  id Int @id @default(autoincrement())
+  businessId Int
+  name String
+  address String?
+  information String?
+  state Boolean @default(true)
+
+  business Business @relation(fields: [businessId], references: [id])
+  availability FlexibleAvailability[]
+  workingHours WorkingHours[]
+  appointments Appointment[]
+
+  @@index([businessId])
+  @@map("venues")
+}
+
+enum FlexibleMode {
+  INTERVALS
+  EXACT
+  GROUP
+}
+
+model FlexibleAvailability {
+  id Int @id @default(autoincrement())
+  serviceId Int
+  venueId Int
+  date DateTime @db.Date
+  mode FlexibleMode
+  hours Json
+  replacesWeekly Boolean @default(false)
+  durationMinutes Int
+  capacity Int
+  state Boolean @default(true)
+
+  service Service @relation(fields: [serviceId], references: [id])
+  venue Venue @relation(fields: [venueId], references: [id])
+  slots FlexibleSlot[]
+
+  @@index([venueId, date])
+  @@index([serviceId, date])
+  @@map("flexible_availability")
+}
+
+model FlexibleSlot {
+  id Int @id @default(autoincrement())
+  availabilityId Int
+  startsAt DateTime
+  endsAt DateTime
+  state Boolean @default(true)
+
+  availability FlexibleAvailability @relation(fields: [availabilityId], references: [id])
+  appointments Appointment[]
+
+  @@index([availabilityId, state])
+  @@index([startsAt])
+  @@map("flexible_slots")
 }
 
 model Availability {
@@ -172,6 +238,8 @@ model Profile {
 }
 
 model WorkingHours {
+  venueId Int?
+  venue Venue? @relation(fields: [venueId], references: [id], onDelete: Restrict)
   id        Int      @id @default(autoincrement())
   weekDay   String
   startTime DateTime

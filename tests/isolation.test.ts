@@ -20,6 +20,12 @@ import * as items from "@/app/api/v1/item/route";
 import * as itemById from "@/app/api/v1/item/[itemId]/route";
 import * as serviceById from "@/app/api/v1/service/[serviceId]/route";
 import * as slots from "@/app/api/v1/service/[serviceId]/slots/route";
+import * as schedule from "@/app/api/v1/business-schedule/route";
+import * as weeklySchedule from "@/app/api/v1/business-schedule/weekly/route";
+import * as venues from "@/app/api/v1/business-schedule/venues/route";
+import * as blocks from "@/app/api/v1/schedule-block/route";
+import { calendarDate, calendarInstant, dayKey, parseDay, weekDays } from "@/app/lib/calendar";
+import type { AvailabilityEntry, BookingSlot } from "@/app/lib/flexible-schedule";
 import * as users from "@/app/api/v1/user/route";
 import * as userById from "@/app/api/v1/user/[userId]/route";
 
@@ -194,4 +200,181 @@ describe("booking", () => {
         expect(statuses.sort()).toEqual([201, 409, 409, 409, 409]);
         expect(await prisma.appointment.count({ where: { serviceId: serviceB, dueDate: new Date(dueDate), state: true } })).toBe(1);
     });
+});
+
+describe("unified business schedule", () => {
+    const today = parseDay(calendarDate(new Date()))!;
+    const day = (offset: number) => dayKey(new Date(+today + offset * 86_400_000));
+    const range = () => `/schedule?businessId=${bizB}&from=${day(0)}&to=${day(30)}`;
+    const venueUrl = () => `/venues?businessId=${bizB}`;
+    const weeklyUrl = () => `/weekly?businessId=${bizB}`;
+    let main: number, other: number, secondService: number;
+
+    async function options(serviceId = serviceB) {
+        const response = await call(slots.GET, req("/slots"), ctx("serviceId", serviceId));
+        expect(response.status).toBe(200);
+        return (await response.json()).data.slots as BookingSlot[];
+    }
+
+    async function entries() {
+        const response = await schedule.GET(req(range()));
+        expect(response.status).toBe(200);
+        return (await response.json()).data.entries as AvailabilityEntry[];
+    }
+
+    beforeAll(async () => {
+        signIn(ownerB);
+        for (const name of ["San José", "Heredia"]) {
+            const response = await venues.POST(req(venueUrl(), "POST", { name, address: `Dirección de ${name}` }));
+            expect(response.status).toBe(201);
+            const id = (await response.json()).data.venue.id as number;
+            if (name === "San José") main = id;
+            else other = id;
+        }
+        secondService = (await prisma.service.create({ data: { name: "Grupo", catalogId: catalogB, durationMinutes: 60 } })).id;
+    });
+    beforeEach(() => signIn(ownerB));
+
+    it("combines managed weekly hours, multiple independent dates, additions, and replacements", async () => {
+        const days = weekDays.map(weekDay => ({ weekDay, hours: [{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }] }));
+        const initialWeekly = await weeklySchedule.PUT(req(weeklyUrl(), "PUT", { venueId: main, serviceIds: [serviceB, secondService], days }));
+        expect(initialWeekly.status).toBe(200);
+
+        const recurring = (await options()).find(slot => slot.startsAt === calendarInstant(day(7), "09:00").toISOString());
+        expect(recurring).toMatchObject({ id: null, venue: { id: main, name: "San José" } });
+        expect((await options()).some(slot => slot.startsAt === calendarInstant(day(7), "12:00").toISOString())).toBe(false);
+
+        const input = {
+            serviceId: serviceB, venueId: other, dates: [day(7), day(8)], mode: "INTERVALS",
+            hours: [{ start: "09:00", end: "10:00" }, { start: "17:00", end: "18:00" }]
+        };
+        const added = await schedule.POST(req(range(), "POST", input));
+        expect(added.status).toBe(201);
+        const [first, second] = (await entries()).filter(entry => [day(7), day(8)].includes(entry.date));
+        expect(first.slots).toHaveLength(4);
+        expect(second.venue.id).toBe(other);
+        const published = await options();
+        const overlap = published.filter(slot => slot.startsAt === calendarInstant(day(7), "09:00").toISOString());
+        expect(overlap).toHaveLength(1);
+        expect(overlap[0]).toMatchObject({ id: first.slots[0].id, venue: { id: other } });
+        expect(published).toEqual(expect.arrayContaining([expect.objectContaining({ startsAt: calendarInstant(day(7), "17:30").toISOString() })]));
+
+        const update = await schedule.PUT(req(range(), "PUT", {
+            ...input, id: first.id, dates: [day(7)], mode: "EXACT", replacesWeekly: true,
+            hours: [{ start: "14:15" }, { start: "16:30" }]
+        }));
+        expect(update.status).toBe(200);
+        const updated = await entries();
+        expect(updated.find(entry => entry.id === second.id)).toEqual(second);
+        const after = (await options()).filter(slot => calendarDate(new Date(slot.startsAt)) === day(7));
+        expect(after.map(slot => slot.startsAt)).toEqual(["14:15", "16:30"].map(hour => calendarInstant(day(7), hour).toISOString()));
+        expect((await options(secondService)).some(slot => calendarDate(new Date(slot.startsAt)) === day(7))).toBe(false);
+        expect((await options(secondService)).some(slot => calendarDate(new Date(slot.startsAt)) === day(8))).toBe(true);
+        expect(await prisma.workingHours.count({ where: { serviceId: serviceB, state: true, venueId: null } })).toBe(7);
+        signIn(ownerA);
+        expect((await schedule.GET(req(range()))).status).toBe(404);
+    });
+
+    it("reserves a shared event atomically, protects reservations, and releases cancelled seats", async () => {
+        const date = day(10);
+        const dueDate = calendarInstant(date, "15:00").toISOString();
+        const input = {
+            serviceId: secondService, venueId: other, dates: [date], mode: "GROUP",
+            hours: [{ start: "15:00" }], durationMinutes: 180, capacity: 15
+        };
+        expect((await schedule.POST(req(range(), "POST", input))).status).toBe(201);
+        const [entry] = (await entries()).filter(entry => entry.date === date);
+        expect(entry.slots).toHaveLength(1);
+        const slotId = entry.slots[0].id;
+        expect((await options(secondService)).find(slot => slot.id === slotId)).toMatchObject({
+            startsAt: dueDate, remaining: 15, venue: { name: "Heredia" }, durationMinutes: 180
+        });
+        expect((await options()).some(slot => slot.startsAt === dueDate)).toBe(false);
+        expect((await schedule.POST(req(range(), "POST", {
+            ...input, serviceId: serviceB, venueId: main, mode: "EXACT", hours: [{ start: "15:30" }]
+        }))).status).toBe(409);
+        expect((await schedule.POST(req(range(), "POST", {
+            ...input, mode: "INTERVALS", hours: [{ start: "18:00", end: "18:15" }]
+        }))).status).toBe(400);
+
+        const participants = await Promise.all(Array.from({ length: 16 }, (_, i) => user(`event-${i}@test`)));
+        function reserve(participant: User, selectedId?: number) {
+            signIn(participant);
+            return appointments.POST(req("/appointment", "POST", { serviceId: secondService, dueDate, slotId: selectedId }));
+        }
+        expect((await reserve(participants[0])).status).toBe(409);
+        for (const participant of participants.slice(0, 14)) {
+            expect((await reserve(participant, slotId)).status).toBe(201);
+        }
+        expect((await reserve(participants[0], slotId)).status).toBe(409);
+        const last = await Promise.all(participants.slice(14).map(participant => reserve(participant, slotId)));
+        expect(last.map(response => response.status).sort()).toEqual([201, 409]);
+        expect((await options(secondService)).some(slot => slot.id === slotId)).toBe(false);
+        expect(await prisma.appointment.count({ where: { flexibleSlotId: slotId, status: "confirmed" } })).toBe(15);
+
+        signIn(ownerB);
+        expect((await schedule.PUT(req(range(), "PUT", { ...input, id: entry.id, capacity: 16 }))).status).toBe(409);
+        expect((await schedule.DELETE(req(`${range()}&id=${entry.id}`, "DELETE"))).status).toBe(409);
+        expect((await venues.PUT(req(venueUrl(), "PUT", { id: other, name: "Heredia", state: false }))).status).toBe(409);
+        const booking = await prisma.appointment.findFirstOrThrow({ where: { flexibleSlotId: slotId, userId: participants[0].id } });
+        expect((await appointmentById.DELETE(req("/appointment", "DELETE"), ctx("appointmentId", booking.id))).status).toBe(200);
+        expect((await options(secondService)).find(slot => slot.id === slotId)?.remaining).toBe(1);
+        const block = await blocks.POST(req(`/blocks?businessId=${bizB}`, "POST", { startsAt: `${date}T15:00`, endsAt: `${date}T16:00` }));
+        expect(block.status).toBe(201);
+        expect((await options(secondService)).some(slot => slot.id === slotId)).toBe(false);
+        expect((await reserve(participants[0], slotId)).status).toBe(409);
+    });
+    it("validates stale venue choices and prevents overlap across an owner’s businesses", async () => {
+        const date = day(14);
+        const at = calendarInstant(date, "09:00").toISOString();
+        const recurring = (await options()).find(slot => slot.startsAt === at)!;
+        expect(recurring.venue?.id).toBe(main);
+        signIn(client);
+        const stale = await appointments.POST(req("/appointment", "POST", {
+            serviceId: serviceB, dueDate: at, venueId: other
+        }));
+        expect(stale.status).toBe(409);
+        const booking = await appointments.POST(req("/appointment", "POST", {
+            serviceId: serviceB, dueDate: at, venueId: main
+        }));
+        expect(booking.status).toBe(201);
+
+        signIn(ownerB);
+        const another = await prisma.business.create({ data: { name: "Mismo profesional", description: "", ownerId: ownerB.id } });
+        const catalog = await prisma.catalog.create({ data: { name: "Otros", businessId: another.id } });
+        const service = await prisma.service.create({ data: { name: "Otra consulta", catalogId: catalog.id, durationMinutes: 30 } });
+        const venue = await prisma.venue.create({ data: { name: "Puntarenas", businessId: another.id } });
+        const weekly = await weeklySchedule.PUT(req(`/weekly?businessId=${another.id}`, "PUT", {
+            venueId: venue.id, serviceIds: [service.id],
+            days: [{ weekDay: weekDays[parseDay(date)!.getUTCDay()], hours: [{ start: "09:00", end: "12:00" }] }]
+        }));
+        expect(weekly.status).toBe(200);
+        expect((await options(service.id)).some(slot => slot.startsAt === at)).toBe(false);
+        const conflict = await schedule.POST(req(`/schedule?businessId=${another.id}`, "POST", {
+            serviceId: service.id, venueId: venue.id, dates: [date], mode: "EXACT", hours: [{ start: "09:00" }]
+        }));
+        expect(conflict.status).toBe(409);
+
+        const freeDate = day(16);
+        const created = await schedule.POST(req(range(), "POST", {
+            serviceId: serviceB, venueId: main, dates: [freeDate], mode: "EXACT",
+            hours: [{ start: "09:15" }, { start: "11:30" }, { start: "16:00" }]
+        }));
+        expect(created.status).toBe(201);
+        const entry = (await entries()).find(entry => entry.date === freeDate)!;
+        expect(entry.slots).toHaveLength(3);
+        expect((await schedule.DELETE(req(`${range()}&id=${entry.id}`, "DELETE"))).status).toBe(200);
+        signIn(client);
+        const unavailable = await appointments.POST(req("/appointment", "POST", {
+            serviceId: serviceB, dueDate: entry.slots[0].startsAt, slotId: entry.slots[0].id
+        }));
+        expect(unavailable.status).toBe(409);
+
+        signIn(ownerB);
+        const id = (await booking.json()).data.appointment.id;
+        const moved = await appointmentById.PUT(req("/appointment", "PUT", { dueDate: calendarInstant(date, "10:00").toISOString() }), ctx("appointmentId", id));
+        expect(moved.status).toBe(200);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id } })).venueId).toBe(main);
+    });
+
 });

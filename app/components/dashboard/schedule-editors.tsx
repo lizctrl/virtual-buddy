@@ -1,0 +1,186 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { apiPost, apiPut } from "@/app/lib/api/client";
+import { maxDuration, parseDay } from "@/app/lib/calendar";
+import type { AvailabilityEntry, Hours, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
+import type { Service } from "./business-catalogs";
+import { panelPrimary, panelSecondary } from "./panel-styles";
+import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
+
+const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export type WeeklyRow = {
+    id: number; venueId: number | null; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
+};
+type EditorProps = {
+    endpoint: string; venueEndpoint: string; services: Service[]; venues: Venue[];
+    onAddVenue: (venue: Venue) => void; onSave: () => void; onClose: () => void;
+};
+
+export function weeklyDays(rows: WeeklyRow[]) {
+    const result: Record<string, Hours[]> = {};
+    for (const row of rows) {
+        const day = result[row.weekDay] ?? [];
+        if (!day.some(hour => hour.start === row.startTime && hour.end === row.endTime)) day.push({ start: row.startTime, end: row.endTime });
+        result[row.weekDay] = day;
+    }
+    return result;
+}
+
+export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows }: EditorProps & { rows: WeeklyRow[] }) {
+    const initial = weeklyDays(rows);
+    const reference = Object.values(initial)[0] ?? firstHours;
+    const [days, setDays] = useState(Object.keys(initial).length ? Object.keys(initial) : daysOfWeek.slice(0, 5).map(([day]) => day));
+    const [common, setCommon] = useState(reference);
+    const [byDay, setByDay] = useState(initial);
+    const [personal, setPersonal] = useState(Object.values(initial).some(hours => JSON.stringify(hours) !== JSON.stringify(reference)));
+    const [venueId, setVenueId] = useState(rows[0]?.venueId ?? venues.find(venue => venue.state)?.id ?? 0);
+    const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function save(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        const result = await apiPut(endpoint, {
+            venueId, serviceIds, days: days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }))
+        });
+        if (result.ok) onSave();
+        else setError(result.message);
+        setBusy(false);
+    }
+
+    return (
+        <form onSubmit={save} className={card} aria-label="Configurar horario habitual">
+            <fieldset disabled={busy} className="space-y-4">
+                <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
+                <div>
+                    <p className="mb-2 text-sm font-semibold">Días de atención</p>
+                    <div className="flex flex-wrap gap-1.5">
+                        {daysOfWeek.map(([day, label]) => (
+                            <button type="button" key={day} aria-label={label} aria-pressed={days.includes(day)}
+                                className={`${panelSecondary} w-10 px-0! aria-pressed:border-indigo-500 aria-pressed:bg-indigo-100`}
+                                onClick={() => setDays(days.includes(day) ? days.filter(value => value !== day) : [...days, day])}>{label[0]}</button>
+                        ))}
+                    </div>
+                </div>
+                {personal ? daysOfWeek.filter(([day]) => days.includes(day)).map(([day, label]) =>
+                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2} onChange={hours => setByDay({ ...byDay, [day]: hours })} />
+                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2} />}
+                <label className="flex w-fit items-center gap-2 text-sm text-indigo-900">
+                    <input type="checkbox" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día
+                </label>
+                <fieldset className="space-y-2">
+                    <legend className="mb-1 text-sm font-semibold">Servicios</legend>
+                    {!services.length && <p className="text-sm text-slate-600">Agrega un servicio en Catálogos y servicios.</p>}
+                    <div className="flex flex-wrap gap-2">
+                        {services.map(service => <label key={service.id} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                            <input type="checkbox" checked={serviceIds.includes(service.id)}
+                                onChange={event => setServiceIds(event.target.checked ? [...serviceIds, service.id] : serviceIds.filter(id => id !== service.id))} />
+                            {service.name}
+                        </label>)}
+                    </div>
+                </fieldset>
+                <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
+                {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button className={panelPrimary} disabled={!days.length || !serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : "Guardar horario"}</button>
+                    <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
+                </div>
+            </fieldset>
+        </form>
+    );
+}
+
+export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose,
+    entry, edit, initialMode, calendar, hasWeekly }: EditorProps & {
+    entry?: AvailabilityEntry; edit: boolean; initialMode: ScheduleMode; hasWeekly: boolean;
+    calendar: (dates: string[], onDates: (dates: string[]) => void, multiple: boolean) => ReactNode;
+}) {
+    const [mode, setMode] = useState(entry?.mode ?? initialMode);
+    const [dates, setDates] = useState(edit && entry ? [entry.date] : []);
+    const [hours, setHours] = useState(entry?.hours ?? (initialMode === "GROUP" ? [{ start: "15:00" }] : firstHours));
+    const [serviceId, setServiceId] = useState(entry?.service.id ?? (services.length === 1 ? services[0].id : 0));
+    const [venueId, setVenueId] = useState(entry?.venue.id ?? venues.find(venue => venue.state)?.id ?? 0);
+    const [durationMinutes, setDuration] = useState(String(entry?.durationMinutes ?? services.find(service => service.id === serviceId)?.durationMinutes ?? 60));
+    const [capacity, setCapacity] = useState(String(entry?.capacity ?? 15));
+    const [replace, setReplace] = useState(entry?.replacesWeekly ?? false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const group = mode === "GROUP";
+    const service = services.find(item => item.id === serviceId);
+
+    async function save(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        setError("");
+        const result = await (edit ? apiPut : apiPost)(endpoint, {
+            id: entry?.id, serviceId, venueId, dates, mode, hours,
+            durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
+        });
+        if (result.ok) onSave();
+        else setError(result.message);
+        setBusy(false);
+    }
+
+    return (
+        <form onSubmit={save} className={card} aria-label="Configurar horario personalizado">
+            <fieldset disabled={busy} className="space-y-4">
+                <legend className="mb-3 text-lg font-bold">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-semibold">Servicio
+                        <select required className={field} value={serviceId || ""} onChange={event => {
+                            const id = Number(event.target.value);
+                            setServiceId(id);
+                            setDuration(String(services.find(service => service.id === id)?.durationMinutes ?? 60));
+                        }}>
+                            <option value="">Selecciona un servicio</option>
+                            {services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
+                        </select>
+                        {service && !group && <span className="mt-1 block text-xs font-normal text-slate-600">{service.durationMinutes} min por cita</span>}
+                    </label>
+                    <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
+                </div>
+                <div>
+                    <p className="mb-2 text-sm font-semibold">{edit || group ? "Elige una fecha" : "Elige una o varias fechas"}</p>
+                    {calendar(dates, setDates, !edit && !group)}
+                    {dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
+                        {[...dates].sort().map(day => <li key={day}>
+                            <button type="button" className="rounded-full bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-900 hover:bg-indigo-200"
+                                aria-label={`Quitar ${selectedDate.format(parseDay(day)!)}`}
+                                onClick={() => setDates(dates.filter(date => date !== day))}>{selectedDate.format(parseDay(day)!)} ×</button>
+                        </li>)}
+                    </ul>}
+                </div>
+                {!group && <label className="flex w-fit items-center gap-2 text-sm text-indigo-900">
+                    <input type="checkbox" checked={mode === "EXACT"} onChange={event => {
+                        setMode(event.target.checked ? "EXACT" : "INTERVALS");
+                        setHours(event.target.checked ? [{ start: hours[0]?.start ?? "09:00" }] : firstHours);
+                    }} /> Seleccionar horas exactas
+                </label>}
+                <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}
+                    exact={mode !== "INTERVALS"} limit={group ? 1 : undefined} onChange={setHours} />
+                {group && <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-sm font-semibold">Duración (minutos)
+                        <input required type="number" min={1} max={maxDuration} className={field} value={durationMinutes} onChange={event => setDuration(event.target.value)} />
+                    </label>
+                    <label className="text-sm font-semibold">Cupos
+                        <input required type="number" min={1} max={2147483647} className={field} value={capacity} onChange={event => setCapacity(event.target.value)} />
+                    </label>
+                </div>}
+                {(hasWeekly || replace) && <label className="block text-sm font-semibold">Horario habitual de esas fechas
+                    <select className={field} value={replace ? "replace" : "add"} onChange={event => setReplace(event.target.value === "replace")}>
+                        <option value="add">Agregar horarios</option>
+                        <option value="replace">Reemplazar el horario habitual de esas fechas</option>
+                    </select>
+                    {replace && <span className="mt-1 block text-xs font-normal text-slate-600">Se aplica a todo el negocio. Las reservas existentes y los otros horarios personalizados se conservan.</span>}
+                </label>}
+                {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button className={panelPrimary} disabled={!dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
+                    <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
+                </div>
+            </fieldset>
+        </form>
+    );
+}

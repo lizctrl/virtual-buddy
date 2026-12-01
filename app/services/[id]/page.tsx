@@ -7,9 +7,11 @@ import Button from "@/app/components/ui/Button";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarDate, calendarTimeZone, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
 
+import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
+
 interface BookingOptions {
     service: { id: number; name: string; business: string; durationMinutes: number };
-    starts: string[];
+    slots: BookingSlot[];
 }
 
 const dayLabel = new Intl.DateTimeFormat("es-CR", {
@@ -36,7 +38,7 @@ function Booking({ id }: { id: string }) {
     const [needsLogin, setNeedsLogin] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [confirmation, setConfirmation] = useState<{
-        appointment: { id: number; dueDate: string };
+        appointment: { id: number; dueDate: string; venue: VenueSummary | null };
         email: "accepted" | "unconfigured" | "failed";
     } | null>(null);
 
@@ -51,11 +53,11 @@ function Booking({ id }: { id: string }) {
         return () => { active = false; };
     }, [endpoint]);
 
-    const byDay = new Map<string, string[]>();
-    for (const start of options?.starts ?? []) {
-        const day = calendarDate(new Date(start));
+    const byDay = new Map<string, BookingSlot[]>();
+    for (const slot of options?.slots ?? []) {
+        const day = calendarDate(new Date(slot.startsAt));
         const times = byDay.get(day) ?? [];
-        times.push(start);
+        times.push(slot);
         byDay.set(day, times);
     }
     const days = [...byDay.keys()];
@@ -64,12 +66,13 @@ function Booking({ id }: { id: string }) {
 
     async function book(event: React.FormEvent) {
         event.preventDefault();
-        if (!selected || submitting) return;
+        const slot = times.find(item => item.startsAt === selected);
+        if (!slot || submitting) return;
         setSubmitting(true);
         setBookingError("");
         setNeedsLogin(false);
         const result = await apiPost<NonNullable<typeof confirmation>>("/api/v1/appointment", {
-            serviceId: Number(id), dueDate: selected, description
+            serviceId: Number(id), dueDate: slot.startsAt, slotId: slot.id ?? undefined, venueId: slot.venue?.id ?? null, description
         });
         if (result.ok) {
             setConfirmation(result.data);
@@ -100,12 +103,13 @@ function Booking({ id }: { id: string }) {
                             <p className="text-sm font-medium text-blue-700">{options.service.business}</p>
                             <h1 className="mt-1 text-3xl font-bold text-slate-900">{options.service.name}</h1>
                             <p className="mt-2 text-sm text-slate-600">
-                                {options.service.durationMinutes} min · Hora de Costa Rica
+                                Hora de Costa Rica
                             </p>
                             {confirmation ? (
                                 <div role="status" className="mt-6 rounded-xl bg-emerald-50 p-5 text-emerald-950">
                                     <h2 className="text-lg font-bold">Cita confirmada</h2>
                                     <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
+                                    {confirmation.appointment.venue && <p className="mt-1 text-sm font-medium">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
                                     <p className="mt-2 text-sm">
                                         {confirmation.email === "accepted"
                                             ? "Se envió la confirmación al cliente y al negocio."
@@ -136,19 +140,23 @@ function Booking({ id }: { id: string }) {
                                     </div>
                                     <fieldset disabled={submitting}>
                                         <legend className="mb-2 font-semibold text-slate-900">2. Elige una hora</legend>
-                                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                            {times.map(start => (
-                                                <label key={start} className="cursor-pointer">
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                            {times.map(slot => (
+                                                <label key={slot.startsAt} className="cursor-pointer">
                                                     <input
                                                         className="peer sr-only"
                                                         type="radio"
                                                         name="booking-time"
-                                                        value={start}
-                                                        checked={selected === start}
-                                                        onChange={() => { setSelected(start); setBookingError(""); }}
+                                                        value={slot.startsAt}
+                                                        checked={selected === slot.startsAt}
+                                                        onChange={() => { setSelected(slot.startsAt); setBookingError(""); }}
                                                     />
-                                                    <span className="block rounded-md border border-slate-300 px-1 py-2.5 text-center text-sm text-slate-800 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">
-                                                        {timeLabel.format(new Date(start))}
+                                                    <span className="block h-full rounded-md border border-slate-300 px-3 py-2.5 text-sm text-slate-800 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">
+                                                        <span className="font-semibold">{timeLabel.format(new Date(slot.startsAt))}</span> · {slot.durationMinutes} min
+                                                        {slot.venue && <span className="block break-words">{slot.venue.name}</span>}
+                                                        {slot.venue?.address && <span className="block break-words text-xs text-slate-600">{slot.venue.address}</span>}
+                                                        {slot.venue?.information && <span className="block break-words text-xs text-slate-600">{slot.venue.information}</span>}
+                                                        {slot.mode === "GROUP" && <span className="block font-medium text-indigo-800">Evento grupal · {slot.remaining} {slot.remaining === 1 ? "cupo disponible" : "cupos disponibles"}</span>}
                                                     </span>
                                                 </label>
                                             ))}

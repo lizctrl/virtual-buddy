@@ -220,6 +220,12 @@ function AppointmentDetail({ appointment, anchor, trigger, close, saving, action
                         {!personal && appointment.user?.email && <dd className="break-all text-xs text-slate-600">{appointment.user.email}</dd>}
                         {!personal && appointment.user?.phone && <dd className="break-words text-xs text-slate-600">{appointment.user.phone}</dd>}
                     </div>
+                    {appointment.venue && <div className="rounded-xl bg-slate-50 p-3">
+                        <dt className="text-xs font-semibold text-slate-600">Lugar de atención</dt>
+                        <dd className="break-words font-semibold">{appointment.venue.name}</dd>
+                        {appointment.venue.address && <dd className="break-words">{appointment.venue.address}</dd>}
+                        {appointment.venue.information && <dd className="break-words">{appointment.venue.information}</dd>}
+                    </div>}
                     <div className="rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs font-semibold text-slate-600">Descripción de la cita</dt>
                         <dd className="mt-0.5 break-words whitespace-pre-wrap">{appointment.description || "Sin descripción."}</dd>

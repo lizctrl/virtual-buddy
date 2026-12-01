@@ -1,0 +1,159 @@
+VIRTUAL BUDDY — DISPONIBILIDAD HABITUAL Y PERSONALIZADA
+
+FUNCIONALIDAD IMPLEMENTADA
+
+La pestaña Disponibilidad muestra Tu disponibilidad, con dos tarjetas.
+Horario habitual permite elegir días, uno o dos intervalos, varios servicios
+y un lugar. Personalizar horario por día muestra horas independientes.
+Horario personalizado permite fechas independientes, selección múltiple,
+intervalos, horas exactas, edición, duplicación y eliminación.
+Los eventos grupales se crean desde la misma pantalla, con capacidad
+configurable y un valor inicial de 15 participantes.
+
+El calendario mensual muestra los horarios habituales, las fechas
+personalizadas, las aperturas anteriores y los bloqueos. Al seleccionar
+una fecha se muestran los servicios, lugares, turnos y reservas de las
+configuraciones personalizadas. En móvil utiliza indicadores compactos.
+
+Los lugares se pueden crear durante la configuración y gestionar desde
+Lugares de atención, con nombre, dirección, información adicional y estado.
+
+La página pública del servicio muestra lugar, dirección, duración y
+cupos de cada evento. La reserva y su confirmación conservan el lugar.
+
+REGLAS FUNCIONALES Y DECISIONES
+
+- Una cuenta de dueño representa un profesional. Sus negocios comparten
+  el control de conflictos, incluso cuando atiende en lugares distintos.
+- El formulario habitual guarda una configuración compartida por negocio,
+  con un lugar y los servicios seleccionados. La personalización por día
+  afecta sus intervalos. Para lugares y servicios distintos según la fecha
+  se utiliza Horario personalizado.
+- Los horarios semanales anteriores se conservan almacenados. Se aplican
+  a los servicios sin una configuración habitual nueva. Los controles
+  anteriores permiten seguir gestionando esos horarios y aperturas.
+- Agregar horarios conserva la recurrencia. Reemplazar horario habitual
+  se aplica al negocio completo en las fechas elegidas. Las aperturas
+  puntuales anteriores y otras fechas personalizadas siguen aplicándose.
+- Los turnos personalizados tienen prioridad sobre los turnos habituales
+  que se solapen. El cliente recibe una única opción por inicio.
+- Las disponibilidades personalizadas incompatibles se rechazan.
+- Los bloqueos y las reservas existentes se validan antes de cada reserva.
+- Confirmed y pending consumen cupos. Cancelled y rejected los liberan.
+  El mismo cliente tiene como máximo una reserva activa por evento.
+- Las reservas simultáneas y las modificaciones de horarios se serializan
+  con un bloqueo transaccional de PostgreSQL por dueño.
+- Una configuración personalizada con reservas activas requiere cancelar
+  esas reservas explícitamente desde Agenda antes de editarla o eliminarla.
+- Editar horarios habituales conserva las reservas existentes y sus lugares.
+  Cambiar datos de un lugar con reservas futuras vigentes se rechaza.
+- La duración de una configuración personalizada se fija al guardarla.
+  Si después cambia la duración del servicio, se debe editar y guardar la
+  disponibilidad para regenerar sus turnos, respetando sus reservas.
+
+ARCHIVOS MODIFICADOS Y NUEVOS
+
+Interfaz del panel y calendario
+- app/dashboard/page.tsx
+- app/components/dashboard/AvailabilityPlanner.tsx
+- app/components/dashboard/schedule-editors.tsx
+- app/components/dashboard/schedule-controls.tsx
+- app/components/dashboard/BusinessAvailability.tsx
+- app/components/dashboard/ScheduleBlocks.tsx
+- app/components/dashboard/AppointmentCalendar.tsx
+- app/components/dashboard/AgendaDay.tsx
+- app/components/dashboard/agenda-events.ts
+
+Página pública y motor de reservas
+- app/services/[id]/page.tsx
+- app/lib/booking.ts
+- app/lib/calendar.ts
+- app/lib/calendar-conflicts.ts
+- app/lib/flexible-schedule.ts
+- app/lib/owner-schedule.ts
+
+Rutas
+- app/api/v1/business-schedule/route.ts
+- app/api/v1/business-schedule/weekly/route.ts
+- app/api/v1/business-schedule/venues/route.ts
+- app/api/v1/appointment/route.ts
+- app/api/v1/appointment/[appointmentId]/route.ts
+- app/api/v1/availability/route.ts
+- app/api/v1/availability/[availabilityId]/route.ts
+- app/api/v1/workingHours/route.ts
+- app/api/v1/workingHours/[workingHoursId]/route.ts
+
+Persistencia, pruebas y notas
+- prisma/schema.prisma
+- tests/isolation.test.ts
+- AGENTS.md
+- MEMORY.md, notas locales ignoradas por Git
+- disponibilidad-unificada.txt
+
+ESQUEMA Y APLICACIÓN LOCAL
+
+Se agregaron Venue, FlexibleAvailability y FlexibleSlot.
+WorkingHours tiene un lugar opcional. Appointment tiene referencias
+opcionales al lugar y al turno concreto. Las reservas anteriores siguen
+siendo válidas con estas referencias vacías.
+
+Este repositorio utiliza Prisma db push. Se aplicó el cambio aditivo a la
+base local mediante db:generate y db:push, seguido de db:constraints.
+Se reinició Next para cargar el cliente Prisma generado.
+Para aplicar en otra copia del proyecto, ejecutar esos mismos comandos.
+No se incorporó un historial nuevo de migraciones a un proyecto que usa
+sincronización directa del esquema.
+
+PRUEBAS
+
+npm test pasó con 15 pruebas en la base aislada virtual_buddy_test.
+La suite incluye los casos anteriores de aislamiento y concurrencia,
+además de las verificaciones de disponibilidad unificada.
+
+Se verificaron intervalos múltiples, horas exactas, distintas fechas,
+edición independiente, lugares, adición y reemplazo de recurrencia,
+eventos de 15 cupos, reservas repetidas, carrera por el último cupo,
+rechazo de sobreventa, liberación al cancelar, bloqueos, protección de
+reservas, conflictos entre negocios del dueño y turnos desactualizados.
+
+La compilación de producción con npm run build -- --webpack pasó,
+incluida la comprobación de TypeScript.
+npm run lint pasó con 0 errores y 10 advertencias anteriores en otros
+archivos. git diff --check pasó.
+
+Se revisaron los formularios y el calendario en navegador de escritorio
+y con emulación móvil de 390 píxeles. La vista móvil quedó sin
+desbordamiento horizontal. Los formularios de fechas y eventos mostraron
+sus controles y valores predeterminados, sin errores de carga.
+Las pruebas de persistencia y reservas se realizaron mediante las rutas
+reales y PostgreSQL aislado. La revisión visual conservó los datos locales.
+
+PRUEBA MANUAL
+
+1. Iniciar sesión como dueño y abrir Panel, Disponibilidad.
+2. En Configurar horario, elegir días y servicios. Agregar el primer
+   lugar desde el formulario, elegir las horas y guardar.
+3. Seleccionar un día del calendario para revisar su horario habitual.
+4. En Agregar fechas, elegir servicio y lugar. Seleccionar varios días,
+   agregar un segundo intervalo o seleccionar horas exactas y guardar.
+5. Seleccionar una fecha personalizada y editarla. Revisar que otra
+   fecha creada en el mismo lote mantenga sus valores.
+6. Crear una fecha que reemplace el horario habitual y consultar la
+   página pública del servicio. Comprobar que desaparezcan los turnos
+   habituales de esa fecha y que otros días mantengan su recurrencia.
+7. Crear un evento grupal. Reservar desde cuentas distintas y comprobar
+   el contador. Al llenarse, el evento deja de ofrecerse.
+8. Desde Agenda, cancelar una reserva del evento y comprobar que vuelva
+   a publicarse con un cupo.
+9. Intentar editar o eliminar una fecha con reservas activas y comprobar
+   la advertencia. Probar también un bloqueo del negocio.
+
+ALCANCE ACTUAL
+
+La zona horaria sigue siendo America/Costa_Rica, compartida por toda la
+aplicación. Costa Rica utiliza UTC-06 todo el año.
+La ventana pública de reservas sigue siendo de 60 días.
+La configuración permite guardar fechas posteriores y mostrarlas al
+navegar por el calendario. Se publican al entrar en la ventana de reserva.
+La reprogramación por API acepta el identificador del turno de destino.
+El calendario de citas conserva sus controles existentes.

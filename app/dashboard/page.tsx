@@ -6,7 +6,7 @@ import Link from "next/link";
 import AppLayout from "@/app/components/layout/AppLayout";
 import BusinessLocation, { LocationFields } from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
-import BusinessAvailability from "@/app/components/dashboard/BusinessAvailability";
+import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
 import Input from "@/app/components/ui/Input";
@@ -239,7 +239,7 @@ export default function DashboardPage() {
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <BusinessAvailability key={business.id} businessId={business.id} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} />
             )}
             {tab === "appointments" && (
                 <AppointmentCalendar

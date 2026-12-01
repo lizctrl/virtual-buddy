@@ -5,7 +5,7 @@ import { ApiResponse } from "@/app/lib/api/responses";
 import { toTimeOfDay, withTimeStrings } from "@/app/lib/api/times";
 import { getCurrentUser } from "@/app/lib/auth";
 import { weekDays } from "@/app/lib/calendar";
-import { ownedService } from "@/app/lib/booking";
+import { lockProfessionalCalendar, ownedService } from "@/app/lib/booking";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -83,46 +83,49 @@ export async function PUT(
         );
     }
 
-    const workingHours = await prisma.workingHours.findFirst({ where: { id, state: true, service: ownedService(currentUser.id) } });
+    return prisma.$transaction(async tx => {
+        await lockProfessionalCalendar(tx, currentUser.id);
+        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, service: ownedService(currentUser.id) } });
 
-    if (!workingHours) {
-        return NextResponse.json(
-            ApiResponse.notFound("Working hours not found"),
-            { status: 404 }
-        );
-    }
-    const data = await req.json().catch(() => null);
-    const startTime = toTimeOfDay(data?.startTime);
-    const endTime = toTimeOfDay(data?.endTime);
-    if (!weekDays.includes(data?.weekDay) || !startTime || !endTime || endTime <= startTime) {
-        return NextResponse.json(
-            ApiResponse.invalidParameter("Día u horario inválido."),
-            { status: 400 }
-        );
-    }
-    // database
-    const updatedWorkingHours = await prisma.workingHours.update({
-        where: {
-            id
-        },
-        data: {
-            weekDay: data.weekDay,
-            startTime,
-            endTime
-        },
-        select: {
-            id: true,
-            weekDay: true,
-            startTime: true,
-            endTime: true,
-            serviceId: true,
-            state: true
+        if (!workingHours) {
+            return NextResponse.json(
+                ApiResponse.notFound("Working hours not found"),
+                { status: 404 }
+            );
         }
-    })
-    return NextResponse.json(
-        ApiResponse.success("Working hours updated successfully", { workingHours: withTimeStrings(updatedWorkingHours) }),
-        { status: 200 }
-    );
+        const data = await req.json().catch(() => null);
+        const startTime = toTimeOfDay(data?.startTime);
+        const endTime = toTimeOfDay(data?.endTime);
+        if (!weekDays.includes(data?.weekDay) || !startTime || !endTime || endTime <= startTime) {
+            return NextResponse.json(
+                ApiResponse.invalidParameter("Día u horario inválido."),
+                { status: 400 }
+            );
+        }
+        // database
+        const updatedWorkingHours = await tx.workingHours.update({
+            where: {
+                id
+            },
+            data: {
+                weekDay: data.weekDay,
+                startTime,
+                endTime
+            },
+            select: {
+                id: true,
+                weekDay: true,
+                startTime: true,
+                endTime: true,
+                serviceId: true,
+                state: true
+            }
+        })
+        return NextResponse.json(
+            ApiResponse.success("Working hours updated successfully", { workingHours: withTimeStrings(updatedWorkingHours) }),
+            { status: 200 }
+        );
+    });
 }
 export async function DELETE(
     req: NextRequest,
@@ -149,28 +152,31 @@ export async function DELETE(
             { status: 400 }
         );
     }
-    const workingHours = await prisma.workingHours.findFirst({ where: { id, state: true, service: ownedService(currentUser.id) } });
-    if (!workingHours) {
+    return prisma.$transaction(async tx => {
+        await lockProfessionalCalendar(tx, currentUser.id);
+        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, service: ownedService(currentUser.id) } });
+        if (!workingHours) {
+            return NextResponse.json(
+                ApiResponse.notFound("Working hours not found"),
+                { status: 404 }
+            );
+        }
+        const updatedWorkingHours = await tx.workingHours.update({
+            where: { id },
+            data: { state: false }
+        }
+        )
         return NextResponse.json(
-            ApiResponse.notFound("Working hours not found"),
-            { status: 404 }
+            ApiResponse.success("Working hours deleted successfully", { workingHours: withTimeStrings(updatedWorkingHours) }),
+            { status: 200 }
         );
-    }
-    const updatedWorkingHours = await prisma.workingHours.update({
-        where: { id },
-        data: { state: false }
-    }
-    )
-    return NextResponse.json(
-        ApiResponse.success("Working hours deleted successfully", { workingHours: withTimeStrings(updatedWorkingHours) }),
-        { status: 200 }
-    );
+    });
 }
 
 async function getWorkingHours(workingHoursId: number, service: boolean = false) {
     return prisma.workingHours.findUnique({
         where: {
-            id: workingHoursId
+            id: workingHoursId, venueId: null
         },
         select: {
             id: true,

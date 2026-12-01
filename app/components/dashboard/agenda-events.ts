@@ -1,5 +1,7 @@
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
+import type { VenueSummary } from "@/app/lib/flexible-schedule";
+
 export interface Appointment {
     id: number;
     userId: number;
@@ -9,6 +11,7 @@ export interface Appointment {
     status: string;
     dueDate: string;
     endsAt: string | null;
+    venue?: VenueSummary | null;
     description?: string | null;
 }
 

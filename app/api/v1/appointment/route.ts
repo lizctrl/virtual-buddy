@@ -6,9 +6,10 @@ import { parseDateRanges, parseRanges } from "@/app/lib/api/ranges";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { parseSorting } from "@/app/lib/api/sorting";
 import { getCurrentUser } from "@/app/lib/auth";
-import { availableStarts, findBookingService, lockCalendar, visibleAppointments } from "@/app/lib/booking";
+import { findReservableSlot, findBookingService, lockCalendar, visibleAppointments } from "@/app/lib/booking";
 import { sendBookingConfirmation } from "@/app/lib/booking-email";
-import { calendarDate, formatAppointment, maxAppointmentDescription, parseDay } from "@/app/lib/calendar";
+import { formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
+import { validId, venueSummary } from "@/app/lib/flexible-schedule";
 import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -195,6 +196,7 @@ export async function GET(req: NextRequest) {
                 dueDate: true,
                 endsAt: true,
                 description: ownerAgenda || mine,
+                venue: { select: venueSummary },
                 state: true,
                 notifications: true,
                 service: business ? {
@@ -249,7 +251,10 @@ export async function POST(req: NextRequest) {
 
     const data = await req.json().catch(() => null);
     const serviceId = data?.serviceId;
-    if (!Number.isInteger(serviceId) || serviceId <= 0 || serviceId > 2_147_483_647 ||
+    const slotId = data?.slotId;
+    const venueId = data?.venueId;
+    if (!validId(serviceId) || (slotId !== undefined && !validId(slotId)) ||
+        (venueId !== undefined && venueId !== null && !validId(venueId)) ||
         typeof data?.dueDate !== "string") {
         return Response.json(ApiResponse.invalidParameter("Selecciona un servicio y un horario válidos."), { status: 400 });
     }
@@ -262,10 +267,6 @@ export async function POST(req: NextRequest) {
         return Response.json(ApiResponse.invalidParameter("Selecciona un horario futuro."), { status: 400 });
     }
 
-    const day = parseDay(calendarDate(dueDate));
-    if (!day) {
-        return Response.json(ApiResponse.invalidParameter("Fecha inválida."), { status: 400 });
-    }
     const service = await findBookingService(prisma, serviceId);
     if (!service || !service.catalog.business.owner) {
         return Response.json(ApiResponse.notFound("Servicio no encontrado."), { status: 404 });
@@ -283,23 +284,29 @@ export async function POST(req: NextRequest) {
         });
         if (ban) return { status: 403 } as const;
 
-        const duration = currentService.durationMinutes;
-        const starts = await availableStarts(tx, serviceId, business.id, day, 1, duration);
-        if (!starts.includes(dueDate.toISOString())) return { status: 409 } as const;
+        const slot = await findReservableSlot(tx, {
+            businessId: business.id, serviceId, dueDate, durationMinutes: currentService.durationMinutes,
+            slotId, venueId, userId: currentUser.id
+        });
+        if (!slot) return { status: 409 } as const;
+        const duration = slot.durationMinutes;
+        const location = slot.venue ? ` · ${slot.venue.name}${slot.venue.address ? `, ${slot.venue.address}` : ""}` : "";
 
-        const details = `${currentUser.name} ${currentUser.last_name} · ${service.name} · ${business.name}\n${formatAppointment(dueDate)} (hora de Costa Rica) · ${duration} min`;
+        const details = `${currentUser.name} ${currentUser.last_name} · ${service.name} · ${business.name}${location}\n${formatAppointment(dueDate)} (hora de Costa Rica) · ${duration} min`;
         const appointment = await tx.appointment.create({
             data: {
                 userId: currentUser.id,
                 serviceId,
                 status: "confirmed",
                 dueDate,
-                endsAt: new Date(+dueDate + duration * 60_000),
+                endsAt: new Date(slot.endsAt),
+                flexibleSlotId: slot.id,
+                venueId: slot.venue?.id,
                 description: description?.trim() || null,
                 notifications: { create: { title: "Cita confirmada", content: details } }
             }
         });
-        return { status: 201, appointment, details, ownerEmail: currentService.catalog.business.owner.email } as const;
+        return { status: 201, appointment: { ...appointment, venue: slot.venue }, details, ownerEmail: currentService.catalog.business.owner.email } as const;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
     if (result.status === 404) {
