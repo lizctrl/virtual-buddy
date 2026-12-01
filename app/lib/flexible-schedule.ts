@@ -13,6 +13,7 @@ export type BookingSlot = {
     venue: VenueSummary | null;
     mode: ScheduleMode | null;
     remaining: number;
+    capacity: number;
 };
 
 export type AvailabilityEntry = {

@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/working_hours/[workingHoursId]&service=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -9,7 +10,7 @@ import { lockProfessionalCalendar, ownedService } from "@/app/lib/booking";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ workingHoursId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ workingHoursId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ work
     );
 }
 
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ workingHoursId: string }> }
 ) {
@@ -127,7 +128,7 @@ export async function PUT(
         );
     });
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ workingHoursId: string }> }
 ) {
@@ -197,3 +198,6 @@ async function getWorkingHours(workingHoursId: number, userId: number, service: 
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "workingHours/[workingHoursId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "workingHours/[workingHoursId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "workingHours/[workingHoursId]", "DELETE");

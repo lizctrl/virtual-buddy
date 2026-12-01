@@ -3,7 +3,7 @@
 import {
     ChangeEvent,
     FormEvent,
-    useState
+    useEffect, useRef, useState
 } from "react";
 
 import { useRouter } from "next/navigation";
@@ -12,6 +12,8 @@ import Link from "next/link";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
+
+import { authNavigation, type AccountIntent } from "@/app/lib/auth-navigation";
 
 interface RegisterForm {
     name: string;
@@ -31,7 +33,10 @@ const initialForm: RegisterForm = {
     confirmPassword: ""
 };
 
-export default function RegisterForm() {
+export default function RegisterForm({ navigation }: { navigation: ReturnType<typeof authNavigation> }) {
+    const [intent, setIntent] = useState<AccountIntent>(navigation.intent);
+    const currentNavigation = authNavigation(navigation.service, intent);
+    const submitting = useRef(false);
     const router = useRouter();
 
     const [form, setForm] =
@@ -42,6 +47,8 @@ export default function RegisterForm() {
 
     const [loading, setLoading] =
         useState(false);
+    const errorRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
     function handleChange(
         event: ChangeEvent<HTMLInputElement>
@@ -59,13 +66,15 @@ export default function RegisterForm() {
     ) {
         event.preventDefault();
 
+        if (submitting.current) return;
         setError(null);
 
         if (form.password !== form.confirmPassword) {
-            setError("Passwords do not match");
+            setError("Las contraseñas no coinciden.");
             return;
         }
 
+        submitting.current = true;
         setLoading(true);
 
         try {
@@ -79,18 +88,19 @@ export default function RegisterForm() {
 
             if (!result.ok) {
                 setError(
-                    result.message || "Unable to create account"
+                    result.message || "No se pudo crear la cuenta."
                 );
 
                 return;
             }
 
-            router.push("/dashboard");
+            router.push(currentNavigation.destination);
             router.refresh();
 
         } catch {
-            setError("Unable to connect to the server");
+            setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
         } finally {
+            submitting.current = false;
             setLoading(false);
         }
     }
@@ -99,12 +109,23 @@ export default function RegisterForm() {
         <form
             onSubmit={handleSubmit}
             className="flex flex-col gap-4"
+            aria-busy={loading}
         >
+            {navigation.service ? <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Crearás tu cuenta y volverás al servicio que elegiste. Podrás crear un negocio después.</p> :
+                <fieldset disabled={loading} className="grid gap-2 rounded-xl border border-indigo-100 p-3">
+                    <legend className="px-1 text-sm font-semibold">¿Qué quieres hacer primero?</legend>
+                    {([ ["booking", "Reservar una cita"], ["business", "Crear mi negocio"] ] as const).map(([value, label]) =>
+                        <label key={value} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm focus-within:ring-2 focus-within:ring-indigo-600">
+                            <input type="radio" name="intent" value={value} checked={intent === value} onChange={() => setIntent(value)} />{label}
+                        </label>)}
+                    <p className="text-xs text-slate-600">Puedes hacer ambas cosas con la misma cuenta.</p>
+                </fieldset>}
+            <fieldset disabled={loading} className="contents">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
                     id="name"
                     name="name"
-                    label="Name"
+                    label="Nombre" autoComplete="given-name" maxLength={100}
                     value={form.name}
                     onChange={handleChange}
                     required
@@ -113,7 +134,7 @@ export default function RegisterForm() {
                 <Input
                     id="last_name"
                     name="last_name"
-                    label="Last name"
+                    label="Apellidos" autoComplete="family-name" maxLength={100}
                     value={form.last_name}
                     onChange={handleChange}
                     required
@@ -124,8 +145,8 @@ export default function RegisterForm() {
                 id="email"
                 name="email"
                 type="email"
-                label="Email"
-                placeholder="example@email.com"
+                label="Correo electrónico" autoComplete="email" maxLength={254}
+                placeholder="nombre@correo.com"
                 value={form.email}
                 onChange={handleChange}
                 required
@@ -135,7 +156,7 @@ export default function RegisterForm() {
                 id="phone"
                 name="phone"
                 type="tel"
-                label="Phone"
+                label="Teléfono" autoComplete="tel" maxLength={50}
                 value={form.phone}
                 onChange={handleChange}
                 required
@@ -145,7 +166,7 @@ export default function RegisterForm() {
                 id="password"
                 name="password"
                 type="password"
-                label="Password"
+                label="Contraseña (8 a 100 caracteres)" autoComplete="new-password" minLength={8} maxLength={100}
                 value={form.password}
                 onChange={handleChange}
                 required
@@ -153,9 +174,11 @@ export default function RegisterForm() {
 
             <Input
                 id="confirmPassword"
+                aria-invalid={error === "Las contraseñas no coinciden." || undefined}
+                aria-describedby={error === "Las contraseñas no coinciden." ? "register-error" : undefined}
                 name="confirmPassword"
                 type="password"
-                label="Confirm password"
+                label="Confirmar contraseña" autoComplete="new-password" minLength={8} maxLength={100}
                 value={form.confirmPassword}
                 onChange={handleChange}
                 required
@@ -163,6 +186,7 @@ export default function RegisterForm() {
 
             {error && (
                 <div
+                    id="register-error" role="alert" tabIndex={-1} ref={errorRef}
                     className="
                         rounded-md
                         bg-red-50
@@ -180,19 +204,20 @@ export default function RegisterForm() {
                 disabled={loading}
             >
                 {loading
-                    ? "Creating account..."
-                    : "Create account"
+                    ? "Creando cuenta…"
+                    : "Crear cuenta"
                 }
             </Button>
 
+            </fieldset>
             <p className="text-center text-sm">
-                Already have an account?{" "}
+                ¿Ya tienes cuenta?{" "}
 
                 <Link
-                    href="/login"
+                    href={`/login?${currentNavigation.query}`}
                     className="font-medium text-blue-600"
                 >
-                    Sign in
+                    Iniciar sesión
                 </Link>
             </p>
         </form>

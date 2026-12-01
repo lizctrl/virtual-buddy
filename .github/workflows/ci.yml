@@ -44,8 +44,8 @@ jobs:
       - run: npm run build -- --webpack
       - run: npx tsc --noEmit
       - run: npm test
-      - name: Reject critical runtime dependency advisories
-        run: npm audit --omit=dev --audit-level=critical
+      - name: Reject high and critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Save dependency advisory report
         continue-on-error: true
         run: npm audit --omit=dev --json > dependency-audit.json

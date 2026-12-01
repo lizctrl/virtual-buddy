@@ -57,7 +57,7 @@ export async function findBookingService(db: Prisma.TransactionClient, id: numbe
     });
 }
 
-type BookingCandidate = Omit<BookingSlot, "startsAt" | "endsAt" | "remaining"> & {
+type BookingCandidate = Omit<BookingSlot, "startsAt" | "endsAt" | "remaining" | "capacity"> & {
     startsAt: Date; endsAt: Date; capacity: number;
 };
 
@@ -168,7 +168,7 @@ async function availableSlots(
                 booked.some(row => (slot.id === null || row.flexibleSlotId !== slot.id) &&
                     overlaps(startsAt, endsAt, row.dueDate, row.endsAt))) continue;
             result.set(+startsAt, {
-                ...slot, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), remaining: capacity - seats.length
+                ...slot, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), capacity, remaining: capacity - seats.length
             });
         }
     }

@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/appointment/[appointmentId]? service=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -6,11 +7,12 @@ import { getCurrentUser } from "@/app/lib/auth";
 import { findReservableSlot, lockCalendar, visibleAppointments } from "@/app/lib/booking";
 import { defaultDuration } from "@/app/lib/calendar";
 import { validId } from "@/app/lib/flexible-schedule";
+import { venueSummary } from "@/app/lib/flexible-schedule";
 import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ appointmentId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ appointmentId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -79,6 +81,9 @@ async function getAppointment(
             serviceId: true,
             status: true,
             dueDate: true,
+            endsAt: true,
+            flexibleSlotId: true,
+            venue: { select: venueSummary },
             state: true,
             notifications: true,
             service: service
@@ -88,12 +93,12 @@ async function getAppointment(
 
 const appointmentStatuses = ["confirmed", "rejected", "cancelled"];
 
-export async function PUT(req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
+async function handlePUT(req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
     const data = await req.json().catch(() => null);
     return updateAppointment(context, data?.status, data?.dueDate, data?.slotId);
 }
 
-export async function DELETE(_req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
+async function handleDELETE(_req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
     return updateAppointment(context, "cancelled");
 }
 
@@ -163,3 +168,7 @@ async function updateAppointment(
         return Response.json(ApiResponse.success(title, { appointment: updated }));
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
+
+export const GET = apiEndpoint(handleGET, "appointment/[appointmentId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "appointment/[appointmentId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "appointment/[appointmentId]", "DELETE");

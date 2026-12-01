@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { authNavigation } from "@/app/lib/auth-navigation";
 import LoginForm from "@/app/components/auth/LoginForm";
 
 export const metadata: Metadata = { title: "Iniciar sesión", alternates: { canonical: "/login" } };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-    const { next } = await searchParams;
-    const destination = typeof next === "string" && /^\/services\/\d+$/.test(next) ? next : "/dashboard";
+    const { next, intent } = await searchParams;
+    const navigation = authNavigation(next, intent);
     return (
         <main
             className="
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                 flex
                 items-center
                 justify-center
-                bg-gray-50
+                bg-[#f5f4fb]
                 p-4
             "
         >
@@ -23,21 +24,21 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                     max-w-md
                     rounded-xl
                     bg-white
-                    p-8
-                    shadow
+                    p-5 sm:p-8
+                    border border-indigo-100 shadow-sm
                 "
             >
                 <div className="mb-6">
                     <h1 className="text-2xl font-bold">
-                        Welcome back
+                        Te damos la bienvenida
                     </h1>
 
                     <p className="mt-1 text-sm text-gray-500">
-                        Sign in to Virtual Buddy
+                        Inicia sesión para reservar o gestionar tus negocios.
                     </p>
                 </div>
 
-                <LoginForm destination={destination} />
+                <LoginForm navigation={navigation} />
             </div>
         </main>
     );

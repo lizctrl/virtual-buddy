@@ -7,19 +7,19 @@ técnica no equivale a autorización de gasto, publicación o cambios de datos r
 | ID | Decisión | Estado | Motivo y consecuencia |
 | --- | --- | --- | --- |
 | D-01 | Primer lanzamiento como piloto acompañado | Aprobado por la propietaria en este bloque | Recuperación y cancelación autónoma siguen priorizadas. Soporte manual necesita responsable y condiciones |
-| D-02 | Rate limiting mediante tabla PostgreSQL de contadores con caducidad | Propuesta pendiente por decisión expresa de la propietaria | No se modifica schema.prisma para esta solución. No se simula protección distribuida con memoria local |
+| D-02 | Rate limiting mediante PostgreSQL | Implementado bajo la nueva instrucción expresa del sprint backend | Tabla aditiva ensayada en base nueva, creada en la base local y verificada entre dos instancias; sin despliegue |
 | D-03 | Actualizar Next a 16.4.6 y Vitest a 4.1.12 | Ejecutado bajo autorización de remediar P0 | Build y 22 pruebas pasan. Se mantiene arquitectura |
-| D-04 | Baseline y migraciones versionadas | Propuesta preparada, pendiente de aprobación | prisma/proposals/0001_baseline.sql describe el esquema actual y CHECK de correo. No se aplicó a bases existentes |
-| D-05 | Upgrade mayor de Prisma o excepción de riesgo acotada | Pendiente | El audit sin dev conserva cuatro alertas altas en su cadena. La propuesta npm implica Prisma 7.10.1 y requiere ensayo de configuración, cliente y conexiones |
+| D-04 | Baseline y migraciones versionadas | Propuesta preparada, pendiente de aprobación | prisma/proposals/0001_baseline.sql describe el esquema anterior al limitador y CHECK de correo. Regenerar antes de aprobar; no se aplicó a bases existentes |
+| D-05 | Remediar transitivas sin migrar Prisma | Ejecutado y verificado localmente | Overrides acotados de @prisma/config y actualizaciones compatibles de tooling; audit completo final cero; Prisma 6.19.3 se mantiene |
 | D-06 | Cancelación, recuperación, precios y asistencia | Reglas pendientes | Se proponen historias y casos en el backlog. No se inventan plazos, moneda operativa ni permisos adicionales |
 | D-07 | Administración global de mínimo privilegio | Diseño pendiente de aprobación | USER_ROLES_PERMISSIONS.md limita soporte y operación. No se añadieron roles globales |
 | D-08 | Proveedor, dominio, correo y monitoreo externos | Pendiente de contratación o credenciales | No se incurrió en costes ni se publicó la aplicación |
-| D-09 | Node 24 como objetivo de CI | Propuesto en workflow, ejecución remota no verificada | Localmente se verificó Node 25.8.1. Falta runner limpio con runtime objetivo |
+| D-09 | Node 24 como objetivo de CI | Comprobado localmente; CI remota pendiente | Node 24.23.0 ejecutó build y suite; .nvmrc=24 y engines >=22.12.0 |
 | D-10 | Mantener historial de auditoría | Adoptado | AUDITORIA_APP.md conserva sus resultados históricos. El avance posterior se registra en RELEASE_PLAN.md y TEST_PLAN.md |
 
-## Propuesta concreta D-02
+## Decisión actual D-02
 
-Una tabla compartida por instancia de aplicación, con clave derivada y
+Una tabla compartida entre las instancias de aplicación, con clave derivada y
 hash de identificadores, ventana, contador y caducidad. Incremento atómico,
 expiración y limpieza acotada. Evitar IP o correo en texto plano y no confiar
 en cabeceras de IP recibidas directamente sin validar el proxy de confianza.
@@ -27,8 +27,8 @@ en cabeceras de IP recibidas directamente sin validar el proxy de confianza.
 Las políticas de login, registro, reserva y consulta deben definir umbrales,
 respuesta 429, Retry-After y comportamiento ante caída del almacenamiento.
 La revisión debe probar dos instancias y evitar eludir el límite mediante
-cambios de mayúsculas del correo. Se aplicará primero en una base exclusiva
-si la propietaria aprueba el cambio.
+cambios de mayúsculas del correo. Se aplicó primero en una base exclusiva
+bajo la instrucción actual de implementarlo. El sprint completó ese ensayo y comprobó dos procesos HTTP; detalles y configuración en BACKEND_SPRINT.md.
 
 ## Procedimiento propuesto D-04
 
@@ -45,7 +45,7 @@ una base que ya contenga las tablas.
 ## Próximas aprobaciones
 
 - Autorizar el ensayo de baseline D-04 sobre bases nuevas y copias.
-- Elegir upgrade de Prisma o evaluación explícita de las cuatro alertas D-05.
+- Revisar de nuevo advisories al preparar cada release; D-05 quedó remediado en este sprint.
 - Aprobar responsables y condiciones del soporte del piloto.
 - Aprobar D-07 antes de cualquier rol global.
-- Mantener D-02 pendiente hasta que la propietaria cambie su decisión.
+- Configurar proxy confiable, verificar cuotas en staging y programar limpieza física de contadores antes de tráfico sostenido.

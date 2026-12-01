@@ -1,10 +1,11 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { NextRequest } from "next/server";
 import { parsePagination } from "@/app/lib/api/pagination";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { prisma } from "@/app/lib/db";
 import { publicBusiness, publicBusinessSelect, publicBusinessWhere } from "@/app/lib/public-business";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
     const pagination = parsePagination(request.nextUrl.searchParams);
     if (!pagination.success) {
         return Response.json(ApiResponse.invalidPagination(pagination.error), { status: 400 });
@@ -24,3 +25,5 @@ export async function GET(request: NextRequest) {
         hasNextPage: rows.length > limit
     }));
 }
+
+export const GET = apiEndpoint(handleGET, "directory", "GET");

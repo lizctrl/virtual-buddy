@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { toTimeString, withTimeStrings } from "@/app/lib/api/times";
 import { ownedService } from "@/app/lib/booking";
@@ -7,7 +8,7 @@ import { prisma } from "@/app/lib/db";
 import { generateSlots, scheduleInput, validId, venueSummary } from "@/app/lib/flexible-schedule";
 import { changeSchedule, scheduleAccess, scheduleError } from "@/app/lib/owner-schedule";
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
     const access = await scheduleAccess(request);
     if (access.response) return access.response;
     const params = new URL(request.url).searchParams;
@@ -55,11 +56,11 @@ export async function GET(request: Request) {
     }));
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
     return save(request, false);
 }
 
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
     return save(request, true);
 }
 
@@ -141,7 +142,7 @@ async function save(request: Request, editing: boolean) {
     });
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
     const access = await scheduleAccess(request);
     if (access.response) return access.response;
     const id = Number(new URL(request.url).searchParams.get("id"));
@@ -157,3 +158,8 @@ export async function DELETE(request: Request) {
         return Response.json(ApiResponse.success("Disponibilidad eliminada.", null));
     });
 }
+
+export const GET = apiEndpoint(handleGET, "business-schedule", "GET");
+export const POST = apiEndpoint(handlePOST, "business-schedule", "POST");
+export const PUT = apiEndpoint(handlePUT, "business-schedule", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "business-schedule", "DELETE");

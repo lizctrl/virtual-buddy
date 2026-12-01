@@ -1,7 +1,8 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { listBookingStarts } from "@/app/lib/booking";
 
-export async function GET(_request: Request, context: RouteContext<"/api/v1/service/[serviceId]/slots">) {
+async function handleGET(_request: Request, context: RouteContext<"/api/v1/service/[serviceId]/slots">) {
     const id = Number((await context.params).serviceId);
     if (!Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647) {
         return Response.json(ApiResponse.invalidParameter("Servicio inválido."), { status: 400 });
@@ -16,3 +17,5 @@ export async function GET(_request: Request, context: RouteContext<"/api/v1/serv
         headers: { "Cache-Control": "no-store" }
     });
 }
+
+export const GET = apiEndpoint(handleGET, "service/[serviceId]/slots", "GET");

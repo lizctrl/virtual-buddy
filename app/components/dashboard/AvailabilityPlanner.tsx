@@ -49,6 +49,11 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
     const editorAnchor = useRef<HTMLDivElement>(null);
+    const editorTrigger = useRef<HTMLElement | null>(null);
+    function closeEditor() {
+        setEditor(null);
+        requestAnimationFrame(() => { if (editorTrigger.current?.isConnected) editorTrigger.current.focus(); });
+    }
     const endpoint = `/api/v1/business-schedule?businessId=${businessId}`;
     const venueEndpoint = `/api/v1/business-schedule/venues?businessId=${businessId}`;
     const days = monthDays(month);
@@ -107,11 +112,12 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     function start(next: Editor) {
+        editorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setNotice("");
         setActionError("");
         setEditor(next);
         requestAnimationFrame(() => {
-            editorAnchor.current?.focus({ preventScroll: true });
+            editorAnchor.current?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
             editorAnchor.current?.scrollIntoView({ block: "nearest" });
         });
     }
@@ -121,7 +127,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     function saved(message: string) {
-        setEditor(null);
+        closeEditor();
         setNotice(message);
         changed();
     }
@@ -190,7 +196,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
 
     const view = itemsFor(selected);
     const activeVenue = venues.find(venue => venue.id === editingVenue);
-    const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: () => setEditor(null) };
+    const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
     return (
         <section lang="es" aria-labelledby="availability-heading" className="space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">

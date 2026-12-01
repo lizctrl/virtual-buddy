@@ -37,11 +37,11 @@ export default function Pagination({
                     onPageChange(page - 1)
                 }
             >
-                Previous
+                Anterior
             </Button>
 
             <span className="text-sm">
-                Page {page} of {totalPages}
+                Página {page} de {totalPages}
             </span>
 
             <Button
@@ -51,7 +51,7 @@ export default function Pagination({
                     onPageChange(page + 1)
                 }
             >
-                Next
+                Siguiente
             </Button>
 
         </div>

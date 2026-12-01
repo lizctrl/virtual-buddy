@@ -13,9 +13,10 @@ Cada casilla exige evidencia del entorno que se publicará.
 - [x] Duplicados concurrentes de registro gestionados.
 - [x] sortBy inválido de notificaciones rechazado con 400.
 - [x] Guard de origen, request ID y cabeceras comprobados en instancia local.
-- [ ] Validación completa y límites de cuerpos de todos los CRUD.
-- [ ] Rate limiting distribuido, pendiente por D-02.
-- [ ] Evaluación o remediación aprobada de cuatro alertas altas de Prisma.
+- [x] Frontera común de JSON/tipos/IDs y límite 64 KiB en v1; validación semántica propia conservada.
+- [x] Rate limiting PostgreSQL probado entre dos procesos locales; D-02 autorizado por sprint.
+- [ ] Proxy confiable y cuotas de rate limiting verificados en staging; limpieza física programada.
+- [x] Transitivas corregidas; npm audit completo final cero vulnerabilidades.
 - [ ] Revisión de sesiones, recuperación y política de contraseñas.
 - [ ] Cabeceras y origen validados detrás del proxy del dominio real.
 - [ ] CSP de scripts y recursos evaluada. La política actual cubre frame-ancestors, base-uri y object-src.
@@ -45,18 +46,21 @@ Cada casilla exige evidencia del entorno que se publicará.
 
 ## Calidad y aceptación
 
-- [x] 22 pruebas locales aprobadas en base exclusiva.
-- [x] Build webpack y TypeScript aprobados.
-- [x] ESLint sin errores, con siete advertencias anteriores.
+- [x] 34 pruebas locales en base nueva exclusiva; incluye aislamiento, grupos y límites concurrentes.
+- [x] Build predeterminado Turbopack y tipos aprobados con Node 24.23.0.
+- [x] ESLint sin errores, con una advertencia heredada en commitlint.
 - [x] Regresión HTTP de reserva, grupos, moderación y perfil comprobada.
 - [ ] CI ejecutada en GitHub. Workflow preparado.
 - [ ] Instalación limpia npm ci verificada en CI.
 - [ ] Build predeterminado del proveedor verificado.
 - [ ] E2E automatizada de navegador en staging HTTPS.
-- [ ] Pruebas de carga, dos instancias y esperas del pool.
+- [x] Dos instancias locales comparten presupuesto de rate limiting.
+- [ ] Pruebas de carga y esperas del pool en infraestructura objetivo.
 - [ ] Revisión móvil, escritorio, teclado y lector de pantalla de la versión final.
 - [ ] Aprobación explícita de publicación.
 
 Los resultados locales están en [TEST_PLAN.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/TEST_PLAN.md).
 Los pasos de release y operación están en [RELEASE_PLAN.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/RELEASE_PLAN.md).
 La aprobación del piloto no equivale a aprobar su publicación.
+
+Evidencia posterior del sprint: [BACKEND_SPRINT.md](BACKEND_SPRINT.md); contratos: [API_CONTRACTS.md](API_CONTRACTS.md). npm ci también pasó localmente; runner remoto y build del proveedor continúan pendientes.

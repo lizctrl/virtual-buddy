@@ -1,5 +1,7 @@
 # Plan y evidencia de pruebas
 
+**Actualización posterior del sprint backend:** el bloque inicial que sigue es histórico. El estado vigente y los resultados están en [BACKEND_SPRINT.md](BACKEND_SPRINT.md). D-02 quedó autorizado por la nueva instrucción; rate limiting distribuido implementado y probado, audit completo cero, validación común y grupos ampliados. Node 24 y 34 pruebas locales verificados; CI remota y producción pendientes. Contratos para frontend en [API_CONTRACTS.md](API_CONTRACTS.md).
+
 ## Definition of Done
 
 Una historia requiere criterios satisfechos, frontend y backend integrados,
@@ -77,3 +79,9 @@ publicación permanece bloqueada por el checklist.
 Los smoke HTTP de este bloque se ejecutaron con guiones temporales bajo
 /private/tmp. Para CI se debe automatizar el recorrido E2E y conservar
 resultados y artefactos durables. No se declara ese trabajo terminado.
+
+## Sprint frontend posterior
+
+42 pruebas pasan en cuatro archivos (ocho nuevas de navegación y agrupación) con base nueva exclusiva. Compilación de producción Webpack aprobada; Turbopack no pudo abrir su puerto interno local incluso tras escalación y Node 24. ESLint sin errores, una advertencia previa.
+
+Registro con retorno al servicio y reserva, creación de negocio con cuenta cliente, publicación grupal, evento único lleno/vacío y foco/teclado revisados con APIs reales aisladas. Muestras de 390x844 y 1440x1000. No equivalen a certificación WCAG. Detalles, casos, límites y hallazgo de Origin local: FRONTEND_SPRINT.md.

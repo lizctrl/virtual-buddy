@@ -1,12 +1,12 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/inventory/[inventoryId]? business=true&items=true
 
-import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ inventoryId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ inventoryId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ inve
         { status: 200 }
     );
 }
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ inventoryId: string }> }
 ) {
@@ -107,7 +107,7 @@ export async function PUT(
             createTime: true,
             businessId: true,
             state: true,
-            items: true
+            items: { where: { state: true } }
         }
     })
     return NextResponse.json(
@@ -115,7 +115,7 @@ export async function PUT(
         { status: 200 }
     );
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ inventoryId: string }> }
 ) {
@@ -160,7 +160,7 @@ export async function DELETE(
             createTime: true,
             businessId: true,
             state: true,
-            items: true
+            items: { where: { state: true } }
         }
     })
     return NextResponse.json(
@@ -171,7 +171,7 @@ export async function DELETE(
 async function getInventory(inventoryId: number, ownerId: number) {
     return prisma.inventory.findFirst({
         where: {
-            id: inventoryId,
+            id: inventoryId, state: true,
             business: { ownerId, state: true }
         },
         select: {
@@ -179,7 +179,10 @@ async function getInventory(inventoryId: number, ownerId: number) {
             createTime: true,
             businessId: true,
             state: true,
-            items: true
+            items: { where: { state: true } }
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "inventory/[inventoryId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "inventory/[inventoryId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "inventory/[inventoryId]", "DELETE");

@@ -29,32 +29,16 @@ export async function verifyToken(token: string): Promise<{ userId: number; }> {
 }
 
 export async function getCurrentUser(): Promise<User | null> {
-
-    try {
-        const cookieStore = await cookies();
-        const token = cookieStore.get("token")?.value;
-
-        if (!token) {
-            return null;
-        }
-        const decoded = await verifyToken(token);
-
-        const userFromDb = await prisma.user.findUnique({
-            where: {
-                id: decoded.userId,
-                state: true
-            }
-        })
-        if (!userFromDb) {
-            return null;
-        }
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { password, ...user } = userFromDb
-        return user as User;
-
-    } catch (error) {
-        console.error("Error getting current user:", error);
-        return null;
-    }
-
+    const token = (await cookies()).get("token")?.value;
+    if (!token) return null;
+    let decoded: { userId: number };
+    try { decoded = await verifyToken(token); }
+    catch { return null; }
+    if (!Number.isInteger(decoded?.userId) || decoded.userId < 1 || decoded.userId > 2_147_483_647) return null;
+    // Database outages must reach the API boundary instead of becoming a false 401.
+    const user = await prisma.user.findUnique({
+        where: { id: decoded.userId, state: true },
+        select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
+    });
+    return user;
 }

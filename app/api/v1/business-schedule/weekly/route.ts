@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, maxDuration, weekDays } from "@/app/lib/calendar";
@@ -6,7 +7,7 @@ import { changeSchedule, scheduleAccess, scheduleError } from "@/app/lib/owner-s
 
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
     const access = await scheduleAccess(request);
     if (access.response) return access.response;
     const data = await request.json().catch(() => null);
@@ -53,3 +54,5 @@ export async function PUT(request: Request) {
         return Response.json(ApiResponse.success("Horario habitual guardado.", null));
     });
 }
+
+export const PUT = apiEndpoint(handlePUT, "business-schedule/weekly", "PUT");

@@ -19,7 +19,7 @@ export default defineConfig({
     test: {
         environment: "node",
         include: ["tests/**/*.test.ts"],
-        env: { DATABASE_URL: url.toString(), JWT_SECRET: "test-secret", RESEND_API_KEY: "" },
+        env: { DATABASE_URL: url.toString(), JWT_SECRET: "test-secret", RESEND_API_KEY: "", RATE_LIMIT_TEST_BYPASS: "1" },
         fileParallelism: false,
     },
 });

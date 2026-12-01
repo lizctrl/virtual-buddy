@@ -92,7 +92,7 @@ export default function Datatable<T>({
     rowKey,
     loading = false,
     error = null,
-    emptyMessage = "No records found.",
+    emptyMessage = "No hay registros para mostrar.",
     sortBy,
     sortOrder = "asc",
     onSortChange,
@@ -214,7 +214,7 @@ export default function Datatable<T>({
                                     className="w-10 px-4 py-3"
                                 >
                                     <Checkbox
-                                        aria-label="Select all rows"
+                                        aria-label="Seleccionar todas las filas"
                                         checked={allSelected}
                                         indeterminate={someSelected}
                                         onChange={toggleAll}
@@ -295,7 +295,7 @@ export default function Datatable<T>({
                                     scope="col"
                                     className="sr-only"
                                 >
-                                    Actions
+                                    Acciones
                                 </th>
                             )}
                         </tr>
@@ -422,7 +422,7 @@ export default function Datatable<T>({
                                                 }
                                             >
                                                 <Checkbox
-                                                    aria-label={`Select row ${key}`}
+                                                    aria-label={`Seleccionar fila ${key}`}
                                                     checked={isSelected}
                                                     onChange={() =>
                                                         toggleRow(key)

@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/availability? page=1&limit=10&dateFrom=&dateTo=&excludedIds=&sortBy=&sortOrder=&state=true&service=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -13,7 +14,7 @@ import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) return NextResponse.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const { searchParams } = req.nextUrl;
@@ -170,7 +171,7 @@ export async function GET(req: NextRequest) {
     ));
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -249,3 +250,6 @@ export async function POST(req: NextRequest) {
         );
     });
 }
+
+export const GET = apiEndpoint(handleGET, "availability", "GET");
+export const POST = apiEndpoint(handlePOST, "availability", "POST");

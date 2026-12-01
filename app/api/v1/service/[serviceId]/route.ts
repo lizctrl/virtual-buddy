@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/service/[serviceId]? catalog=true&availability=true&workingHours=true&appointments=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -9,7 +10,7 @@ import { publicBusinessWhere } from "@/app/lib/public-business";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ serviceId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ serviceId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -114,7 +115,7 @@ async function getService(
     });
 }
 
-export async function PUT(req: Request, context: RouteContext<"/api/v1/service/[serviceId]">) {
+async function handlePUT(req: Request, context: RouteContext<"/api/v1/service/[serviceId]">) {
     const user = await getCurrentUser();
     if (!user) return Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const id = Number((await context.params).serviceId);
@@ -136,3 +137,6 @@ export async function PUT(req: Request, context: RouteContext<"/api/v1/service/[
     });
     return Response.json(ApiResponse.success("Duración actualizada.", { service: updated }));
 }
+
+export const GET = apiEndpoint(handleGET, "service/[serviceId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "service/[serviceId]", "PUT");

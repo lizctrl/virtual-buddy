@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/availability/[availabilityId]? service=true&business=true
 
 import { ApiResponse } from "@/app/lib/api/responses";
@@ -8,7 +9,7 @@ import { lockProfessionalCalendar, ownedService } from "@/app/lib/booking";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ availabilityId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ availabilityId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ avai
         { status: 200 }
     );
 }
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ availabilityId: string }> }
 ) {
@@ -117,7 +118,7 @@ export async function PUT(
         );
     });
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ availabilityId: string }> }
 ) {
@@ -193,3 +194,6 @@ async function getAvailability(availabilityId: number, userId: number) {
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "availability/[availabilityId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "availability/[availabilityId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "availability/[availabilityId]", "DELETE");

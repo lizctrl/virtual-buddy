@@ -12,14 +12,15 @@
     "db:seed": "npx tsx prisma/seed.ts",
     "prepare": "husky",
     "test": "vitest run",
-    "db:constraints": "npx prisma db execute --file prisma/sql/users-email-lowercase.sql --schema prisma/schema.prisma"
+    "db:constraints": "npx prisma db execute --file prisma/sql/users-email-lowercase.sql --schema prisma/schema.prisma",
+    "db:rate-limits": "npx prisma db execute --file prisma/sql/request-rate-limits.sql --schema prisma/schema.prisma",
+    "db:rate-limits:inspect": "node --env-file=.env scripts/rate-limit-maintenance.mjs"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3",
-    "bcrypt": "^6.0.0",
+    "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.3",
     "jsonwebtoken": "^9.0.3",
-    "next": "^16.4.6",
+    "next": "16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -27,18 +28,26 @@
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.4.6",
+    "eslint-config-next": "16.4.6",
     "husky": "^9.1.7",
-    "prisma": "^6.19.3",
+    "prisma": "6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.0",
+      "effect": "3.22.1"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

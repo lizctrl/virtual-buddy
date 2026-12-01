@@ -1,10 +1,11 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { businessLocation } from "@/app/lib/costa-rica-locations";
 import { prisma } from "@/app/lib/db";
 import { publicBusiness, publicBusinessSelect, publicBusinessWhere } from "@/app/lib/public-business";
 
-export async function GET(_request: Request, context: RouteContext<"/api/v1/business/[businessId]">) {
+async function handleGET(_request: Request, context: RouteContext<"/api/v1/business/[businessId]">) {
     const id = Number((await context.params).businessId);
     if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
         return Response.json(ApiResponse.invalidParameter("Emprendimiento inválido."), { status: 400 });
@@ -21,7 +22,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/v1/busi
     return Response.json(ApiResponse.success("Emprendimiento encontrado.", { business: publicBusiness(business) }));
 }
 
-export async function PATCH(request: Request, context: RouteContext<"/api/v1/business/[businessId]">) {
+async function handlePATCH(request: Request, context: RouteContext<"/api/v1/business/[businessId]">) {
     const user = await getCurrentUser();
     if (!user) return Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
 
@@ -40,3 +41,6 @@ export async function PATCH(request: Request, context: RouteContext<"/api/v1/bus
     if (!count) return Response.json(ApiResponse.notFound("Negocio no encontrado."), { status: 404 });
     return Response.json(ApiResponse.success("Ubicación guardada.", { cantonCode }));
 }
+
+export const GET = apiEndpoint(handleGET, "business/[businessId]", "GET");
+export const PATCH = apiEndpoint(handlePATCH, "business/[businessId]", "PATCH");

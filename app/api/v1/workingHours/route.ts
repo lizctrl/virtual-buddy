@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/working_hours?page=1&limit=10&sortBy=&sortOrder=&serviceId=&idFrom=&idTo=&excludedIds=&state=true&createTimeFrom=&createTimeTo=&excludedCreateTime=
 
 import { parsePagination } from "@/app/lib/api/pagination";
@@ -12,7 +13,7 @@ import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) return NextResponse.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const { searchParams } = req.nextUrl;
@@ -123,7 +124,7 @@ export async function GET(req: NextRequest) {
     ));
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -194,3 +195,5 @@ export async function POST(req: NextRequest) {
         );
     });
 }
+export const GET = apiEndpoint(handleGET, "workingHours", "GET");
+export const POST = apiEndpoint(handlePOST, "workingHours", "POST");

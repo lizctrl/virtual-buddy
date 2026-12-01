@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { lockCalendar } from "@/app/lib/booking";
@@ -19,13 +20,13 @@ async function ownedModeration(context: Context) {
     return { user, where, moderation };
 }
 
-export async function GET(_request: Request, context: Context) {
+async function handleGET(_request: Request, context: Context) {
     const result = await ownedModeration(context);
     if (result.error) return result.error;
     return Response.json(ApiResponse.success("Moderación encontrada.", { moderation: result.moderation }));
 }
 
-export async function PUT(request: Request, context: Context) {
+async function handlePUT(request: Request, context: Context) {
     const result = await ownedModeration(context);
     if (result.error) return result.error;
     const change = moderationChange(await request.json().catch(() => null));
@@ -37,7 +38,7 @@ export async function PUT(request: Request, context: Context) {
     return Response.json(ApiResponse.success("Moderación actualizada.", { moderation }));
 }
 
-export async function DELETE(_request: Request, context: Context) {
+async function handleDELETE(_request: Request, context: Context) {
     const result = await ownedModeration(context);
     if (result.error) return result.error;
     const { count } = await prisma.$transaction(async tx => {
@@ -47,3 +48,7 @@ export async function DELETE(_request: Request, context: Context) {
     if (!count) return Response.json(ApiResponse.notFound("Moderación no encontrada."), { status: 404 });
     return Response.json(ApiResponse.success("Moderación desactivada.", { moderation: { ...result.moderation, state: false } }));
 }
+
+export const GET = apiEndpoint(handleGET, "moderation/[moderationId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "moderation/[moderationId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "moderation/[moderationId]", "DELETE");

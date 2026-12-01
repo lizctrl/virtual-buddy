@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { parsePagination } from "@/app/lib/api/pagination";
 import { parseRanges } from "@/app/lib/api/ranges";
@@ -8,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server"
 import { ApiResponse } from "@/app/lib/api/responses";
 // /api/user ?page=1&limit=10&name=&email=&phone=&state=true&idFrom=&idTo=&excludedId=
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) {
         return NextResponse.json(
@@ -153,3 +154,5 @@ export async function GET(req: NextRequest) {
         }
     }));
 }
+
+export const GET = apiEndpoint(handleGET, "user", "GET");

@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { NextRequest } from "next/server";
 import { parseDateRanges } from "@/app/lib/api/ranges";
 import { ApiResponse } from "@/app/lib/api/responses";
@@ -30,7 +31,7 @@ async function calendarAccess(request: NextRequest) {
     return { businessId };
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
     const access = await calendarAccess(request);
     if (access.response) return access.response;
     const { searchParams } = request.nextUrl;
@@ -59,7 +60,7 @@ function parseLocalTime(value: unknown) {
     return calendarInstant(day, time);
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     const access = await calendarAccess(request);
     if (access.response) return access.response;
     const data = await request.json().catch(() => null);
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
     return Response.json(ApiResponse.success("Horario bloqueado.", { block }), { status: 201 });
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
     const access = await calendarAccess(request);
     if (access.response) return access.response;
     const id = positiveId(request.nextUrl.searchParams.get("id"));
@@ -96,3 +97,7 @@ export async function DELETE(request: NextRequest) {
     if (!count) return Response.json(ApiResponse.notFound("Bloqueo no encontrado."), { status: 404 });
     return Response.json(ApiResponse.success("Bloqueo eliminado.", null));
 }
+
+export const GET = apiEndpoint(handleGET, "schedule-block", "GET");
+export const POST = apiEndpoint(handlePOST, "schedule-block", "POST");
+export const DELETE = apiEndpoint(handleDELETE, "schedule-block", "DELETE");

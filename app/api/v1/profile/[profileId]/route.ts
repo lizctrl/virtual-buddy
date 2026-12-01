@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/profile/[profileId]&picture=true&user=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -7,7 +8,7 @@ import { parseProfilePicture } from "@/app/lib/profile-picture";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ profileId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ profileId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prof
         { status: 200 }
     );
 }
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ profileId: string }> }
 ) {
@@ -121,7 +122,7 @@ export async function PUT(
         { status: 200 }
     );
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ profileId: string }> }
 ) {
@@ -182,12 +183,15 @@ async function getProfile(profileId: number, userId: number, user: boolean = fal
                     last_name: true,
                     state: true,
                     phone: true,
-                    businesses: true,
-                    appointments: true,
+                    businesses: { where: { state: true } },
+                    appointments: { where: { state: true } },
                     moderations: { select: { id: true, createTime: true, userId: true, businessId: true, status: true, state: true } },
-                    profiles: true
+                    profiles: { where: { state: true } }
                 }
             } : false
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "profile/[profileId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "profile/[profileId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "profile/[profileId]", "DELETE");

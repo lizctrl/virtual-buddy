@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -8,12 +8,16 @@ import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
 
+import { authNavigation } from "@/app/lib/auth-navigation";
+
 interface LoginForm {
     email: string;
     password: string;
 }
 
-export default function LoginForm({ destination = "/dashboard" }: { destination?: string }) {
+export default function LoginForm({ navigation }: { navigation: ReturnType<typeof authNavigation> }) {
+    const destination = navigation.destination;
+    const submitting = useRef(false);
     const router = useRouter();
 
     const [form, setForm] = useState<LoginForm>({
@@ -23,6 +27,8 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
 
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const errorRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
     function handleChange(
         event: React.ChangeEvent<HTMLInputElement>
@@ -40,6 +46,8 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
     ) {
         event.preventDefault();
 
+        if (submitting.current) return;
+        submitting.current = true;
         setError(null);
         setLoading(true);
 
@@ -48,7 +56,7 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
 
             if (!result.ok) {
                 setError(
-                    result.message || "Unable to login"
+                    result.message || "No se pudo iniciar sesión."
                 );
 
                 return;
@@ -58,8 +66,9 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
             router.refresh();
 
         } catch {
-            setError("Unable to connect to the server");
+            setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
         } finally {
+            submitting.current = false;
             setLoading(false);
         }
     }
@@ -68,13 +77,17 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
         <form
             onSubmit={handleSubmit}
             className="flex flex-col gap-4"
+            aria-busy={loading}
         >
+            {navigation.service && <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Al ingresar volverás al servicio que elegiste para completar tu reserva.</p>}
+            <fieldset disabled={loading} className="contents">
             <Input
                 id="email"
                 name="email"
                 type="email"
-                label="Email"
-                placeholder="example@email.com"
+                label="Correo electrónico"
+                autoComplete="email" maxLength={254}
+                placeholder="nombre@correo.com"
                 value={form.email}
                 onChange={handleChange}
                 required
@@ -84,8 +97,9 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
                 id="password"
                 name="password"
                 type="password"
-                label="Password"
-                placeholder="Enter your password"
+                label="Contraseña"
+                autoComplete="current-password" maxLength={100}
+                placeholder="Escribe tu contraseña"
                 value={form.password}
                 onChange={handleChange}
                 required
@@ -93,6 +107,7 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
 
             {error && (
                 <div
+                    role="alert" tabIndex={-1} ref={errorRef}
                     className="
                         rounded-md
                         bg-red-50
@@ -110,19 +125,22 @@ export default function LoginForm({ destination = "/dashboard" }: { destination?
                 disabled={loading}
             >
                 {loading
-                    ? "Signing in..."
-                    : "Sign in"
+                    ? "Iniciando sesión…"
+                    : "Iniciar sesión"
                 }
             </Button>
 
+            </fieldset>
+            {!navigation.service && <p className="text-center text-sm"><Link className="font-semibold text-indigo-800 underline" href={`/login?intent=${navigation.intent === "business" ? "booking" : "business"}`}>{navigation.intent === "business" ? "Quiero reservar una cita" : "Quiero entrar a gestionar mi negocio"}</Link></p>}
+            {navigation.intent === "business" && <p className="text-center text-xs text-slate-600">Al ingresar irás al panel de tus negocios.</p>}
             <p className="text-center text-sm">
-                Don&apos;t have an account?{" "}
+                ¿Todavía no tienes cuenta?{" "}
 
                 <Link
-                    href="/register"
+                    href={`/register?${navigation.query}`}
                     className="font-medium text-blue-600"
                 >
-                    Register
+                    Crear cuenta
                 </Link>
             </p>
         </form>

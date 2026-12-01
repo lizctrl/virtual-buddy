@@ -1,5 +1,7 @@
 # Plan de release
 
+**Actualización posterior del sprint backend:** el bloque inicial que sigue es histórico. El estado vigente y los resultados están en [BACKEND_SPRINT.md](BACKEND_SPRINT.md). D-02 quedó autorizado por la nueva instrucción; rate limiting distribuido implementado y probado, audit completo cero, validación común y grupos ampliados. Node 24 y 34 pruebas locales verificados; CI remota y producción pendientes. Contratos para frontend en [API_CONTRACTS.md](API_CONTRACTS.md).
+
 ## Estado y alcance del bloque inicial
 
 La base del repositorio quedó consolidada por la propietaria en a2292d8.

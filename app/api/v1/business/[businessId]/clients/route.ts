@@ -1,8 +1,9 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 
-export async function GET(_request: Request, context: RouteContext<"/api/v1/business/[businessId]/clients">) {
+async function handleGET(_request: Request, context: RouteContext<"/api/v1/business/[businessId]/clients">) {
     const owner = await getCurrentUser();
     if (!owner) return Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const id = Number((await context.params).businessId);
@@ -36,3 +37,5 @@ export async function GET(_request: Request, context: RouteContext<"/api/v1/busi
         clients: clients.map(({ moderations, ...client }) => ({ ...client, block: moderations[0] ?? null }))
     }));
 }
+
+export const GET = apiEndpoint(handleGET, "business/[businessId]/clients", "GET");

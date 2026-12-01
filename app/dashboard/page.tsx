@@ -141,7 +141,7 @@ export default function DashboardPage() {
     if (loading) {
         return (
             <AppLayout>
-                <p className="text-gray-500">Loading...</p>
+                <p className="text-gray-500">Cargando tu panel…</p>
             </AppLayout>
         );
     }
@@ -150,11 +150,24 @@ export default function DashboardPage() {
         return (
             <AppLayout>
                 <p className="text-gray-500">
-                    Could not load user. Please sign in again.
+                    No se pudo cargar tu cuenta. Revisa tu conexión o vuelve a iniciar sesión.
                 </p>
             </AppLayout>
         );
     }
+
+    if (error) return <AppLayout><section role="alert" className="rounded-2xl border border-rose-200 bg-white p-6"><h1 className="text-xl font-bold">No se pudo cargar el panel</h1><p className="mt-2 text-sm">{error}</p><Button type="button" className="mt-4" onClick={() => { setError(null); setLoading(true); setReloadCount(n => n + 1); }}>Reintentar</Button></section></AppLayout>;
+
+    if (!businesses.length && !creating) return <AppLayout>
+        <section className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-8">
+            <h1 className="text-2xl font-bold">Tu cuenta, a tu manera</h1>
+            <p className="mt-2 text-slate-600">Puedes reservar servicios y gestionar tus negocios con esta misma cuenta.</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl bg-indigo-50 p-4"><h2 className="font-bold">Quiero reservar una cita</h2><p className="mt-2 text-sm text-slate-600">Explora negocios y elige el horario que te convenga.</p><Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Explorar servicios</Link></div>
+                <div className="rounded-xl border border-indigo-100 p-4"><h2 className="font-bold">Quiero gestionar mi negocio</h2><p className="mt-2 text-sm text-slate-600">Publica tus servicios y configura tu disponibilidad.</p><Button id="new-business-button" type="button" className="mt-4" onClick={openCreate}>Crear mi negocio</Button></div>
+            </div>
+        </section>
+    </AppLayout>;
 
     if (businesses.length === 0 || creating) {
         return (
@@ -167,7 +180,7 @@ export default function DashboardPage() {
 
                 <BusinessOnboarding
                     onCreated={businessCreated}
-                    onCancel={businesses.length > 0 ? cancelCreate : undefined}
+                    onCancel={cancelCreate}
                 />
             </AppLayout>
         );
@@ -216,9 +229,11 @@ export default function DashboardPage() {
                 {tabs.map(t => (
                     <button
                         key={t.id}
+                        aria-pressed={tab === t.id}
+                        type="button"
                         onClick={() => setTab(t.id)}
                         className={`
-                            px-4 py-2 text-sm font-medium
+                            min-h-11 rounded-t-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-700
                             ${tab === t.id
                                 ? "border-b-2 border-blue-600 text-blue-600"
                                 : "text-gray-500 hover:text-gray-700"}
@@ -308,7 +323,7 @@ function BusinessOnboarding({ onCreated, onCancel }: { onCreated: (business: Bus
                 <Input
                     id="name"
                     name="name"
-                    label="Nombre del negocio"
+                    label="Nombre del negocio" maxLength={100}
                     autoFocus={!!onCancel}
                     value={name}
                     onChange={e => setName(e.target.value)}
@@ -317,7 +332,7 @@ function BusinessOnboarding({ onCreated, onCancel }: { onCreated: (business: Bus
                 <Input
                     id="description"
                     name="description"
-                    label="Descripción"
+                    label="Descripción" maxLength={1000}
                     value={description}
                     onChange={e => setDescription(e.target.value)}
                     required
@@ -394,7 +409,7 @@ function Overview({
 
     const error =
         ownerId === null
-            ? "This business has no owner to load appointments by."
+            ? "Este negocio no tiene un dueño asociado para consultar la agenda."
             : loadError;
 
     const totalServices = catalogs.reduce(
@@ -404,10 +419,10 @@ function Overview({
     const pending = appointments.filter(a => a.status === "pending").length;
 
     const stats = [
-        { label: "Catalogs", value: catalogs.length },
-        { label: "Services", value: totalServices },
-        { label: "Pending appointments", value: pending },
-        { label: "Total appointments", value: appointments.length }
+        { label: "Catálogos", value: catalogs.length },
+        { label: "Servicios", value: totalServices },
+        { label: "Citas pendientes", value: pending },
+        { label: "Reservas consultadas", value: appointments.length }
     ];
 
     return (

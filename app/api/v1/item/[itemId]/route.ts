@@ -1,12 +1,12 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/item/[itemId]? inventory=true
 
-import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ item
         { status: 200 }
     );
 }
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ itemId: string }> }
 ) {
@@ -118,7 +118,7 @@ export async function PUT(
         { status: 200 }
     );
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ itemId: string }> }
 ) {
@@ -177,8 +177,8 @@ export async function DELETE(
 async function getItem(itemId: number, ownerId: number) {
     return prisma.item.findFirst({
         where: {
-            id: itemId,
-            inventory: { business: { ownerId, state: true } }
+            id: itemId, state: true,
+            inventory: { state: true, business: { ownerId, state: true } }
         },
         select: {
             id: true,
@@ -192,3 +192,6 @@ async function getItem(itemId: number, ownerId: number) {
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "item/[itemId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "item/[itemId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "item/[itemId]", "DELETE");

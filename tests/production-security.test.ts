@@ -17,7 +17,7 @@ import { proxy } from "@/proxy";
 
 vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getCurrentUser: vi.fn() }));
 const request = (path: string, method = "GET", body?: unknown) => new NextRequest("http://test" + path, {
-    method, ...(body !== undefined && { body: JSON.stringify(body) })
+    method, ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })
 });
 const signIn = (user: User | null) => vi.mocked(getCurrentUser).mockResolvedValue(user);
 let owner: User, other: User;

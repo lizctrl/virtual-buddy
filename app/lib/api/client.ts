@@ -70,7 +70,7 @@ async function request<T>(
         return {
             ok: false,
             data: null,
-            message: "Unable to connect to the server",
+            message: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
             code: null,
             status: 0
         };
@@ -84,7 +84,7 @@ async function request<T>(
             data: null,
             message:
                 readMessage(payload) ??
-                `Request failed with status ${res.status}`,
+                `No se pudo completar la solicitud (HTTP ${res.status}).`,
             code: isEnvelope(payload) ? payload.code : null,
             status: res.status
         };

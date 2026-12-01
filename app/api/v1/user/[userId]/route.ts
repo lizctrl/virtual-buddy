@@ -1,12 +1,12 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db"
-import { User } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server"
 
 // /api/user/[userId]?appointments=true&businesses=true
-export async function GET(
+async function handleGET(
     request: NextRequest,
     { params }: { params: Promise<{ userId: string }> }
 ) {
@@ -72,7 +72,7 @@ export async function GET(
         { status: 200 }
     );
 }
-export async function PUT(
+async function handlePUT(
     request: NextRequest,
     { params }: { params: Promise<{ userId: string }> }
 ) {
@@ -131,8 +131,8 @@ export async function PUT(
             last_name: true,
             phone: true,
             state: true,
-            appointments: true,
-            businesses: true
+            appointments: { where: { state: true } },
+            businesses: { where: { state: true } }
         }
     })
     return NextResponse.json(
@@ -140,7 +140,7 @@ export async function PUT(
         { status: 200 }
     );
 }
-export async function DELETE(
+async function handleDELETE(
     request: NextRequest,
     { params }: { params: Promise<{ userId: string }> }
 ) {
@@ -193,8 +193,8 @@ export async function DELETE(
             last_name: true,
             phone: true,
             state: true,
-            appointments: true,
-            businesses: true
+            appointments: { where: { state: true } },
+            businesses: { where: { state: true } }
         }
     })
     return NextResponse.json(
@@ -209,14 +209,17 @@ async function getUser(
 ) {
     return prisma.user.findUnique({
         where: {
-            id: userId
+            id: userId, state: true
         },
         select: {
             id: true,
             name: true,
             email: true,
-            appointments,
-            businesses
+            appointments: appointments ? { where: { state: true } } : false,
+            businesses: businesses ? { where: { state: true } } : false
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "user/[userId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "user/[userId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "user/[userId]", "DELETE");

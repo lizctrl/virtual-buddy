@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { Prisma } from "@prisma/client";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { registrationInput } from "@/app/lib/api/auth-input";
@@ -5,7 +6,7 @@ import { generateToken, hashPassword } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     const data = registrationInput(await request.json().catch(() => null));
     if (!data) {
         return NextResponse.json(ApiResponse.invalidParameter(
@@ -29,11 +30,12 @@ export async function POST(request: NextRequest) {
         return response;
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return duplicateEmail();
-        console.error("Registration failed", { code: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "internal" });
-        return NextResponse.json(ApiResponse.internalServerError("No se pudo crear la cuenta."), { status: 500 });
+        throw error;
     }
 }
 
 function duplicateEmail() {
     return NextResponse.json(ApiResponse.invalidParameter("Ya existe una cuenta con ese correo."), { status: 400 });
 }
+
+export const POST = apiEndpoint(handlePOST, "auth/register", "POST");

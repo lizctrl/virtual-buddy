@@ -264,3 +264,14 @@ model ScheduleBlock {
   @@index([businessId, startsAt])
   @@map("schedule_blocks")
 }
+
+// Shared counters contain HMAC digests, never raw IPs or emails.
+model RequestRateLimit {
+  id String @id
+  hits Int @default(0)
+  expiresAt DateTime @map("expires_at")
+  state Boolean @default(true)
+
+  @@index([expiresAt])
+  @@map("request_rate_limits")
+}

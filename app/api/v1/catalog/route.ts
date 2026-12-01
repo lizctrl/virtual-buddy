@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/catalog? page=1&limit=10&name=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&service=true&business=true&businessId=
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -10,7 +11,7 @@ import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
 
     const { from: idFrom, to: idTo, excluded: excludedIds } = rangesResult;
 
-    const state = stateResult.value ?? false;
+    const state = stateResult.value ?? true;
     const service = serviceResult.value ?? false;
     const business = businessResult.value ?? false;
 
@@ -135,7 +136,7 @@ export async function GET(req: NextRequest) {
                 name: true,
                 businessId: true,
                 state: true,
-                services: service,
+                services: service ? { where: { state: true } } : false,
                 business: business
             },
             orderBy: [{ [sortBy]: sortOrder }]
@@ -171,7 +172,7 @@ export async function GET(req: NextRequest) {
         }
     }));
 }
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -220,3 +221,5 @@ export async function POST(req: NextRequest) {
         { status: 200 }
     );
 }
+export const GET = apiEndpoint(handleGET, "catalog", "GET");
+export const POST = apiEndpoint(handlePOST, "catalog", "POST");

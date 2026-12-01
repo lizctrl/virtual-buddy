@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/item? id=&state=true&inventory=true&page=1&limit=10&sortBy=&sortOrder=&name=&description=
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -10,7 +11,7 @@ import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -77,7 +78,7 @@ export async function GET(req: NextRequest) {
 
 
     // Dynamic WHERE
-    const where: Prisma.ItemWhereInput = { inventory: { business: { ownerId: currentUser.id, state: true } } };
+    const where: Prisma.ItemWhereInput = { inventory: { state: true, business: { ownerId: currentUser.id, state: true } } };
 
 
     if (idFrom !== null || idTo !== null || excludedIds.length > 0) {
@@ -141,7 +142,7 @@ export async function GET(req: NextRequest) {
     ));
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -181,3 +182,5 @@ export async function POST(req: NextRequest) {
         { status: 200 }
     );
 }
+export const GET = apiEndpoint(handleGET, "item", "GET");
+export const POST = apiEndpoint(handlePOST, "item", "POST");

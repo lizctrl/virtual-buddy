@@ -33,7 +33,7 @@ vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getC
 const signIn = (user: User | null) => vi.mocked(getCurrentUser).mockResolvedValue(user);
 
 function req(path: string, method = "GET", body?: unknown) {
-    return new NextRequest(`http://test${path}`, { method, ...(body !== undefined && { body: JSON.stringify(body) }) });
+    return new NextRequest(`http://test${path}`, { method, ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) });
 }
 const ctx = <K extends string>(key: K, id: number) => ({ params: Promise.resolve({ [key]: String(id) } as Record<K, string>) });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

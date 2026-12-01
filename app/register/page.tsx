@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { authNavigation } from "@/app/lib/auth-navigation";
 import RegisterForm
     from "@/app/components/auth/RegisterForm";
 
@@ -8,7 +9,9 @@ export const metadata: Metadata = {
     alternates: { canonical: "/register" }
 };
 
-export default function RegisterPage() {
+export default async function RegisterPage({ searchParams }: PageProps<"/register">) {
+    const { next, intent } = await searchParams;
+    const navigation = authNavigation(next, intent);
     return (
         <main
             className="
@@ -16,7 +19,7 @@ export default function RegisterPage() {
                 flex
                 items-center
                 justify-center
-                bg-gray-50
+                bg-[#f5f4fb]
                 p-4
             "
         >
@@ -26,21 +29,21 @@ export default function RegisterPage() {
                     max-w-lg
                     rounded-xl
                     bg-white
-                    p-8
-                    shadow
+                    p-5 sm:p-8
+                    border border-indigo-100 shadow-sm
                 "
             >
                 <div className="mb-6">
                     <h1 className="text-2xl font-bold">
-                        Create account
+                        Crea tu cuenta
                     </h1>
 
                     <p className="mt-1 text-sm text-gray-500">
-                        Create your Virtual Buddy account
+                        Una sola cuenta para reservar citas y gestionar tus negocios.
                     </p>
                 </div>
 
-                <RegisterForm />
+                <RegisterForm navigation={navigation} />
             </div>
         </main>
     );

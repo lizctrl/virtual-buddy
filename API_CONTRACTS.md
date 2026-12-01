@@ -1,0 +1,145 @@
+# Contratos backend para frontend — Virtual Buddy
+
+Referencia: 30 de noviembre de 2026. Contrato del código de este sprint; no describe funcionalidades futuras. Base: `/api/v1`. Las incorporaciones de este sprint son `capacity` en slots, `flexibleSlotId` en citas y su filtro, validación común y respuestas de límites. No se modificaron componentes visuales.
+
+## Transporte, sesión y errores
+
+Usar `app/lib/api/client.ts` (`apiGet`, `apiPost`, `apiPut`, etc.). Comprobar `result.ok` y mostrar `result.message`. No convertir errores en listas vacías. La cookie `token` es httpOnly, SameSite=Lax, Secure en producción y dura una hora. No se devuelve un token para guardarlo en localStorage. La misma cuenta puede gestionar negocios y reservar citas personales.
+
+Respuesta habitual:
+
+```json
+{"code":"Success","message":"Operación completada.","data":{}}
+```
+
+Excepciones heredadas conservadas: registro devuelve `{user}` (201), `/auth/me` devuelve el usuario directamente (200) o `{error}` (401), logout devuelve `{message}` (200). El cliente compartido ya admite estas formas. Los errores del límite común sí usan ApiResponse en todas estas rutas. `GET /api/health` queda fuera de `/v1` y del limitador de handlers.
+
+| HTTP | Significado y acción de frontend |
+| --- | --- |
+| 400 | JSON, tipo, ID, fecha, ordenación, rango o campo inválido; mostrar message y conservar formulario |
+| 401 | Falta sesión o credenciales incorrectas; solicitar ingreso |
+| 403 | Acción prohibida: cuenta ajena, cliente bloqueado u origen de escritura rechazado |
+| 404 | Recurso inexistente, desactivado o ajeno; no permite distinguir esos casos |
+| 409 | Horario ocupado, grupo lleno, duplicado, solapamiento o cambio incompatible con reservas; recargar disponibilidad |
+| 413 | JSON supera 65.536 bytes; reducir la solicitud |
+| 429 | Demasiados intentos; respetar Retry-After (segundos), no reintentar en bucle |
+| 500 | Error inesperado; mostrar mensaje genérico y conservar x-request-id para soporte |
+| 503 | Base/protección compartida temporalmente no disponible; permitir reintento posterior |
+
+Cada handler v1 añade `x-request-id`. En HTTP el proxy genera su propio identificador. Los errores capturados por `apiEndpoint` no devuelven mensajes internos de Prisma. Los códigos de error heredados de validación pueden ser `MissingField`, `InvalidSorting`, etc.; no depender solo de un código textual.
+
+Escrituras JSON: `Content-Type: application/json`, objeto raíz, no null ni array. Campos desconocidos no se guardan automáticamente: cada handler conserva su selección explícita. La capa común admite cabecera ausente por compatibilidad; rechaza un Content-Type presente distinto de JSON. Logout no requiere body. Las escrituras desde otro Origin o desde Origin null reciben 403 en `proxy.ts`; clientes sin Origin siguen el contrato existente.
+
+IDs: números JSON enteros positivos, hasta 2.147.483.647; en path/query, dígitos. No enviar IDs numéricos como strings en el body. Booleanos JSON reales; query usa `true`/`false` según parser. No enviar un campo opcional como null salvo que su contrato lo admita (por ejemplo cantonCode o venueId). Límites comunes: name/last_name 100, email 254, password 100, phone 50, description 1000, reason 500, picture 2048 caracteres; un handler puede imponer límites más estrictos. Duración 1–480 minutos. Cost y quantity heredados: enteros no negativos, no se incorpora moneda ni cobro.
+
+Colecciones paginadas: page desde 1; limit 1–100 (por defecto 10); offset máximo 1.000.000. `pagination` contiene page, limit, totalPages, totalItems, itemsOnPage, hasPreviousPage, hasNextPage. Seguir hasNextPage: no asumir que diez filas representan todos los datos. `excludedId` puede repetirse; no es una lista separada por comas. sortBy solo admite la lista de cada ruta.
+
+## Publicación y aislamiento
+
+| Ruta | Acceso y contrato |
+| --- | --- |
+| GET /directory | Público; negocios y dueños activos, catálogos y servicios activos; búsqueda y provincia/cantón; proyección sin datos privados de cuenta |
+| GET /business/[businessId] | Detalle público con la misma condición de publicación |
+| GET /service | Público por defecto; solo servicios de catálogo, negocio y dueño activos; la clave heredada de la lista es **data.catalogs**, aunque contiene servicios |
+| GET /service/[serviceId] | Detalle publicado; expansions privadas sujetas a sesión/propiedad |
+| GET /service/[serviceId]/slots | Disponibilidad pública efectiva, no el horario interno bruto |
+| GET /business y /catalog | Privados, solo negocios/catálogos del dueño autenticado |
+| /availability y /workingHours | Horarios internos; acceso del dueño, no del directorio público |
+| /inventory y /item | Privados, sujetos a negocio activo del dueño; sin pantalla nueva en este sprint |
+| /user y /profile | Solo usuario autenticado; no hay rol de administrador global |
+| /notification | Lectura según participación en la cita; no permite crear notificaciones desde frontend |
+
+Desactivar dueño, negocio, catálogo o servicio retira su servicio público y sus slots. `state=false` no permite enumerar servicios privados públicamente. Se filtran relaciones activas en expansiones de catálogos, inventarios y perfiles. Inventory/item conservan default heredado state=false en colección: para activos enviar state=true. Catálogos ahora tienen default activo. Historial de citas personales y del dueño se conserva aunque se desactive su servicio: no se puede borrar el acceso a reservas previas por ocultar el catálogo.
+
+Los endpoints de escritura verifican también el destino de una asociación, no solo el registro a editar. Un ID ajeno devuelve 404; apuntar a otra cuenta en rutas personales devuelve 403. ownerId significa ID de usuario dueño, nunca ID de negocio. La cuenta dueña sigue siendo cliente en Mis citas.
+
+## Reserva y calendario
+
+`GET /service/{id}/slots` devuelve `data.service`, `data.starts` (compatibilidad) y `data.slots`. Tipo de cada slot:
+
+```ts
+{
+  id: number | null;             // FlexibleSlot; null para horario heredado
+  startsAt: string;              // ISO instantáneo
+  endsAt: string;
+  durationMinutes: number;
+  mode: "INTERVALS" | "EXACT" | "GROUP" | null;
+  capacity: number;              // NUEVO, capacidad total
+  remaining: number;             // plazas restantes al momento de consultar
+  venue: {id: number; name: string; address: string | null;
+          information: string | null} | null;
+}
+```
+
+No reconstruir horarios en frontend. Copiar el startsAt devuelto en dueDate y, cuando id no sea null, enviarlo como slotId. No confundir el slotId de escritura con flexibleSlotId de lectura.
+
+```ts
+POST /appointment
+{serviceId: number, dueDate: string, slotId?: number,
+ venueId?: number | null, description?: string}
+```
+
+201 devuelve `data.appointment` y `data.email`. La confirmación se guarda antes del envío de correo. El resultado de correo no equivale al estado de reserva: `unconfigured` en desarrollo no deja la cita pendiente. El servidor vuelve a consultar disponibilidad bajo el lock existente del dueño. Un 409 requiere refrescar slots; el resultado de una consulta previa no garantiza el cupo.
+
+Personal: `GET /appointment?mine=true&business=true&state=true`. Siempre restringido al cliente de la sesión, aunque sea dueño. Agenda empresarial: `GET /appointment?ownerId=<session.id>&businessId=<id>&business=true&state=true&dueDateFrom=<ISO>&dueDateTo=<ISO>`. El fin del rango es exclusivo. La agenda del dueño incluye descripción y contacto del cliente; mine incluye las notas propias. Los demás permisos no dan acceso al contacto de otros clientes.
+
+Citas incluyen dueDate, endsAt, status, venue y ahora flexibleSlotId (null si heredada). `GET /appointment/{id}` incorpora endsAt, flexibleSlotId y venue. Estados existentes: confirmed/pending/cancelled/rejected; pending es histórico y consume cupo junto con confirmed. Las nuevas reservas se confirman automáticamente. `DELETE /appointment/{id}` cancela como dueño; `PUT` mantiene el cambio de estado/horario del dueño. La cancelación autónoma del cliente **no está implementada** (404). No mostrar esa acción como disponible.
+
+Fechas y horas: calendario en America/Costa_Rica. Horarios semanales y fechas se expresan en hora local (`YYYY-MM-DD`, `HH:mm`); dueDate, startsAt/endsAt y bloqueos son instantes ISO con Z u offset explícito. Usar `app/lib/calendar.ts`; no aplicar la zona del navegador a horarios locales.
+
+## Sesiones grupales y participantes
+
+Se mantiene el contrato existente: una configuración GROUP corresponde a **una fecha, una hora y un slot**, con duración 1–480 y capacidad entera positiva. No se incorpora lista independiente de invitados, compra múltiple de plazas, lista de espera ni asistencia.
+
+```ts
+POST /business-schedule?businessId=<id>
+{serviceId, venueId, dates: ["YYYY-MM-DD"], mode: "GROUP",
+ hours: [{start: "HH:mm"}], durationMinutes: 60, capacity: 2,
+ replacesWeekly: false}
+```
+
+Cada cita activa confirmed o pending ocupa una plaza. La misma cuenta no puede reservar dos veces el mismo slot. Cancelled/rejected liberan plazas. El grupo lleno desaparece de los slots públicos. Capacidad y concurrencia se comprueban en servidor dentro de la transacción existente, compartida entre negocios del mismo dueño.
+
+Participantes para el dueño:
+
+```
+GET /appointment?ownerId=<session.id>&businessId=<id>&flexibleSlotId=<slot.id>&state=true&limit=100
+```
+
+Respuesta: `data.appointments`, paginación y `user` con name, last_name, email, phone cuando corresponde a la agenda del dueño. Seguir paginación. Filtrar status confirmed/pending en frontend si se muestran solo plazas ocupadas: state=true también puede incluir citas canceladas. Para consultar un solo estado se puede usar status. Una cuenta ajena sigue viendo exclusivamente sus citas autorizadas; el filtro no amplía permisos. No enviar el listado de participantes al cliente público. En el planner privado, `slots[].appointments` solo contiene estados para contar ocupación.
+
+## Disponibilidad y edición del negocio
+
+| Ruta | Contrato existente |
+| --- | --- |
+| GET /business-schedule?businessId&from&to | Rango por fecha de hasta 62 días, fin exclusivo; data.entries, venues, weekly, dated, blocks |
+| POST /business-schedule?businessId | Configuraciones INTERVALS, EXACT o GROUP; fechas (máximo 62), hours (máximo 1440), servicio y lugar activos del negocio |
+| PUT /business-schedule?businessId | Añade id de configuración y exactamente una fecha; 409 si tiene reservas activas |
+| DELETE /business-schedule?businessId&id | Baja lógica; 409 si tiene reservas activas |
+| POST/PUT /business-schedule/venues?businessId | Lugar del mismo negocio; cambios incompatibles con próximas reservas se rechazan |
+| PUT /business-schedule/weekly?businessId | venueId, serviceIds (hasta 100), days (hasta 7), cada día con weekDay y uno o dos intervalos start/end; sustituye horario habitual gestionado |
+| /schedule-block | Bloqueos por negocio; prevalecen sobre disponibilidad, sin borrar reservas |
+| PATCH /business/[id] | Ubicación cantonCode; no equivale a edición completa de identidad comercial |
+| /business/[id]/clients y /moderation | Gestión de clientes relacionados y bloqueo por negocio; no bloqueo global de cuentas |
+
+INTERVALS usa hours [{start,end}], EXACT usa [{start}]. ReplacesWeekly sustituye recurrencia del negocio ese día; otras aperturas y configuraciones siguen aplicando según el motor. No editar configuraciones reservadas para alterar capacidad: responder al 409 y resolver las reservas explícitamente.
+
+Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en POST /profile (vacío restaura iniciales). No se implementan cambio verificado de email/password ni recuperación de cuenta.
+
+## Límites y coordinación con frontend
+
+| Política | Límite | Identidad |
+| --- | --- | --- |
+| Login | 30 / 15 min | Red confiable o presupuesto anónimo compartido |
+| Login por correo | 10 / 15 min | Correo normalizado, además del límite de red |
+| Registro | 10 / hora | Red |
+| Slots públicos | 60 / min | Cuenta autenticada o red |
+| POST de reserva | 60 / hora | Cuenta autenticada o red |
+| Otras escrituras | 120 / 5 min | Cuenta o red |
+| Otras lecturas | 300 / 5 min | Cuenta o red |
+
+Ventana fija; se cuentan intentos, incluidos errores. `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` describen el presupuesto evaluado; Reset es segundos restantes, no Unix time. En login un rechazo por correo devuelve ese presupuesto. 429 incluye Retry-After y data.retryAfterSeconds. El helper frontend actual muestra message/status; una cuenta regresiva visual que use cabeceras requiere coordinación futura, no es parte de este sprint.
+
+PostgreSQL compartido garantiza coherencia entre instancias; no hay contador local de proceso. Si falla el almacenamiento, se devuelve 503 y se detiene el handler. Sin proxy configurado los anónimos comparten presupuesto conservador: configurar el proxy antes de un piloto real. El comportamiento no constituye protección DDoS ni sustituye límites del proveedor.
+
+Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Vercel: [documentación oficial](https://vercel.com/docs/headers/request-headers). El modo custom exige que el proxy borre y sustituya la cabecera de IP y que no exista acceso directo al origen.

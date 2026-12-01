@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/profile?user=true&picture=true&page=1&limit=10&sortBy=&sortOrder=&userId=&idFrom=&idTo=&excludedIds=&state=true&createTimeFrom=&createTimeTo=&excludedCreateTime=
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -11,7 +12,7 @@ import { parseProfilePicture } from "@/app/lib/profile-picture";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -132,10 +133,10 @@ export async function GET(req: NextRequest) {
                         last_name: true,
                         state: true,
                         phone: true,
-                        businesses: true,
-                        appointments: true,
+                        businesses: { where: { state: true } },
+                        appointments: { where: { state: true } },
                         moderations: { select: { id: true, createTime: true, userId: true, businessId: true, status: true, state: true } },
-                        profiles: true
+                        profiles: { where: { state: true } }
                     }
                 } : false
             },
@@ -174,7 +175,7 @@ export async function GET(req: NextRequest) {
     ));
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -207,3 +208,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(ApiResponse.success("Perfil guardado.", { profile }));
 }
+
+export const GET = apiEndpoint(handleGET, "profile", "GET");
+export const POST = apiEndpoint(handlePOST, "profile", "POST");

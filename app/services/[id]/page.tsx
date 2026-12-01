@@ -121,7 +121,7 @@ function Booking({ id }: { id: string }) {
                                 <div className="mt-6 space-y-3">
                                     {bookingError && <p role="alert" className="text-sm text-red-700">{bookingError}</p>}
                                     <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
-                                        No hay horarios disponibles en los próximos 60 días.
+                                        No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
                                 </div>
                             ) : (
@@ -130,7 +130,7 @@ function Booking({ id }: { id: string }) {
                                         <label htmlFor="booking-day" className="block font-semibold text-slate-900">1. Elige un día</label>
                                         <select
                                             id="booking-day"
-                                            className="w-full rounded-md border border-slate-300 bg-white p-3 text-slate-900"
+                                            className="w-full rounded-md border border-slate-500 bg-white p-3 text-slate-900"
                                             value={day}
                                             disabled={submitting}
                                             onChange={e => { setSelectedDay(e.target.value); setSelected(""); setBookingError(""); }}
@@ -151,12 +151,12 @@ function Booking({ id }: { id: string }) {
                                                         checked={selected === slot.startsAt}
                                                         onChange={() => { setSelected(slot.startsAt); setBookingError(""); }}
                                                     />
-                                                    <span className="block h-full rounded-md border border-slate-300 px-3 py-2.5 text-sm text-slate-800 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">
+                                                    <span className="block h-full rounded-md border border-slate-500 px-3 py-2.5 text-sm text-slate-800 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">
                                                         <span className="font-semibold">{timeLabel.format(new Date(slot.startsAt))}</span> · {slot.durationMinutes} min
                                                         {slot.venue && <span className="block break-words">{slot.venue.name}</span>}
                                                         {slot.venue?.address && <span className="block break-words text-xs text-slate-600">{slot.venue.address}</span>}
                                                         {slot.venue?.information && <span className="block break-words text-xs text-slate-600">{slot.venue.information}</span>}
-                                                        {slot.mode === "GROUP" && <span className="block font-medium text-indigo-800">Evento grupal · {slot.remaining} {slot.remaining === 1 ? "cupo disponible" : "cupos disponibles"}</span>}
+                                                        {slot.mode === "GROUP" && <span className="block font-medium text-indigo-800">Evento grupal · {slot.remaining} de {slot.capacity} cupos disponibles</span>}
                                                     </span>
                                                 </label>
                                             ))}
@@ -167,7 +167,7 @@ function Booking({ id }: { id: string }) {
                                         <textarea id="booking-description" rows={2} maxLength={maxAppointmentDescription}
                                             value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
                                             placeholder="Agrega un detalle que debamos saber sobre tu cita"
-                                            className="w-full rounded-md border border-slate-300 p-3 text-sm text-slate-900" />
+                                            className="w-full rounded-md border border-slate-500 p-3 text-sm text-slate-900" />
                                     </div>
                                     {bookingError && <p role="alert" className="text-sm text-red-700">{bookingError}</p>}
                                     {needsLogin && (

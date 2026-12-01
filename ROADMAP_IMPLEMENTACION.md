@@ -1,5 +1,9 @@
 # Roadmap de implementación de Virtual Buddy
 
+**Sprint frontend posterior:** FE-01 a FE-05 y su evidencia se registran en [FRONTEND_SPRINT.md](FRONTEND_SPRINT.md). La agenda grupal del dueño está implementada; los metadatos de grupos personales/históricos requieren coordinación en [SOLICITUD_BACKEND_FE_GRUPOS.md](SOLICITUD_BACKEND_FE_GRUPOS.md). No se acredita conformidad completa de accesibilidad ni despliegue.
+
+**Estado posterior:** el sprint backend implementó y verificó localmente el alcance de P0-01 a P0-04. Diagnóstico inicial, archivos, aceptación y resultados en [BACKEND_SPRINT.md](BACKEND_SPRINT.md); contratos en [API_CONTRACTS.md](API_CONTRACTS.md). Este roadmap conserva el plan original. CI remota, staging, migraciones generales e infraestructura de producción siguen pendientes.
+
 La propietaria autorizó comenzar los cambios no destructivos y eligió un piloto acompañado. El avance de los bloques está en [RELEASE_PLAN.md](RELEASE_PLAN.md). El rate limiting con tabla PostgreSQL permanece pendiente por decisión expresa. El resto de decisiones se registra en [DECISION_LOG.md](DECISION_LOG.md).
 
 Fecha de referencia · 30 de noviembre de 2026  

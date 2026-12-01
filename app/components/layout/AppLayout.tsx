@@ -27,24 +27,35 @@ export default function AppLayout({
     const pathname = usePathname();
 
     const [user, setUser] = useState<User | null>(null);
+    const [sessionError, setSessionError] = useState("");
+    const [retry, setRetry] = useState(0);
+    const [logoutError, setLogoutError] = useState("");
+    const [loggingOut, setLoggingOut] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         apiGet<User>("/api/v1/auth/me")
-            .then(result => setUser(result.ok ? result.data : null))
+            .then(result => {
+                setUser(result.ok ? result.data : null);
+                setSessionError(!result.ok && result.status !== 401 ? result.message : "");
+            })
             .finally(() => setLoading(false));
-    }, []);
+    }, [retry]);
 
     async function handleLogout() {
-        await apiPost("/api/v1/auth/logout");
+        if (loggingOut) return;
+        setLoggingOut(true);
+        setLogoutError("");
+        const result = await apiPost("/api/v1/auth/logout");
+        if (!result.ok) { setLogoutError(result.message); setLoggingOut(false); return; }
         router.push("/login");
         router.refresh();
     }
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center text-gray-500">
-                Loading...
+            <div role="status" className="flex min-h-screen items-center justify-center text-gray-500">
+                Cargando tu cuenta…
             </div>
         );
     }
@@ -53,6 +64,7 @@ export default function AppLayout({
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900 md:flex-row">
+            <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-indigo-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Saltar al contenido</a>
             <aside className="flex flex-col border-b border-gray-200 bg-white md:w-56 md:shrink-0 md:border-r md:border-b-0 lg:w-64">
                 <div className="border-b border-gray-200 p-6">
                     <Link
@@ -87,9 +99,10 @@ export default function AppLayout({
                         <>
                             <p className="truncate text-sm font-medium text-gray-900">{displayedUser.name}</p>
                             <p className="truncate text-xs text-gray-500">{displayedUser.email}</p>
-                            <button type="button" onClick={handleLogout} className="mt-3 inline-flex items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
-                                <AppIcon name="logout" className="size-4" /> Cerrar sesión
+                            <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
+                                <AppIcon name="logout" className="size-4" /> {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                             </button>
+                            {logoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{logoutError}</p>}
                         </>
                     ) : (
                         <Link href="/login" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
@@ -99,7 +112,8 @@ export default function AppLayout({
                 </div>
             </aside>
 
-            <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+            <main id="main-content" tabIndex={-1} className="outline-none min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+                {sessionError && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
                 {children}
             </main>
         </div>

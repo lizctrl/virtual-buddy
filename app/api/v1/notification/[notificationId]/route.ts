@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 ///api/notification/[notificationId]?appointment=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -7,7 +8,7 @@ import { visibleAppointments } from "@/app/lib/booking";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ notificationId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ notificationId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -81,3 +82,4 @@ async function getNotification(notificationId: number, userId: number, appointme
         }
     });
 }
+export const GET = apiEndpoint(handleGET, "notification/[notificationId]", "GET");

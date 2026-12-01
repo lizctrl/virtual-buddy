@@ -1,9 +1,11 @@
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
-import type { VenueSummary } from "@/app/lib/flexible-schedule";
+import type { AvailabilityEntry, VenueSummary } from "@/app/lib/flexible-schedule";
 
 export interface Appointment {
     id: number;
+    flexibleSlotId?: number | null;
+    group?: { slotId: number; capacity: number | null; participants: Appointment[]; blocked: boolean };
     userId: number;
     user?: { name: string; last_name: string; email?: string; phone?: string };
     serviceId: number;
@@ -60,4 +62,49 @@ export function serviceName(appointment: Appointment) {
 
 export function businessName(appointment: Appointment) {
     return appointment.service?.catalog?.business.name ?? "Negocio no disponible";
+}
+
+
+export function occupiedSeats(appointments: Appointment[]) {
+    return appointments.filter(row => row.status === "confirmed" || row.status === "pending").length;
+}
+
+export function eventRelatedName(appointment: Appointment, personal: boolean) {
+    if (appointment.group) {
+        const occupied = occupiedSeats(appointment.group.participants);
+        return `${occupied}${appointment.group.capacity === null ? "" : ` / ${appointment.group.capacity}`} plazas ocupadas`;
+    }
+    return personal ? businessName(appointment) : clientName(appointment);
+}
+
+/** Display projection only: real reservations remain separate API records. */
+export function calendarEvents(appointments: Appointment[], entries: AvailabilityEntry[], personal = false): Appointment[] {
+    if (personal) return appointments;
+    const bySlot = new Map<number, Appointment[]>();
+    for (const row of appointments) {
+        if (!row.flexibleSlotId) continue;
+        const rows = bySlot.get(row.flexibleSlotId) ?? [];
+        rows.push(row);
+        bySlot.set(row.flexibleSlotId, rows);
+    }
+    const groups = new Map<number, Appointment>();
+    for (const entry of entries) {
+        if (entry.mode !== "GROUP") continue;
+        for (const slot of entry.slots) {
+            const participants = bySlot.get(slot.id) ?? [];
+            groups.set(slot.id, {
+                id: -slot.id, flexibleSlotId: slot.id, userId: 0, serviceId: entry.service.id,
+                service: entry.service, dueDate: slot.startsAt, endsAt: slot.endsAt, venue: entry.venue,
+                status: "confirmed", group: { slotId: slot.id, capacity: entry.capacity, participants, blocked: slot.blocked }
+            });
+        }
+    }
+    // Historical groups can outlive a withdrawn service/configuration. Never guess capacity.
+    for (const [slotId, participants] of bySlot) {
+        if (occupiedSeats(participants) > 1 && !groups.has(slotId)) groups.set(slotId, {
+            ...participants[0], id: -slotId, group: { slotId, capacity: null, participants, blocked: false }
+        });
+    }
+    return [...appointments.filter(row => !row.flexibleSlotId || !groups.has(row.flexibleSlotId)), ...groups.values()]
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id);
 }

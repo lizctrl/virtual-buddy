@@ -20,7 +20,7 @@ export function parsePagination(
 
     const limit = Number(searchParams.get("limit") ?? "10");
 
-    if (!Number.isInteger(page) || page < 1) {
+    if (!Number.isSafeInteger(page) || page < 1) {
         return {
             success: false,
             error: "page must be a positive integer"
@@ -37,6 +37,8 @@ export function parsePagination(
             error: "limit must be between 1 and 100"
         };
     }
+
+    if ((page - 1) * limit > 1_000_000) return { success: false, error: "Pagination offset exceeds 1000000" };
 
     return {
         success: true,

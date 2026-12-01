@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/appoitment? page=1&limit=10&name=&description=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&service=true&business=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -14,7 +15,7 @@ import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -180,6 +181,9 @@ export async function GET(req: NextRequest) {
         };
     }
 
+    const flexibleSlotId = searchParams.get("flexibleSlotId");
+    if (flexibleSlotId !== null) where.flexibleSlotId = Number(flexibleSlotId);
+
     const ownerAgenda = ownerId === currentUser.id && businessId !== undefined;
     const [appointments, count] = await Promise.all([
         prisma.appointment.findMany({
@@ -195,6 +199,7 @@ export async function GET(req: NextRequest) {
                 status: true,
                 dueDate: true,
                 endsAt: true,
+                flexibleSlotId: true,
                 description: ownerAgenda || mine,
                 venue: { select: venueSummary },
                 state: true,
@@ -243,7 +248,7 @@ export async function GET(req: NextRequest) {
     );
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return Response.json(ApiResponse.unauthenticated("Inicia sesión para reservar."), { status: 401 });
@@ -325,3 +330,6 @@ export async function POST(req: NextRequest) {
     );
     return Response.json(ApiResponse.success("Cita confirmada.", { appointment, email }), { status: 201 });
 }
+
+export const GET = apiEndpoint(handleGET, "appointment", "GET");
+export const POST = apiEndpoint(handlePOST, "appointment", "POST");

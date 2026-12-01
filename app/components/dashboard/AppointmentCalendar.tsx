@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
+import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
-import { businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
+import { calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const weekdays = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -55,7 +56,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const from = calendarInstant(dayKey(days[0]), "00:00").toISOString();
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
-    const [snapshot, setSnapshot] = useState<{ from: string; appointments: Appointment[]; blocks: Block[] } | null>(null);
+    const [snapshot, setSnapshot] = useState<{ from: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
     const [failure, setFailure] = useState<{ from: string; message: string } | null>(null);
     const data = snapshot?.from === from ? snapshot : null;
     const loadError = failure?.from === from ? failure.message : "";
@@ -75,26 +76,26 @@ export default function AppointmentCalendar(props: CalendarProps) {
             params.set("ownerId", String(ownerId));
             params.set("businessId", String(businessId));
         }
-        const blockParams = new URLSearchParams({ businessId: String(businessId), from, to });
+        const blockParams = new URLSearchParams({ businessId: String(businessId), from: calendarDate(new Date(from)), to: calendarDate(new Date(to)) });
         Promise.all([
             loadAppointments(params),
             personal
-                ? Promise.resolve({ ok: true as const, data: { blocks: [] } })
-                : apiGet<{ blocks: Block[] }>(`/api/v1/schedule-block?${blockParams}`)
+                ? Promise.resolve({ ok: true as const, data: { blocks: [], entries: [] } })
+                : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
             if (!appointments.ok) setFailure({ from, message: appointments.message });
             else if (!blocks.ok) setFailure({ from, message: blocks.message });
             else {
                 setFailure(null);
-                setSnapshot({ from, appointments: appointments.data, blocks: blocks.data.blocks });
+                setSnapshot({ from, appointments: appointments.data, blocks: blocks.data.blocks, entries: blocks.data.entries });
             }
         });
         return () => { active = false; };
     }, [personal, ownerId, businessId, from, to, retry]);
 
     const byDay = new Map<string, Appointment[]>();
-    for (const appointment of data?.appointments ?? []) {
+    for (const appointment of calendarEvents(data?.appointments ?? [], data?.entries ?? [], personal)) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -160,8 +161,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         ...blocksForDay(key).map(block => ({ key: `block-${block.id}`, text: "Bloqueo", subtitle: undefined, status: "block" })),
                         ...(byDay.get(key) ?? []).map(a => ({
                             key: `appointment-${a.id}`,
-                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}`,
-                            subtitle: personal ? businessName(a) : undefined,
+                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}${a.group ? " · Sesión grupal" : ""}`,
+                            subtitle: a.group ? eventRelatedName(a, false) : personal ? businessName(a) : undefined,
                             status: a.status
                         }))
                     ];

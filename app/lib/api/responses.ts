@@ -1,5 +1,7 @@
 export enum ApiResponseCode {
     Success = "Success",
+    TooManyRequests = "TooManyRequests",
+    ServiceUnavailable = "ServiceUnavailable",
     Error = "Error",
     Unauthenticated = "Unauthenticated",
     NotFound = "NotFound",

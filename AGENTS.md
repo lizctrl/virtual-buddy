@@ -353,9 +353,10 @@ message is rejected at `git commit` time. Bypass deliberately with
 - PRODUCT_BACKLOG.md records story status and evidence. BUSINESS_RULES.md
   distinguishes current rules from proposals. Release gates and decisions
   are in PRODUCTION_CHECKLIST.md and DECISION_LOG.md.
-- The owner approved an accompanied pilot. The proposed PostgreSQL table
-  for distributed rate limiting remains pending by the owner's express
-  decision. No rate-limiting table was added.
+- The owner approved an accompanied pilot. The later backend sprint explicitly
+  authorized PostgreSQL rate limiting, superseding the earlier pending proposal.
+  The additive table was tested in disposable databases and created locally;
+  no remote schema or public deployment was changed.
 - Legacy service GET returns only published active data. Internal schedule
   expansions and availability/workingHours reads are scoped to the owner.
 - proxy.ts checks write origins and adds a fresh request ID. Authorization
@@ -365,3 +366,63 @@ message is rejected at `git commit` time. Bypass deliberately with
 - CI is prepared with an isolated PostgreSQL container and no deployment
   step. Remote CI, staging HTTPS, backup restoration and email delivery
   remain unverified until those environments and credentials are supplied.
+
+## Backend sprint contracts and operations
+
+- BACKEND_SPRINT.md records initial solved/pending tasks, acceptance, files and
+  evidence. API_CONTRACTS.md is the frontend contract; the original audit stays
+  historical. Node 24 is selected by .nvmrc and CI. Keep package-lock.json.
+- Every v1 handler exports through app/lib/api/endpoint.ts. Its input boundary
+  validates object JSON up to 64 KiB, common types/Int32 IDs, route parameters,
+  and pagination offsets. Keep semantic validation and ownership in handlers.
+  Do not catch database failures and falsely return unauthenticated.
+- Rate limiting uses RequestRateLimit / request_rate_limits in PostgreSQL.
+  Before running this version on another database execute npm run db:rate-limits
+  and db:generate; the specific SQL is additive. Do not apply the baseline
+  proposal to an existing database. The baseline proposal predates this table.
+- RATE_LIMIT_SECRET (or JWT_SECRET fallback) must match across instances. Trust
+  no client IP header unless RATE_LIMIT_TRUST_PROXY is explicitly configured.
+  Vercel mode also requires platform VERCEL=1. Custom proxies must strip and
+  overwrite RATE_LIMIT_IP_HEADER and prevent direct origin access. Unconfigured
+  anonymous traffic shares one conservative budget. Storage failures stop with
+  503; exhausted budgets return 429 plus Retry-After and RateLimit-* headers.
+- Counter expiration is logical. Physical cleanup is not scheduled yet.
+  scripts/rate-limit-maintenance.mjs defaults to inspection; --apply deletes at
+  most 1000 counters expired for over a day. Never user/business records.
+- RATE_LIMIT_TEST_BYPASS=1 only works with NODE_ENV=test. Direct limiter and
+  production HTTP checks must exercise the real shared store. Use a fresh,
+  disposable localhost database ending in _test for every destructive suite.
+- Public slots expose capacity and remaining. Appointment reads and filtering
+  expose flexibleSlotId; writes still use slotId from the public slot. Owner
+  participant queries require ownerId=session.id and businessId; mine remains
+  session-scoped. Group participants are existing appointments, not a new model.
+- Keep authorized appointment history when its service is deactivated. Public
+  discovery still requires active owner, business, catalog and service. The
+  client cannot cancel yet; owner cancellation remains the implemented contract.
+
+## Frontend sprint
+
+- FRONTEND_SPRINT.md records FE-01 to FE-05, evidence and limitations.
+  SOLICITUD_BACKEND_FE_GRUPOS.md proposes session metadata for authorized
+  personal/historical appointments; do not implement it implicitly in frontend.
+- authNavigation in app/lib/auth-navigation.ts validates a service-only next
+  destination and preserves it in login/register links. Intent booking/business
+  changes navigation, never permissions. A service return takes precedence.
+- Owner calendar presentation joins paginated appointments with GROUP slots from
+  business-schedule for the visible date range. calendarEvents is a display
+  projection only; negative group IDs must never be sent as reservation IDs.
+  Participant actions use each real appointment. Show empty configured groups.
+- Personal calendars must never fetch the owner's private schedule or participant
+  contacts. Without metadata, do not invent mode/capacity from a single slot ID.
+  Multiple active reservations establish an archived group; cancellations alone
+  in an EXACT slot do not. Unknown historical capacity remains explicitly unknown.
+- Reuse DatedEditor, AppointmentCalendar, AgendaDay and their existing dialog.
+  Preserve Costa Rica dates, focus restoration and the indigo/lavender palette.
+- Input/Select connect labels and errors with stable IDs. Auth errors focus once
+  per error change. Prefer Spanish UI text and specific private-page metadata.
+- Review browser flows on localhost in this local test setup: requests from
+  127.0.0.1 received Origin 403. Do not bypass origin protection; coordinate
+  hostname/proxy verification with backend.
+- The frontend sprint passed Webpack production compilation and the isolated
+  suite. Turbopack could not bind its internal port in this environment, even
+  after escalation/Node 24. No build configuration was changed to hide that.

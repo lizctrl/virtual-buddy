@@ -1,3 +1,4 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/catalog/[catalogId]? service=true&business=true
 
 import { parseBoolean } from "@/app/lib/api/boolean";
@@ -6,7 +7,7 @@ import { getCurrentUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ catalogId: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ catalogId: string }> }) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
         return NextResponse.json(
@@ -72,7 +73,7 @@ async function getCatalog(
 ) {
     return prisma.catalog.findFirst({
         where: {
-            id: catalogId,
+            id: catalogId, state: true,
             ...(ownerId !== undefined && { business: { ownerId, state: true } })
         },
         select: {
@@ -80,13 +81,13 @@ async function getCatalog(
             name: true,
             businessId: true,
             state: true,
-            services: service,
+            services: service ? { where: { state: true } } : false,
             business: business
         }
     });
 }
 
-export async function PUT(
+async function handlePUT(
     req: NextRequest,
     { params }: { params: Promise<{ catalogId: string }> }
 ) {
@@ -148,7 +149,7 @@ export async function PUT(
         { status: 200 }
     );
 }
-export async function DELETE(
+async function handleDELETE(
     req: NextRequest,
     { params }: { params: Promise<{ catalogId: string }> }
 ) {
@@ -201,4 +202,7 @@ export async function DELETE(
         ApiResponse.success("Catalog deactivated successfully", { catalog: updatedCatalog }),
         { status: 200 }
     );
-}   
+}
+export const GET = apiEndpoint(handleGET, "catalog/[catalogId]", "GET");
+export const PUT = apiEndpoint(handlePUT, "catalog/[catalogId]", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "catalog/[catalogId]", "DELETE");

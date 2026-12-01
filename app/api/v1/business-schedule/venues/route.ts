@@ -1,14 +1,15 @@
+import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { defaultDuration } from "@/app/lib/calendar";
 import { overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "@/app/lib/calendar-conflicts";
 import { validId } from "@/app/lib/flexible-schedule";
 import { changeSchedule, scheduleAccess, scheduleError } from "@/app/lib/owner-schedule";
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
     return save(request, false);
 }
 
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
     return save(request, true);
 }
 
@@ -73,3 +74,6 @@ async function save(request: Request, editing: boolean) {
         return Response.json(ApiResponse.success("Lugar actualizado.", { venue }));
     });
 }
+
+export const POST = apiEndpoint(handlePOST, "business-schedule/venues", "POST");
+export const PUT = apiEndpoint(handlePUT, "business-schedule/venues", "PUT");
