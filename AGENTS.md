@@ -524,3 +524,10 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - DatedEditor usa groupSessionPreview solo para validación/vista previa. El servidor sigue siendo autoridad de cupos, permisos y conflictos. No cambiar contratos/motor desde frontend.
 - Al cerrar el editor, devolver foco al disparador conectado o a availability-heading si desapareció (duplicación/edición). Los errores enfocan alerta y conservan formulario; guard de envío sincrónico por ref.
 - Evidencias de VB-19 y selección de tickets en docs/frontend/. 45tests en DB nueva exclusiva, buildWebpack/tipos/lint y9checksHTTP; limitaciones de entorno documentadas. Sin CodeReview nativo: usar ready-for-review y comentario, mantener noDone.
+
+### VB-21 frontend — 2026-12-01
+
+- BookingReturnNotice comparte el aviso y el retorno visible al servicio en login/registro. Recibe solo el destino validado por authNavigation. Autenticarse conserva el servicio, nunca retiene un cupo; la disponibilidad se vuelve a consultar al regresar.
+- Evidencia en docs/frontend/VB-21.md: 14 pruebas frontend sin DB, build/tipos/lint y recorridos reales de registro, login, último cupo ocupado durante autenticación y cuenta owner/cliente. No presentar la suite completa de VB-19 como ejecutada después de VB-21.
+- Rama VB-21 apilada sobre el commit local VB-19; aislar su diff con esa base al preparar PR. Sin push, merge o despliegue. VB-125 sigue bloqueado por VB-124; contrato en SOLICITUD_BACKEND_FE_GRUPOS.md requiere coordinación, no implementación unilateral.
+- Registrar el contraste previo de títulos auth con prefers-color-scheme: dark para VB-63/VB-24. Las comprobaciones de este bloque no certifican WCAG ni lector de pantalla.

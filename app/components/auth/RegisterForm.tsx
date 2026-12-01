@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
+import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
 
 import { authNavigation, type AccountIntent } from "@/app/lib/auth-navigation";
@@ -111,7 +112,8 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
             className="flex flex-col gap-4"
             aria-busy={loading}
         >
-            {navigation.service ? <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Crearás tu cuenta y volverás al servicio que elegiste. Podrás crear un negocio después.</p> :
+            <BookingReturnNotice service={navigation.service} registration />
+            {!navigation.service &&
                 <fieldset disabled={loading} className="grid gap-2 rounded-xl border border-indigo-100 p-3">
                     <legend className="px-1 text-sm font-semibold">¿Qué quieres hacer primero?</legend>
                     {([ ["booking", "Reservar una cita"], ["business", "Crear mi negocio"] ] as const).map(([value, label]) =>
