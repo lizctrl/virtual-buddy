@@ -517,3 +517,10 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 
 - Este bloque versiona documentación de organización Jira y Sprint1; no incluye código de aplicación ni autoriza iniciar el sprint, hacer push o desplegar.
 - La usuaria eligió recibir las indicaciones para German como borrador de WhatsApp. No publicarlas en Jira ni enviarlas mediante herramientas; el primer ticket BE recomendado es VB-14 y el contrato compartido se acuerda en VB-25.
+
+### VB-19 frontend — 2026-12-01
+
+- Se consultó Jira: Sprint35 ya está activo por acción previa externa; no iniciarlo otra vez. Encargo actual autoriza estados y comentarios de tickets frontend asignados a Lizbeth, sin pedir aprobación por cada edición ordinaria; no modificar tickets de German.
+- DatedEditor usa groupSessionPreview solo para validación/vista previa. El servidor sigue siendo autoridad de cupos, permisos y conflictos. No cambiar contratos/motor desde frontend.
+- Al cerrar el editor, devolver foco al disparador conectado o a availability-heading si desapareció (duplicación/edición). Los errores enfocan alerta y conservan formulario; guard de envío sincrónico por ref.
+- Evidencias de VB-19 y selección de tickets en docs/frontend/. 45tests en DB nueva exclusiva, buildWebpack/tipos/lint y9checksHTTP; limitaciones de entorno documentadas. Sin CodeReview nativo: usar ready-for-review y comentario, mantener noDone.

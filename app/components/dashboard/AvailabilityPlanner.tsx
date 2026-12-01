@@ -49,10 +49,14 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
     const editorAnchor = useRef<HTMLDivElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
     function closeEditor() {
         setEditor(null);
-        requestAnimationFrame(() => { if (editorTrigger.current?.isConnected) editorTrigger.current.focus(); });
+        requestAnimationFrame(() => {
+            if (editorTrigger.current?.isConnected) editorTrigger.current.focus();
+            else headingRef.current?.focus();
+        });
     }
     const endpoint = `/api/v1/business-schedule?businessId=${businessId}`;
     const venueEndpoint = `/api/v1/business-schedule/venues?businessId=${businessId}`;
@@ -201,7 +205,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     return (
         <section lang="es" aria-labelledby="availability-heading" className="space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">
             <header className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="availability-heading" className="text-xl font-bold">Tu disponibilidad</h2>
+                <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Tu disponibilidad</h2>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
             </header>
             <div className="grid gap-3 md:grid-cols-2">

@@ -12,8 +12,9 @@ export const daysOfWeek = [
 ];
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
-export function HoursFields({ hours, onChange, exact = false, label, limit }: {
+export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy }: {
     hours: Hours[]; onChange: (hours: Hours[]) => void; exact?: boolean; label: string; limit?: number;
+    invalid?: boolean; describedBy?: string;
 }) {
     const allowed = limit === undefined || hours.length < limit;
     return (
@@ -24,6 +25,7 @@ export function HoursFields({ hours, onChange, exact = false, label, limit }: {
                     <label className="min-w-24 flex-1 text-xs font-medium text-slate-600">
                         {exact ? "Hora de inicio" : "Desde"}
                         <input required type="time" className={field} value={hour.start}
+                            aria-invalid={invalid || undefined} aria-describedby={describedBy}
                             onChange={event => onChange(hours.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} />
                     </label>
                     {!exact && <label className="min-w-24 flex-1 text-xs font-medium text-slate-600">Hasta

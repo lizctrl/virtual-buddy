@@ -1,10 +1,11 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import { maxDuration, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry, Hours, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
 import type { Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
+import { groupSessionPreview } from "./group-session-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -109,38 +110,55 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [error, setError] = useState("");
     const group = mode === "GROUP";
     const summaryId = useId();
+    const errorId = useId();
+    const durationHelpId = useId();
+    const capacityHelpId = useId();
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const submitting = useRef(false);
+    useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
     const occupied = edit ? entry?.slots.reduce((count, slot) => count + slot.appointments.filter(row => ["confirmed", "pending"].includes(row.status)).length, 0) ?? 0 : 0;
-    const validDuration = Number.isInteger(Number(durationMinutes)) && Number(durationMinutes) >= 1 && Number(durationMinutes) <= maxDuration;
-    const validCapacity = Number.isInteger(Number(capacity)) && Number(capacity) >= 1 && Number(capacity) <= 2147483647;
-    const startParts = (hours[0]?.start ?? "").split(":").map(Number);
-    const endMinutes = startParts[0] * 60 + startParts[1] + Number(durationMinutes);
-    const validEnd = validDuration && Number.isFinite(endMinutes) && endMinutes <= 1440;
-    const endTime = validEnd ? `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}` : "";
+    const { validDuration, validCapacity, validStart, validEnd, endTime } = groupSessionPreview(hours[0]?.start ?? "", durationMinutes, capacity);
 
     const service = services.find(item => item.id === serviceId);
+    const venue = venues.find(item => item.id === venueId && item.state);
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        if (busy) return;
-        if (group && (!validDuration || !validCapacity || !validEnd)) {
-            setError("Revisa la duración y la capacidad. La sesión debe terminar dentro del mismo día.");
+        if (submitting.current) return;
+        if (group && (dates.length !== 1 || !service || !venue)) {
+            setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
         }
+        if (group && occupied > 0) {
+            setError("Esta sesión ya tiene reservas. Resuélvelas antes de modificar su configuración.");
+            return;
+        }
+        if (group && (!validDuration || !validCapacity || !validEnd)) {
+            setError(!validStart ? "Indica una hora de inicio válida." : !validDuration ? "La duración debe ser un número entero de 1 a 480 minutos." :
+                !validCapacity ? "La capacidad debe ser un número entero de 1 a 2147483647 personas." : "La sesión debe terminar dentro del mismo día.");
+            return;
+        }
+        submitting.current = true;
         setBusy(true);
         setError("");
-        const result = await (edit ? apiPut : apiPost)(endpoint, {
-            id: entry?.id, serviceId, venueId, dates, mode, hours,
-            durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
-        });
-        if (result.ok) onSave();
-        else setError(result.message);
-        setBusy(false);
+        try {
+            const result = await (edit ? apiPut : apiPost)(endpoint, {
+                id: entry?.id, serviceId, venueId, dates, mode, hours,
+                durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
+            });
+            if (result.ok) onSave();
+            else setError(result.message);
+        } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
     }
 
     return (
         <form onSubmit={save} className={card} aria-label="Configurar horario personalizado" aria-busy={busy}>
             <fieldset disabled={busy} className="space-y-4">
                 <legend className="mb-3 text-lg font-bold">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
+                {group && !services.length && <p role="status" className="text-sm text-slate-600">Crea un servicio en Catálogos y servicios antes de publicar una sesión grupal.</p>}
                 <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block text-sm font-semibold">Servicio
                         <select required className={field} value={serviceId || ""} onChange={event => {
@@ -173,21 +191,29 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     }} /> Seleccionar horas exactas
                 </label>}
                 <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}
+                    invalid={group && !validStart} describedBy={group ? summaryId : undefined}
                     exact={mode !== "INTERVALS"} limit={group ? 1 : undefined} onChange={setHours} />
                 {group && <div className="grid gap-3 sm:grid-cols-2">
                     <label className="text-sm font-semibold">Duración (minutos)
-                        <input required type="number" min={1} max={maxDuration} step={1} aria-describedby={summaryId} className={field} value={durationMinutes} onChange={event => setDuration(event.target.value)} />
+                        <input required type="number" min={1} max={maxDuration} step={1} aria-invalid={!validDuration || undefined}
+                            aria-describedby={`${summaryId} ${durationHelpId}`} className={field} value={durationMinutes} onChange={event => setDuration(event.target.value)} />
+                        <span id={durationHelpId} className="mt-1 block text-xs font-normal text-slate-600">De 1 a {maxDuration} minutos, sin decimales.</span>
                     </label>
                     <label className="text-sm font-semibold">Capacidad máxima (personas)
-                        <input required type="number" min={1} max={2147483647} step={1} aria-describedby={summaryId} className={field} value={capacity} onChange={event => setCapacity(event.target.value)} />
+                        <input required type="number" min={1} max={2147483647} step={1} aria-invalid={!validCapacity || undefined}
+                            aria-describedby={`${summaryId} ${capacityHelpId}`} className={field} value={capacity} onChange={event => setCapacity(event.target.value)} />
+                        <span id={capacityHelpId} className="mt-1 block text-xs font-normal text-slate-600">Cantidad máxima de personas, sin decimales.</span>
                     </label>
                 </div>}
                 {group && <section id={summaryId} aria-label="Resumen de la sesión grupal" aria-live="polite" className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
                     <h3 className="font-bold">Resumen de la sesión grupal</h3>
+                    <p className="mt-1 font-semibold">{service?.name ?? "Selecciona un servicio"}</p>
+                    <p>{venue?.name ?? "Selecciona un lugar activo"}</p>
                     <p className="mt-1">{dates[0] ? selectedDate.format(parseDay(dates[0])!) : "Selecciona una fecha"} · {hours[0]?.start || "Elige una hora"}{endTime && ` a ${endTime}`} · Hora de Costa Rica</p>
                     <p>{validDuration ? `${durationMinutes} minutos` : "Duración de 1 a 480 minutos"} · {validCapacity ? `${capacity} personas como máximo` : "Indica una capacidad entera positiva"}</p>
                     <p className="mt-2">{occupied} plazas ocupadas · {validCapacity ? Math.max(0, Number(capacity) - occupied) : "—"} cupos disponibles{!edit && " al publicar"}</p>
                     <p className="mt-2 text-xs">Cada reserva ocupa una plaza. Los cupos disponibles se calculan automáticamente; no se editan por separado.</p>
+                    <p className="mt-1 text-xs">Vista previa. Al guardar, el servidor verifica conflictos, disponibilidad y permisos.</p>
                     {!validEnd && <p className="mt-2 font-semibold">La sesión debe tener una duración válida y terminar dentro del mismo día.</p>}
                     {occupied > 0 && <p className="mt-2 font-semibold">Esta sesión ya tiene reservas. No se puede cambiar su configuración hasta resolverlas.</p>}
                 </section>}
@@ -198,7 +224,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     </select>
                     {replace && <span className="mt-1 block text-xs font-normal text-slate-600">Se aplica a todo el negocio. Las reservas existentes y los otros horarios personalizados se conservan.</span>}
                 </label>}
-                {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
