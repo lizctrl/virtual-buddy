@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Stack
 
-- **Next.js 16.3.3** (App Router) + React 19 + TypeScript + Tailwind CSS v4
+- **Next.js 16.4.6** (App Router) + React 19 + TypeScript + Tailwind CSS v4
 - **PostgreSQL** via Prisma ORM (local only for now: there is no production
   database or deploy yet; the planned app host is Vercel)
 - **Auth**: JWT in httpOnly cookie (`token`), bcryptjs password hashing
@@ -426,3 +426,94 @@ message is rejected at `git commit` time. Bypass deliberately with
 - The frontend sprint passed Webpack production compilation and the isolated
   suite. Turbopack could not bind its internal port in this environment, even
   after escalation/Node 24. No build configuration was changed to hide that.
+
+## Integración Jira + Codex — Virtual Buddy
+
+### Gestión del proyecto
+
+Jira es la fuente oficial de historias de usuario, tareas, bugs, prioridades y criterios de aceptación.
+
+- Proyecto: Virtual Buddy. Clave: `VB`.
+- Frontend: responsable de UI, UX y experiencia de usuario.
+- Backend: responsable de APIs, arquitectura, seguridad, base de datos e infraestructura.
+- Auditorías y roadmaps del repositorio aportan contexto técnico; no sustituyen el alcance y los criterios aprobados del ticket de Jira.
+
+### Antes de implementar
+
+1. Consultar el ticket de Jira correspondiente al proyecto `VB`.
+2. Leer su descripción y todos sus criterios de aceptación.
+3. Verificar responsable, estado y dependencias, incluidos los bloqueos relacionados.
+4. Analizar el código existente y el estado del árbol de trabajo antes de editar.
+5. Proponer un plan de implementación que identifique alcance, archivos, coordinación y pruebas.
+6. Solicitar aclaración cuando los requisitos sean ambiguos. No inventar datos de Jira si no hay acceso al ticket.
+
+### Durante la implementación
+
+- Trabajar únicamente en el alcance del ticket.
+- Crear una rama que incluya el identificador del ticket, conservando el prefijo del proyecto: por ejemplo `codex/VB-123-group-calendar`.
+- Reutilizar los componentes, utilidades y modelos existentes; no duplicar implementación.
+- Evitar conflictos con el otro desarrollador: respetar cambios existentes y coordinar archivos o dependencias compartidos.
+- No cambiar contratos de API sin coordinación entre frontend y backend; preparar una solicitud técnica con contrato esperado cuando sea necesario.
+- Ejecutar las pruebas correspondientes al cambio y registrar resultados verificables.
+- Mantener el identificador `VB-<número>` en la rama y en la trazabilidad del Pull Request y los commits, respetando Conventional Commits en inglés y el límite de 72 caracteres.
+
+### Al finalizar
+
+Preparar un borrador de comentario para Jira con:
+
+- Resumen de implementación.
+- Archivos modificados.
+- Pruebas realizadas.
+- Resultados, distinguiendo lo verificado de lo pendiente.
+- Criterios de aceptación cumplidos, con evidencia.
+- Riesgos o pendientes.
+- Referencia al Pull Request; si todavía no existe, indicarlo sin inventar una URL.
+
+Solicitar aprobación antes de actualizar Jira, incluido publicar comentarios, modificar campos o transicionar estados. Cuando la implementación esté lista para revisión, proponer el paso a **Code Review** y ejecutarlo únicamente tras esa aprobación, verificando la transición real disponible en Jira.
+
+No mover automáticamente un ticket a **Terminado**: requiere revisión humana y validación de sus criterios de aceptación. No eliminar tickets, cambiar responsables, modificar prioridades, cerrar sprints ni publicar versiones sin autorización. No realizar merges ni despliegues automáticos sin aprobación.
+
+Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas por Codex. La disponibilidad técnica de una herramienta de escritura no equivale a autorización para utilizarla. Para verificar conexiones, usar únicamente lecturas del proyecto y de los permisos; no crear tickets de prueba ni ejecutar transiciones de ensayo.
+
+### Backlog Jira: estado comprobado y propuesta (2026-11-30)
+
+- Proyecto VB ID10067, board68 team-managed. Inventario inicial de fase B: 12 épicas y 14 elementos de trabajo. Inventario posterior aprobado: 167 tickets, todos Por hacer; implementación local y estado Jira son conceptos distintos. Ver JIRA_MAPPING.md y snapshot docs/jira/JIRA_INVENTARIO_2026-11-30.json.
+- PRODUCT_BACKLOG.md conserva el catálogo de 57 HU, 16 TECH y 14 QA reconciliado con Jira tras aprobación; claves reales y 66 subtareas en JIRA_MAPPING.md. Jira sigue siendo la fuente oficial. docs/archive/PRODUCT_BACKLOG_PRE_JIRA.md preserva IDs locales antiguos VB-001…VB-042, que no son claves Jira.
+- No ejecutar cambios masivos hasta aprobación explícita del plan. Releer Jira antes de cada lote para evitar duplicados y preservar descripción previa, comentarios, adjuntos e historial. VB-13 es canónico propuesto de dependencias; VB-15 se conserva sin cerrar. VB-25 conserva coordinación de contrato grupal.
+- Las identidades están confirmadas: Lizbeth Montero FE/PO (712020:e352c4bb-716a-44db-bc21-92411ad0e14e) y German Alonso, cuenta alonso montero, BE (557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c). No confundir a Mauricio con Backend Lead. Asignaciones del plan aprobado aplicadas y verificadas.
+- Board68 admite sprints tras habilitación autorizada el 2026-11-30. Sprint1 nativo ID35 está future, no iniciado. Sigue sin existir Code Review: no usar Listo para representar revisión. Otros cambios de tablero/workflow requieren autorización.
+- Metadata de creación no expone Sprint, fixVersions, Story Points u Original Estimate. fixVersions sí se pudo editar y fue aplicado; Sprint/SP/estimación permanecen como planificación descrita hasta disponer de campos/configuración, sin adivinar customfield IDs. Seis conversiones Task→Story ejecutadas y verificadas con sus claves originales; no recrear esas historias.
+- La allowlist persistente personal sigue en lectura; OAuth añadió write:jira:agent-interface tras aprobación explícita. La escritura de esta tarea se habilitó solo en el cliente temporal con operaciones restringidas a VB. Futuras mutaciones requieren su autorización correspondiente; seguir JIRA_INTEGRACION.md.
+- Reutilizar código de reservas y sprints backend/frontend ya comprometidos; priorizar brechas y evidencias remotas. Piloto acompañado no omite gates P0. No asignar todos los candidatos de SPRINT_PLAN.md sin conocer capacidad real.
+
+
+### Organización Jira ejecutada y verificada (2026-11-30)
+
+- La propietaria aprobó la fase B y autorizó la ejecución del backlog. Fases C/D completadas para tickets, criterios, responsables, prioridades, versiones y dependencias. Ver INFORME_JIRA_BACKLOG.md y JIRA_MAPPING.md actuales; docs/archive/JIRA_MAPPING_FASE_B.md conserva el plan aprobado.
+- Resultado: 167 tickets, 12 épicas conservadas, 57 Stories, 16 TECH Tasks, 14 QA Tasks, VB-15/VB-25 complementarios y 66 subtareas. 141 creados, 13 existentes con descripciones/campos completados; seis conversiones Task→Story conservan claves. 184 relaciones verificadas. VB-15 conserva sus campos y se vincula como duplicado de VB-13; no cerrarlo.
+- Los 167 permanecen Por hacer. No hubo transiciones, comentarios, adjuntos, borrados, merges, despliegues ni publicación de versión. Implementación local no implica Done.
+- v0.8 ID10000 y v0.9 ID10001 creadas released=false/archived=false. fixVersions funcionó por edición nativa pese a ausencia en metadata de creación; aplicado a 62 padres y 18 subtareas. Prioridades nativas verificadas también en las 66 subtareas. SP/estimación permanecen en descripción; no inventar campos.
+- Sprint 1 tiene cola mínima en Jira con sprint-1-ready: VB-14,13,16,17,19,21,20,92,25 y subtareas VB-124/125. Estado inicial histórico: board68 no admitía sprints. Después se habilitó con autorización y existe VB Sprint 1 ID35 en future, sin fechas/capacidad comprometida. No iniciar sprint ni usar candidatos extras como compromiso sin dimensionar.
+- Mapeo real de los 87 padres y 66 subtareas en JIRA_MAPPING.md. Reconsultar Jira antes de implementar; no recrear por confundir IDs lógicos HU/TECH/QA con claves reales. Snapshot posterior sin correos/credenciales en docs/jira/JIRA_RESULTADOS_2026-11-30.json.
+
+
+### Sprint 1 nativo habilitado y preparado (2026-11-30)
+
+- La propietaria autorizó explícitamente habilitar Sprints y crear/preparar Sprint1, prohibiendo iniciarlo. Función activada en configuración de VB; no se modificaron permisos, estimación, workflow ni otros ajustes.
+- Jira creó automáticamente VB Sprint 1, ID35, board68. Reutilizado para evitar duplicado; único sprint de ese board en lectura final. Estado future, sin startDate/endDate/completeDate. No llamar start/close sin nueva autorización.
+- Miembros nativos comprobados por MCP/JQL: VB-13,14,16,17,19,20,21,25,92 (9 padres). VB-20 conserva VB-124/125 como subtareas; no asignarlas independientemente ni contarlas como dos historias más. UI: 9 pendientes,0en curso,0hechos. Responsables sin cambios.
+- SPRINT_PLAN.md y docs/jira/SPRINT_1_2026-11-30.json registran evidencia. Los informes previos que mencionan «no admite sprints» son históricos; la limitación está resuelta. No duplicar Sprint1 ni confundir sprintId35 con ticket VB-35. S2…S5 todavía no son sprints nativos.
+
+
+### Orden recomendado del Sprint 1, consultado en Jira (2026-11-30)
+
+- Recomendación de coordinación, no cambio de alcance/estado/prioridad: acordar primero el contrato en VB-25; después Lizbeth empieza VB-19 y German VB-14 en paralelo.
+- FE: VB-19 (regresión del formulario grupal existente) → VB-21 (contexto de reserva) → VB-125 dentro de VB-20, después de entrega BE VB-124. BE: VB-14 → VB-13 → VB-17 → VB-16 → VB-124 → VB-92 para validación integrada final.
+- VB-124 bloquea explícitamente VB-125. Prerrequisitos externos al sprint VB-40, VB-26/VB-27 y VB-45 ya tienen implementación local: comprobar evidencia antes de cerrar dependencias, no reconstruir ni incorporarlos automáticamente al sprint. Si fallan, coordinar corrección/ajuste de alcance.
+- No mover tickets a Done por existencia de código; revisar criterios y registrar evidencia. La consulta de este turno no cambió Jira ni inició Sprint35.
+
+
+### Entrega documental y coordinación (2026-11-30)
+
+- Este bloque versiona documentación de organización Jira y Sprint1; no incluye código de aplicación ni autoriza iniciar el sprint, hacer push o desplegar.
+- La usuaria eligió recibir las indicaciones para German como borrador de WhatsApp. No publicarlas en Jira ni enviarlas mediante herramientas; el primer ticket BE recomendado es VB-14 y el contrato compartido se acuerda en VB-25.

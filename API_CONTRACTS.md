@@ -1,6 +1,6 @@
 # Contratos backend para frontend — Virtual Buddy
 
-Referencia: 30 de noviembre de 2026. Contrato del código de este sprint; no describe funcionalidades futuras. Base: `/api/v1`. Las incorporaciones de este sprint son `capacity` en slots, `flexibleSlotId` en citas y su filtro, validación común y respuestas de límites. No se modificaron componentes visuales.
+Referencia: 30 de noviembre de 2026. Las secciones de contrato efectivo describen el código actual; la sección final identifica propuestas futuras por separado. Base: `/api/v1`. Las incorporaciones de este sprint son `capacity` en slots, `flexibleSlotId` en citas y su filtro, validación común y respuestas de límites. No se modificaron componentes visuales.
 
 ## Transporte, sesión y errores
 
@@ -143,3 +143,29 @@ Ventana fija; se cuentan intentos, incluidos errores. `RateLimit-Limit`, `RateLi
 PostgreSQL compartido garantiza coherencia entre instancias; no hay contador local de proceso. Si falla el almacenamiento, se devuelve 503 y se detiene el handler. Sin proxy configurado los anónimos comparten presupuesto conservador: configurar el proxy antes de un piloto real. El comportamiento no constituye protección DDoS ni sustituye límites del proveedor.
 
 Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Vercel: [documentación oficial](https://vercel.com/docs/headers/request-headers). El modo custom exige que el proxy borre y sustituya la cabecera de IP y que no exista acceso directo al origen.
+
+## Coordinación del backlog Jira — propuestas, sin cambios de API
+
+2026-11-30, fase B. El contrato efectivo anterior no se modifica por este plan. HU/TECH/QA son identificadores lógicos; [JIRA_MAPPING.md](JIRA_MAPPING.md) enlaza claves reales. Contrato nuevo debe acordarse FE/BE antes de implementación y acompañarse de tests de autorización/validación.
+
+| Entrada / coordinación | Ya disponible | Brecha o contrato por acordar |
+| --- | --- | --- |
+| HU-021/022, VB-19 | Configuración GROUP con capacidad, slots con capacity/remaining y reserva bajo lock | Revisar evidencia existente, no otra entidad de invitados ni motor paralelo |
+| HU-023, VB-20 y VB-25 | Agenda owner combina business-schedule y citas para evento único, capacidad y participantes | Metadatos mínimos de grupo en cita personal/histórica; ver SOLICITUD_BACKEND_FE_GRUPOS.md. No consultar horario privado de otro owner desde Mis citas ni exponer otros participantes. Verificar forma final antes de cambiar payload |
+| HU-007/010 | Business PATCH cantonCode y filtro público activo | Identidad editable y publicación/reactivación no tienen contrato completo; definir campos admitidos, permisos y efecto en reservas |
+| HU-012/013/014 | Service PUT duración; catálogo con baja lógica | Nombre/precio/moneda/archivo/reactivación necesitan coordinación y posible esquema aditivo; no enviar campos como si ya se guardaran |
+| HU-009 | Venue con name/address/information y protección de reservas | Modalidad virtual y enlace privado requieren visibilidad y persistencia acordadas |
+| HU-019 | POST appointment reserva para sesión actual | Creación manual para otro cliente requiere permiso owner específico y cliente verificable; no aceptar userId libre |
+| HU-025/026 | Configuración con reservas rechaza edición/baja; DELETE cita es individual owner | Cambio de capacidad con reservas y cancelación de grupo necesitan reglas y transacción acordadas |
+| HU-003/004 | Login/register/me/logout | Recuperación/verificación ausentes. Definir solicitudes neutrales, token de un solo uso, caducidad, límites y envío; no inventar endpoints efectivos |
+| HU-034/035 | Cancelación y reprogramación del dueño | Permiso cliente, política y respuestas idempotentes aún por acordar. UI no debe activarse antes del backend |
+| HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; mail de cambios ausente. Separar enviado/aceptado/entregado/confirmado |
+| HU-040 | GET notification paginado y lectura por participación | No readAt ni escritura para marcar leído. Diseñar permiso propio y contador sin conceder creación arbitraria |
+| HU-052/TECH-015 | Colecciones paginadas y resumen limitado | Endpoint/agregado por rango completo para métricas, sin usar primeras cien filas como total |
+
+Criterio común de coordinación: BE entrega ejemplo de request/response real, autenticación, campos obligatorios/opcionales, límites, paginación, semántica de fechas, errores 400/401/403/404/409/429/503 y pruebas. FE confirma integración por api client, carga/error/vacío/éxito y manejo de conflicto. La documentación de una propuesta no afirma que el endpoint exista. Mantener compatibilidad con consumers existentes y registrar cambios en el ticket/PR.
+
+
+## Trazabilidad posterior a organización Jira
+
+2026-11-30: backlog aprobado y aplicado. Las claves reales HU/TECH/QA están en JIRA_MAPPING.md; responsables confirmados Lizbeth FE/PO y German Alonso (alonso montero) BE. Esta actividad no cambió reglas de negocio, endpoints ni esquema. Las propuestas técnicas/comerciales de este documento siguen requiriendo su decisión e implementación en el ticket correspondiente.

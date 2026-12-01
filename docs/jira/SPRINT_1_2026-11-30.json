@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "project": "VB",
+  "boardId": 68,
+  "sprintsEnabled": true,
+  "sprint": {
+    "id": 35,
+    "name": "VB Sprint 1",
+    "state": "future",
+    "originBoardId": 68
+  },
+  "createdAutomaticallyByJiraOnEnable": true,
+  "nativeSprintMembers": [
+    "VB-13",
+    "VB-14",
+    "VB-16",
+    "VB-17",
+    "VB-19",
+    "VB-20",
+    "VB-21",
+    "VB-25",
+    "VB-92"
+  ],
+  "subtasksLinkedByParent": {
+    "VB-20": [
+      "VB-124",
+      "VB-125"
+    ]
+  },
+  "state": "future",
+  "started": false,
+  "datesAssigned": false,
+  "allParentsTodo": true,
+  "assigneesUnchanged": true,
+  "verification": "MCP board/sprint read plus JQL exact membership; UI backlog displays nine activities and start button; no start called"
+}

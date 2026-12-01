@@ -1,0 +1,412 @@
+{
+  "date": "2026-11-30",
+  "phase": "before-approved-writes",
+  "count": 26,
+  "issues": [
+    {
+      "key": "VB-1",
+      "id": "13575",
+      "summary": "Seguridad y autenticación",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-2",
+      "id": "13576",
+      "summary": "Gestión de negocios",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-3",
+      "id": "13577",
+      "summary": "Catálogo de servicios",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-4",
+      "id": "13578",
+      "summary": "Disponibilidad y agenda",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-5",
+      "id": "13579",
+      "summary": "Sesiones grupales",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-6",
+      "id": "13580",
+      "summary": "Experiencia del cliente",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-7",
+      "id": "13581",
+      "summary": "Notificaciones y comunicaciones",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-8",
+      "id": "13582",
+      "summary": "UX/UI y Design System",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-9",
+      "id": "13583",
+      "summary": "Infraestructura y DevOps",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-10",
+      "id": "13584",
+      "summary": "QA y lanzamiento",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-11",
+      "id": "13585",
+      "summary": "Administración de plataforma",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-12",
+      "id": "13586",
+      "summary": "Comercialización y crecimiento",
+      "type": "Epic",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-13",
+      "id": "13587",
+      "summary": "Actualizar dependencias y corregir vulnerabilidades",
+      "type": "Tarea",
+      "parent": "VB-1",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-14",
+      "id": "13588",
+      "summary": "Consolidar versión reproducible del repositorio  Responsable: Backend Prioridad:",
+      "type": "Tarea",
+      "parent": "VB-9",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Highest",
+        "id": "1"
+      },
+      "labels": [
+        "Mejora"
+      ]
+    },
+    {
+      "key": "VB-15",
+      "id": "13589",
+      "summary": "Actualizar dependencias y corregir vulnerabilidades  Responsable: Backend",
+      "type": "Tarea",
+      "parent": "VB-1",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-16",
+      "id": "13590",
+      "summary": "Corregir exposición de datos en endpoints públicos Responsable: Backend ",
+      "type": "Tarea",
+      "parent": "VB-1",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-17",
+      "id": "13591",
+      "summary": "Implementar validaciones y manejo de errores de API  Responsable: Backend ",
+      "type": "Tarea",
+      "parent": "VB-1",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-18",
+      "id": "13592",
+      "summary": "Implementar rate limiting y protección contra abuso Responsable: Backend ",
+      "type": "Tarea",
+      "parent": "VB-1",
+      "assignee": {
+        "accountId": "557058:c87bdf86-d13e-4f4f-b962-97ff5be3b90c",
+        "displayName": "alonso montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-19",
+      "id": "13593",
+      "summary": "Completar formulario de sesiones grupales",
+      "type": "Tarea",
+      "parent": "VB-5",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-20",
+      "id": "13594",
+      "summary": "Agrupar sesiones grupales en el calendario ",
+      "type": "Tarea",
+      "parent": "VB-5",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-21",
+      "id": "13595",
+      "summary": " Mejorar registro y onboarding del cliente  ",
+      "type": "Tarea",
+      "parent": "VB-6",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-22",
+      "id": "13596",
+      "summary": "Unificar la aplicación en español ",
+      "type": "Tarea",
+      "parent": "VB-8",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-23",
+      "id": "13597",
+      "summary": "Título: Unificar estados de carga y mensajes de error ",
+      "type": "Tarea",
+      "parent": "VB-8",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-24",
+      "id": "13598",
+      "summary": "Validar experiencia móvil y accesibilidad  ",
+      "type": "Tarea",
+      "parent": "VB-8",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-25",
+      "id": "13599",
+      "summary": "Acordar contratos de API y reglas de sesiones grupales  Responsable: Ambos  ",
+      "type": "Tarea",
+      "parent": "VB-5",
+      "assignee": {
+        "accountId": "712020:e352c4bb-716a-44db-bc21-92411ad0e14e",
+        "displayName": "Lizbeth Montero"
+      },
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    },
+    {
+      "key": "VB-26",
+      "id": "13600",
+      "summary": "HU-001 — Registro de usuarios",
+      "type": "Historia",
+      "parent": null,
+      "assignee": null,
+      "status": "Por hacer",
+      "priority": {
+        "name": "Medium",
+        "id": "3"
+      },
+      "labels": []
+    }
+  ]
+}

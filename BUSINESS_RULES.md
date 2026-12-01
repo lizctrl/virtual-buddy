@@ -45,3 +45,26 @@ Los principios del encargo están aprobados como dirección. Los criterios
 nuevos del backlog son propuestas de aceptación, sujetos a decisiones
 comerciales cuando cambian una regla. Consultar
 [DECISION_LOG.md](/Users/lizbethmontero/Documents/GitHub/virtual-buddy/DECISION_LOG.md).
+
+## Reconciliación con Jira — 2026-11-30, propuesta fase B
+
+Las reglas BR-01…20 siguen describiendo código efectivo; los criterios nuevos de PRODUCT_BACKLOG.md no las cambian. Los IDs HU/TECH/QA son lógicos; las claves reales se consultan en JIRA_MAPPING.md. Las auditorías y el antiguo backlog son históricos respecto a los commits backend/frontend actuales.
+
+| Decisión de producto para aprobar | Entradas dependientes | Comportamiento hasta aprobación/implementación |
+| --- | --- | --- |
+| Plazo, zona horaria, elegibilidad e idempotencia de cancelación/reprogramación autónomas | HU-034/035 | Owner-only; el cliente no cancela hoy. Piloto acompañado con proceso manual aprobado; apertura pública requiere ambas |
+| Permitir aumento de capacidad con reservas; reducción y concurrencia | HU-025 | Toda edición de configuración reservada devuelve 409. No permitir cambios por asumir que aumentar siempre es seguro |
+| Qué implica cancelar toda una sesión y cómo se notifican reservas pendientes/confirmadas | HU-026/038 | Solo cancelación individual del dueño; no presentar cancelación masiva existente |
+| Verificación de correo y si condiciona la reserva | HU-004 | La cuenta actual puede reservar sin verificación. No imponer bloqueo nuevo sin decisión |
+| Moneda y precio informativo, impuestos y cambios posteriores | HU-012/028 | Sin precio persistido, cobro ni tarifas diferenciadas. No introducir importes en contratos actuales |
+| Lugar virtual, enlace privado y visibilidad temporal | HU-009 | Venue libre con información; no equiparar texto libre con integración de videollamada |
+| Retención, supresión, notas, contactos y tratamiento de datos del piloto | HU-048/QA-011 | No declarar cumplimiento por defecto ni borrar historial sin procedimiento aprobado |
+| Canal y responsables de soporte, recuperación manual e incidentes | HU-045/QA-012 | No inventar correo, SLA o privilegios globales. Contacto y atención real son gates del piloto |
+| Alcance comercial de beta acompañada | QA-012/013 | Máximo cinco profesionales propuestos, tras aprobación; no altas ni publicaciones automáticas |
+
+La cuenta dueña sigue pudiendo actuar como cliente. Responsable Jira no equivale a rol de autorización dentro de la app. Ni la planificación de colaboradores HU-056 ni superadmin HU-047 autoriza ampliar permisos actuales.
+
+
+## Trazabilidad posterior a organización Jira
+
+2026-11-30: backlog aprobado y aplicado. Las claves reales HU/TECH/QA están en JIRA_MAPPING.md; responsables confirmados Lizbeth FE/PO y German Alonso (alonso montero) BE. Esta actividad no cambió reglas de negocio, endpoints ni esquema. Las propuestas técnicas/comerciales de este documento siguen requiriendo su decisión e implementación en el ticket correspondiente.
