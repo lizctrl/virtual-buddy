@@ -5,6 +5,7 @@ import { prisma } from "@/app/lib/db";
 
 import { calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
 import { venueSummary, type BookingSlot } from "./flexible-schedule";
+import { publicBusinessWhere } from "./public-business";
 
 const dayLength = 24 * 60 * 60_000;
 
@@ -42,9 +43,7 @@ export async function lockProfessionalCalendar(db: Prisma.TransactionClient, own
 
 export async function findBookingService(db: Prisma.TransactionClient, id: number) {
     return db.service.findFirst({
-        where: { id, ...activeService, catalog: {
-            state: true, business: { state: true, owner: { state: true } }
-        } },
+        where: { id, ...activeService, catalog: { state: true, business: publicBusinessWhere } },
         select: {
             id: true,
             name: true,
