@@ -17,6 +17,7 @@ Cada casilla exige evidencia del entorno que se publicará.
 - [x] Rate limiting PostgreSQL probado entre dos procesos locales; D-02 autorizado por sprint.
 - [ ] Proxy confiable y cuotas de rate limiting verificados en staging; limpieza física programada.
 - [x] Transitivas corregidas; npm audit completo final cero vulnerabilidades.
+- [x] 2026-12-01: alerta nueva crítica en `cross-spawn` (transitiva de `eslint`, solo desarrollo; inyección de comandos en Windows) corregida con `npm audit fix` sin `--force` (7.0.6 → 7.1.2). `npm audit` completo vuelve a cero, condición del paso de CI `--audit-level=high`.
 - [ ] Revisión de sesiones, recuperación y política de contraseñas.
 - [ ] Cabeceras y origen validados detrás del proxy del dominio real.
 - [ ] CSP de scripts y recursos evaluada. La política actual cubre frame-ancestors, base-uri y object-src.

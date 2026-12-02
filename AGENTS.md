@@ -38,6 +38,17 @@ the `_test` suffix is the real safeguard. `tests/isolation.test.ts` truncates
 every table in its `beforeAll`; a new test file must set up its own rows.
 Route handlers are called directly with `getCurrentUser` mocked. The suite
 covers cross-business reads/writes and concurrent double booking.
+`tests/api-input-fuzz.test.ts` globs every `app/api/**/route.ts` handler
+(checked against the files on disk, and that each is wrapped by `apiEndpoint`).
+It builds a fresh set of real fixtures before each handler (a valid DELETE
+archives its row), sends one valid request, then breaks one value at a time (a
+route param, a single query param, or one body field) so the probe passes the
+shared boundary and reaches the route logic. It also sends whole-body `{`, `[]`
+and `null`. Only the valid request of each private handler must reach
+`getCurrentUser` and must not answer 404; more than 1000 probes must get past
+the boundary. Any 5xx or leaked Prisma text fails it. A second pass without a
+session requires 401/403 from every handler not in its explicit public list;
+add a new public route there deliberately.
 
 `db:seed` runs `prisma/seed.ts` through `tsx`. It writes every row with an
 `upsert` on a pinned id in the 9000 block, so it is idempotent and does not

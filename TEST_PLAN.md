@@ -80,6 +80,39 @@ Los smoke HTTP de este bloque se ejecutaron con guiones temporales bajo
 /private/tmp. Para CI se debe automatizar el recorrido E2E y conservar
 resultados y artefactos durables. No se declara ese trabajo terminado.
 
+## TECH-001 y TECH-003 (2026-12-01)
+
+- Instalación limpia: `npm ci` no modifica `package-lock.json`; generate, lint,
+  tsc, build y pruebas pasan con Node 24 (`.nvmrc`).
+- `npm audit` completo volvió a cero tras corregir `cross-spawn` (transitiva de
+  `eslint`), condición para que el paso de CI `--audit-level=high` pase.
+- `tests/api-input-fuzz.test.ts` recorre los 72 handlers de `app/api` (y
+  comprueba contra el disco que no falte ningún `route.ts`). Parte de una
+  petición válida con fixtures reales y cambia un solo valor por prueba: un
+  parámetro de ruta, un parámetro de query o un campo del cuerpo. Exige que no
+  haya 5xx ni texto de Prisma, que la petición base de cada handler privado
+  llegue a `getCurrentUser` y que más de 1000 pruebas pasen el validador común.
+  Una segunda pasada sin sesión exige 401/403 fuera de la lista explícita de
+  rutas públicas.
+- Cada handler (no cada sonda) recibe datos de prueba nuevos: con un solo juego, la petición
+  válida de un DELETE archivaba su catálogo o inventario y diez handlers
+  posteriores respondían 404 sin validar el cuerpo. Una guarda exige ahora que
+  la petición válida de cada handler privado no dé 404; falló en esos diez
+  antes del arreglo.
+- Mutaciones comprobadas dentro de los handlers: un TypeError en
+  `POST /v1/moderation` aparece como 500 y quitar la comprobación de sesión de
+  `GET /v1/inventory` hace fallar la pasada anónima. Límite: en
+  `backend-sprint.test.ts`, la prueba de que un negocio inactivo, o de un dueño
+  inactivo, no aparece en el directorio sigue con `?limit=100`, porque `/directory` no
+  admite filtro por id.
+- `backend-sprint.test.ts` y `production-security.test.ts` usaban correos fijos
+  y dependían de que `isolation.test.ts` vaciara la base antes: al repetirlos, o
+  si cambiaba el orden de archivos, chocaban con la corrida anterior (P2002) y
+  se saltaban 19 pruebas. Ahora usan un sufijo único por corrida. Cada archivo
+  pasa dos veces seguidas y la suite completa (45 pruebas) pasa tres veces.
+- Pendiente: ejecución remota de la CI en GitHub sobre el SHA (requiere push y
+  PR) y revisión por la otra persona.
+
 ## Sprint frontend posterior
 
 42 pruebas pasan en cuatro archivos (ocho nuevas de navegación y agrupación) con base nueva exclusiva. Compilación de producción Webpack aprobada; Turbopack no pudo abrir su puerto interno local incluso tras escalación y Node 24. ESLint sin errores, una advertencia previa.
