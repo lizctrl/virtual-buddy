@@ -1,0 +1,56 @@
+"use client";
+
+import { useId, useState } from "react";
+import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
+import CalendarToolbar from "./CalendarToolbar";
+import MonthGrid from "./MonthGrid";
+
+const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
+const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
+
+export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range }: {
+    value: string; onChange: (day: string) => void; label: string; availableDays?: readonly string[];
+    disabled?: boolean; name?: string; required?: boolean; range?: { start: string; end: string };
+}) {
+    const today = calendarDate(new Date());
+    const id = useId();
+    const [month, setMonth] = useState((value || availableDays?.[0] || today).slice(0, 7));
+    const [previousValue, setPreviousValue] = useState(value);
+    if (previousValue !== value) {
+        setPreviousValue(value);
+        if (parseDay(value)) setMonth(value.slice(0, 7));
+    }
+    const first = parseDay(`${month}-01`)!;
+    function move(offset: number) {
+        setMonth(dayKey(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1))).slice(0, 7));
+    }
+    return <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-indigo-100 bg-white p-2 text-slate-900">
+        <legend className="px-1 text-sm font-semibold">{label}</legend>
+        <CalendarToolbar label={monthLabel.format(first)} onMove={move} onToday={() => setMonth(today.slice(0, 7))} />
+        <MonthGrid label={`${label}: calendario`} className="gap-0.5">
+            {monthDays(first).map(date => {
+                const key = dayKey(date);
+                const available = !availableDays || availableDays.includes(key);
+                const inRange = range && key >= range.start && key <= range.end;
+                return <button key={key} data-calendar-day={key} type="button" disabled={!available}
+                    aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
+                    aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
+                    onClick={() => onChange(key)}
+                    className={`relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-35 ${value === key ? "bg-indigo-700 text-white" : inRange ? "bg-indigo-100 text-indigo-950" : "hover:bg-indigo-50"} ${key.slice(0, 7) !== month ? "opacity-50" : ""}`}>
+                    <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>
+                    {availableDays && available && <span className="text-[8px] leading-none" aria-hidden="true">●</span>}
+                </button>;
+            })}
+        </MonthGrid>
+        {availableDays && <p id={`${id}-hint`} className="mt-2 text-xs text-slate-600">Los días con punto tienen horarios disponibles. Hora de Costa Rica.</p>}
+        <details className="mt-2 text-xs text-slate-600">
+            <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-indigo-600">Escribir fecha manualmente</summary>
+            <label htmlFor={id} className="mt-1 block">Fecha exacta</label>
+            <input id={id} type="date" name={name} value={value} required={required}
+                onInvalid={event => { const details = event.currentTarget.closest("details"); if (details) details.open = true; }}
+                aria-describedby={availableDays ? `${id}-hint` : undefined}
+                onChange={event => { if (!availableDays || availableDays.includes(event.target.value)) onChange(event.target.value); }}
+                className="mt-1 min-h-11 max-w-full rounded-lg border border-slate-500 bg-white p-2 text-sm text-slate-900" />
+        </details>
+    </fieldset>;
+}

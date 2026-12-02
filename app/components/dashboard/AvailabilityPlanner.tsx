@@ -1,5 +1,7 @@
 "use client";
 
+import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import MonthGrid from "@/app/components/calendar/MonthGrid";
 import { useEffect, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
@@ -16,7 +18,6 @@ type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: Wee
 type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: AvailabilityEntry; edit: boolean };
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const calendarLabels = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const color = {
     individual: "bg-indigo-100 text-indigo-950",
     group: "bg-violet-100 text-violet-950",
@@ -155,21 +156,11 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     function renderCalendar(selection: string[], onSelect: (day: string) => void, selecting = false) {
         return (
             <div className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
-                <div className="flex items-center justify-between gap-2 border-b border-indigo-100 p-2 sm:p-3">
-                    <h3 className="text-sm font-bold capitalize sm:text-base" aria-live="polite">{monthName.format(month)}</h3>
-                    <div className="flex items-center gap-1.5">
-                        <button type="button" className={panelSecondary} aria-label="Mes anterior" onClick={() => changeMonth(-1, selecting)}>‹</button>
-                        <button type="button" className={panelSecondary} onClick={() => {
-                            setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
-                            if (!selecting) setSelected(today);
-                        }}>Hoy</button>
-                        <button type="button" className={panelSecondary} aria-label="Mes siguiente" onClick={() => changeMonth(1, selecting)}>›</button>
-                    </div>
-                </div>
-                <div className="grid grid-cols-7 bg-slate-50 text-center text-[10px] font-semibold text-slate-700 sm:text-xs">
-                    {calendarLabels.map(label => <span key={label} className="py-2">{label}</span>)}
-                </div>
-                <div className="grid grid-cols-7 gap-px bg-indigo-100">
+                <CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
+                    setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
+                    if (!selecting) setSelected(today);
+                }} />
+                <MonthGrid className="gap-px bg-indigo-100">
                     {days.map(date => {
                         const day = dayKey(date);
                         const { entries, recurring, dated, blocks } = itemsFor(day);
@@ -179,7 +170,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             ...(dated.some(row => row.status === "available") ? [{ text: "Apertura puntual", tone: "individual" as const }] : []),
                             ...(blocks.length || dated.some(row => row.status !== "available") ? [{ text: "Bloqueo", tone: "block" as const }] : [])
                         ];
-                        return <button key={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
+                        return <button key={day} data-calendar-day={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={selecting && day < today}
                             onClick={() => onSelect(day)}
@@ -193,7 +184,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             </span>
                         </button>;
                     })}
-                </div>
+                </MonthGrid>
             </div>
         );
     }

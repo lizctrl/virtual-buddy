@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AppLayout from "@/app/components/layout/AppLayout";
 import NotificationIcon, { type NotificationKind } from "@/app/components/ui/NotificationIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { apiGet, type Pagination } from "@/app/lib/api/client";
@@ -108,7 +107,7 @@ export default function NotificationsPage() {
     }
 
     return (
-        <AppLayout>
+        <>
             <section lang="es" aria-labelledby="notifications-title" className="mx-auto max-w-5xl rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
                 <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
                     <div className="flex items-center gap-3">
@@ -168,6 +167,6 @@ export default function NotificationsPage() {
                     )}
                 </div>
             </section>
-        </AppLayout>
+        </>
     );
 }

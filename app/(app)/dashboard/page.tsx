@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-import AppLayout from "@/app/components/layout/AppLayout";
 import BusinessLocation, { LocationFields } from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
@@ -140,25 +139,25 @@ export default function DashboardPage() {
 
     if (loading) {
         return (
-            <AppLayout>
+            <>
                 <p className="text-gray-500">Cargando tu panel…</p>
-            </AppLayout>
+            </>
         );
     }
 
     if (!user) {
         return (
-            <AppLayout>
+            <>
                 <p className="text-gray-500">
                     No se pudo cargar tu cuenta. Revisa tu conexión o vuelve a iniciar sesión.
                 </p>
-            </AppLayout>
+            </>
         );
     }
 
-    if (error) return <AppLayout><section role="alert" className="rounded-2xl border border-rose-200 bg-white p-6"><h1 className="text-xl font-bold">No se pudo cargar el panel</h1><p className="mt-2 text-sm">{error}</p><Button type="button" className="mt-4" onClick={() => { setError(null); setLoading(true); setReloadCount(n => n + 1); }}>Reintentar</Button></section></AppLayout>;
+    if (error) return <><section role="alert" className="rounded-2xl border border-rose-200 bg-white p-6"><h1 className="text-xl font-bold">No se pudo cargar el panel</h1><p className="mt-2 text-sm">{error}</p><Button type="button" className="mt-4" onClick={() => { setError(null); setLoading(true); setReloadCount(n => n + 1); }}>Reintentar</Button></section></>;
 
-    if (!businesses.length && !creating) return <AppLayout>
+    if (!businesses.length && !creating) return <>
         <section className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-8">
             <h1 className="text-2xl font-bold">Tu cuenta, a tu manera</h1>
             <p className="mt-2 text-slate-600">Puedes reservar servicios y gestionar tus negocios con esta misma cuenta.</p>
@@ -167,11 +166,11 @@ export default function DashboardPage() {
                 <div className="rounded-xl border border-indigo-100 p-4"><h2 className="font-bold">Quiero gestionar mi negocio</h2><p className="mt-2 text-sm text-slate-600">Publica tus servicios y configura tu disponibilidad.</p><Button id="new-business-button" type="button" className="mt-4" onClick={openCreate}>Crear mi negocio</Button></div>
             </div>
         </section>
-    </AppLayout>;
+    </>;
 
     if (businesses.length === 0 || creating) {
         return (
-            <AppLayout>
+            <>
                 {error && (
                     <p className="mb-4 text-sm text-red-600">
                         {error}
@@ -182,7 +181,7 @@ export default function DashboardPage() {
                     onCreated={businessCreated}
                     onCancel={cancelCreate}
                 />
-            </AppLayout>
+            </>
         );
     }
 
@@ -190,7 +189,7 @@ export default function DashboardPage() {
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
 
     return (
-        <AppLayout>
+        <>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold text-gray-900 outline-none">
@@ -272,7 +271,7 @@ export default function DashboardPage() {
             {tab === "moderation" && (
                 <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} />
             )}
-        </AppLayout>
+        </>
     );
 }
 

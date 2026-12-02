@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import AppLayout from "@/app/components/layout/AppLayout";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import Select from "@/app/components/ui/Select";
 import { provinces } from "@/app/lib/costa-rica-locations";
@@ -79,7 +78,7 @@ export default function ExplorePage() {
         : count === 1 ? "servicio" : "servicios";
 
     return (
-        <AppLayout>
+        <>
             <div lang="es" className="mx-auto max-w-[90rem]">
                 <header className="relative isolate overflow-hidden rounded-2xl bg-indigo-950 px-5 py-8 text-white sm:px-8 sm:py-10 lg:px-10">
                     <svg aria-hidden="true" viewBox="0 0 420 240" fill="none" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-auto text-indigo-300 opacity-45 sm:block" stroke="currentColor" strokeWidth="1.6">
@@ -212,6 +211,6 @@ export default function ExplorePage() {
                     </div>
                 </section>
             </div>
-        </AppLayout>
+        </>
     );
 }

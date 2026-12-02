@@ -1,5 +1,8 @@
 "use client";
 
+import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import WeekView from "@/app/components/calendar/WeekView";
+import MonthGrid from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
@@ -8,7 +11,6 @@ import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
 import { calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
-const weekdays = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -38,7 +40,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const Heading = personal ? "h1" : "h2";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "day">("month");
+    const [view, setView] = useState<"month" | "week" | "day">("month");
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
     const backButton = useRef<HTMLButtonElement>(null);
@@ -109,6 +111,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
         return (data?.blocks ?? []).filter(block => new Date(block.startsAt) < end && new Date(block.endsAt) > start);
     };
     const selectedBlocks = blocksForDay(selected);
+    const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
+    const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
     const loading = !data && !loadError;
 
     function selectDay(day: string) {
@@ -116,7 +120,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         setSelected(day);
     }
 
-    function changeView(next: "month" | "day") {
+    function changeView(next: "month" | "week" | "day") {
         if (next === view) return;
         moveFocus.current = true;
         setView(next);
@@ -128,8 +132,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     function movePeriod(offset: number) {
-        if (view === "day") selectDay(dayKey(new Date(+selectedDate + offset * dayLength)));
-        else moveMonth(offset);
+        if (view === "month") moveMonth(offset);
+        else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
@@ -151,10 +155,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const monthGrid = (
         <>
-            <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-600 uppercase sm:gap-1.5 sm:text-xs" aria-hidden="true">
-                {weekdays.map(label => <span key={label}>{label}</span>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1" aria-busy={loading}>
+            <MonthGrid className="gap-1">
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -170,7 +171,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     const dayBlocks = entries.length - dayAppointments;
                     const currentMonth = key.startsWith(monthKey);
                     return (
-                        <button key={key} type="button"
+                        <button key={key} data-calendar-day={key} type="button"
                             ref={view === "month" && key === selected ? selectedDayButton : undefined}
                             onClick={() => { selectDay(key); changeView("day"); }}
                             aria-current={key === today ? "date" : undefined}
@@ -198,7 +199,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         </button>
                     );
                 })}
-            </div>
+            </MonthGrid>
         </>
     );
 
@@ -228,25 +229,16 @@ export default function AppointmentCalendar(props: CalendarProps) {
             </header>
 
             <div className="p-2.5 sm:p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    {view === "day" ? (
-                        <button ref={backButton} type="button" onClick={() => changeView("month")}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
-                            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="m12 5-7 7 7 7M5 12h14" />
-                            </svg>
-                            Volver al calendario
-                        </button>
-                    ) : (
-                        <h3 className="px-1 text-base font-bold text-slate-900 first-letter:uppercase sm:text-lg">{monthLabel.format(month)}</h3>
-                    )}
-                    <div className="flex gap-1.5">
-                        <button type="button" aria-label={view === "day" ? "Día anterior" : "Mes anterior"} className={control} onClick={() => movePeriod(-1)}>‹</button>
-                        <button type="button" className={control} onClick={() => selectDay(today)}>Hoy</button>
-                        <button type="button" aria-label={view === "day" ? "Día siguiente" : "Mes siguiente"} className={control} onClick={() => movePeriod(1)}>›</button>
+                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
+                    unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
+                    <div aria-label="Vista del calendario" className="flex rounded-xl bg-indigo-100 p-1">
+                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"]] as const).map(([value, label]) =>
+                            <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
+                                className="min-h-11 rounded-lg px-3 text-sm font-semibold text-indigo-900 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
-                </div>
+                </CalendarToolbar>
+                {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
+                    className={`${control} mb-3 min-h-11`}>← Volver al calendario</button>}
 
                 {loadError && (
                     <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-sm text-red-800">
@@ -255,7 +247,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     </div>
                 )}
 
-                {view === "day" ? (
+                {view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal}
+                    saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
                         saving={saving} personal={personal} updateStatus={personal ? undefined : updateStatus}

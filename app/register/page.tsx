@@ -20,6 +20,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
                 items-center
                 justify-center
                 bg-[#f5f4fb]
+                text-slate-900
                 p-4
             "
         >

@@ -15,6 +15,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                 items-center
                 justify-center
                 bg-[#f5f4fb]
+                text-slate-900
                 p-4
             "
         >

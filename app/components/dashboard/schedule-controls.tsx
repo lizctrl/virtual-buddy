@@ -1,3 +1,4 @@
+import TimePicker from "@/app/components/calendar/TimePicker";
 import { useState } from "react";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
@@ -22,16 +23,10 @@ export function HoursFields({ hours, onChange, exact = false, label, limit, inva
             <legend className="mb-1 text-sm font-semibold">{label}</legend>
             {hours.map((hour, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-2">
-                    <label className="min-w-24 flex-1 text-xs font-medium text-slate-600">
-                        {exact ? "Hora de inicio" : "Desde"}
-                        <input required type="time" className={field} value={hour.start}
-                            aria-invalid={invalid || undefined} aria-describedby={describedBy}
-                            onChange={event => onChange(hours.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} />
-                    </label>
-                    {!exact && <label className="min-w-24 flex-1 text-xs font-medium text-slate-600">Hasta
-                        <input required type="time" className={field} value={hour.end ?? ""}
-                            onChange={event => onChange(hours.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} />
-                    </label>}
+                    <TimePicker label={exact ? "Hora de inicio" : "Desde"} value={hour.start} invalid={invalid} describedBy={describedBy}
+                        onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
+                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""}
+                        onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
                     {hours.length > 1 && <button type="button" className={action}
                         aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}
                         onClick={() => onChange(hours.filter((_, i) => i !== index))}>Quitar</button>}

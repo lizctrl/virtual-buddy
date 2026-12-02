@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import AppLayout from "@/app/components/layout/AppLayout";
+import { useAppAccount } from "@/app/components/layout/AppLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
@@ -107,6 +107,7 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
 }
 
 export default function ProfilePage() {
+    const { updateAccount } = useAppAccount();
     const [user, setUser] = useState<User | null>(null);
     const [savedPicture, setSavedPicture] = useState("");
     const [picture, setPicture] = useState("");
@@ -180,7 +181,7 @@ export default function ProfilePage() {
     const preview = parseProfilePicture(picture) ?? (parseProfilePicture(savedPicture) || "");
 
     return (
-        <AppLayout account={user ?? undefined}>
+        <>
             <section lang="es" aria-labelledby="profile-title" className="mx-auto max-w-5xl rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
                 <header className="flex items-center gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
                     <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700"><AppIcon name="profile" /></span>
@@ -224,7 +225,7 @@ export default function ProfilePage() {
                             </div>
 
                             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-                                <AccountDetails user={user} onSave={setUser} />
+                                <AccountDetails user={user} onSave={account => { setUser(account); updateAccount(account); }} />
 
                                 <section className="min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5">
                                     <h3 className="font-bold text-slate-900">Foto de perfil</h3>
@@ -253,6 +254,6 @@ export default function ProfilePage() {
                     )}
                 </div>
             </section>
-        </AppLayout>
+        </>
     );
 }

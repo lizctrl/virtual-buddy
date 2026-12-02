@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Input from "@/app/components/ui/Input";
+import DateRangePicker from "@/app/components/calendar/DateRangePicker";
+import DateTimePicker from "@/app/components/calendar/DateTimePicker";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarTimeZone, formatAppointment, parseDay } from "@/app/lib/calendar";
 import { compactTime, type Block } from "./agenda-events";
@@ -25,6 +26,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
     const endpoint = `/api/v1/schedule-block?businessId=${businessId}`;
     const [blocks, setBlocks] = useState<Block[] | null>(null);
     const [editing, setEditing] = useState(false);
+    const [range, setRange] = useState({ start: "", end: "" });
     const [wholeDays, setWholeDays] = useState(true);
     const [busy, setBusy] = useState(false);
     const [loadError, setLoadError] = useState("");
@@ -45,6 +47,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
     function toggleEditor(open: boolean) {
         setEditing(open);
         setWholeDays(true);
+        setRange({ start: "", end: "" });
         setError("");
         setNotice("");
     }
@@ -139,12 +142,11 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                                 ))}
                             </div>
                         </fieldset>
-                        <div key={String(wholeDays)} className="grid max-w-xl gap-3 sm:grid-cols-2">
-                            <Input id="blockStart" name="blockStart" type={wholeDays ? "date" : "datetime-local"} label="Desde" autoFocus={wholeDays}
-                                required disabled={busy} className="min-w-0 w-full bg-white text-sm" />
-                            <Input id="blockEnd" name="blockEnd" type={wholeDays ? "date" : "datetime-local"} label={wholeDays ? "Hasta (inclusive)" : "Hasta"}
-                                required disabled={busy} className="min-w-0 w-full bg-white text-sm" />
-                        </div>
+                        {wholeDays ? <DateRangePicker start={range.start} end={range.end} onChange={(start, end) => setRange({ start, end })} disabled={busy} /> :
+                            <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+                                <DateTimePicker name="blockStart" label="Desde" disabled={busy} />
+                                <DateTimePicker name="blockEnd" label="Hasta" disabled={busy} />
+                            </div>}
                         {errorMessage}
                         <div className="flex flex-wrap gap-2">
                             <button type="submit" className={panelPrimary} disabled={busy}>{busy ? "Guardando…" : "Bloquear"}</button>

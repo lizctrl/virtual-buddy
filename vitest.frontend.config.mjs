@@ -1,0 +1,16 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+/** Presentation/navigation regressions: no database setup, truncation or secrets. */
+export default defineConfig({
+    resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
+    test: {
+        environment: "node",
+        include: [
+            "tests/frontend-ui.test.ts",
+            "tests/group-session-form.test.ts",
+            "tests/booking-auth-context.test.ts",
+            "tests/calendar-components.test.ts"
+        ]
+    }
+});
