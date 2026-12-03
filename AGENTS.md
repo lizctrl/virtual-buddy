@@ -580,3 +580,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - La lista diaria debe mostrar estado en texto; el botón de timeline incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
 - AppointmentDetail conserva diálogo nativo y contiene Tab/Shift+Tab en controles visibles habilitados; no interceptar atajos modificados de navegador. Escape cierra y devuelve foco al disparador conectado. Reprobar variante personal y owner al cambiar controles o estados disabled.
 - Evidencia en docs/frontend/VB-63.md:45 tests frontend,5 casos nuevos, build/tipos/lint y teclado real. Tres muestras de contraste pasan4.5:1; lector de pantalla, zoom y contraste completo siguen pendientes. No declarar WCAG o Done con SSR ni cerrar VB-62 automáticamente.
+
+### VB-39 — Horario habitual, 2026-12-02
+
+- WeeklyEditor usa weeklyHoursError y generateSlots solo para vista previa de intervalos/duración; la API conserva propiedad/conflictos y guardado transaccional. Ventanas no pueden solaparse aunque los turnos generados no se crucen;24:00 se rechaza según contrato semanal actual.
+- Mantener guard sincrónico, carga, datos ante error y foco en alerta incluso si se repite el mismo mensaje. Guardado/restauración de foco usa callbacks existentes de AvailabilityPlanner. No reconstruir motor ni modificar DatedEditor para esta validación.
+- Evidencia en docs/frontend/VB-39.md:51 tests,9 checks HTTP/DB y guardado UI con oferta pública CR. Solo fixtures nuevos VB-39; VB-16 sigue en revisión. No confundir estos checks con suite completa backend o concurrencia de edición.

@@ -14,7 +14,8 @@ export default defineConfig({
             "tests/public-share.test.ts",
             "tests/personal-appointment-navigation.test.ts",
             "tests/directory.test.ts",
-            "tests/accessibility.test.ts"
+            "tests/accessibility.test.ts",
+            "tests/weekly-schedule-form.test.ts"
         ]
     }
 });

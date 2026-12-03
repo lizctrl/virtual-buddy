@@ -6,6 +6,7 @@ import type { Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
 import { groupSessionPreview } from "./group-session-form";
+import { weeklyHoursError } from "./weekly-schedule-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -38,21 +39,39 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const submitting = useRef(false);
+    function reportError(message: string) {
+        setError(message);
+        requestAnimationFrame(() => errorRef.current?.focus());
+    }
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        setBusy(true);
+        if (submitting.current) return;
         setError("");
-        const result = await apiPut(endpoint, {
-            venueId, serviceIds, days: days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }))
-        });
-        if (result.ok) onSave();
-        else setError(result.message);
-        setBusy(false);
+        const selectedServices = services.filter(service => serviceIds.includes(service.id));
+        if (!serviceIds.length || selectedServices.length !== serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)) {
+            reportError("Selecciona al menos un servicio y un lugar activo de este negocio.");
+            return;
+        }
+        const schedule = days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }));
+        const validation = weeklyHoursError(schedule, Math.max(...selectedServices.map(service => service.durationMinutes)));
+        if (validation) { reportError(validation); return; }
+        submitting.current = true;
+        setBusy(true);
+        try {
+            const result = await apiPut(endpoint, { venueId, serviceIds, days: schedule });
+            if (result.ok) onSave();
+            else reportError(result.message);
+        } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
     }
 
     return (
-        <form onSubmit={save} className={card} aria-label="Configurar horario habitual">
+        <form onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="space-y-4">
                 <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
                 <div>
@@ -83,7 +102,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     </div>
                 </fieldset>
                 <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
-                {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button className={panelPrimary} disabled={!days.length || !serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : "Guardar horario"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
