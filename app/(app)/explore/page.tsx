@@ -1,38 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import Select from "@/app/components/ui/Select";
 import { provinces } from "@/app/lib/costa-rica-locations";
-import { apiGet } from "@/app/lib/api/client";
+import { filterDirectory, loadDirectory } from "@/app/lib/directory";
+import { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 import type { PublicBusiness } from "@/app/lib/public-business";
 
 const pageSize = 12;
 const card = "group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm transition hover:border-indigo-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700";
-const control = "rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700";
-
-function normalize(value: string) {
-    return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-CR");
-}
-
-function matches(query: string[], ...fields: string[]) {
-    if (!query.length) return true;
-    const text = normalize(fields.join(" "));
-    return query.every(word => text.includes(word));
-}
-
-async function loadDirectory() {
-    const businesses: PublicBusiness[] = [];
-    for (let page = 1; ; page++) {
-        const result = await apiGet<{ businesses: PublicBusiness[]; hasNextPage: boolean }>(
-            `/api/v1/directory?limit=100&page=${page}`
-        );
-        if (!result.ok) return result;
-        businesses.push(...result.data.businesses);
-        if (!result.data.hasNextPage) return { ok: true as const, data: businesses };
-    }
-}
+const control = calendarControl;
 
 export default function ExplorePage() {
     const [tab, setTab] = useState<"businesses" | "services">("businesses");
@@ -44,34 +23,36 @@ export default function ExplorePage() {
     const [retry, setRetry] = useState(0);
     const [limit, setLimit] = useState(pageSize);
 
+    const searchInput = useRef<HTMLInputElement>(null);
+    const errorAlert = useRef<HTMLDivElement>(null);
+    const loadStatus = useRef<HTMLParagraphElement>(null);
+    const focusAfterRetry = useRef(false);
+    useEffect(() => { if (error) errorAlert.current?.focus(); }, [error]);
+
+    function clearFilters() {
+        setSearch(""); setProvinceCode(0); setCantonCode(0); setLimit(pageSize);
+        searchInput.current?.focus();
+    }
+
     useEffect(() => {
         let active = true;
         loadDirectory().then(result => {
             if (!active) return;
-            if (result.ok) setBusinesses(result.data);
+            if (result.ok) {
+                setBusinesses(result.data);
+                if (focusAfterRetry.current) {
+                    focusAfterRetry.current = false;
+                    requestAnimationFrame(() => { if (active) searchInput.current?.focus(); });
+                }
+            }
             else setError(result.message);
         });
         return () => { active = false; };
     }, [retry]);
 
-    const query = normalize(search).trim().split(/\s+/).filter(Boolean);
     const province = provinces.find(item => item.code === provinceCode);
-    const localBusinesses = (businesses ?? []).filter(business =>
-        (!provinceCode || business.location?.provinceCode === provinceCode) &&
-        (!cantonCode || business.location?.cantonCode === cantonCode)
-    );
-    const hasFilters = query.length > 0 || provinceCode !== 0;
-    const listedBusinesses = localBusinesses.filter(business =>
-        matches(query, business.name, business.description, business.location?.canton ?? "", business.location?.province ?? "", ...business.catalogs.flatMap(catalog => [
-            catalog.name, ...catalog.services.map(service => service.name)
-        ]))
-    );
-    const listedServices = localBusinesses.flatMap(business => business.acceptsBookings
-        ? business.catalogs.flatMap(catalog => catalog.services
-            .filter(service => matches(query, business.name, business.description, business.location?.canton ?? "", business.location?.province ?? "", catalog.name, service.name))
-            .map(service => ({ ...service, business, catalogName: catalog.name })))
-        : []
-    );
+    const hasFilters = search.trim().length > 0 || provinceCode !== 0 || cantonCode !== 0;
+    const { businesses: listedBusinesses, services: listedServices } = filterDirectory(businesses ?? [], search, provinceCode, cantonCode);
     const count = tab === "businesses" ? listedBusinesses.length : listedServices.length;
     const resultLabel = tab === "businesses"
         ? count === 1 ? "emprendimiento" : "emprendimientos"
@@ -98,7 +79,7 @@ export default function ExplorePage() {
                             {(["businesses", "services"] as const).map(mode => (
                                 <button type="button" key={mode} aria-pressed={tab === mode}
                                     onClick={() => { setTab(mode); setLimit(pageSize); }}
-                                    className={`rounded-md px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700 ${tab === mode ? "bg-white text-indigo-900 shadow-sm" : "text-slate-600 hover:text-indigo-800"}`}>
+                                    className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700 ${tab === mode ? "bg-white text-indigo-900 shadow-sm" : "text-slate-600 hover:text-indigo-800"}`}>
                                     {mode === "businesses" ? "Emprendimientos" : "Servicios"}
                                 </button>
                             ))}
@@ -108,9 +89,9 @@ export default function ExplorePage() {
                                 <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
                             </svg>
                             <label htmlFor="directory-search" className="sr-only">Buscar negocios o servicios</label>
-                            <input id="directory-search" type="search" placeholder="Buscar negocios o servicios" value={search}
+                            <input ref={searchInput} id="directory-search" type="search" placeholder="Buscar negocios o servicios" value={search}
                                 onChange={event => { setSearch(event.target.value); setLimit(pageSize); }}
-                                className="min-h-10 w-full min-w-0 rounded-lg border border-indigo-200 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-indigo-700" />
+                                className="min-h-11 w-full min-w-0 rounded-lg border border-indigo-200 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-indigo-700" />
                         </div>
                     </div>
 
@@ -125,14 +106,18 @@ export default function ExplorePage() {
                             className="min-w-0 w-full bg-white text-sm disabled:bg-slate-100" />
                     </div>
 
-                    <div className="p-4 sm:p-5">
+                    <div className="p-4 sm:p-5" aria-busy={!businesses && !error}>
+                        {hasFilters && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+                            <p>Filtros aplicados{province ? ` · ${province.name}` : ""}{cantonCode ? ` · ${province?.cantons.find(([code]) => code === cantonCode)?.[1] ?? ""}` : ""}</p>
+                            <button type="button" className={control} onClick={clearFilters}>Limpiar filtros</button>
+                        </div>}
                         {error && (
-                            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm text-rose-800">
+                            <div ref={errorAlert} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm text-rose-800">
                                 <p>No se pudo cargar el directorio. {error}</p>
-                                <button type="button" className={control} onClick={() => { setError(""); setRetry(n => n + 1); }}>Reintentar</button>
+                                <button type="button" className={control} onClick={() => { focusAfterRetry.current = true; setError(""); setBusinesses(null); setRetry(n => n + 1); requestAnimationFrame(() => loadStatus.current?.focus()); }}>Reintentar</button>
                             </div>
                         )}
-                        {!businesses && !error && <p role="status" className="px-1 py-3 text-sm text-slate-600">Cargando el directorio…</p>}
+                        {!businesses && !error && <p ref={loadStatus} role="status" tabIndex={-1} className="px-1 py-3 text-sm text-slate-600">Cargando el directorio…</p>}
                         {businesses && (
                             <>
                                 <p role="status" className="mb-3 px-1 text-sm font-semibold text-slate-700">
@@ -141,9 +126,7 @@ export default function ExplorePage() {
                                 {count === 0 && (
                                     <div className="rounded-xl border border-dashed border-indigo-200 bg-white p-7 text-center">
                                         <p className="font-semibold text-slate-900">{hasFilters ? "No encontramos coincidencias." : "Todavía no hay resultados para mostrar."}</p>
-                                        {hasFilters && (
-                                            <button type="button" className={`mt-3 ${control}`} onClick={() => { setSearch(""); setProvinceCode(0); setCantonCode(0); setLimit(pageSize); }}>Limpiar filtros</button>
-                                        )}
+                                        {hasFilters && <p className="mt-2 text-sm text-slate-600">Prueba otro nombre o lugar, o limpia los filtros para ver todos los emprendimientos.</p>}
                                     </div>
                                 )}
                                 <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

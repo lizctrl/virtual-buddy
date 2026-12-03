@@ -556,3 +556,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Mis citas reutiliza PersonalAppointmentNavigation y el calendario existente. Buscar próxima compara confirmed/pending desde ahora; anterior incluye historial cancelado antes de ahora. Nunca usar ownerId para consultas personales ni acceder a la agenda privada para completar metadata.
 - findPersonalAppointment usa mine/business/state, orden global y limit=1 por estado. Es una búsqueda del más cercano, no sustituye la paginación del mes. Fallos parciales se muestran como error, nunca como vacío o resultado definitivo.
 - Mantener hora de Costa Rica, nombres de servicio/negocio, foco en retorno al calendario y alerta de sesión en español. No hay cambios backend, contrato, permisos o motor. Evidencia y límites en docs/frontend/VB-54.md:33 tests frontend, build/tipos/lint,6 checks HTTP reales y navegación responsive en DB sintética.
+
+### VB-52 — Descubrimiento público, 2026-12-02
+
+- app/lib/directory.ts concentra carga paginada y filtros del directorio. No mostrar páginas parciales si falla una; no sustituir la proyección pública del servidor por seguridad en cliente. Provincia reinicia cantón; búsqueda combina todos los términos sin acentos/mayúsculas.
+- Limpiar filtros vuelve al buscador; alerta de error recibe foco; reintento conserva filtros y devuelve foco al buscador tras éxito. Usar controles existentes de44px. Páginas públicas conservan enlaces a negocio/servicio y slots públicos; el GET legacy de servicio requiere sesión.
+- Evidencia en docs/frontend/VB-52.md:40 tests frontend,8 checks HTTP reales y caída/recuperación de instancia sintética con teclado. VB-16 sigue pendiente de revisión; no se cerró ni se cambiaron contratos/backend. Carga completa del directorio antes de filtros locales conserva la limitación de escala existente.
