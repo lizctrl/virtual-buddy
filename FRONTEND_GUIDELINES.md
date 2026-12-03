@@ -42,6 +42,8 @@ Cada cambio debe registrar pruebas y límites reales: unitarias, tipos, lint, bu
 
 ## Coordinación y trazabilidad
 
+Decisión de la propietaria del 2026-12-02: una sola rama de trabajo frontend por sprint, actualmente `codex/frontend-sprint-1`. No crear ramas por ticket frontend. Mantener commits independientes con su identificador Jira y relacionar los tickets en el PR. Los commits previos de VB-19, VB-21 y VB-42 están contenidos en esta rama; sus nombres de rama en los informes del 2026-12-01 son referencias históricas. No cambia la estrategia de backend ni autoriza merges, push o despliegues.
+
 Inventario y evidencia: `docs/frontend/ARQUITECTURA_CALENDARIOS_2026-12-01.md`. VB-42 cubre agendas, VB-53 reserva visual, VB-62 shell/responsive, VB-63 accesibilidad; VB-40/41 disponibilidad y bloqueos; VB-20/125 grupos. Reutilizar estos tickets antes de duplicarlos.
 
 Documentación compartida: comunicar a German por el ticket de coordinación VB-25 que las rutas frontend pasan al grupo `(app)`, URLs/API no cambian y las referencias nuevas deben usar las rutas físicas actuales. No reescribir retrospectivamente auditorías históricas. Un comentario de coordinación no equivale a aprobación del Backend Lead ni autoriza modificar su trabajo. Nuevas historias transversales requieren planificación explícita; no añadirlas silenciosamente al sprint ni cambiar responsables/prioridades.

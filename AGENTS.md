@@ -450,12 +450,12 @@ Jira es la fuente oficial de historias de usuario, tareas, bugs, prioridades y c
 ### Durante la implementación
 
 - Trabajar únicamente en el alcance del ticket.
-- Crear una rama que incluya el identificador del ticket, conservando el prefijo del proyecto: por ejemplo `codex/VB-123-group-calendar`.
+- Por decisión expresa de la propietaria del 2026-12-02, trabajar frontend en una sola rama compartida por sprint: actualmente `codex/frontend-sprint-1`. No crear una rama por ticket frontend. Conservar commits independientes por cambio lógico e identificar el ticket en cada commit y en el Pull Request. Esta decisión sustituye la regla anterior de ramas frontend por ticket; no cambia la organización de ramas de backend.
 - Reutilizar los componentes, utilidades y modelos existentes; no duplicar implementación.
 - Evitar conflictos con el otro desarrollador: respetar cambios existentes y coordinar archivos o dependencias compartidos.
 - No cambiar contratos de API sin coordinación entre frontend y backend; preparar una solicitud técnica con contrato esperado cuando sea necesario.
 - Ejecutar las pruebas correspondientes al cambio y registrar resultados verificables.
-- Mantener el identificador `VB-<número>` en la rama y en la trazabilidad del Pull Request y los commits, respetando Conventional Commits en inglés y el límite de 72 caracteres.
+- Mantener el identificador `VB-<número>` en la trazabilidad del Pull Request y los commits de implementación, respetando Conventional Commits en inglés y el límite de 72 caracteres. La rama compartida frontend se identifica por sprint.
 
 ### Al finalizar
 
