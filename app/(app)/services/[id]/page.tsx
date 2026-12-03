@@ -9,6 +9,7 @@ import Button from "@/app/components/ui/Button";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarDate, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
+import { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
@@ -26,6 +27,7 @@ function Booking({ id }: { id: string }) {
     const endpoint = `/api/v1/service/${id}/slots`;
     const [options, setOptions] = useState<BookingOptions | null>(null);
     const [loading, setLoading] = useState(true);
+    const [retry, setRetry] = useState(0);
     const [selectedDay, setSelectedDay] = useState("");
     const [selected, setSelected] = useState("");
     const [description, setDescription] = useState("");
@@ -34,6 +36,10 @@ function Booking({ id }: { id: string }) {
     const [needsLogin, setNeedsLogin] = useState(false);
     const submittingRef = useRef(false);
     const errorRef = useRef<HTMLParagraphElement>(null);
+    const loadErrorRef = useRef<HTMLDivElement>(null);
+    const confirmationRef = useRef<HTMLHeadingElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const focusAfterRetry = useRef(false);
     const [submitting, setSubmitting] = useState(false);
     const [confirmation, setConfirmation] = useState<{
         appointment: { id: number; dueDate: string; venue: VenueSummary | null };
@@ -41,16 +47,24 @@ function Booking({ id }: { id: string }) {
     } | null>(null);
 
     useEffect(() => { if (bookingError) errorRef.current?.focus(); }, [bookingError]);
+    useEffect(() => { if (loadError) loadErrorRef.current?.focus(); }, [loadError]);
+    useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
     useEffect(() => {
         let active = true;
         apiGet<BookingOptions>(endpoint).then(result => {
             if (!active) return;
-            if (result.ok) setOptions(result.data);
+            if (result.ok) {
+                setOptions(result.data);
+                if (focusAfterRetry.current) {
+                    focusAfterRetry.current = false;
+                    requestAnimationFrame(() => { if (active) titleRef.current?.focus(); });
+                }
+            }
             else setLoadError(result.message);
             setLoading(false);
         });
         return () => { active = false; };
-    }, [endpoint]);
+    }, [endpoint, retry]);
 
     const byDay = new Map<string, BookingSlot[]>();
     for (const slot of options?.slots ?? []) {
@@ -62,11 +76,21 @@ function Booking({ id }: { id: string }) {
     const days = [...byDay.keys()];
     const day = byDay.has(selectedDay) ? selectedDay : days[0];
     const times = byDay.get(day) ?? [];
+    const selectedSlot = times.find(slot => slot.startsAt === selected);
+
+    function reloadSlots() {
+        focusAfterRetry.current = true;
+        setSelected("");
+        setOptions(null);
+        setLoadError("");
+        setLoading(true);
+        setRetry(value => value + 1);
+    }
 
     async function book(event: React.FormEvent) {
         event.preventDefault();
         const slot = times.find(item => item.startsAt === selected);
-        if (!slot || submittingRef.current) return;
+        if (!slot || slot.remaining <= 0 || submittingRef.current) return;
         submittingRef.current = true;
         setSubmitting(true);
         setBookingError("");
@@ -77,13 +101,16 @@ function Booking({ id }: { id: string }) {
         if (result.ok) {
             setConfirmation(result.data);
         } else {
-            setBookingError(result.message);
+            setBookingError(result.status === 401 ? "Inicia sesión para confirmar tu cita. El horario todavía no está reservado." : result.message);
             setNeedsLogin(result.status === 401);
             if (result.status === 409) {
                 setSelected("");
+                setOptions(null);
+                setLoading(true);
                 const fresh = await apiGet<BookingOptions>(endpoint);
                 if (fresh.ok) setOptions(fresh.data);
                 else setLoadError(fresh.message);
+                setLoading(false);
             }
         }
         submittingRef.current = false;
@@ -98,30 +125,34 @@ function Booking({ id }: { id: string }) {
                 </Link>
                 <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
                     {loading && <p role="status">Cargando horarios…</p>}
-                    {loadError && <p role="alert" className="text-red-700">{loadError}</p>}
+                    {loadError && <div ref={loadErrorRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">
+                        <p>No se pudieron actualizar los horarios. {loadError}</p>
+                        <button type="button" className={calendarControl} onClick={reloadSlots}>Reintentar horarios</button>
+                    </div>}
+                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
+                    {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
                             <p className="text-sm font-medium text-blue-700">{options.service.business}</p>
-                            <h1 className="mt-1 text-3xl font-bold text-slate-900">{options.service.name}</h1>
+                            <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
                             <PublicShare kind="service" id={options.service.id} name={options.service.name} />
                             <p className="mt-2 text-sm text-slate-600">
                                 Hora de Costa Rica
                             </p>
                             {confirmation ? (
                                 <div role="status" className="mt-6 rounded-xl bg-emerald-50 p-5 text-emerald-950">
-                                    <h2 className="text-lg font-bold">Cita confirmada</h2>
+                                    <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
                                     <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
                                     {confirmation.appointment.venue && <p className="mt-1 text-sm font-medium">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
                                     <p className="mt-2 text-sm">
                                         {confirmation.email === "accepted"
-                                            ? "Se envió la confirmación al cliente y al negocio."
+                                            ? "El servicio de correo aceptó las confirmaciones para el cliente y el negocio. Revisa tu bandeja de entrada."
                                             : "Tu reserva quedó guardada. El correo de confirmación no pudo enviarse."}
                                     </p>
                                     <Link href="/my-appointments" className="mt-4 inline-block text-sm font-semibold underline">Ver mis citas</Link>
                                 </div>
                             ) : days.length === 0 ? (
                                 <div className="mt-6 space-y-3">
-                                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
                                     <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
                                         No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
@@ -132,10 +163,12 @@ function Booking({ id }: { id: string }) {
                                         onChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }} />
                                     <TimeSlotPicker slots={times} value={selected} disabled={submitting}
                                         onChange={slot => { setSelected(slot.startsAt); setBookingError(""); }} />
-                                    {times.find(slot => slot.startsAt === selected) && <section aria-label="Resumen de reserva" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+                                    {selectedSlot && <section aria-label="Resumen de reserva" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm break-words text-indigo-950">
                                         <h2 className="font-bold">Resumen de tu reserva</h2>
                                         <p>{options.service.name} · {options.service.business}</p>
                                         <p>{formatAppointment(selected)} · Hora de Costa Rica</p>
+                                        <p>Finaliza: {formatAppointment(selectedSlot.endsAt)} · {selectedSlot.durationMinutes} min</p>
+                                        {selectedSlot.venue && <p>{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
                                         <p className="mt-1 text-xs">El servidor comprueba el cupo al confirmar. Elegir un horario no lo aparta.</p>
                                     </section>}
                                     <div className="space-y-1.5">
@@ -145,13 +178,7 @@ function Booking({ id }: { id: string }) {
                                             placeholder="Agrega un detalle que debamos saber sobre tu cita"
                                             className="w-full rounded-md border border-slate-500 p-3 text-sm text-slate-900" />
                                     </div>
-                                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
-                                    {needsLogin && (
-                                        <Link href={`/login?next=/services/${id}`} className="block text-sm font-semibold text-blue-700 underline">
-                                            Inicia sesión para continuar
-                                        </Link>
-                                    )}
-                                    <Button type="submit" disabled={!selected || submitting} className="w-full py-3">
+                                    <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
                                         {submitting ? "Confirmando…" : "Confirmar cita"}
                                     </Button>
                                 </form>

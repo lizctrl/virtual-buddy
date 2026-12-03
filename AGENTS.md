@@ -562,3 +562,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - app/lib/directory.ts concentra carga paginada y filtros del directorio. No mostrar páginas parciales si falla una; no sustituir la proyección pública del servidor por seguridad en cliente. Provincia reinicia cantón; búsqueda combina todos los términos sin acentos/mayúsculas.
 - Limpiar filtros vuelve al buscador; alerta de error recibe foco; reintento conserva filtros y devuelve foco al buscador tras éxito. Usar controles existentes de44px. Páginas públicas conservan enlaces a negocio/servicio y slots públicos; el GET legacy de servicio requiere sesión.
 - Evidencia en docs/frontend/VB-52.md:40 tests frontend,8 checks HTTP reales y caída/recuperación de instancia sintética con teclado. VB-16 sigue pendiente de revisión; no se cerró ni se cambiaron contratos/backend. Carga completa del directorio antes de filtros locales conserva la limitación de escala existente.
+
+### VB-53 — Reserva individual y recuperación, 2026-12-02
+
+- Tras409, borrar selección y opciones antes de actualizar slots. Si falla GET, mostrar error/reintento sin formulario con horarios antiguos; no repetir POST automáticamente. Mantener nota y login contextual. Resumen usa inicio/fin/duración/lugar de la API, nunca recalcula disponibilidad.
+- Foco de error fuera del formulario condicionado, confirmación en su encabezado y reintento exitoso en título de servicio. accepted del correo significa aceptación del proveedor, no entrega; reserva y resultado de correo siguen independientes.
+- Evidencia en docs/frontend/VB-53.md:40 tests de regresión, build/tipos/lint,7 checks HTTP/DB y navegador real con doble clic,409 y reintento. Concurrencia puntual201/409 no equivale a toda la suite backend. VB-16/17 siguen en revisión; no cambiar sus estados ni contratos.
