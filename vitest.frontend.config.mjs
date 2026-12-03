@@ -13,7 +13,8 @@ export default defineConfig({
             "tests/calendar-components.test.ts",
             "tests/public-share.test.ts",
             "tests/personal-appointment-navigation.test.ts",
-            "tests/directory.test.ts"
+            "tests/directory.test.ts",
+            "tests/accessibility.test.ts"
         ]
     }
 });

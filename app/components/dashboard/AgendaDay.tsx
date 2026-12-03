@@ -53,11 +53,12 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                         {appointments.map(appointment => (
                             <li key={appointment.id}>
                                 <button type="button" onClick={event => showDetail(appointment, event.currentTarget)}
-                                    className="flex w-full items-start gap-2 rounded-md px-1 py-2 text-left hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                                    className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-2 text-left hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
                                     <span className={`mt-1.5 size-2 shrink-0 rounded-full ${toneFor(appointment.status).dot}`} />
                                     <span className="min-w-0 break-words">
                                         <span className="block text-xs font-semibold text-slate-900">{serviceName(appointment)}{appointment.group && " · Sesión grupal"}</span>
                                         <span className="block text-xs text-slate-600">{appointmentHours(appointment)} · {relatedName(appointment)}</span>
+                                        <span className="block text-xs font-medium text-slate-700">{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : toneFor(appointment.status).label}</span>
                                     </span>
                                 </button>
                             </li>
@@ -106,6 +107,19 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
 
     return (
         <dialog ref={dialog} aria-labelledby={headingId} onCancel={close}
+            onKeyDown={event => {
+                if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
+                const panel = event.currentTarget;
+                const controls = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
+                    .filter(control => control.getClientRects().length > 0);
+                const first = controls[0], last = controls.at(-1);
+                if (!first) { event.preventDefault(); panel.focus(); }
+                else if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+                    event.preventDefault(); last?.focus();
+                } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panel)) {
+                    event.preventDefault(); first.focus();
+                }
+            }}
             onClick={event => { if (event.target === event.currentTarget) close(); }}
             style={placement}
             className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[var(--panel-x)] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
@@ -116,7 +130,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         <h4 id={headingId} className="mt-1 break-words text-xl font-bold">{serviceName(appointment)}</h4>
                     </div>
                     <button ref={closeButton} type="button" onClick={close} aria-label="Cerrar detalle"
-                        className="rounded-lg bg-slate-100 px-2.5 py-1 text-lg leading-tight text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-600">×</button>
+                        className="min-h-11 min-w-11 shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-lg leading-tight text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-600">×</button>
                 </header>
                 <div className="mt-3 rounded-xl bg-slate-50 p-3">
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : tone.label}</span>

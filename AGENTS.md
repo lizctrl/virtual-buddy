@@ -574,3 +574,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Acciones del shell y panel tienen mínimo44px. Cerrar navegación tras elegir destino enfoca main incluso en la misma ruta; Escape dentro del menú devuelve foco al botón. No duplicar navegación según rol o viewport.
 - Cabecera de negocio y Select deben poder encoger/envolver nombres largos. No ocultar overflow global para simular reflujo. La semana conserva scroll interno etiquetado, con teclado y acceso al día.
 - Matriz y límites en docs/frontend/VB-62.md:52 combinaciones sin overflow,40 tests de regresión y build/tipos/lint. Zoom real no corroborado por la herramienta y sigue pendiente humano; viewport pequeño no equivale a verificación de200% ni WCAG. No declarar Done ni cerrar dependencias por estos resultados.
+
+### VB-63 — Teclado, nombres y foco, 2026-12-02
+
+- La lista diaria debe mostrar estado en texto; el botón de timeline incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
+- AppointmentDetail conserva diálogo nativo y contiene Tab/Shift+Tab en controles visibles habilitados; no interceptar atajos modificados de navegador. Escape cierra y devuelve foco al disparador conectado. Reprobar variante personal y owner al cambiar controles o estados disabled.
+- Evidencia en docs/frontend/VB-63.md:45 tests frontend,5 casos nuevos, build/tipos/lint y teclado real. Tres muestras de contraste pasan4.5:1; lector de pantalla, zoom y contraste completo siguen pendientes. No declarar WCAG o Done con SSR ni cerrar VB-62 automáticamente.

@@ -25,7 +25,7 @@ export default function MonthGrid({ children, className = "", label = "Calendari
         while (target >= 0 && target < buttons.length && buttons[target].disabled) target += step;
         buttons[target]?.focus();
     }
-    return <div aria-label={label} className="min-w-0 text-slate-900">
+    return <div role="group" aria-label={label} className="min-w-0 text-slate-900">
         <div className="grid grid-cols-7 py-2 text-center text-[10px] font-semibold text-slate-600 sm:text-xs" aria-hidden="true">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(day => <span key={day}>{day}</span>)}
         </div>

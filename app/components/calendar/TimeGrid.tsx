@@ -96,7 +96,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                                             <p className="truncate text-[11px] leading-tight">{appointmentHours(appointment)} · {relatedName(appointment)}</p>
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
-                                        <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}`}
+                                        <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : tone.label}`}
                                             title="Ver detalles" className="shrink-0 rounded px-1.5 py-0.5 min-h-9 min-w-9 text-sm font-bold hover:bg-white/70 focus-visible:outline-2"
                                             onClick={event => { event.stopPropagation(); showDetail(appointment, event.currentTarget.closest("article") ?? event.currentTarget, event.currentTarget); }}>···</button>
                                     </article>
