@@ -568,3 +568,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Tras409, borrar selección y opciones antes de actualizar slots. Si falla GET, mostrar error/reintento sin formulario con horarios antiguos; no repetir POST automáticamente. Mantener nota y login contextual. Resumen usa inicio/fin/duración/lugar de la API, nunca recalcula disponibilidad.
 - Foco de error fuera del formulario condicionado, confirmación en su encabezado y reintento exitoso en título de servicio. accepted del correo significa aceptación del proveedor, no entrega; reserva y resultado de correo siguen independientes.
 - Evidencia en docs/frontend/VB-53.md:40 tests de regresión, build/tipos/lint,7 checks HTTP/DB y navegador real con doble clic,409 y reintento. Concurrencia puntual201/409 no equivale a toda la suite backend. VB-16/17 siguen en revisión; no cambiar sus estados ni contratos.
+
+### VB-62 — Responsive y navegación, 2026-12-02
+
+- Acciones del shell y panel tienen mínimo44px. Cerrar navegación tras elegir destino enfoca main incluso en la misma ruta; Escape dentro del menú devuelve foco al botón. No duplicar navegación según rol o viewport.
+- Cabecera de negocio y Select deben poder encoger/envolver nombres largos. No ocultar overflow global para simular reflujo. La semana conserva scroll interno etiquetado, con teclado y acceso al día.
+- Matriz y límites en docs/frontend/VB-62.md:52 combinaciones sin overflow,40 tests de regresión y build/tipos/lint. Zoom real no corroborado por la herramienta y sigue pendiente humano; viewport pequeño no equivale a verificación de200% ni WCAG. No declarar Done ni cerrar dependencias por estos resultados.

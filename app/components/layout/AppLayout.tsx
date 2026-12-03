@@ -25,6 +25,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     const [menuOpen, setMenuOpen] = useState(false);
     const main = useRef<HTMLElement>(null);
+    const menuButton = useRef<HTMLButtonElement>(null);
+    function closeNavigation() {
+        setMenuOpen(false);
+        if (menuOpen) requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+    }
     const previousPath = useRef(pathname);
     useEffect(() => {
         if (previousPath.current !== pathname) {
@@ -70,15 +75,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AccountContext.Provider value={{ updateAccount: setUser }}>
         <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900 md:h-dvh md:flex-row md:overflow-hidden">
             <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-indigo-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Saltar al contenido</a>
-            <aside className="flex flex-col border-b border-gray-200 bg-white md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
+            <aside onKeyDown={event => {
+                if (event.key === "Escape" && menuOpen) {
+                    event.preventDefault();
+                    setMenuOpen(false);
+                    menuButton.current?.focus();
+                }
+            }} className="flex min-w-0 flex-col border-b border-gray-200 bg-white md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
                 <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 md:p-6">
                     <Link
                         href="/dashboard"
-                        className="text-xl font-bold text-blue-600"
+                        onClick={closeNavigation}
+                        className="inline-flex min-h-11 items-center text-xl font-bold text-blue-600"
                     >
                         Virtual Buddy
                     </Link>
-                    <button type="button" aria-expanded={menuOpen} aria-controls="application-navigation" onClick={() => setMenuOpen(!menuOpen)}
+                    <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="application-navigation" onClick={() => setMenuOpen(!menuOpen)}
                         className="min-h-11 rounded-lg border border-indigo-200 px-3 text-sm font-semibold text-indigo-800 focus-visible:outline-2 focus-visible:outline-indigo-600 md:hidden">
                         {menuOpen ? "Cerrar menú" : "Menú"}
                     </button>
@@ -91,7 +103,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             key={item.href}
                             href={item.href}
                             aria-current={isActive(item.href) ? "page" : undefined}
-                            onClick={() => setMenuOpen(false)}
+                            onClick={closeNavigation}
                             className={`
                                 flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-700
                                 ${isActive(item.href)
@@ -108,15 +120,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="border-t border-gray-200 p-4">
                     {loading ? <p role="status" className="text-sm text-slate-600">Cargando tu cuenta…</p> : displayedUser ? (
                         <>
-                            <Link href="/profile" onClick={() => setMenuOpen(false)} className="block truncate rounded text-sm font-medium text-gray-900 underline decoration-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600">{displayedUser.name}</Link>
+                            <Link href="/profile" onClick={closeNavigation} className="flex min-h-11 min-w-0 items-center rounded text-sm font-medium text-gray-900 underline decoration-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600"><span className="truncate">{displayedUser.name}</span></Link>
                             <p className="truncate text-xs text-gray-500">{displayedUser.email}</p>
-                            <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
+                            <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
                                 <AppIcon name="logout" className="size-4" /> {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                             </button>
                             {logoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{logoutError}</p>}
                         </>
                     ) : (
-                        <Link href="/login" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
+                        <Link href="/login" onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>
                     )}

@@ -191,16 +191,16 @@ export default function DashboardPage() {
     return (
         <>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold text-gray-900 outline-none">
+                <div className="min-w-0 max-w-full">
+                    <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-gray-900 outline-none">
                         {business.name}
                     </h1>
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm break-words text-gray-500">
                         {business.description}
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     {businesses.length > 1 && (
                         <Select
                             aria-label="Seleccionar negocio"
