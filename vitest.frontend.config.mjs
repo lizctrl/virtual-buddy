@@ -11,7 +11,8 @@ export default defineConfig({
             "tests/group-session-form.test.ts",
             "tests/booking-auth-context.test.ts",
             "tests/calendar-components.test.ts",
-            "tests/public-share.test.ts"
+            "tests/public-share.test.ts",
+            "tests/personal-appointment-navigation.test.ts"
         ]
     }
 });

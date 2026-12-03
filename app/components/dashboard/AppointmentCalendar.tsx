@@ -9,6 +9,7 @@ import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
+import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import { calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -59,9 +60,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
     const [snapshot, setSnapshot] = useState<{ from: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
-    const [failure, setFailure] = useState<{ from: string; message: string } | null>(null);
+    const [failure, setFailure] = useState<{ from: string; message: string; status?: number } | null>(null);
     const data = snapshot?.from === from ? snapshot : null;
-    const loadError = failure?.from === from ? failure.message : "";
+    const loadError = failure?.from === from
+        ? personal && failure.status === 401 ? "Inicia sesión para consultar tus citas." : failure.message
+        : "";
     const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
@@ -86,7 +89,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
-            if (!appointments.ok) setFailure({ from, message: appointments.message });
+            if (!appointments.ok) setFailure({ from, message: appointments.message, status: appointments.status });
             else if (!blocks.ok) setFailure({ from, message: blocks.message });
             else {
                 setFailure(null);
@@ -229,6 +232,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
             </header>
 
             <div className="p-2.5 sm:p-4">
+                {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+                    selectDay(calendarDate(new Date(appointment.dueDate)));
+                    changeView("day");
+                    requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
+                }} />}
                 <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
                     <div aria-label="Vista del calendario" className="flex rounded-xl bg-indigo-100 p-1">

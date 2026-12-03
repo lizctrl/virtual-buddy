@@ -550,3 +550,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Compartir nativo puede cancelarse: AbortError es neutro y no dispara copia. Solo anunciar copiado después de la promesa de clipboard; si falta o se deniega, mostrar enlace manual con foco. WhatsApp prepara texto sin destinatario; no envía mensajes automáticamente.
 - Controles únicamente con datos públicos válidos. Sin nueva API, cambio de permisos, motor o SDK. Mantener foco tras compartir/copiar y alternativa manual; rel noopener/noreferrer en el enlace externo.
 - Evidencia y límites en docs/frontend/VB-69.md; 26 tests frontend sin DB, build/tipos/lint y navegación pública responsive. No confundir transportes simulados de tests con envío real de mensajes ni con verificación del portapapeles del sistema.
+
+### VB-54 — Historial y próxima cita personal, 2026-12-02
+
+- Mis citas reutiliza PersonalAppointmentNavigation y el calendario existente. Buscar próxima compara confirmed/pending desde ahora; anterior incluye historial cancelado antes de ahora. Nunca usar ownerId para consultas personales ni acceder a la agenda privada para completar metadata.
+- findPersonalAppointment usa mine/business/state, orden global y limit=1 por estado. Es una búsqueda del más cercano, no sustituye la paginación del mes. Fallos parciales se muestran como error, nunca como vacío o resultado definitivo.
+- Mantener hora de Costa Rica, nombres de servicio/negocio, foco en retorno al calendario y alerta de sesión en español. No hay cambios backend, contrato, permisos o motor. Evidencia y límites en docs/frontend/VB-54.md:33 tests frontend, build/tipos/lint,6 checks HTTP reales y navegación responsive en DB sintética.
