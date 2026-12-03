@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import DatePicker from "@/app/components/calendar/DatePicker";
 import TimeSlotPicker from "@/app/components/calendar/TimeSlotPicker";
 import Button from "@/app/components/ui/Button";
+import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarDate, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
 
@@ -102,6 +103,7 @@ function Booking({ id }: { id: string }) {
                         <>
                             <p className="text-sm font-medium text-blue-700">{options.service.business}</p>
                             <h1 className="mt-1 text-3xl font-bold text-slate-900">{options.service.name}</h1>
+                            <PublicShare kind="service" id={options.service.id} name={options.service.name} />
                             <p className="mt-2 text-sm text-slate-600">
                                 Hora de Costa Rica
                             </p>

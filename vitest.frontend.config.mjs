@@ -10,7 +10,8 @@ export default defineConfig({
             "tests/frontend-ui.test.ts",
             "tests/group-session-form.test.ts",
             "tests/booking-auth-context.test.ts",
-            "tests/calendar-components.test.ts"
+            "tests/calendar-components.test.ts",
+            "tests/public-share.test.ts"
         ]
     }
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
+import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet } from "@/app/lib/api/client";
 import type { PublicBusiness } from "@/app/lib/public-business";
 
@@ -46,6 +47,7 @@ function BusinessDetail({ id }: { id: string }) {
                             <h1 className="mt-1 text-2xl font-bold break-words text-slate-900 sm:text-3xl">{business.name}</h1>
                             {business.location && <p className="mt-2 text-sm font-semibold text-indigo-800">{business.location.canton} · {business.location.province}</p>}
                             {business.description && <p className="mt-2 max-w-3xl text-sm break-words text-slate-600">{business.description}</p>}
+                            <PublicShare kind="business" id={business.id} name={business.name} />
                         </header>
 
                         <div className="space-y-5 p-4 sm:p-6">

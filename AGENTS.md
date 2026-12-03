@@ -543,3 +543,10 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Mantener un evento por sesión grupal, participantes autorizados en detalle y metadata desconocida explícita. La API pública omite sesiones llenas: no inventar motivos de indisponibilidad ni acceder a calendarios privados para completarlos. VB-125 sigue dependiendo de VB-124/25.
 - Inventario, pruebas y pendientes en docs/frontend/ARQUITECTURA_CALENDARIOS_2026-12-01.md. 18 pruebas frontend sin DB, build/tipos/lint, reservas individual/grupal y 8 checks HTTP reales en base sintética existente. No afirmar suite destructiva completa, CI remoto o WCAG certificada.
 - El problema de contraste heredado en auth se corrige con foreground explícito sobre tarjetas claras; no representa un tema oscuro completo. Coordinar documentación compartida/rutas físicas con German en VB-25 sin suponer revisión/aprobación suya. No modificar contratos o tickets backend unilateralmente.
+
+### VB-69 — Enlaces públicos para compartir, 2026-12-02
+
+- Reutilizar PublicShare y app/lib/public-share.ts para compartir negocios/servicios. Construir rutas públicas desde origen e ID validado; nunca copiar href actual con query/hash ni incluir reservas, tokens o contactos.
+- Compartir nativo puede cancelarse: AbortError es neutro y no dispara copia. Solo anunciar copiado después de la promesa de clipboard; si falta o se deniega, mostrar enlace manual con foco. WhatsApp prepara texto sin destinatario; no envía mensajes automáticamente.
+- Controles únicamente con datos públicos válidos. Sin nueva API, cambio de permisos, motor o SDK. Mantener foco tras compartir/copiar y alternativa manual; rel noopener/noreferrer en el enlace externo.
+- Evidencia y límites en docs/frontend/VB-69.md; 26 tests frontend sin DB, build/tipos/lint y navegación pública responsive. No confundir transportes simulados de tests con envío real de mensajes ni con verificación del portapapeles del sistema.
