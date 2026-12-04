@@ -599,3 +599,24 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - ScheduleBlocks reutiliza scheduleBlockRange para convertir final inclusivo de días a medianoche exclusiva siguiente. Por horas conserva el límite exacto; todo se interpreta en CR mediante calendarInstant, no timezone del navegador.
 - Guard compartido para alta/retirada, errores enfocados y foco al disparador tras éxito/cancelación. Un bloqueo reduce oferta pública pero conserva reservas y sus notificaciones. Retirada usa soft-delete de la API existente, nunca borra reservas.
 - Evidencia en docs/frontend/VB-41.md:67 tests,7 checks reales con bloqueos activos y3 tras retirada. Una fila tras doble clic también depende de idempotencia backend; no afirmar conteo HTTP sin medirlo. Jira solo leído y borrador pendiente de aprobación, igual que VB-40.
+
+### Consulta de cierre Sprint 1 — 2026-12-03
+
+- Lectura Jira del sprint35: VB-19 y VB-21 En curso con ready-for-review; VB-20/VB-125 Por hacer y VB-125 blocked-backend por VB-124, también Por hacer. VB-25 sigue Por hacer: acuerdo FE/BE pendiente. No declarar frontend del Sprint1 cerrado ni confundir tickets candidatos fuera del sprint con su alcance comprometido. Sin escrituras Jira en esta consulta.
+
+### Revisión técnica de cierre frontend — 2026-12-03
+
+- Resultado en docs/frontend/REVISION_SPRINT_1_2026-12-03.md sobre f19ffda: 67 tests, build Webpack/TypeScript correctos y lint con una advertencia previa. VB-19/VB-21 preparados para revisión humana; VB-20/VB-125 incompletos por metadatos personales/históricos pendientes VB-124 y acuerdo VB-25. No afirmar entrega de German inexistente fuera de esta rama; no se consultaron ramas remotas nuevas. Sin escrituras Jira ni cambios funcionales.
+
+### Ejecución autónoma frontend Sprint 1 — 2026-12-04
+
+- El encargo adjunto del 4dic autoriza estados/comentarios de tickets propios frontend del sprint sin aprobación por cada operación; sustituye la pausa del 3dic solo en ese alcance. No cambiar tickets backend, Done, alcance del sprint, merges o despliegues. Las demás escrituras fuera de ese alcance siguen sujetas a aprobación.
+- Sprint35 sigue activo; 11 tickets únicos leídos, FE19/21 ya implementados y revalidados;20/125 dependen de124 y acuerdo25. No añadir candidatos fuera del sprint ni rehacer implementaciones para generar trabajo.
+- Ejecución en docs/frontend/EJECUCION_SPRINT_1_2026-12-04.md:67 pruebas frontend y101 suite completa (incluye67), PostgreSQL nuevo desechable verificado; build/tipos y lint0errores1previa. Navegador375/768/1280/1440, retorno auth/selección grupal/capacidad0/cancelar y foco revisados, sin nuevas reservas ni sesiones en UI. Sin entrega de backend nueva en esta rama.
+- Se conserva rama actual sin nueva implementación. No se creó rama por ticket; el encargo pide rama independiente cuando sea seguro, pero no se requiere para revalidar sin código. La estrategia de próximas implementaciones debe atender la instrucción vigente y el estado del árbol, sin mover cambios ajenos.
+
+### Code review VB-19/VB-21 — 2026-12-04
+
+- Revisión solicitada en misma rama sobre f19ffda y diffs5e585fe/59084db: no se encontraron defectos nuevos accionables atribuibles a estos cambios. Informe docs/frontend/CODE_REVIEW_VB-19_VB-21_2026-12-04.md. No equivale a aprobación humana o Done.
+- 14/14 pruebas específicas reejecutadas;67frontend/101total/build/lint/navegador son evidencia del bloque anterior del mismo día, no otra ejecución completa. Sin modificaciones funcionales o Jira en la revisión. Mantener separación de bloqueos VB-124/125 y revisión de formulario/contexto VB-19/21.
+- La propietaria autorizó guardar estos informes en la misma rama y preparar un mensaje para German con revisión VB-19/VB-21 y entrega VB-124. El mensaje se entrega en chat para envío manual; no autoriza WhatsApp, push, merge o despliegue.
