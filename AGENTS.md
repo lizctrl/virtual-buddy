@@ -586,3 +586,10 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - WeeklyEditor usa weeklyHoursError y generateSlots solo para vista previa de intervalos/duración; la API conserva propiedad/conflictos y guardado transaccional. Ventanas no pueden solaparse aunque los turnos generados no se crucen;24:00 se rechaza según contrato semanal actual.
 - Mantener guard sincrónico, carga, datos ante error y foco en alerta incluso si se repite el mismo mensaje. Guardado/restauración de foco usa callbacks existentes de AvailabilityPlanner. No reconstruir motor ni modificar DatedEditor para esta validación.
 - Evidencia en docs/frontend/VB-39.md:51 tests,9 checks HTTP/DB y guardado UI con oferta pública CR. Solo fixtures nuevos VB-39; VB-16 sigue en revisión. No confundir estos checks con suite completa backend o concurrencia de edición.
+
+### Instrucciones reemplazadas y VB-40 — 2026-12-03
+
+- Las nuevas instrucciones de la propietaria requieren solicitar aprobación antes de cualquier actualización de Jira, incluidos comentarios, etiquetas y transiciones. Esta regla sustituye la autorización rutinaria documentada en notas anteriores. Preparar evidencia/borrador concreto primero; no interpretar continuar frontend como aprobación de escritura en Jira.
+- DatedEditor usa datedSchedulePreview solo para validación/vista previa individual. El conteo de turnos no incluye conflictos/reservas/bloqueos y no promete disponibilidad pública. Reutilizar generateSlots; payload y permisos del servidor se conservan.
+- Resumen debe explicar reemplazo semanal de todo el negocio y conservación de reservas/otras aperturas. Mantener errores enfocados y datos al rechazarse; entradas con reservas activas no se editan/eliminan desde UI y servidor409 conserva datos.
+- Evidencia y borrador pendientes de aprobación en docs/frontend/VB-40.md:59 tests frontend,9 checks HTTP/DB y controles protegidos en navegador. Jira no se modificó en esta tarea; no cerrar dependencias ni declarar Done.

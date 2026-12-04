@@ -7,6 +7,7 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
 import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError } from "./weekly-schedule-form";
+import { datedSchedulePreview } from "./dated-schedule-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -140,6 +141,11 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
 
     const service = services.find(item => item.id === serviceId);
     const venue = venues.find(item => item.id === venueId && item.state);
+    const preview = !group ? datedSchedulePreview(dates, mode, hours, service?.durationMinutes ?? 0) : null;
+    function reportDatedError(message: string) {
+        setError(message);
+        requestAnimationFrame(() => errorRef.current?.focus());
+    }
 
     async function save(event: FormEvent) {
         event.preventDefault();
@@ -148,8 +154,12 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
             setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
         }
-        if (group && occupied > 0) {
-            setError("Esta sesión ya tiene reservas. Resuélvelas antes de modificar su configuración.");
+        if (occupied > 0) {
+            reportDatedError("Esta disponibilidad ya tiene reservas. Resuélvelas antes de modificar su configuración.");
+            return;
+        }
+        if (!group && (!service || !venue || preview?.error)) {
+            reportDatedError(!service || !venue ? "Selecciona un servicio y un lugar activo de este negocio." : preview!.error);
             return;
         }
         if (group && (!validDuration || !validCapacity || !validEnd)) {
@@ -166,7 +176,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                 durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
             });
             if (result.ok) onSave();
-            else setError(result.message);
+            else reportDatedError(result.message);
         } finally {
             submitting.current = false;
             setBusy(false);
@@ -235,6 +245,14 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <p className="mt-1 text-xs">Vista previa. Al guardar, el servidor verifica conflictos, disponibilidad y permisos.</p>
                     {!validEnd && <p className="mt-2 font-semibold">La sesión debe tener una duración válida y terminar dentro del mismo día.</p>}
                     {occupied > 0 && <p className="mt-2 font-semibold">Esta sesión ya tiene reservas. No se puede cambiar su configuración hasta resolverlas.</p>}
+                </section>}
+                {!group && <section aria-label="Resumen de disponibilidad" aria-live="polite" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+                    <h3 className="font-bold">Resumen de disponibilidad</h3>
+                    <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
+                    <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>
+                    <p>{preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
+                    <p className="mt-2 text-xs">{replace ? "Reemplaza el horario habitual de todo el negocio en estas fechas. Conserva las reservas y otros horarios personalizados." : "Agrega estos horarios al horario habitual, sin sustituirlo."}</p>
+                    {occupied > 0 && <p className="mt-2 font-semibold">No se puede modificar esta disponibilidad mientras tenga reservas activas.</p>}
                 </section>}
                 {(hasWeekly || replace) && <label className="block text-sm font-semibold">Horario habitual de esas fechas
                     <select className={field} value={replace ? "replace" : "add"} onChange={event => setReplace(event.target.value === "replace")}>

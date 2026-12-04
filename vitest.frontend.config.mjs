@@ -15,7 +15,8 @@ export default defineConfig({
             "tests/personal-appointment-navigation.test.ts",
             "tests/directory.test.ts",
             "tests/accessibility.test.ts",
-            "tests/weekly-schedule-form.test.ts"
+            "tests/weekly-schedule-form.test.ts",
+            "tests/dated-schedule-form.test.ts"
         ]
     }
 });
