@@ -6,6 +6,8 @@ import TimeSlotPicker from "@/app/components/calendar/TimeSlotPicker";
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import { calendarEvents } from "@/app/components/dashboard/agenda-events";
 import type { AvailabilityEntry, BookingSlot } from "@/app/lib/flexible-schedule";
+import BookingCalendar from "@/app/components/calendar/BookingCalendar";
+import { timelineLayout } from "@/app/components/calendar/timeline-layout";
 
 describe("shared calendar presentation", () => {
     it("marks available days from server slots and disables the rest", () => {
@@ -48,5 +50,40 @@ describe("shared calendar presentation", () => {
         expect(Number(html.match(/<article[^>]*height:([\d.]+)px/)?.[1])).toBeCloseTo(126); // 90 minutes at 84 px/hour.
         expect(html).toContain("Sesión grupal");
         expect(html).toContain("2 / 12 plazas ocupadas");
+    });
+});
+
+describe("booking calendar and shared timeline lanes", () => {
+    const slot: BookingSlot = { id: 7, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 4, remaining: 2, venue: null };
+    it("uses Costa Rica's slot date for month markers without inventing unavailable reasons", () => {
+        const lateSlot = { ...slot, startsAt: "2026-12-16T05:00:00Z", endsAt: "2026-12-16T06:00:00Z" };
+        const html = renderToStaticMarkup(createElement(BookingCalendar, { slots: [lateSlot], day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {} }));
+        expect(html).toMatch(/data-calendar-day="2026-12-15"[^>]*1 horario disponible/);
+        expect(html).toMatch(/data-calendar-day="2026-12-16"[^>]*sin horarios publicados/);
+        expect(html).not.toContain("Horario bloqueado");
+        expect(html).toContain("Vista de disponibilidad");
+    });
+    it("keeps full sessions disabled in the timeline and exposes capacity in its accessible text", () => {
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [{ ...slot, remaining: 0 }], value: "", disabled: false, onChange() {}, timeline: true, day: "2026-12-15" }));
+        expect(html).toMatch(/<input[^>]*disabled=""/);
+        expect(html).toContain("Completa");
+        expect(html).toContain("height:126px");
+    });
+    it("shows the real server count on a group block without creating participant events", () => {
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], value: slot.startsAt, disabled: false, onChange() {}, timeline: true, day: "2026-12-15" }));
+        expect(html.match(/type="radio"/g)).toHaveLength(1);
+        expect(html).toContain("2 de 4 cupos disponibles");
+        expect(html).toContain("✓ Horario seleccionado");
+    });
+    it("puts touching ranges in one lane while separating true overlaps", () => {
+        const rows = [{ start: 60, end: 120, id: 1 }, { start: 120, end: 180, id: 2 }, { start: 90, end: 150, id: 3 }];
+        const placed = timelineLayout(rows);
+        expect(placed.map(row => [row.id, row.lane, row.lanes])).toEqual([[1, 0, 2], [3, 1, 2], [2, 0, 2]]);
+        expect(rows.map(row => row.id)).toEqual([1, 2, 3]);
+    });
+    it("resets lanes after a connected overlap group ends", () => {
+        const placed = timelineLayout([{ start: 0, end: 60 }, { start: 15, end: 45 }, { start: 60, end: 90 }]);
+        expect(placed.map(row => row.lanes)).toEqual([2, 2, 1]);
+        expect(placed[2]).toMatchObject({ start: 60, end: 90, lane: 0 });
     });
 });

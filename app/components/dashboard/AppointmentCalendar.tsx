@@ -158,7 +158,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const monthGrid = (
         <>
-            <MonthGrid className="gap-1">
+            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -180,9 +180,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             aria-current={key === today ? "date" : undefined}
                             aria-pressed={key === selected}
                             aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}`}
-                            className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-14 p-1 sm:min-h-24 sm:items-stretch sm:p-1.5"} ${key === selected
-                                ? "border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500"
-                                : currentMonth ? "border-white bg-white hover:border-indigo-300" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
+                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
+                                ? "border-indigo-200 bg-indigo-50 ring-1 ring-inset ring-indigo-300"
+                                : currentMonth ? "border-white bg-white hover:bg-indigo-50/70" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
                             <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${view === "month" ? "sm:self-end" : ""} ${key === today ? "bg-indigo-700 text-white" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
@@ -208,7 +208,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     return (
         <section lang="es" aria-label={title}
-            className="rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
+            className="rounded-2xl border border-indigo-100 bg-[#fafafd] shadow-sm">
             <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700">
@@ -239,10 +239,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 }} />}
                 <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <div aria-label="Vista del calendario" className="flex rounded-xl bg-indigo-100 p-1">
+                    <div aria-label="Vista del calendario" className="flex rounded-xl bg-slate-100 p-1">
                         {([["day", "Día"], ["week", "Semana"], ["month", "Mes"]] as const).map(([value, label]) =>
                             <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
-                                className="min-h-11 rounded-lg px-3 text-sm font-semibold text-indigo-900 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
+                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
                 {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}

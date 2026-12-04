@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import DatePicker from "@/app/components/calendar/DatePicker";
-import TimeSlotPicker from "@/app/components/calendar/TimeSlotPicker";
+import BookingCalendar from "@/app/components/calendar/BookingCalendar";
+import AppIcon from "@/app/components/ui/AppIcon";
 import Button from "@/app/components/ui/Button";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
@@ -74,7 +74,7 @@ function Booking({ id }: { id: string }) {
         byDay.set(day, times);
     }
     const days = [...byDay.keys()];
-    const day = byDay.has(selectedDay) ? selectedDay : days[0];
+    const day = selectedDay || days[0];
     const times = byDay.get(day) ?? [];
     const selectedSlot = times.find(slot => slot.startsAt === selected);
 
@@ -119,11 +119,11 @@ function Booking({ id }: { id: string }) {
 
     return (
         <div lang="es" className="min-w-0 py-2 sm:py-4">
-            <div className="mx-auto max-w-2xl">
+            <div className="mx-auto max-w-7xl">
                 <Link href="/explore" className="text-sm font-medium text-blue-700 hover:underline">
                     ← Explorar servicios
                 </Link>
-                <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+                <section className="mt-4 min-w-0 text-slate-900">
                     {loading && <p role="status">Cargando horarios…</p>}
                     {loadError && <div ref={loadErrorRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">
                         <p>No se pudieron actualizar los horarios. {loadError}</p>
@@ -133,12 +133,9 @@ function Booking({ id }: { id: string }) {
                     {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
-                            <p className="text-sm font-medium text-blue-700">{options.service.business}</p>
+                            <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
                             <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
-                            <PublicShare kind="service" id={options.service.id} name={options.service.name} />
-                            <p className="mt-2 text-sm text-slate-600">
-                                Hora de Costa Rica
-                            </p>
+                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> {options.service.durationMinutes} min · Hora de Costa Rica</p></div><PublicShare kind="service" id={options.service.id} name={options.service.name} /></div>
                             {confirmation ? (
                                 <div role="status" className="mt-6 rounded-xl bg-emerald-50 p-5 text-emerald-950">
                                     <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
@@ -158,17 +155,21 @@ function Booking({ id }: { id: string }) {
                                     </p>
                                 </div>
                             ) : (
-                                <form onSubmit={book} aria-busy={submitting} className="mt-6 space-y-6">
-                                    <DatePicker label="1. Elige un día" value={day} availableDays={days} disabled={submitting}
-                                        onChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }} />
-                                    <TimeSlotPicker slots={times} value={selected} disabled={submitting}
-                                        onChange={slot => { setSelected(slot.startsAt); setBookingError(""); }} />
+                                <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+                                    <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting}
+                                        onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
+                                        onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
+                                    <aside aria-label="Tu reserva" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs xl:sticky xl:top-4">
+                                    <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700"><AppIcon name="calendar" /></span><div><h2 className="text-sm font-semibold">Tu reserva</h2><p className="text-xs text-slate-500">Revisa los detalles antes de confirmar</p></div></div>
+                                    {!selectedSlot && <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><p className="font-medium text-slate-800">Encuentra tu próximo espacio</p><p>Elige un día en el calendario y selecciona un bloque horario.</p></div>}
                                     {selectedSlot && <section aria-label="Resumen de reserva" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm break-words text-indigo-950">
-                                        <h2 className="font-bold">Resumen de tu reserva</h2>
+                                        <h3 className="mb-2 font-semibold">Resumen de tu reserva</h3>
                                         <p>{options.service.name} · {options.service.business}</p>
                                         <p>{formatAppointment(selected)} · Hora de Costa Rica</p>
                                         <p>Finaliza: {formatAppointment(selectedSlot.endsAt)} · {selectedSlot.durationMinutes} min</p>
-                                        {selectedSlot.venue && <p>{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
+                                        {selectedSlot.mode === "GROUP" && <p className="mt-2 font-semibold">Sesión grupal · {selectedSlot.remaining} de {selectedSlot.capacity} cupos disponibles</p>}
+                                        {selectedSlot.venue && <p className="mt-2">{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
+                                        {selectedSlot.venue?.information && <p>{selectedSlot.venue.information}</p>}
                                         <p className="mt-1 text-xs">El servidor comprueba el cupo al confirmar. Elegir un horario no lo aparta.</p>
                                     </section>}
                                     <div className="space-y-1.5">
@@ -181,6 +182,8 @@ function Booking({ id }: { id: string }) {
                                     <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
                                         {submitting ? "Confirmando…" : "Confirmar cita"}
                                     </Button>
+                                    <p className="text-center text-xs text-slate-500">La cita se confirma automáticamente si el horario sigue disponible.</p>
+                                    </aside>
                                 </form>
                             )}
                         </>

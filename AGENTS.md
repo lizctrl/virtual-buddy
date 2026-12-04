@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -620,3 +620,14 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Revisión solicitada en misma rama sobre f19ffda y diffs5e585fe/59084db: no se encontraron defectos nuevos accionables atribuibles a estos cambios. Informe docs/frontend/CODE_REVIEW_VB-19_VB-21_2026-12-04.md. No equivale a aprobación humana o Done.
 - 14/14 pruebas específicas reejecutadas;67frontend/101total/build/lint/navegador son evidencia del bloque anterior del mismo día, no otra ejecución completa. Sin modificaciones funcionales o Jira en la revisión. Mantener separación de bloqueos VB-124/125 y revisión de formulario/contexto VB-19/21.
 - La propietaria autorizó guardar estos informes en la misma rama y preparar un mensaje para German con revisión VB-19/VB-21 y entrega VB-124. El mensaje se entrega en chat para envío manual; no autoriza WhatsApp, push, merge o despliegue.
+
+### Prueba manual local — 2026-12-04
+
+- Para revisión manual se abrió el repositorio en VS Code y se inició npm run dev con la configuración .env local existente, sin seed ni cambios de base. /api/health confirmó conexión PostgreSQL. Usar http://localhost:3000 para conservar origen esperado; no confundir esta instancia de desarrollo con los servidores sintéticos3119 de evidencias previas.
+
+### Calendario web y reserva visual — 2026-12-04
+
+- Nueva solicitud explícita con referencias Apple autoriza presentación frontend en la misma rama, sin ampliar Sprint1 en Jira. BookingCalendar orquesta MonthGrid/CalendarToolbar/TimeSlotPicker/DatePicker, solo slots públicos; Mes/Semana/Día, retorno al mes con foco y resumen lateral real. Cambios visuales compartidos alcanzan agendas owner/personal. No infiere bloqueos o cupos omitidos ni resuelve VB-124/125.
+- timelineLayout es proyección compartida de carriles para citas y oferta, sin mutar datos. TimeSlotPicker lista/timeline usa nombres de radio distintos para que lista oculta no desmarque timeline. Fieldsets relativos contienen legends sr-only y evitan overflow global semanal en móvil; conservar esta contención.
+- Evidencia docs/frontend/CALENDARIO_UX_2026-12-04.md:106tests14archivos(incl72FE), build/tipos y lint1previa. DBdestructiva nueva distinta deDBnavegador, reserva sintética35real con1notificación;grupo15dic2/2únicoeventoowner;dobleclickdetalle/Escape/foco yresponsive verificados. Servidor manual3000 continúa; ninguna escritura Jira/backend o despliegue.
+- Commit del calendario autorizado expresamente por la propietaria en la misma rama; agrupar implementación, pruebas y evidencia de VB-42/VB-53. No incluye push, merge o despliegue.

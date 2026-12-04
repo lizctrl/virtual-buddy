@@ -4,36 +4,12 @@ import { useEffect, useRef } from "react";
 import { calendarInstant } from "@/app/lib/calendar";
 import { appointmentEnd, appointmentHours, compactTime, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import CurrentTimeLine from "./CurrentTimeLine";
+import { timelineLayout } from "./timeline-layout";
 
 const minutesPerDay = 1440;
 const hourHeight = 84;
 const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
 const minuteHeight = hourHeight / 60;
-
-interface Event {
-    appointment: Appointment;
-    start: number;
-    end: number;
-}
-
-function placeEvents(events: Event[]) {
-    const groups: { events: (Event & { lane: number })[]; laneEnds: number[]; end: number }[] = [];
-
-    for (const event of events) {
-        let group = groups.at(-1);
-        if (!group || event.start >= group.end) {
-            group = { events: [], laneEnds: [], end: event.end };
-            groups.push(group);
-        }
-        const available = group.laneEnds.findIndex(end => end <= event.start);
-        const lane = available < 0 ? group.laneEnds.length : available;
-        group.laneEnds[lane] = event.end;
-        group.end = Math.max(group.end, event.end);
-        group.events.push({ ...event, lane });
-    }
-
-    return groups.flatMap(group => group.events.map(event => ({ ...event, lanes: group.laneEnds.length })));
-}
 
 export default function TimeGrid({ day, appointments, blocks, personal, showDetail, scrollable = true, showHours = true }: {
     day: string; appointments: Appointment[]; blocks: Block[]; personal: boolean; scrollable?: boolean; showHours?: boolean;
@@ -44,7 +20,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
     const midnight = +calendarInstant(day, "00:00");
     const minute = (instant: string | Date) => (+new Date(instant) - midnight) / 60_000;
     const timedBlocks = blocks;
-    const events = placeEvents(appointments.map(appointment => {
+    const events = timelineLayout(appointments.map(appointment => {
         const start = Math.max(0, minute(appointment.dueDate));
         const end = Math.min(minutesPerDay, minute(appointmentEnd(appointment)));
         return { appointment, start, end };
