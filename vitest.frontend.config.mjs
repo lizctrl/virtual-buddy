@@ -16,7 +16,8 @@ export default defineConfig({
             "tests/directory.test.ts",
             "tests/accessibility.test.ts",
             "tests/weekly-schedule-form.test.ts",
-            "tests/dated-schedule-form.test.ts"
+            "tests/dated-schedule-form.test.ts",
+            "tests/schedule-block-form.test.ts"
         ]
     }
 });

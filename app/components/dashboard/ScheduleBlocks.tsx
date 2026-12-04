@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 import DateTimePicker from "@/app/components/calendar/DateTimePicker";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
-import { calendarTimeZone, formatAppointment, parseDay } from "@/app/lib/calendar";
+import { calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import { compactTime, type Block } from "./agenda-events";
 import { panelPrimary, panelSecondary } from "./panel-styles";
+import { scheduleBlockRange } from "./schedule-block-form";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: calendarTimeZone });
 
@@ -33,6 +34,15 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
+    const submitting = useRef(false);
+    const editor = useRef<HTMLFormElement>(null);
+    const newButton = useRef<HTMLButtonElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    function reportError(message: string) {
+        setError(message);
+        requestAnimationFrame(() => errorRef.current?.focus());
+    }
+    function returnFocus() { requestAnimationFrame(() => newButton.current?.focus()); }
 
     useEffect(() => {
         let active = true;
@@ -50,53 +60,53 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
         setRange({ start: "", end: "" });
         setError("");
         setNotice("");
+        requestAnimationFrame(() => {
+            if (open) editor.current?.querySelector<HTMLElement>("input:not([type=hidden]),button,select")?.focus();
+            else newButton.current?.focus();
+        });
     }
 
     async function add(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (busy) return;
+        if (submitting.current) return;
         const data = new FormData(event.currentTarget);
-        let startsAt = String(data.get("blockStart"));
-        let endsAt = String(data.get("blockEnd"));
-        if (wholeDays) {
-            const lastDay = parseDay(endsAt);
-            if (!lastDay || endsAt < startsAt) {
-                setError("Elige una fecha final igual o posterior a la inicial.");
-                return;
-            }
-            lastDay.setUTCDate(lastDay.getUTCDate() + 1);
-            startsAt += "T00:00";
-            endsAt = lastDay.toISOString().slice(0, 10) + "T00:00";
-        }
+        const range = scheduleBlockRange(String(data.get("blockStart") ?? ""), String(data.get("blockEnd") ?? ""), wholeDays);
+        if (!range.ok) { reportError(range.error); return; }
+        submitting.current = true;
         setBusy(true);
         setError("");
         setNotice("");
-        const result = await apiPost<{ block: Block }>(endpoint, { startsAt, endsAt });
-        if (result.ok) {
-            const { block } = result.data;
-            setBlocks(previous => [...(previous ?? []).filter(item => item.id !== block.id), block]
-                .sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
-            setEditing(false);
-            setNotice("Horario bloqueado.");
-            onChange();
-        } else setError(result.message);
-        setBusy(false);
+        try {
+            const result = await apiPost<{ block: Block }>(endpoint, range.data);
+            if (result.ok) {
+                const { block } = result.data;
+                setBlocks(previous => [...(previous ?? []).filter(item => item.id !== block.id), block]
+                    .sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
+                setEditing(false);
+                setNotice("Horario bloqueado.");
+                onChange();
+                returnFocus();
+            } else reportError(result.message);
+        } finally { submitting.current = false; setBusy(false); }
     }
 
     async function remove(id: number) {
-        if (busy) return;
+        if (submitting.current) return;
+        submitting.current = true;
         toggleEditor(false);
         setBusy(true);
-        const result = await apiDelete(`${endpoint}&id=${id}`);
-        if (result.ok) {
-            setBlocks(previous => previous?.filter(block => block.id !== id) ?? null);
-            setNotice("Bloqueo eliminado.");
-            onChange();
-        } else setError(result.message);
-        setBusy(false);
+        try {
+            const result = await apiDelete(`${endpoint}&id=${id}`);
+            if (result.ok) {
+                setBlocks(previous => previous?.filter(block => block.id !== id) ?? null);
+                setNotice("Bloqueo eliminado.");
+                onChange();
+                returnFocus();
+            } else reportError(result.message);
+        } finally { submitting.current = false; setBusy(false); }
     }
 
-    const errorMessage = error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>;
+    const errorMessage = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>;
 
     return (
         <section aria-labelledby="schedule-blocks-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
@@ -108,7 +118,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                     </div>
                     <p className="mt-1 text-sm text-slate-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
                 </div>
-                <button type="button" className={panelSecondary} disabled={busy || !blocks} aria-expanded={editing}
+                <button ref={newButton} type="button" className={panelSecondary} disabled={busy || !blocks} aria-expanded={editing}
                     onClick={() => toggleEditor(!editing)}>
                     <span aria-hidden="true">+</span> Nuevo bloqueo
                 </button>
@@ -124,7 +134,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                 {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
                 {!editing && errorMessage}
                 {editing && (
-                    <form onSubmit={add} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 sm:p-4">
+                    <form ref={editor} onSubmit={add} aria-label="Crear bloqueo" aria-busy={busy} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 sm:p-4">
                         <fieldset disabled={busy}>
                             <legend className="mb-2 text-sm font-semibold text-slate-900">Tipo de bloqueo</legend>
                             <div className="flex flex-wrap gap-2">
@@ -135,7 +145,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                                     <label key={option.label} className="cursor-pointer">
                                         <input type="radio" name="block-kind" className="peer sr-only" checked={wholeDays === option.value}
                                             onChange={() => { setWholeDays(option.value); setError(""); }} />
-                                        <span className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 peer-checked:border-indigo-300 peer-checked:bg-indigo-100 peer-checked:text-indigo-900 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-700">
+                                        <span className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 peer-checked:border-indigo-300 peer-checked:bg-indigo-100 peer-checked:text-indigo-900 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-700">
                                             {option.label}
                                         </span>
                                     </label>
@@ -168,7 +178,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                                     </div>
                                     <button type="button" disabled={busy} onClick={() => remove(block.id)}
                                         aria-label={`Quitar bloqueo, ${range}`}
-                                        className="rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50">
+                                        className="min-h-11 rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50">
                                         Quitar bloqueo
                                     </button>
                                 </li>

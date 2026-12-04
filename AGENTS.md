@@ -593,3 +593,9 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - DatedEditor usa datedSchedulePreview solo para validación/vista previa individual. El conteo de turnos no incluye conflictos/reservas/bloqueos y no promete disponibilidad pública. Reutilizar generateSlots; payload y permisos del servidor se conservan.
 - Resumen debe explicar reemplazo semanal de todo el negocio y conservación de reservas/otras aperturas. Mantener errores enfocados y datos al rechazarse; entradas con reservas activas no se editan/eliminan desde UI y servidor409 conserva datos.
 - Evidencia y borrador pendientes de aprobación en docs/frontend/VB-40.md:59 tests frontend,9 checks HTTP/DB y controles protegidos en navegador. Jira no se modificó en esta tarea; no cerrar dependencias ni declarar Done.
+
+### VB-41 — Bloqueos y límites inclusivos, 2026-12-03
+
+- ScheduleBlocks reutiliza scheduleBlockRange para convertir final inclusivo de días a medianoche exclusiva siguiente. Por horas conserva el límite exacto; todo se interpreta en CR mediante calendarInstant, no timezone del navegador.
+- Guard compartido para alta/retirada, errores enfocados y foco al disparador tras éxito/cancelación. Un bloqueo reduce oferta pública pero conserva reservas y sus notificaciones. Retirada usa soft-delete de la API existente, nunca borra reservas.
+- Evidencia en docs/frontend/VB-41.md:67 tests,7 checks reales con bloqueos activos y3 tras retirada. Una fila tras doble clic también depende de idempotencia backend; no afirmar conteo HTTP sin medirlo. Jira solo leído y borrador pendiente de aprobación, igual que VB-40.
