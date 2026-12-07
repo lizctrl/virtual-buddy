@@ -25,9 +25,10 @@ npm run db:generate  # regenerate Prisma client (run after schema changes)
 npm run db:push      # sync schema to database
 npm run db:seed      # dev fixtures (see below)
 npm run db:constraints # lowercase-email CHECK (after db:push)
+npm run db:rate-limits # rate-limit table (idempotent; db:push also creates it)
 ```
 
-`npm test` runs Vitest (`tests/**/*.test.ts`). It needs `npm install` and a
+`npm test` runs Vitest (`tests/**/*.test.ts`). It needs `npm ci` and a
 local PostgreSQL with `DATABASE_URL` in `.env`. `vitest.config.ts` points `DATABASE_URL` at `<dev db>_test` on the
 same server, or at `TEST_DATABASE_URL` (shell or `.env.test.local`; its name
 must also end in `_test`), then runs `prisma db push`, which creates the

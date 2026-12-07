@@ -85,7 +85,8 @@ resultados y artefactos durables. No se declara ese trabajo terminado.
 - Instalación limpia: `npm ci` no modifica `package-lock.json`; generate, lint,
   tsc, build y pruebas pasan con Node 24 (`.nvmrc`).
 - `npm audit` completo volvió a cero tras corregir `cross-spawn` (transitiva de
-  `eslint`), condición para que el paso de CI `--audit-level=high` pase.
+  `eslint`). El paso de CI `--audit-level=high` falla con cualquier alerta alta
+  o crítica; a 2026-12-01 no queda ninguna de ningún nivel.
 - `tests/api-input-fuzz.test.ts` recorre los 72 handlers de `app/api` (y
   comprueba contra el disco que no falte ningún `route.ts`). Parte de una
   petición válida con fixtures reales y cambia un solo valor por prueba: un
