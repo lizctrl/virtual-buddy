@@ -41,13 +41,25 @@ Route handlers are called directly with `getCurrentUser` mocked. The suite
 covers cross-business reads/writes and concurrent double booking.
 `tests/api-input-fuzz.test.ts` globs every `app/api/**/route.ts` handler
 (checked against the files on disk, and that each is wrapped by `apiEndpoint`).
-It builds a fresh set of real fixtures before each handler (a valid DELETE
-archives its row), sends one valid request, then breaks one value at a time (a
-route param, a single query param, or one body field) so the probe passes the
-shared boundary and reaches the route logic. It also sends whole-body `{`, `[]`
-and `null`. Only the valid request of each private handler must reach
-`getCurrentUser` and must not answer 404; more than 1000 probes must get past
-the boundary. Any 5xx or leaked Prisma text fails it. A second pass without a
+It builds a fresh set of real fixtures before each handler and a valid request
+per route from its own contract (`baseFor`: e.g. `businessId` in the query for
+business-schedule and schedule-block, `dates`/`hours` with `start`/`end`,
+`serviceIds`, `days`, a real free slot to book). Every valid request must
+answer 2xx. It then breaks one value at a time (a route param, one query param
+over the valid query, or one body field over the valid body), with values that
+the shared boundary rejects and values that pass it but are wrong for the route
+(missing id, past instant, over-limit text, `[{}]`, `[null]`), plus whole-body
+`{`, `[]` and `null`. The valid request runs first, except DELETE, which runs
+it last. Each private handler needs at least one broken-value probe that keeps
+the base's route ids and its query `businessId`/`id` and still reaches it
+(the same names in the body still count); more than 1000
+probes in total must get past the boundary. Booking uses a dated slot (with
+`slotId`); rescheduling uses a weekly one. Any 5xx or leaked Prisma text fails
+it. Another pass sends each schedule handler's valid request (business-schedule,
+venues, weekly, schedule-block; it asserts there are 10) as the owner of another
+business and requires 403/404; where the request names the first owner's rows,
+it also sends the intruder's own `businessId` and requires a non-2xx. Then the
+owner repeats the request and must get 2xx. A pass without a
 session requires 401/403 from every handler not in its explicit public list;
 add a new public route there deliberately.
 

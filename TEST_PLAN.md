@@ -91,15 +91,31 @@ resultados y artefactos durables. No se declara ese trabajo terminado.
   comprueba contra el disco que no falte ningún `route.ts`). Parte de una
   petición válida con fixtures reales y cambia un solo valor por prueba: un
   parámetro de ruta, un parámetro de query o un campo del cuerpo. Exige que no
-  haya 5xx ni texto de Prisma, que la petición base de cada handler privado
-  llegue a `getCurrentUser` y que más de 1000 pruebas pasen el validador común.
+  haya 5xx ni texto de Prisma y que más de 1000 pruebas pasen el validador
+  común. La guarda original (que la petición base llegara a `getCurrentUser`)
+  y la de «no 404» de abajo quedaron sustituidas por la exigencia de 2xx.
   Una segunda pasada sin sesión exige 401/403 fuera de la lista explícita de
   rutas públicas.
 - Cada handler (no cada sonda) recibe datos de prueba nuevos: con un solo juego, la petición
   válida de un DELETE archivaba su catálogo o inventario y diez handlers
-  posteriores respondían 404 sin validar el cuerpo. Una guarda exige ahora que
-  la petición válida de cada handler privado no dé 404; falló en esos diez
-  antes del arreglo.
+  posteriores respondían 404 sin validar el cuerpo. Se añadió entonces una guarda
+  que exigía que la petición válida de cada handler privado no diera 404
+  (falló en esos diez antes del arreglo); hoy la sustituye la exigencia de 2xx.
+- Revisión de Lizbeth (PR #1, 2026-12-09): las rutas de agenda no recibían
+  `businessId` y respondían 400 antes de validar. Ahora cada ruta tiene una
+  petición válida por contrato que debe dar 2xx (antes fallaban 18 de 72) y
+  cada handler privado debe recibir al menos una sonda que conserve los ids y
+  el `businessId`/`id` de la query de la base y llegue a él (los mismos campos
+  en el cuerpo sí cuentan). La reserva usa un horario con fecha (`slotId`) y
+  las fechas son relativas a hoy. Una pasada con otro dueño exige 403/404 en
+  las 10 rutas de agenda, lugares, horario semanal y bloqueos; donde la
+  petición nombra filas del primer dueño, también prueba el `businessId` del
+  intruso y exige que no dé 2xx; después el dueño repite y debe dar 2xx.
+  Mutación comprobada: sin el filtro por negocio en el lugar y los servicios
+  de `PUT /business-schedule/weekly`, el intruso con su negocio recibe 200 y
+  el test falla.
+  Mutación después de `scheduleAccess` en `PUT /business-schedule/weekly`: el
+  test nuevo la detecta (`days=[{}]` → 500) y el anterior la dejaba en verde.
 - Mutaciones comprobadas dentro de los handlers: un TypeError en
   `POST /v1/moderation` aparece como 500 y quitar la comprobación de sesión de
   `GET /v1/inventory` hace fallar la pasada anónima. Límite: en
