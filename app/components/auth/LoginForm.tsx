@@ -75,6 +75,8 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
 
     return (
         <form
+            // POST so a submit before hydration never puts the password in the URL.
+            method="post"
             onSubmit={handleSubmit}
             className="flex flex-col gap-4"
             aria-busy={loading}
