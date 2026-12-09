@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Input from "@/app/components/ui/Input";
+import DatePicker from "@/app/components/calendar/DatePicker";
+import TimePicker from "@/app/components/calendar/TimePicker";
 import Select from "@/app/components/ui/Select";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
 import { weekDays } from "@/app/lib/calendar";
@@ -290,16 +291,19 @@ function WindowForm({ resource, saving, onSubmit, onClose, children }: {
     onClose: () => void;
     children: React.ReactNode;
 }) {
+    const [date, setDate] = useState("");
+    const [start, setStart] = useState("09:00");
+    const [end, setEnd] = useState("17:00");
     return (
         <form onSubmit={event => onSubmit(event, resource)} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
             {resource === "workingHours" ? (
                 <Select id="schedule-weekday" name="weekDay" label="Día de la semana" options={weekdays} autoFocus disabled={saving} className="w-full bg-white text-sm" />
             ) : (
-                <Input id="schedule-date" name="date" type="date" label="Fecha" autoFocus required disabled={saving} className="min-w-0 w-full bg-white text-sm" />
+                <DatePicker name="date" label="Fecha" value={date} onChange={setDate} required disabled={saving} />
             )}
             <div className="grid grid-cols-2 gap-2">
-                <Input id="schedule-start" name="startTime" type="time" label="Desde" required disabled={saving} className="min-w-0 w-full bg-white text-sm" />
-                <Input id="schedule-end" name="endTime" type="time" label="Hasta" required disabled={saving} className="min-w-0 w-full bg-white text-sm" />
+                <TimePicker name="startTime" label="Desde" value={start} onChange={setStart} disabled={saving} />
+                <TimePicker name="endTime" label="Hasta" value={end} onChange={setEnd} disabled={saving} />
             </div>
             {children}
             <div className="flex flex-wrap gap-2">

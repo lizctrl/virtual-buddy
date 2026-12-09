@@ -27,7 +27,7 @@ export default function Select({
     const describedBy = [props["aria-describedby"], error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
 
             {label && (
                 <label
@@ -41,7 +41,7 @@ export default function Select({
             <select
                 id={fieldId}
                 className={`
-                    min-h-11 bg-white text-slate-900
+                    min-h-11 min-w-0 max-w-full bg-white text-slate-900
                     border
                     rounded-md
                     px-3

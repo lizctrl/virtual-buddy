@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { calendarInstant, calendarTimeZone } from "@/app/lib/calendar";
+import type { BookingSlot } from "@/app/lib/flexible-schedule";
+import { timelineLayout } from "./timeline-layout";
+
+const timeLabel = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", timeZone: calendarTimeZone });
+const hourHeight = 84;
+
+export default function TimeSlotPicker({ slots, value, onChange, disabled, day, timeline = false, scrollable = true, showHours = true, label = "2. Elige una hora" }: {
+    slots: BookingSlot[]; value: string; onChange: (slot: BookingSlot) => void; disabled: boolean;
+    day?: string; timeline?: boolean; scrollable?: boolean; showHours?: boolean; label?: string;
+}) {
+    const scroll = useRef<HTMLDivElement>(null);
+    const midnight = day ? +calendarInstant(day, "00:00") : 0;
+    const events = timeline && day ? timelineLayout(slots.map(slot => ({ slot,
+        start: Math.max(0, (+new Date(slot.startsAt) - midnight) / 60_000),
+        end: Math.min(1440, (+new Date(slot.endsAt) - midnight) / 60_000)
+    }))) : [];
+    const firstHour = Math.max(0, Math.floor((events[0]?.start ?? 480) / 60) - 1);
+    useEffect(() => {
+        if (timeline && scrollable && scroll.current) scroll.current.scrollTop = firstHour * hourHeight;
+    }, [day, firstHour, scrollable, timeline]);
+
+    function choice(slot: BookingSlot, compact = false) {
+        const selected = value === slot.startsAt;
+        return <>
+            <input className="peer sr-only" type="radio" name={timeline ? "booking-time-timeline" : "booking-time"} value={slot.startsAt}
+                checked={selected} disabled={slot.remaining <= 0} onChange={() => onChange(slot)} />
+            <span className={`block h-full min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/60 text-slate-800 transition-colors peer-checked:border-indigo-600 peer-checked:bg-indigo-100 peer-checked:ring-1 peer-checked:ring-indigo-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 ${compact ? "overflow-hidden border-l-[3px] px-2 py-1 text-xs" : "min-h-11 px-3 py-3 text-sm"}`}>
+                <span className="block font-semibold tabular-nums">{timeLabel.format(new Date(slot.startsAt))} – {timeLabel.format(new Date(slot.endsAt))}</span>
+                <span className="block text-xs">{slot.durationMinutes} min · {slot.mode === "GROUP" ? "Sesión grupal" : "Cita individual"}</span>
+                {!compact && slot.venue && <span className="block break-words">{slot.venue.name}</span>}
+                {!compact && slot.venue?.address && <span className="block break-words text-xs text-slate-600">{slot.venue.address}</span>}
+                {!compact && slot.venue?.information && <span className="block break-words text-xs text-slate-600">{slot.venue.information}</span>}
+                <span className={`${compact && slot.mode !== "GROUP" ? "sr-only" : "mt-1 block text-[10px]"} font-semibold text-indigo-900`}>{slot.remaining <= 0 ? "Completa" : slot.mode === "GROUP" ? `${slot.remaining} de ${slot.capacity} cupos disponibles` : "Disponible"}</span>
+                {selected && <span className={compact ? "sr-only" : "block text-xs font-bold text-indigo-900"}>✓ Horario seleccionado</span>}
+            </span>
+        </>;
+    }
+
+    return <fieldset disabled={disabled} className="relative min-w-0">
+        <legend className={timeline ? "sr-only" : "mb-2 font-semibold text-slate-900"}>{label}</legend>
+        {timeline && day ? <div ref={scroll} tabIndex={scrollable ? 0 : undefined} aria-label={`Horarios disponibles del ${day}`}
+            className={`relative bg-white focus-visible:outline-2 focus-visible:outline-indigo-600 ${scrollable ? "max-h-[34rem] overflow-y-auto overscroll-contain" : ""}`}>
+            <div className="relative" style={{ height: 24 * hourHeight }}>
+                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="flex border-t border-slate-100" style={{ height: hourHeight }}>
+                    <span aria-hidden={!showHours} className={`${showHours ? "w-12" : "w-0 overflow-hidden"} shrink-0 pr-2 pt-1 text-right text-[10px] font-medium tabular-nums text-slate-500`}>{String(hour).padStart(2, "0")}:00</span>
+                    <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-dashed border-slate-100" />
+                </div>)}
+                <div className={`absolute inset-y-0 right-1 ${showHours ? "left-12" : "left-0"}`}>
+                    {events.map(({ slot, start, end, lane, lanes }) => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="absolute min-w-0 cursor-pointer"
+                        title={`${timeLabel.format(new Date(slot.startsAt))} · ${slot.mode === "GROUP" ? `${slot.remaining} de ${slot.capacity} cupos` : "Disponible"}`}
+                        style={{ top: start * hourHeight / 60, height: Math.max(2, (end - start) * hourHeight / 60), left: `calc(${lane / lanes * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
+                        {choice(slot, true)}
+                    </label>)}
+                </div>
+            </div>
+        </div> : <div className="grid gap-2 sm:grid-cols-2">
+            {slots.map(slot => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="min-w-0 cursor-pointer">{choice(slot)}</label>)}
+        </div>}
+    </fieldset>;
+}

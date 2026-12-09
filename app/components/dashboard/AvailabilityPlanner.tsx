@@ -1,5 +1,7 @@
 "use client";
 
+import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import MonthGrid from "@/app/components/calendar/MonthGrid";
 import { useEffect, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
@@ -16,7 +18,6 @@ type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: Wee
 type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: AvailabilityEntry; edit: boolean };
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const calendarLabels = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const color = {
     individual: "bg-indigo-100 text-indigo-950",
     group: "bg-violet-100 text-violet-950",
@@ -49,10 +50,14 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
     const editorAnchor = useRef<HTMLDivElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
     function closeEditor() {
         setEditor(null);
-        requestAnimationFrame(() => { if (editorTrigger.current?.isConnected) editorTrigger.current.focus(); });
+        requestAnimationFrame(() => {
+            if (editorTrigger.current?.isConnected) editorTrigger.current.focus();
+            else headingRef.current?.focus();
+        });
     }
     const endpoint = `/api/v1/business-schedule?businessId=${businessId}`;
     const venueEndpoint = `/api/v1/business-schedule/venues?businessId=${businessId}`;
@@ -151,21 +156,11 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     function renderCalendar(selection: string[], onSelect: (day: string) => void, selecting = false) {
         return (
             <div className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
-                <div className="flex items-center justify-between gap-2 border-b border-indigo-100 p-2 sm:p-3">
-                    <h3 className="text-sm font-bold capitalize sm:text-base" aria-live="polite">{monthName.format(month)}</h3>
-                    <div className="flex items-center gap-1.5">
-                        <button type="button" className={panelSecondary} aria-label="Mes anterior" onClick={() => changeMonth(-1, selecting)}>‹</button>
-                        <button type="button" className={panelSecondary} onClick={() => {
-                            setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
-                            if (!selecting) setSelected(today);
-                        }}>Hoy</button>
-                        <button type="button" className={panelSecondary} aria-label="Mes siguiente" onClick={() => changeMonth(1, selecting)}>›</button>
-                    </div>
-                </div>
-                <div className="grid grid-cols-7 bg-slate-50 text-center text-[10px] font-semibold text-slate-700 sm:text-xs">
-                    {calendarLabels.map(label => <span key={label} className="py-2">{label}</span>)}
-                </div>
-                <div className="grid grid-cols-7 gap-px bg-indigo-100">
+                <CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
+                    setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
+                    if (!selecting) setSelected(today);
+                }} />
+                <MonthGrid className="gap-px bg-indigo-100">
                     {days.map(date => {
                         const day = dayKey(date);
                         const { entries, recurring, dated, blocks } = itemsFor(day);
@@ -175,7 +170,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             ...(dated.some(row => row.status === "available") ? [{ text: "Apertura puntual", tone: "individual" as const }] : []),
                             ...(blocks.length || dated.some(row => row.status !== "available") ? [{ text: "Bloqueo", tone: "block" as const }] : [])
                         ];
-                        return <button key={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
+                        return <button key={day} data-calendar-day={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={selecting && day < today}
                             onClick={() => onSelect(day)}
@@ -189,7 +184,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             </span>
                         </button>;
                     })}
-                </div>
+                </MonthGrid>
             </div>
         );
     }
@@ -201,7 +196,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     return (
         <section lang="es" aria-labelledby="availability-heading" className="space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">
             <header className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="availability-heading" className="text-xl font-bold">Tu disponibilidad</h2>
+                <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Tu disponibilidad</h2>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
             </header>
             <div className="grid gap-3 md:grid-cols-2">

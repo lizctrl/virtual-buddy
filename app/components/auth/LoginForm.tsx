@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
+import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
 
 import { authNavigation } from "@/app/lib/auth-navigation";
@@ -81,7 +82,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
             className="flex flex-col gap-4"
             aria-busy={loading}
         >
-            {navigation.service && <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Al ingresar volverás al servicio que elegiste para completar tu reserva.</p>}
+            <BookingReturnNotice service={navigation.service} />
             <fieldset disabled={loading} className="contents">
             <Input
                 id="email"

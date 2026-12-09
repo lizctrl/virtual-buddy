@@ -72,7 +72,7 @@ export function occupiedSeats(appointments: Appointment[]) {
 export function eventRelatedName(appointment: Appointment, personal: boolean) {
     if (appointment.group) {
         const occupied = occupiedSeats(appointment.group.participants);
-        return `${occupied}${appointment.group.capacity === null ? "" : ` / ${appointment.group.capacity}`} plazas ocupadas`;
+        return `${occupied}${appointment.group.capacity === null ? "" : ` / ${appointment.group.capacity}`} ${occupied === 1 ? "plaza ocupada" : "plazas ocupadas"}`;
     }
     return personal ? businessName(appointment) : clientName(appointment);
 }

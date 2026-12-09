@@ -1,14 +1,17 @@
 "use client";
 
+import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import WeekView from "@/app/components/calendar/WeekView";
+import MonthGrid from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
+import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import { calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
-const weekdays = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -38,7 +41,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const Heading = personal ? "h1" : "h2";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "day">("month");
+    const [view, setView] = useState<"month" | "week" | "day">("month");
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
     const backButton = useRef<HTMLButtonElement>(null);
@@ -57,9 +60,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
     const [snapshot, setSnapshot] = useState<{ from: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
-    const [failure, setFailure] = useState<{ from: string; message: string } | null>(null);
+    const [failure, setFailure] = useState<{ from: string; message: string; status?: number } | null>(null);
     const data = snapshot?.from === from ? snapshot : null;
-    const loadError = failure?.from === from ? failure.message : "";
+    const loadError = failure?.from === from
+        ? personal && failure.status === 401 ? "Inicia sesión para consultar tus citas." : failure.message
+        : "";
     const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
@@ -84,7 +89,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
-            if (!appointments.ok) setFailure({ from, message: appointments.message });
+            if (!appointments.ok) setFailure({ from, message: appointments.message, status: appointments.status });
             else if (!blocks.ok) setFailure({ from, message: blocks.message });
             else {
                 setFailure(null);
@@ -109,6 +114,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
         return (data?.blocks ?? []).filter(block => new Date(block.startsAt) < end && new Date(block.endsAt) > start);
     };
     const selectedBlocks = blocksForDay(selected);
+    const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
+    const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
     const loading = !data && !loadError;
 
     function selectDay(day: string) {
@@ -116,7 +123,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         setSelected(day);
     }
 
-    function changeView(next: "month" | "day") {
+    function changeView(next: "month" | "week" | "day") {
         if (next === view) return;
         moveFocus.current = true;
         setView(next);
@@ -128,8 +135,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     function movePeriod(offset: number) {
-        if (view === "day") selectDay(dayKey(new Date(+selectedDate + offset * dayLength)));
-        else moveMonth(offset);
+        if (view === "month") moveMonth(offset);
+        else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
@@ -151,10 +158,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const monthGrid = (
         <>
-            <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-600 uppercase sm:gap-1.5 sm:text-xs" aria-hidden="true">
-                {weekdays.map(label => <span key={label}>{label}</span>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1" aria-busy={loading}>
+            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -170,15 +174,15 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     const dayBlocks = entries.length - dayAppointments;
                     const currentMonth = key.startsWith(monthKey);
                     return (
-                        <button key={key} type="button"
+                        <button key={key} data-calendar-day={key} type="button"
                             ref={view === "month" && key === selected ? selectedDayButton : undefined}
                             onClick={() => { selectDay(key); changeView("day"); }}
                             aria-current={key === today ? "date" : undefined}
                             aria-pressed={key === selected}
                             aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}`}
-                            className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-14 p-1 sm:min-h-24 sm:items-stretch sm:p-1.5"} ${key === selected
-                                ? "border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500"
-                                : currentMonth ? "border-white bg-white hover:border-indigo-300" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
+                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
+                                ? "border-indigo-200 bg-indigo-50 ring-1 ring-inset ring-indigo-300"
+                                : currentMonth ? "border-white bg-white hover:bg-indigo-50/70" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
                             <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${view === "month" ? "sm:self-end" : ""} ${key === today ? "bg-indigo-700 text-white" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
@@ -198,13 +202,13 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         </button>
                     );
                 })}
-            </div>
+            </MonthGrid>
         </>
     );
 
     return (
         <section lang="es" aria-label={title}
-            className="rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
+            className="rounded-2xl border border-indigo-100 bg-[#fafafd] shadow-sm">
             <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700">
@@ -228,25 +232,21 @@ export default function AppointmentCalendar(props: CalendarProps) {
             </header>
 
             <div className="p-2.5 sm:p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    {view === "day" ? (
-                        <button ref={backButton} type="button" onClick={() => changeView("month")}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
-                            <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none"
-                                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="m12 5-7 7 7 7M5 12h14" />
-                            </svg>
-                            Volver al calendario
-                        </button>
-                    ) : (
-                        <h3 className="px-1 text-base font-bold text-slate-900 first-letter:uppercase sm:text-lg">{monthLabel.format(month)}</h3>
-                    )}
-                    <div className="flex gap-1.5">
-                        <button type="button" aria-label={view === "day" ? "Día anterior" : "Mes anterior"} className={control} onClick={() => movePeriod(-1)}>‹</button>
-                        <button type="button" className={control} onClick={() => selectDay(today)}>Hoy</button>
-                        <button type="button" aria-label={view === "day" ? "Día siguiente" : "Mes siguiente"} className={control} onClick={() => movePeriod(1)}>›</button>
+                {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+                    selectDay(calendarDate(new Date(appointment.dueDate)));
+                    changeView("day");
+                    requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
+                }} />}
+                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
+                    unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
+                    <div aria-label="Vista del calendario" className="flex rounded-xl bg-slate-100 p-1">
+                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"]] as const).map(([value, label]) =>
+                            <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
+                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
-                </div>
+                </CalendarToolbar>
+                {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
+                    className={`${control} mb-3 min-h-11`}>← Volver al calendario</button>}
 
                 {loadError && (
                     <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-sm text-red-800">
@@ -255,7 +255,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     </div>
                 )}
 
-                {view === "day" ? (
+                {view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal}
+                    saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
                         saving={saving} personal={personal} updateStatus={personal ? undefined : updateStatus}

@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -478,12 +478,12 @@ Jira es la fuente oficial de historias de usuario, tareas, bugs, prioridades y c
 ### Durante la implementación
 
 - Trabajar únicamente en el alcance del ticket.
-- Crear una rama que incluya el identificador del ticket, conservando el prefijo del proyecto: por ejemplo `codex/VB-123-group-calendar`.
+- Por decisión expresa de la propietaria del 2026-12-02, trabajar frontend en una sola rama compartida por sprint: actualmente `codex/frontend-sprint-1`. No crear una rama por ticket frontend. Conservar commits independientes por cambio lógico e identificar el ticket en cada commit y en el Pull Request. Esta decisión sustituye la regla anterior de ramas frontend por ticket; no cambia la organización de ramas de backend.
 - Reutilizar los componentes, utilidades y modelos existentes; no duplicar implementación.
 - Evitar conflictos con el otro desarrollador: respetar cambios existentes y coordinar archivos o dependencias compartidos.
 - No cambiar contratos de API sin coordinación entre frontend y backend; preparar una solicitud técnica con contrato esperado cuando sea necesario.
 - Ejecutar las pruebas correspondientes al cambio y registrar resultados verificables.
-- Mantener el identificador `VB-<número>` en la rama y en la trazabilidad del Pull Request y los commits, respetando Conventional Commits en inglés y el límite de 72 caracteres.
+- Mantener el identificador `VB-<número>` en la trazabilidad del Pull Request y los commits de implementación, respetando Conventional Commits en inglés y el límite de 72 caracteres. La rama compartida frontend se identifica por sprint.
 
 ### Al finalizar
 
@@ -545,3 +545,118 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 
 - Este bloque versiona documentación de organización Jira y Sprint1; no incluye código de aplicación ni autoriza iniciar el sprint, hacer push o desplegar.
 - La usuaria eligió recibir las indicaciones para German como borrador de WhatsApp. No publicarlas en Jira ni enviarlas mediante herramientas; el primer ticket BE recomendado es VB-14 y el contrato compartido se acuerda en VB-25.
+
+### VB-19 frontend — 2026-12-01
+
+- Se consultó Jira: Sprint35 ya está activo por acción previa externa; no iniciarlo otra vez. Encargo actual autoriza estados y comentarios de tickets frontend asignados a Lizbeth, sin pedir aprobación por cada edición ordinaria; no modificar tickets de German.
+- DatedEditor usa groupSessionPreview solo para validación/vista previa. El servidor sigue siendo autoridad de cupos, permisos y conflictos. No cambiar contratos/motor desde frontend.
+- Al cerrar el editor, devolver foco al disparador conectado o a availability-heading si desapareció (duplicación/edición). Los errores enfocan alerta y conservan formulario; guard de envío sincrónico por ref.
+- Evidencias de VB-19 y selección de tickets en docs/frontend/. 45tests en DB nueva exclusiva, buildWebpack/tipos/lint y9checksHTTP; limitaciones de entorno documentadas. Sin CodeReview nativo: usar ready-for-review y comentario, mantener noDone.
+
+### VB-21 frontend — 2026-12-01
+
+- BookingReturnNotice comparte el aviso y el retorno visible al servicio en login/registro. Recibe solo el destino validado por authNavigation. Autenticarse conserva el servicio, nunca retiene un cupo; la disponibilidad se vuelve a consultar al regresar.
+- Evidencia en docs/frontend/VB-21.md: 14 pruebas frontend sin DB, build/tipos/lint y recorridos reales de registro, login, último cupo ocupado durante autenticación y cuenta owner/cliente. No presentar la suite completa de VB-19 como ejecutada después de VB-21.
+- Rama VB-21 apilada sobre el commit local VB-19; aislar su diff con esa base al preparar PR. Sin push, merge o despliegue. VB-125 sigue bloqueado por VB-124; contrato en SOLICITUD_BACKEND_FE_GRUPOS.md requiere coordinación, no implementación unilateral.
+- Registrar el contraste previo de títulos auth con prefers-color-scheme: dark para VB-63/VB-24. Las comprobaciones de este bloque no certifican WCAG ni lector de pantalla.
+
+
+## Estándares globales obligatorios de frontend — 2026-12-01
+
+- Leer FRONTEND_GUIDELINES.md y DESIGN_SYSTEM.md antes de cualquier cambio frontend. Decisión transversal explícita de la propietaria: sidebar permanente de escritorio, calendario inspirado en macOS con identidad Virtual Buddy y componentes reutilizables. No limitar estas reglas a un ticket.
+- Las rutas de Panel, Explorar, negocios, servicios, Mis citas, notificaciones y perfil viven ahora en app/(app)/ bajo su layout compartido. Las URLs no cambiaron. No montar AppLayout dentro de páginas ni añadir otro menú. Marketing/login/registro siguen fuera. APIs/proxy y permisos no se mueven. Las referencias de auditorías anteriores a app/dashboard, app/services, etc. son históricas: usar la ruta física nueva para editar.
+- AppLayout conserva sidebar/scroll independiente en escritorio, ancho compacto en tablet y menú expandible equivalente en móvil. Perfil actualiza el nombre del shell mediante useAppAccount tras guardado real. Clientes también pueden crear negocios: intención de navegación no equivale a rol del servidor.
+- Reutilizar CalendarToolbar, MonthGrid, TimeGrid, WeekView y los selectores en app/components/calendar/. Día y semana reutilizan TimeGrid y AppointmentDetail; mes y disponibilidad reutilizan MonthGrid. Fechas/horas deben elegirse visualmente; entrada manual queda como alternativa. Año, arrastre y redimensionamiento solo si aportan valor y con alternativa accesible/soporte contractual.
+- Preservar fecha al cambiar día/semana/mes, foco al volver al mes y doble clic en evento o botón de detalle. No abrir el modal en el primer clic del artículo: el segundo clic de un doble clic puede cerrarlo. No colorear ausencia de citas como disponibilidad definitiva.
+- Mantener un evento por sesión grupal, participantes autorizados en detalle y metadata desconocida explícita. La API pública omite sesiones llenas: no inventar motivos de indisponibilidad ni acceder a calendarios privados para completarlos. VB-125 sigue dependiendo de VB-124/25.
+- Inventario, pruebas y pendientes en docs/frontend/ARQUITECTURA_CALENDARIOS_2026-12-01.md. 18 pruebas frontend sin DB, build/tipos/lint, reservas individual/grupal y 8 checks HTTP reales en base sintética existente. No afirmar suite destructiva completa, CI remoto o WCAG certificada.
+- El problema de contraste heredado en auth se corrige con foreground explícito sobre tarjetas claras; no representa un tema oscuro completo. Coordinar documentación compartida/rutas físicas con German en VB-25 sin suponer revisión/aprobación suya. No modificar contratos o tickets backend unilateralmente.
+
+### VB-69 — Enlaces públicos para compartir, 2026-12-02
+
+- Reutilizar PublicShare y app/lib/public-share.ts para compartir negocios/servicios. Construir rutas públicas desde origen e ID validado; nunca copiar href actual con query/hash ni incluir reservas, tokens o contactos.
+- Compartir nativo puede cancelarse: AbortError es neutro y no dispara copia. Solo anunciar copiado después de la promesa de clipboard; si falta o se deniega, mostrar enlace manual con foco. WhatsApp prepara texto sin destinatario; no envía mensajes automáticamente.
+- Controles únicamente con datos públicos válidos. Sin nueva API, cambio de permisos, motor o SDK. Mantener foco tras compartir/copiar y alternativa manual; rel noopener/noreferrer en el enlace externo.
+- Evidencia y límites en docs/frontend/VB-69.md; 26 tests frontend sin DB, build/tipos/lint y navegación pública responsive. No confundir transportes simulados de tests con envío real de mensajes ni con verificación del portapapeles del sistema.
+
+### VB-54 — Historial y próxima cita personal, 2026-12-02
+
+- Mis citas reutiliza PersonalAppointmentNavigation y el calendario existente. Buscar próxima compara confirmed/pending desde ahora; anterior incluye historial cancelado antes de ahora. Nunca usar ownerId para consultas personales ni acceder a la agenda privada para completar metadata.
+- findPersonalAppointment usa mine/business/state, orden global y limit=1 por estado. Es una búsqueda del más cercano, no sustituye la paginación del mes. Fallos parciales se muestran como error, nunca como vacío o resultado definitivo.
+- Mantener hora de Costa Rica, nombres de servicio/negocio, foco en retorno al calendario y alerta de sesión en español. No hay cambios backend, contrato, permisos o motor. Evidencia y límites en docs/frontend/VB-54.md:33 tests frontend, build/tipos/lint,6 checks HTTP reales y navegación responsive en DB sintética.
+
+### VB-52 — Descubrimiento público, 2026-12-02
+
+- app/lib/directory.ts concentra carga paginada y filtros del directorio. No mostrar páginas parciales si falla una; no sustituir la proyección pública del servidor por seguridad en cliente. Provincia reinicia cantón; búsqueda combina todos los términos sin acentos/mayúsculas.
+- Limpiar filtros vuelve al buscador; alerta de error recibe foco; reintento conserva filtros y devuelve foco al buscador tras éxito. Usar controles existentes de44px. Páginas públicas conservan enlaces a negocio/servicio y slots públicos; el GET legacy de servicio requiere sesión.
+- Evidencia en docs/frontend/VB-52.md:40 tests frontend,8 checks HTTP reales y caída/recuperación de instancia sintética con teclado. VB-16 sigue pendiente de revisión; no se cerró ni se cambiaron contratos/backend. Carga completa del directorio antes de filtros locales conserva la limitación de escala existente.
+
+### VB-53 — Reserva individual y recuperación, 2026-12-02
+
+- Tras409, borrar selección y opciones antes de actualizar slots. Si falla GET, mostrar error/reintento sin formulario con horarios antiguos; no repetir POST automáticamente. Mantener nota y login contextual. Resumen usa inicio/fin/duración/lugar de la API, nunca recalcula disponibilidad.
+- Foco de error fuera del formulario condicionado, confirmación en su encabezado y reintento exitoso en título de servicio. accepted del correo significa aceptación del proveedor, no entrega; reserva y resultado de correo siguen independientes.
+- Evidencia en docs/frontend/VB-53.md:40 tests de regresión, build/tipos/lint,7 checks HTTP/DB y navegador real con doble clic,409 y reintento. Concurrencia puntual201/409 no equivale a toda la suite backend. VB-16/17 siguen en revisión; no cambiar sus estados ni contratos.
+
+### VB-62 — Responsive y navegación, 2026-12-02
+
+- Acciones del shell y panel tienen mínimo44px. Cerrar navegación tras elegir destino enfoca main incluso en la misma ruta; Escape dentro del menú devuelve foco al botón. No duplicar navegación según rol o viewport.
+- Cabecera de negocio y Select deben poder encoger/envolver nombres largos. No ocultar overflow global para simular reflujo. La semana conserva scroll interno etiquetado, con teclado y acceso al día.
+- Matriz y límites en docs/frontend/VB-62.md:52 combinaciones sin overflow,40 tests de regresión y build/tipos/lint. Zoom real no corroborado por la herramienta y sigue pendiente humano; viewport pequeño no equivale a verificación de200% ni WCAG. No declarar Done ni cerrar dependencias por estos resultados.
+
+### VB-63 — Teclado, nombres y foco, 2026-12-02
+
+- La lista diaria debe mostrar estado en texto; el botón de timeline incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
+- AppointmentDetail conserva diálogo nativo y contiene Tab/Shift+Tab en controles visibles habilitados; no interceptar atajos modificados de navegador. Escape cierra y devuelve foco al disparador conectado. Reprobar variante personal y owner al cambiar controles o estados disabled.
+- Evidencia en docs/frontend/VB-63.md:45 tests frontend,5 casos nuevos, build/tipos/lint y teclado real. Tres muestras de contraste pasan4.5:1; lector de pantalla, zoom y contraste completo siguen pendientes. No declarar WCAG o Done con SSR ni cerrar VB-62 automáticamente.
+
+### VB-39 — Horario habitual, 2026-12-02
+
+- WeeklyEditor usa weeklyHoursError y generateSlots solo para vista previa de intervalos/duración; la API conserva propiedad/conflictos y guardado transaccional. Ventanas no pueden solaparse aunque los turnos generados no se crucen;24:00 se rechaza según contrato semanal actual.
+- Mantener guard sincrónico, carga, datos ante error y foco en alerta incluso si se repite el mismo mensaje. Guardado/restauración de foco usa callbacks existentes de AvailabilityPlanner. No reconstruir motor ni modificar DatedEditor para esta validación.
+- Evidencia en docs/frontend/VB-39.md:51 tests,9 checks HTTP/DB y guardado UI con oferta pública CR. Solo fixtures nuevos VB-39; VB-16 sigue en revisión. No confundir estos checks con suite completa backend o concurrencia de edición.
+
+### Instrucciones reemplazadas y VB-40 — 2026-12-03
+
+- Las nuevas instrucciones de la propietaria requieren solicitar aprobación antes de cualquier actualización de Jira, incluidos comentarios, etiquetas y transiciones. Esta regla sustituye la autorización rutinaria documentada en notas anteriores. Preparar evidencia/borrador concreto primero; no interpretar continuar frontend como aprobación de escritura en Jira.
+- DatedEditor usa datedSchedulePreview solo para validación/vista previa individual. El conteo de turnos no incluye conflictos/reservas/bloqueos y no promete disponibilidad pública. Reutilizar generateSlots; payload y permisos del servidor se conservan.
+- Resumen debe explicar reemplazo semanal de todo el negocio y conservación de reservas/otras aperturas. Mantener errores enfocados y datos al rechazarse; entradas con reservas activas no se editan/eliminan desde UI y servidor409 conserva datos.
+- Evidencia y borrador pendientes de aprobación en docs/frontend/VB-40.md:59 tests frontend,9 checks HTTP/DB y controles protegidos en navegador. Jira no se modificó en esta tarea; no cerrar dependencias ni declarar Done.
+
+### VB-41 — Bloqueos y límites inclusivos, 2026-12-03
+
+- ScheduleBlocks reutiliza scheduleBlockRange para convertir final inclusivo de días a medianoche exclusiva siguiente. Por horas conserva el límite exacto; todo se interpreta en CR mediante calendarInstant, no timezone del navegador.
+- Guard compartido para alta/retirada, errores enfocados y foco al disparador tras éxito/cancelación. Un bloqueo reduce oferta pública pero conserva reservas y sus notificaciones. Retirada usa soft-delete de la API existente, nunca borra reservas.
+- Evidencia en docs/frontend/VB-41.md:67 tests,7 checks reales con bloqueos activos y3 tras retirada. Una fila tras doble clic también depende de idempotencia backend; no afirmar conteo HTTP sin medirlo. Jira solo leído y borrador pendiente de aprobación, igual que VB-40.
+
+### Consulta de cierre Sprint 1 — 2026-12-03
+
+- Lectura Jira del sprint35: VB-19 y VB-21 En curso con ready-for-review; VB-20/VB-125 Por hacer y VB-125 blocked-backend por VB-124, también Por hacer. VB-25 sigue Por hacer: acuerdo FE/BE pendiente. No declarar frontend del Sprint1 cerrado ni confundir tickets candidatos fuera del sprint con su alcance comprometido. Sin escrituras Jira en esta consulta.
+
+### Revisión técnica de cierre frontend — 2026-12-03
+
+- Resultado en docs/frontend/REVISION_SPRINT_1_2026-12-03.md sobre f19ffda: 67 tests, build Webpack/TypeScript correctos y lint con una advertencia previa. VB-19/VB-21 preparados para revisión humana; VB-20/VB-125 incompletos por metadatos personales/históricos pendientes VB-124 y acuerdo VB-25. No afirmar entrega de German inexistente fuera de esta rama; no se consultaron ramas remotas nuevas. Sin escrituras Jira ni cambios funcionales.
+
+### Ejecución autónoma frontend Sprint 1 — 2026-12-04
+
+- El encargo adjunto del 4dic autoriza estados/comentarios de tickets propios frontend del sprint sin aprobación por cada operación; sustituye la pausa del 3dic solo en ese alcance. No cambiar tickets backend, Done, alcance del sprint, merges o despliegues. Las demás escrituras fuera de ese alcance siguen sujetas a aprobación.
+- Sprint35 sigue activo; 11 tickets únicos leídos, FE19/21 ya implementados y revalidados;20/125 dependen de124 y acuerdo25. No añadir candidatos fuera del sprint ni rehacer implementaciones para generar trabajo.
+- Ejecución en docs/frontend/EJECUCION_SPRINT_1_2026-12-04.md:67 pruebas frontend y101 suite completa (incluye67), PostgreSQL nuevo desechable verificado; build/tipos y lint0errores1previa. Navegador375/768/1280/1440, retorno auth/selección grupal/capacidad0/cancelar y foco revisados, sin nuevas reservas ni sesiones en UI. Sin entrega de backend nueva en esta rama.
+- Se conserva rama actual sin nueva implementación. No se creó rama por ticket; el encargo pide rama independiente cuando sea seguro, pero no se requiere para revalidar sin código. La estrategia de próximas implementaciones debe atender la instrucción vigente y el estado del árbol, sin mover cambios ajenos.
+
+### Code review VB-19/VB-21 — 2026-12-04
+
+- Revisión solicitada en misma rama sobre f19ffda y diffs5e585fe/59084db: no se encontraron defectos nuevos accionables atribuibles a estos cambios. Informe docs/frontend/CODE_REVIEW_VB-19_VB-21_2026-12-04.md. No equivale a aprobación humana o Done.
+- 14/14 pruebas específicas reejecutadas;67frontend/101total/build/lint/navegador son evidencia del bloque anterior del mismo día, no otra ejecución completa. Sin modificaciones funcionales o Jira en la revisión. Mantener separación de bloqueos VB-124/125 y revisión de formulario/contexto VB-19/21.
+- La propietaria autorizó guardar estos informes en la misma rama y preparar un mensaje para German con revisión VB-19/VB-21 y entrega VB-124. El mensaje se entrega en chat para envío manual; no autoriza WhatsApp, push, merge o despliegue.
+
+### Prueba manual local — 2026-12-04
+
+- Para revisión manual se abrió el repositorio en VS Code y se inició npm run dev con la configuración .env local existente, sin seed ni cambios de base. /api/health confirmó conexión PostgreSQL. Usar http://localhost:3000 para conservar origen esperado; no confundir esta instancia de desarrollo con los servidores sintéticos3119 de evidencias previas.
+
+### Calendario web y reserva visual — 2026-12-04
+
+- Nueva solicitud explícita con referencias Apple autoriza presentación frontend en la misma rama, sin ampliar Sprint1 en Jira. BookingCalendar orquesta MonthGrid/CalendarToolbar/TimeSlotPicker/DatePicker, solo slots públicos; Mes/Semana/Día, retorno al mes con foco y resumen lateral real. Cambios visuales compartidos alcanzan agendas owner/personal. No infiere bloqueos o cupos omitidos ni resuelve VB-124/125.
+- timelineLayout es proyección compartida de carriles para citas y oferta, sin mutar datos. TimeSlotPicker lista/timeline usa nombres de radio distintos para que lista oculta no desmarque timeline. Fieldsets relativos contienen legends sr-only y evitan overflow global semanal en móvil; conservar esta contención.
+- Evidencia docs/frontend/CALENDARIO_UX_2026-12-04.md:106tests14archivos(incl72FE), build/tipos y lint1previa. DBdestructiva nueva distinta deDBnavegador, reserva sintética35real con1notificación;grupo15dic2/2únicoeventoowner;dobleclickdetalle/Escape/foco yresponsive verificados. Servidor manual3000 continúa; ninguna escritura Jira/backend o despliegue.
+- Commit del calendario autorizado expresamente por la propietaria en la misma rama; agrupar implementación, pruebas y evidencia de VB-42/VB-53. No incluye push, merge o despliegue.
+- Posteriormente la propietaria autorizó el push de codex/frontend-sprint-1 a origin para revisión de German, incluidos los cambios de calendario ccdeed3. Esta autorización puntual no permite force push, merge, despliegue ni futuras publicaciones automáticas.
