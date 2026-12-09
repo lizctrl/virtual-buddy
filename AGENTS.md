@@ -430,6 +430,10 @@ message is rejected at `git commit` time. Bypass deliberately with
   in an EXACT slot do not. Unknown historical capacity remains explicitly unknown.
 - Reuse DatedEditor, AppointmentCalendar, AgendaDay and their existing dialog.
   Preserve Costa Rica dates, focus restoration and the indigo/lavender palette.
+- Auth forms declare `method="post"`: a submit before hydration must never put
+  the password in the URL (tests/frontend-ui.test.ts guards it). The app has no
+  dark theme; globals.css keeps light colours because cards use fixed
+  `bg-white`, so a dark `--foreground` made their text unreadable.
 - Input/Select connect labels and errors with stable IDs. Auth errors focus once
   per error change. Prefer Spanish UI text and specific private-page metadata.
 - Review browser flows on localhost in this local test setup: requests from
