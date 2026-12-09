@@ -88,6 +88,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const headingId = useId();
     const tone = toneFor(appointment.status);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
+    const occupied = appointment.group ? occupiedSeats(appointment.group.participants) : 0;
+    const remaining = appointment.group?.capacity == null ? null : Math.max(0, appointment.group.capacity - occupied);
     const panelWidth = 352;
     const [placement] = useState(() => {
         const width = document.documentElement.clientWidth;
@@ -139,8 +141,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                 </div>
                 {appointment.group && <section aria-label="Capacidad y participantes" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">
                     <h5 className="font-bold">Capacidad y ocupación</h5>
-                    <p>{occupiedSeats(appointment.group.participants)} plazas ocupadas · {appointment.group.capacity === null ? "Capacidad no disponible en el contrato actual" : `${appointment.group.capacity} personas como máximo`}</p>
-                    {appointment.group.capacity !== null && <p>{Math.max(0, appointment.group.capacity - occupiedSeats(appointment.group.participants))} cupos libres{appointment.group.blocked && " · No reservables durante el bloqueo"}</p>}
+                    <p>{occupied} {occupied === 1 ? "plaza ocupada" : "plazas ocupadas"} · {appointment.group.capacity === null ? "Capacidad no disponible en el contrato actual" : `${appointment.group.capacity} ${appointment.group.capacity === 1 ? "persona" : "personas"} como máximo`}</p>
+                    {remaining !== null && <p>{remaining} {remaining === 1 ? "cupo libre" : "cupos libres"}{appointment.group.blocked && " · No reservables durante el bloqueo"}</p>}
                     <h5 className="mt-3 font-bold">Participantes</h5>
                     {!appointment.group.participants.length && <p className="mt-1">Todavía no hay reservas para esta sesión.</p>}
                     <ul className="mt-2 space-y-2">

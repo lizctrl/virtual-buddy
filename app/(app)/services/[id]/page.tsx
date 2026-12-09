@@ -135,7 +135,7 @@ function Booking({ id }: { id: string }) {
                         <>
                             <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
                             <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
-                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> {options.service.durationMinutes} min · Hora de Costa Rica</p></div><PublicShare kind="service" id={options.service.id} name={options.service.name} /></div>
+                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div><PublicShare kind="service" id={options.service.id} name={options.service.name} /></div>
                             {confirmation ? (
                                 <div role="status" className="mt-6 rounded-xl bg-emerald-50 p-5 text-emerald-950">
                                     <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
@@ -144,7 +144,9 @@ function Booking({ id }: { id: string }) {
                                     <p className="mt-2 text-sm">
                                         {confirmation.email === "accepted"
                                             ? "El servicio de correo aceptó las confirmaciones para el cliente y el negocio. Revisa tu bandeja de entrada."
-                                            : "Tu reserva quedó guardada. El correo de confirmación no pudo enviarse."}
+                                            : confirmation.email === "unconfigured"
+                                                ? "Tu reserva quedó guardada. El envío de correos todavía no está configurado. Puedes consultar tu confirmación en Mis citas."
+                                                : "Tu reserva quedó guardada. El correo de confirmación no pudo enviarse. Puedes consultar tu confirmación en Mis citas."}
                                     </p>
                                     <Link href="/my-appointments" className="mt-4 inline-block text-sm font-semibold underline">Ver mis citas</Link>
                                 </div>
