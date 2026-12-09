@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { authNavigation } from "@/app/lib/auth-navigation";
 import { calendarEvents, occupiedSeats, type Appointment } from "@/app/components/dashboard/agenda-events";
@@ -65,5 +66,14 @@ describe("group calendar display projection", () => {
         expect(events[0].group?.capacity).toBeNull();
         const updated = calendarEvents([appointment(1, "cancelled"), appointment(2)], [entry]);
         expect(occupiedSeats(updated[0].group!.participants)).toBe(1);
+    });
+});
+
+describe("auth forms", () => {
+    it("submit with POST so a pre-hydration submit never puts the password in the URL", () => {
+        for (const file of ["app/components/auth/RegisterForm.tsx", "app/components/auth/LoginForm.tsx"]) {
+            const form = readFileSync(file, "utf8").match(/<form\b[^>]*>/)?.[0] ?? "";
+            expect(form, file).toMatch(/method="post"/);
+        }
     });
 });

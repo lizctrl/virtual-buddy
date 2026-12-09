@@ -20,17 +20,20 @@ El avance posterior se registra en los documentos de producto.
 
 ## Desarrollo local
 
-Requiere PostgreSQL local, Node compatible con Next y Prisma, y npm.
-La CI propuesta utiliza Node 24. La validación local de este bloque se
-realizó con Node 25.8.1. La ejecución remota de CI sigue pendiente.
+Requiere PostgreSQL local, Node 24 y npm. `.nvmrc` fija Node 24, la misma
+versión que usa la CI (`nvm use`, o `nvm use 24` con nvm-windows, que no lee
+`.nvmrc`); `package.json` admite como mínimo Node 22.12. Usa `npm ci` y no
+`npm install`: instala exactamente lo que fija `package-lock.json` sin
+modificarlo. La ejecución remota de la CI sigue pendiente.
 
-1. Ejecutar npm ci.
-2. Copiar .env.example a .env y configurar la conexión local y un JWT_SECRET
-   aleatorio propio. Las variables reales están excluidas de Git.
-3. Ejecutar npm run db:generate.
+1. Ejecutar `npm ci`.
+2. Copiar `.env.example` a `.env` y configurar la conexión local y un
+   `JWT_SECRET` aleatorio propio. Las variables reales están excluidas de Git.
+3. Ejecutar `npm run db:generate`.
 4. En una base local propia de desarrollo, revisar el esquema y ejecutar
-   npm run db:push y npm run db:constraints.
-5. Ejecutar npm run dev y abrir http://localhost:3000.
+   `npm run db:push`, `npm run db:constraints` y `npm run db:rate-limits`
+   (idempotente; crea la tabla de límites si se usa sin `db:push`).
+5. Ejecutar `npm run dev` y abrir http://localhost:3000.
 
 npm run db:seed crea fixtures de desarrollo con credenciales conocidas.
 Úsalo únicamente en una base local de demostración.

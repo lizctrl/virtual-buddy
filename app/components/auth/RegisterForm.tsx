@@ -107,6 +107,8 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
 
     return (
         <form
+            // POST so a submit before hydration never puts the password in the URL.
+            method="post"
             onSubmit={handleSubmit}
             className="flex flex-col gap-4"
             aria-busy={loading}

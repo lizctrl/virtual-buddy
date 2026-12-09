@@ -33,12 +33,14 @@ const request = (path: string, method = "GET", body?: unknown) => new NextReques
     method, ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 });
 const context = <K extends string>(key: K, value: number) => ({ params: Promise.resolve({ [key]: String(value) } as Record<K, string>) });
+// Unique per run: this file does not truncate, so fixed emails collide on a rerun.
+const run = randomUUID().slice(0, 8);
 let owner: User, other: User, client: User;
 let businessId: number, catalogId: number, serviceId: number, inventoryId: number, itemId: number, venueId: number;
 
 beforeAll(async () => {
     const make = (label: string) => prisma.user.create({
-        data: { name: "Backend", last_name: label, email: "backend-" + label + "@test", phone: "1", password: "unused", state: true },
+        data: { name: "Backend", last_name: label, email: "backend-" + label + "-" + run + "@test", phone: "1", password: "unused", state: true },
         select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
     });
     [owner, other, client] = await Promise.all([make("owner"), make("other"), make("client")]);
@@ -103,7 +105,7 @@ describe("backend sprint input and isolation", () => {
     it("does not expose an active service through any inactive public ancestor", async () => {
         for (const level of ["owner", "business", "catalog", "service"]) {
             const account = await prisma.user.create({
-                data: { name: "Public fixture", last_name: level, email: "backend-hidden-" + level + "@test",
+                data: { name: "Public fixture", last_name: level, email: "backend-hidden-" + level + "-" + run + "@test",
                     phone: "1", password: "unused", state: level !== "owner" }
             });
             const business = await prisma.business.create({ data: {
@@ -111,7 +113,7 @@ describe("backend sprint input and isolation", () => {
             } });
             const catalog = await prisma.catalog.create({ data: { name: "Hidden", businessId: business.id, state: level !== "catalog" } });
             const service = await prisma.service.create({ data: { name: "Hidden", catalogId: catalog.id, state: level !== "service" } });
-            const list = await services.GET(request("/service?state=true&limit=100"));
+            const list = await services.GET(request(`/service?state=true&idFrom=${service.id}&idTo=${service.id}`));
             expect((await list.json()).data.catalogs.some((row: { id: number }) => row.id === service.id)).toBe(false);
             expect((await serviceDetail.GET(request("/service"), context("serviceId", service.id))).status).toBe(404);
             expect((await slots.GET(request("/slots"), context("serviceId", service.id))).status).toBe(404);

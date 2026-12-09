@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
@@ -20,12 +21,14 @@ const request = (path: string, method = "GET", body?: unknown) => new NextReques
     method, ...(body !== undefined && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })
 });
 const signIn = (user: User | null) => vi.mocked(getCurrentUser).mockResolvedValue(user);
+// Unique per run: this file does not truncate, so fixed emails collide on a rerun.
+const run = randomUUID().slice(0, 8);
 let owner: User, other: User;
 let serviceId: number, hiddenId: number, hoursId: number, datedId: number;
 
 beforeAll(async () => {
     const makeUser = (suffix: string) => prisma.user.create({
-        data: { email: "security-" + suffix + "@test", name: "Security", last_name: suffix, phone: "1", state: true, password: "unused" },
+        data: { email: "security-" + suffix + "-" + run + "@test", name: "Security", last_name: suffix, phone: "1", state: true, password: "unused" },
         select: { id: true, email: true, name: true, last_name: true, phone: true, state: true }
     });
     [owner, other] = await Promise.all([makeUser("owner"), makeUser("other")]);
@@ -58,7 +61,7 @@ describe("production security regressions", () => {
     });
 
     it("preserves the duplicate-email contract under concurrent registration", async () => {
-        const body = { email: "security-duplicate@test", password: "password123", name: "N", last_name: "L", phone: "1" };
+        const body = { email: "security-duplicate-" + run + "@test", password: "password123", name: "N", last_name: "L", phone: "1" };
         const responses = await Promise.all([1, 2].map(() => register.POST(request("/register", "POST", body))));
         expect(responses.map(response => response.status).sort()).toEqual([201, 400]);
         const rejected = responses.find(response => response.status === 400)!;
@@ -67,7 +70,8 @@ describe("production security regressions", () => {
 
     it("publishes only active services under active catalogs, businesses and owners", async () => {
         signIn(null);
-        const response = await services.GET(request("/service?state=true&catalog=true&limit=100"));
+        const ids = [serviceId, hiddenId].sort((a, b) => a - b);
+        const response = await services.GET(request(`/service?state=true&catalog=true&idFrom=${ids[0]}&idTo=${ids[1]}`));
         const list = (await response.json()).data.catalogs;
         expect(list.some((row: { id: number }) => row.id === serviceId)).toBe(true);
         expect(list.some((row: { id: number }) => row.id === hiddenId)).toBe(false);

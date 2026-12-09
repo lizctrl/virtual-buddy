@@ -25,9 +25,10 @@ npm run db:generate  # regenerate Prisma client (run after schema changes)
 npm run db:push      # sync schema to database
 npm run db:seed      # dev fixtures (see below)
 npm run db:constraints # lowercase-email CHECK (after db:push)
+npm run db:rate-limits # rate-limit table (idempotent; db:push also creates it)
 ```
 
-`npm test` runs Vitest (`tests/**/*.test.ts`). It needs `npm install` and a
+`npm test` runs Vitest (`tests/**/*.test.ts`). It needs `npm ci` and a
 local PostgreSQL with `DATABASE_URL` in `.env`. `vitest.config.ts` points `DATABASE_URL` at `<dev db>_test` on the
 same server, or at `TEST_DATABASE_URL` (shell or `.env.test.local`; its name
 must also end in `_test`), then runs `prisma db push`, which creates the
@@ -38,6 +39,29 @@ the `_test` suffix is the real safeguard. `tests/isolation.test.ts` truncates
 every table in its `beforeAll`; a new test file must set up its own rows.
 Route handlers are called directly with `getCurrentUser` mocked. The suite
 covers cross-business reads/writes and concurrent double booking.
+`tests/api-input-fuzz.test.ts` globs every `app/api/**/route.ts` handler
+(checked against the files on disk, and that each is wrapped by `apiEndpoint`).
+It builds a fresh set of real fixtures before each handler and a valid request
+per route from its own contract (`baseFor`: e.g. `businessId` in the query for
+business-schedule and schedule-block, `dates`/`hours` with `start`/`end`,
+`serviceIds`, `days`, a real free slot to book). Every valid request must
+answer 2xx. It then breaks one value at a time (a route param, one query param
+over the valid query, or one body field over the valid body), with values that
+the shared boundary rejects and values that pass it but are wrong for the route
+(missing id, past instant, over-limit text, `[{}]`, `[null]`), plus whole-body
+`{`, `[]` and `null`. The valid request runs first, except DELETE, which runs
+it last. Each private handler needs at least one broken-value probe that keeps
+the base's route ids and its query `businessId`/`id` and still reaches it
+(the same names in the body still count); more than 1000
+probes in total must get past the boundary. Booking uses a dated slot (with
+`slotId`); rescheduling uses a weekly one. Any 5xx or leaked Prisma text fails
+it. Another pass sends each schedule handler's valid request (business-schedule,
+venues, weekly, schedule-block; it asserts there are 10) as the owner of another
+business and requires 403/404; where the request names the first owner's rows,
+it also sends the intruder's own `businessId` and requires a non-2xx. Then the
+owner repeats the request and must get 2xx. A pass without a
+session requires 401/403 from every handler not in its explicit public list;
+add a new public route there deliberately.
 
 `db:seed` runs `prisma/seed.ts` through `tsx`. It writes every row with an
 `upsert` on a pinned id in the 9000 block, so it is idempotent and does not
@@ -418,6 +442,10 @@ message is rejected at `git commit` time. Bypass deliberately with
   in an EXACT slot do not. Unknown historical capacity remains explicitly unknown.
 - Reuse DatedEditor, AppointmentCalendar, AgendaDay and their existing dialog.
   Preserve Costa Rica dates, focus restoration and the indigo/lavender palette.
+- Auth forms declare `method="post"`: a submit before hydration must never put
+  the password in the URL (tests/frontend-ui.test.ts guards it). The app has no
+  dark theme; globals.css keeps light colours because cards use fixed
+  `bg-white`, so a dark `--foreground` made their text unreadable.
 - Input/Select connect labels and errors with stable IDs. Auth errors focus once
   per error change. Prefer Spanish UI text and specific private-page metadata.
 - Review browser flows on localhost in this local test setup: requests from
