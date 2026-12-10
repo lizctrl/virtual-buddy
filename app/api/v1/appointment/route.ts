@@ -7,7 +7,7 @@ import { parseDateRanges, parseRanges } from "@/app/lib/api/ranges";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { parseSorting } from "@/app/lib/api/sorting";
 import { getCurrentUser } from "@/app/lib/auth";
-import { findReservableSlot, findBookingService, lockCalendar, visibleAppointments } from "@/app/lib/booking";
+import { findReservableSlot, findBookingService, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
 import { sendBookingConfirmation } from "@/app/lib/booking-email";
 import { formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
 import { validId, venueSummary } from "@/app/lib/flexible-schedule";
@@ -185,7 +185,7 @@ async function handleGET(req: NextRequest) {
     if (flexibleSlotId !== null) where.flexibleSlotId = Number(flexibleSlotId);
 
     const ownerAgenda = ownerId === currentUser.id && businessId !== undefined;
-    const [appointments, count] = await Promise.all([
+    const [rows, count] = await Promise.all([
         prisma.appointment.findMany({
             where,
             take: limit,
@@ -215,6 +215,7 @@ async function handleGET(req: NextRequest) {
             where
         })
     ]);
+    const appointments = await withSessions(rows);
 
     const totalPages = Math.ceil(count / limit);
     return NextResponse.json(

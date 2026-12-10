@@ -4,7 +4,7 @@ import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
-import { findReservableSlot, lockCalendar, visibleAppointments } from "@/app/lib/booking";
+import { findReservableSlot, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
 import { defaultDuration } from "@/app/lib/calendar";
 import { validId } from "@/app/lib/flexible-schedule";
 import { venueSummary } from "@/app/lib/flexible-schedule";
@@ -49,13 +49,14 @@ async function handleGET(req: NextRequest, { params }: { params: Promise<{ appoi
     const service = serviceResult.value ?? false;
 
     // database
-    const appointment = await getAppointment(id, currentUser.id, service);
-    if (!appointment) {
+    const row = await getAppointment(id, currentUser.id, service);
+    if (!row) {
         return NextResponse.json(
             ApiResponse.notFound("Appointment not found"),
             { status: 404 }
         );
     }
+    const [appointment] = await withSessions([row]);
 
     return NextResponse.json(
         ApiResponse.success("Appointment retrieved successfully", { appointment }),

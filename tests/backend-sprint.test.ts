@@ -240,4 +240,78 @@ describe("group booking participant contract", () => {
         const free = await slots.GET(request("/slots"), context("serviceId", serviceId));
         expect((await free.json()).data.slots.find((row: { id: number }) => row.id === slot.id).remaining).toBe(1);
     });
+
+    it("adds session metadata to authorized appointment reads only", async () => {
+        const today = parseDay(calendarDate(new Date()))!;
+        const at = (offset: number) => dayKey(new Date(+today + offset * 86_400_000));
+        const publish = async (day: string, mode: string, start: string, capacity: number) => {
+            signIn(owner);
+            expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {
+                serviceId, venueId, dates: [day], mode, hours: [{ start }], durationMinutes: 60, capacity
+            }))).status).toBe(201);
+            const offered = await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json();
+            return offered.data.slots.find((row: { startsAt: string }) => row.startsAt === calendarInstant(day, start).toISOString());
+        };
+        const book = async (user: User, day: string, start: string, slotId: number) => {
+            signIn(user);
+            const response = await appointments.POST(request("/appointment", "POST", {
+                serviceId, dueDate: calendarInstant(day, start).toISOString(), slotId
+            }));
+            expect(response.status).toBe(201);
+            return (await response.json()).data.appointment.id as number;
+        };
+        const detail = async (user: User, id: number) => {
+            signIn(user);
+            const response = await appointmentDetail.GET(request("/appointment/" + id), context("appointmentId", id));
+            return { status: response.status, session: response.ok ? (await response.json()).data.appointment.session : undefined };
+        };
+        const stranger = await prisma.user.create({
+            data: { name: "Backend", last_name: "stranger", email: "backend-stranger-" + run + "@test", phone: "1", password: "unused", state: true },
+            select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
+        });
+
+        // Full group: the client still sees its seat and the full session, without other participants.
+        const groupDay = at(26);
+        const group = await publish(groupDay, "GROUP", "16:00", 2);
+        const mine = await book(client, groupDay, "16:00", group.id);
+        const theirs = await book(other, groupDay, "16:00", group.id);
+        const full = { id: group.id, mode: "GROUP", capacity: 2, occupied: 2, remaining: 0, startsAt: group.startsAt, endsAt: group.endsAt };
+        expect(await detail(client, mine)).toEqual({ status: 200, session: full });
+        signIn(client);
+        const personal = await (await appointments.GET(request("/appointment?mine=true&business=true&state=true&flexibleSlotId=" + group.id))).json();
+        expect(personal.data.appointments).toHaveLength(1);
+        expect(personal.data.appointments[0].session).toEqual(full);
+        expect(Object.keys(personal.data.appointments[0].session).sort())
+            .toEqual(["capacity", "endsAt", "id", "mode", "occupied", "remaining", "startsAt"]);
+        expect((await detail(stranger, mine)).status).toBe(404);
+        signIn(stranger);
+        expect((await (await appointments.GET(request("/appointment?flexibleSlotId=" + group.id))).json()).data.appointments).toHaveLength(0);
+
+        // Cancellation frees a seat; a retired service keeps the historical session.
+        signIn(owner);
+        expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", theirs))).status).toBe(200);
+        expect((await detail(client, mine)).session).toMatchObject({ occupied: 1, remaining: 1 });
+        await prisma.service.update({ where: { id: serviceId }, data: { state: false } });
+        try {
+            expect((await detail(client, mine)).session).toMatchObject({ id: group.id, mode: "GROUP", capacity: 2 });
+        } finally {
+            await prisma.service.update({ where: { id: serviceId }, data: { state: true } });
+        }
+
+        // EXACT: a cancelled seat stops counting once someone else books it.
+        const exactDay = at(27);
+        const exact = await publish(exactDay, "EXACT", "10:00", 1);
+        const cancelled = await book(client, exactDay, "10:00", exact.id);
+        signIn(owner);
+        expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", cancelled))).status).toBe(200);
+        const rebooked = await book(other, exactDay, "10:00", exact.id);
+        expect((await detail(client, cancelled)).session).toMatchObject({ mode: "EXACT", capacity: 1, occupied: 1, remaining: 0 });
+        expect((await detail(other, rebooked)).session).toMatchObject({ mode: "EXACT", occupied: 1 });
+
+        // Appointments without a dated slot carry session: null.
+        const weekly = await prisma.appointment.create({
+            data: { userId: client.id, serviceId, dueDate: calendarInstant(at(28), "09:00"), status: "confirmed" }
+        });
+        expect(await detail(client, weekly.id)).toEqual({ status: 200, session: null });
+    });
 });

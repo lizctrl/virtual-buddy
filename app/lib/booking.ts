@@ -3,7 +3,7 @@ import { toTimeString } from "@/app/lib/api/times";
 import { calendarDate, calendarDays, calendarInstant, defaultDuration, dayKey, parseDay, weekDays } from "@/app/lib/calendar";
 import { prisma } from "@/app/lib/db";
 
-import { calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
+import { activeReservation, calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
 import { venueSummary, type BookingSlot } from "./flexible-schedule";
 import { publicBusinessWhere } from "./public-business";
 
@@ -28,6 +28,34 @@ export function visibleAppointments(userId: number) {
             { service: { catalog: { business: { ownerId: userId, state: true } } } }
         ]
     } satisfies Prisma.AppointmentWhereInput;
+}
+
+// Session metadata for appointments the caller may already see: two queries per page, no participant data.
+// Slot and configuration are read without state filters so retired services keep their history.
+export async function withSessions<T extends { flexibleSlotId: number | null }>(rows: T[]) {
+    const ids = [...new Set(rows.flatMap(row => row.flexibleSlotId ?? []))];
+    const [slots, seats] = ids.length ? await Promise.all([
+        prisma.flexibleSlot.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, startsAt: true, endsAt: true, availability: { select: { mode: true, capacity: true } } }
+        }),
+        prisma.appointment.groupBy({
+            by: ["flexibleSlotId"],
+            where: { flexibleSlotId: { in: ids }, ...activeReservation },
+            _count: { _all: true }
+        })
+    ]) : [[], []];
+    const occupied = new Map(seats.map(row => [row.flexibleSlotId, row._count._all]));
+    const sessions = new Map(slots.map(({ id, startsAt, endsAt, availability: { mode, capacity } }) => {
+        const taken = occupied.get(id) ?? 0;
+        return [id, {
+            id, mode, capacity, occupied: taken, remaining: Math.max(0, capacity - taken),
+            startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString()
+        }];
+    }));
+    return rows.map(row => ({
+        ...row, session: row.flexibleSlotId === null ? null : sessions.get(row.flexibleSlotId) ?? null
+    }));
 }
 
 // Reserve time across the professional’s businesses.
