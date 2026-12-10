@@ -152,6 +152,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     item.id === appointment.id ? { ...item, status: result.data.appointment.status } : item
                 )
             }));
+            // PUT returns the reservation, not refreshed aggregate session counts.
+            // Reload the authorized calendar so every participant shares current metadata.
+            setRetry(value => value + 1);
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
     }
