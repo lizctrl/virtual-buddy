@@ -1,10 +1,21 @@
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
-import type { AvailabilityEntry, VenueSummary } from "@/app/lib/flexible-schedule";
+import type { AvailabilityEntry, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
+
+export interface AppointmentSession {
+    id: number;
+    mode: ScheduleMode;
+    capacity: number;
+    occupied: number;
+    remaining: number;
+    startsAt: string;
+    endsAt: string;
+}
 
 export interface Appointment {
     id: number;
     flexibleSlotId?: number | null;
+    session?: AppointmentSession | null;
     group?: { slotId: number; capacity: number | null; participants: Appointment[]; blocked: boolean };
     userId: number;
     user?: { name: string; last_name: string; email?: string; phone?: string };
@@ -43,7 +54,8 @@ export function toneFor(status: string) {
 }
 
 export function appointmentEnd(appointment: Appointment) {
-    return appointment.endsAt ? new Date(appointment.endsAt) : new Date(+new Date(appointment.dueDate) + defaultDuration * 60_000);
+    const end = appointment.endsAt ?? appointment.session?.endsAt;
+    return end ? new Date(end) : new Date(+new Date(appointment.dueDate) + defaultDuration * 60_000);
 }
 
 export function appointmentHours(appointment: Appointment) {
@@ -69,10 +81,23 @@ export function occupiedSeats(appointments: Appointment[]) {
     return appointments.filter(row => row.status === "confirmed" || row.status === "pending").length;
 }
 
+export function isGroupSession(appointment: Appointment) {
+    return appointment.session ? appointment.session.mode === "GROUP" : Boolean(appointment.group);
+}
+
+export function groupCapacity(appointment: Appointment) {
+    if (!isGroupSession(appointment)) return null;
+    if (appointment.session) return appointment.session;
+    const capacity = appointment.group!.capacity;
+    const occupied = occupiedSeats(appointment.group!.participants);
+    return { capacity, occupied, remaining: capacity === null ? null : Math.max(0, capacity - occupied) };
+}
+
 export function eventRelatedName(appointment: Appointment, personal: boolean) {
-    if (appointment.group) {
-        const occupied = occupiedSeats(appointment.group.participants);
-        return `${occupied}${appointment.group.capacity === null ? "" : ` / ${appointment.group.capacity}`} ${occupied === 1 ? "plaza ocupada" : "plazas ocupadas"}`;
+    const group = groupCapacity(appointment);
+    if (group) {
+        const count = `${group.occupied}${group.capacity === null ? "" : ` / ${group.capacity}`} ${group.occupied === 1 ? "plaza ocupada" : "plazas ocupadas"}`;
+        return personal ? `${businessName(appointment)} · ${count}` : count;
     }
     return personal ? businessName(appointment) : clientName(appointment);
 }
@@ -95,14 +120,18 @@ export function calendarEvents(appointments: Appointment[], entries: Availabilit
             groups.set(slot.id, {
                 id: -slot.id, flexibleSlotId: slot.id, userId: 0, serviceId: entry.service.id,
                 service: entry.service, dueDate: slot.startsAt, endsAt: slot.endsAt, venue: entry.venue,
-                status: "confirmed", group: { slotId: slot.id, capacity: entry.capacity, participants, blocked: slot.blocked }
+                status: "confirmed", session: participants.find(row => row.session?.mode === "GROUP")?.session,
+                group: { slotId: slot.id, capacity: entry.capacity, participants, blocked: slot.blocked }
             });
         }
     }
-    // Historical groups can outlive a withdrawn service/configuration. Never guess capacity.
+    // Metadata identifies historical groups even with a single or cancelled reservation.
+    // Only legacy responses without metadata may use multiple active reservations as evidence.
     for (const [slotId, participants] of bySlot) {
-        if (occupiedSeats(participants) > 1 && !groups.has(slotId)) groups.set(slotId, {
-            ...participants[0], id: -slotId, group: { slotId, capacity: null, participants, blocked: false }
+        const session = participants.find(row => row.session)?.session;
+        if ((session ? session.mode === "GROUP" : occupiedSeats(participants) > 1) && !groups.has(slotId)) groups.set(slotId, {
+            ...participants[0], session, id: -slotId,
+            group: { slotId, capacity: session?.capacity ?? null, participants, blocked: false }
         });
     }
     return [...appointments.filter(row => !row.flexibleSlotId || !groups.has(row.flexibleSlotId)), ...groups.values()]

@@ -10,7 +10,7 @@ import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/ap
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
-import { calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
+import { isGroupSession, calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -165,8 +165,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         ...blocksForDay(key).map(block => ({ key: `block-${block.id}`, text: "Bloqueo", subtitle: undefined, status: "block" })),
                         ...(byDay.get(key) ?? []).map(a => ({
                             key: `appointment-${a.id}`,
-                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}${a.group ? " · Sesión grupal" : ""}`,
-                            subtitle: a.group ? eventRelatedName(a, false) : personal ? businessName(a) : undefined,
+                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? " · Sesión grupal" : ""}`,
+                            subtitle: isGroupSession(a) ? eventRelatedName(a, personal) : personal ? businessName(a) : undefined,
                             status: a.status
                         }))
                     ];

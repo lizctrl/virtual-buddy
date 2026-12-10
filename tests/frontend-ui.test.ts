@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { authNavigation } from "@/app/lib/auth-navigation";
-import { calendarEvents, occupiedSeats, type Appointment } from "@/app/components/dashboard/agenda-events";
+import { appointmentEnd, calendarEvents, eventRelatedName, groupCapacity, occupiedSeats, type Appointment } from "@/app/components/dashboard/agenda-events";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 
 const appointment = (id: number, status = "confirmed", slot = 10): Appointment => ({
@@ -75,5 +75,37 @@ describe("auth forms", () => {
             const form = readFileSync(file, "utf8").match(/<form\b[^>]*>/)?.[0] ?? "";
             expect(form, file).toMatch(/method="post"/);
         }
+    });
+});
+
+const session = { id: 10, mode: "GROUP" as const, capacity: 2, occupied: 2, remaining: 0,
+    startsAt: "2026-12-15T21:00:00.000Z", endsAt: "2026-12-15T22:30:00.000Z" };
+
+describe("VB-125 authorized session metadata", () => {
+    it("shows a full personal session without projecting other participants", () => {
+        const mine = [{ ...appointment(1), session, service: { name: "Taller", catalog: { business: { id: 1, name: "Estudio" } } } }];
+        const events = calendarEvents(mine, [entry], true);
+        expect(events).toBe(mine);
+        expect(events[0].id).toBe(1);
+        expect(events[0].group).toBeUndefined();
+        expect(groupCapacity(events[0])).toMatchObject({ capacity: 2, occupied: 2, remaining: 0 });
+        expect(eventRelatedName(events[0], true)).toContain("Estudio");
+    });
+    it("recognizes an archived group with only a cancelled reservation", () => {
+        const row = { ...appointment(1, "cancelled"), session: { ...session, occupied: 0, remaining: 2 } };
+        const events = calendarEvents([row], []);
+        expect(events).toHaveLength(1);
+        expect(events[0].group?.participants).toEqual([row]);
+        expect(groupCapacity(events[0])).toMatchObject({ capacity: 2, occupied: 0, remaining: 2 });
+    });
+    it("does not classify explicit EXACT sessions as groups from row counts", () => {
+        const rows = [appointment(1), appointment(2), appointment(3, "cancelled")]
+            .map(row => ({ ...row, session: { ...session, mode: "EXACT" as const, capacity: 1 } }));
+        expect(calendarEvents(rows, [])).toHaveLength(3);
+        expect(groupCapacity(rows[0])).toBeNull();
+    });
+    it("keeps legacy single reservations unknown and uses metadata duration", () => {
+        expect(groupCapacity({ ...appointment(1), session: null })).toBeNull();
+        expect(appointmentEnd({ ...appointment(1), endsAt: null, session }).toISOString()).toBe(session.endsAt);
     });
 });
