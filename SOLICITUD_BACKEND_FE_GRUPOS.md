@@ -1,6 +1,6 @@
 # Solicitud técnica FE-02 — metadatos de sesión en citas autorizadas
 
-Estado: propuesta para coordinación; no implementada ni necesaria para la agenda del dueño con configuraciones activas. No se cambió ningún contrato en este sprint frontend.
+Estado: implementada en backend por VB-124 (2026-12-09) con la forma propuesta abajo, sin cambios; contrato efectivo en API_CONTRACTS.md, «Sesiones grupales y participantes». El trabajo frontend (VB-125) sigue pendiente.
 
 ## Problema verificable
 

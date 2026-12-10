@@ -420,6 +420,10 @@ message is rejected at `git commit` time. Bypass deliberately with
   expose flexibleSlotId; writes still use slotId from the public slot. Owner
   participant queries require ownerId=session.id and businessId; mine remains
   session-scoped. Group participants are existing appointments, not a new model.
+- Appointment GET (collection and detail) adds `session` (VB-124) through
+  `withSessions` in app/lib/booking.ts: mode, capacity, occupied, remaining of
+  the dated slot, read without state filters so history survives; null for
+  weekly slots. Never add participant data to it.
 - Keep authorized appointment history when its service is deactivated. Public
   discovery still requires active owner, business, catalog and service. The
   client cannot cancel yet; owner cancellation remains the implemented contract.

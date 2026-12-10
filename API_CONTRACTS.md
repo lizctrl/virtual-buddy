@@ -108,6 +108,22 @@ GET /appointment?ownerId=<session.id>&businessId=<id>&flexibleSlotId=<slot.id>&s
 
 Respuesta: `data.appointments`, paginación y `user` con name, last_name, email, phone cuando corresponde a la agenda del dueño. Seguir paginación. Filtrar status confirmed/pending en frontend si se muestran solo plazas ocupadas: state=true también puede incluir citas canceladas. Para consultar un solo estado se puede usar status. Una cuenta ajena sigue viendo exclusivamente sus citas autorizadas; el filtro no amplía permisos. No enviar el listado de participantes al cliente público. En el planner privado, `slots[].appointments` solo contiene estados para contar ocupación.
 
+Metadatos de sesión (VB-124, aditivo, 2026-12-09). Cada cita de `GET /appointment` y `GET /appointment/{id}` incluye `session`, calculado solo sobre citas que la sesión ya puede ver:
+
+```ts
+session: null | {
+  id: number;          // FlexibleSlot.id; se conserva aunque el servicio se retire
+  mode: "INTERVALS" | "EXACT" | "GROUP";
+  capacity: number;    // configuración guardada, no inferida
+  occupied: number;    // citas state=true con status confirmed o pending
+  remaining: number;   // max(0, capacity - occupied); no garantiza que se pueda reservar
+  startsAt: string;    // ISO
+  endsAt: string;
+}
+```
+
+`null` cuando la cita no tiene `flexibleSlotId` (turno semanal o heredado). Un grupo lleno sigue devolviendo su sesión al cliente que tiene plaza. No incluye nombres, contactos ni notas de otros participantes; el dueño los sigue obteniendo con la consulta de participantes anterior. Dos consultas por página, sin N+1. Para reservar se siguen usando los slots públicos.
+
 ## Disponibilidad y edición del negocio
 
 | Ruta | Contrato existente |
