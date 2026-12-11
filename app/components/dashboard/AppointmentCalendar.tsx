@@ -1,6 +1,7 @@
 "use client";
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
@@ -272,6 +273,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
                                 className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
+                <CalendarDateNavigation selected={selected} onSelect={day => {
+                    selectDay(day);
+                    requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
+                }} />
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
                 {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
