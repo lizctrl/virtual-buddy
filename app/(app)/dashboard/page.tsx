@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-import BusinessLocation, { LocationFields } from "@/app/components/dashboard/BusinessLocation";
+import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
-import Input from "@/app/components/ui/Input";
+import BusinessOnboarding from "@/app/components/dashboard/BusinessOnboarding";
 import Button from "@/app/components/ui/Button";
 import Select from "@/app/components/ui/Select";
-import { apiGet, apiPost } from "@/app/lib/api/client";
+import { apiGet } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -271,97 +271,6 @@ export default function DashboardPage() {
     );
 }
 
-function BusinessOnboarding({ onCreated, onCancel }: { onCreated: (business: Business) => void; onCancel?: () => void }) {
-    const [name, setName] = useState("");
-    const [description, setDescription] = useState("");
-    const [error, setError] = useState<string | null>(null);
-    const [loading, setLoading] = useState(false);
-    // State lags a render behind; a ref blocks a second submit in the same tick.
-    const submitting = useRef(false);
-
-    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        if (submitting.current) return;
-        submitting.current = true;
-        setError(null);
-        setLoading(true);
-        const result = await apiPost<{ business: Business }>("/api/v1/business", {
-            name,
-            description,
-            cantonCode: Number(new FormData(e.currentTarget).get("cantonCode")) || null
-        });
-        setLoading(false);
-        submitting.current = false;
-        const created = result.ok ? result.data?.business : undefined;
-        if (!created) {
-            setError((!result.ok && result.message) || "No se pudo crear el negocio.");
-            return;
-        }
-        onCreated(created);
-    }
-
-    return (
-        <div className="mx-auto max-w-lg">
-            <h1 className="mb-2 text-2xl font-bold text-gray-900">
-                {onCancel ? "Nuevo negocio" : "Crea tu negocio"}
-            </h1>
-            <p className="mb-6 text-sm text-gray-500">
-                {onCancel
-                    ? "Después podrás agregar sus catálogos, servicios y horarios."
-                    : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}
-            </p>
-
-            <form
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-6"
-            >
-                <Input
-                    id="name"
-                    name="name"
-                    label="Nombre del negocio" maxLength={100}
-                    autoFocus={!!onCancel}
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    required
-                />
-                <Input
-                    id="description"
-                    name="description"
-                    label="Descripción" maxLength={1000}
-                    value={description}
-                    onChange={e => setDescription(e.target.value)}
-                    required
-                />
-
-                {error && (
-                    <p role="alert" className="text-sm text-red-600">{error}</p>
-                )}
-
-                <LocationFields />
-
-                <Button type="submit" disabled={loading}>
-                    {loading ? "Creando…" : "Crear negocio"}
-                </Button>
-
-                {onCancel ? (
-                    <Button type="button" variant="secondary" disabled={loading} onClick={onCancel}>
-                        Cancelar
-                    </Button>
-                ) : (
-                <p className="text-center text-sm text-gray-500">
-                    ¿Solo quieres reservar servicios?{" "}
-                    <Link
-                        href="/explore"
-                        className="font-medium text-blue-600 hover:underline"
-                    >
-                        Explora como cliente
-                    </Link>
-                </p>
-                )}
-            </form>
-        </div>
-    );
-}
 
 function Overview({
     businessId,

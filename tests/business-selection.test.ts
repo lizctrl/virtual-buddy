@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
+import { businessCreateFields } from "@/app/components/dashboard/business-create-form";
 import { loadOwnedBusinesses, type OwnedBusiness } from "@/app/lib/owned-businesses";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -110,5 +111,27 @@ describe("VB-30 complete business directory for the owner", () => {
         const result = await loadOwnedBusinesses(7);
         expect(result?.ok && result.data.map(row => row.id)).toEqual([1, 2]);
         for (const [, options] of fetch.mock.calls) expect(options?.method ?? "GET").toBe("GET");
+    });
+});
+
+
+describe("VB-30 new business form", () => {
+    it("rejects whitespace-only public fields before sending a request", () => {
+        expect(businessCreateFields(" ", "\t\n", null).errors).toEqual({
+            name: "Escribe el nombre del negocio.", description: "Escribe una descripción del negocio."
+        });
+    });
+    it("matches the public field limits and trims the submitted values", () => {
+        expect(businessCreateFields("a".repeat(101), "b".repeat(1001), null).errors).toHaveProperty("name");
+        expect(businessCreateFields("a", "b".repeat(1001), null).errors).toHaveProperty("description");
+        expect(businessCreateFields("a".repeat(100), "b".repeat(1000), "").errors).toEqual({});
+        expect(businessCreateFields("  Estudio  ", "  Descripción pública  ", "101")).toEqual({
+            errors: {}, data: { name: "Estudio", description: "Descripción pública", cantonCode: 101 }
+        });
+    });
+    it("accepts no location but rejects unknown and malformed cantons", () => {
+        expect(businessCreateFields("A", "B", null).data.cantonCode).toBeNull();
+        for (const canton of ["0", "99999", "101.5", "101oops", "NaN"])
+            expect(businessCreateFields("A", "B", canton).errors.cantonCode).toBeTruthy();
     });
 });
