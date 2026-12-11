@@ -7,6 +7,8 @@ export default defineConfig({
     test: {
         environment: "node",
         include: [
+            "tests/client-feedback.test.ts",
+            "tests/owner-feedback.test.ts",
             "tests/business-selection.test.ts",
             "tests/frontend-ui.test.ts",
             "tests/group-session-form.test.ts",

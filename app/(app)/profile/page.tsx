@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppAccount } from "@/app/components/layout/AppLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
@@ -9,6 +9,7 @@ import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-s
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
 import { parseProfilePicture } from "@/app/lib/profile-picture";
 import type { User } from "@/app/types/types";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 function ProfileAvatar({ picture, initials }: { picture: string; initials: string }) {
     const [failed, setFailed] = useState(false);
@@ -31,16 +32,22 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const submitting = useRef(false);
+    const editButton = useRef<HTMLButtonElement>(null);
+    const errorAlert = useRef<HTMLParagraphElement>(null);
+    useEffect(() => { if (error) errorAlert.current?.focus(); }, [error]);
 
     function edit(open: boolean) {
         setEditing(open);
         setError("");
         setNotice("");
+        if (!open) requestAnimationFrame(() => editButton.current?.focus());
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (saving) return;
+        if (submitting.current) return;
+        submitting.current = true;
         const values = new FormData(event.currentTarget);
         setSaving(true);
         setError("");
@@ -50,13 +57,16 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
             phone: values.get("phone")
         });
         setSaving(false);
+        submitting.current = false;
         if (!result.ok) {
             setError(result.message);
+            requestAnimationFrame(() => errorAlert.current?.focus());
             return;
         }
         onSave(result.data.user);
         setEditing(false);
         setNotice("Datos de la cuenta guardados.");
+        requestAnimationFrame(() => editButton.current?.focus());
     }
 
     return (
@@ -64,22 +74,22 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="account-details-title" className="font-bold text-slate-900">Datos de la cuenta</h3>
                 {!editing && (
-                    <button type="button" className={panelSecondary} onClick={() => edit(true)}>Editar datos</button>
+                    <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}>Editar datos</button>
                 )}
             </div>
             {editing ? (
-                <form onSubmit={save} className="mt-3 space-y-3">
+                <form onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="mt-3 space-y-3">
                     <Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
-                        autoComplete="given-name" autoFocus required disabled={saving} className="w-full min-w-0 text-sm" />
+                        autoComplete="given-name" autoFocus required maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
                     <Input id="account-last-name" name="last_name" label="Apellidos" defaultValue={user.last_name}
-                        autoComplete="family-name" disabled={saving} className="w-full min-w-0 text-sm" />
+                        autoComplete="family-name" maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
                     <Input id="account-phone" name="phone" label="Teléfono" defaultValue={user.phone}
-                        type="tel" autoComplete="tel" disabled={saving} className="w-full min-w-0 text-sm" />
+                        type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
                     <div className="text-sm">
                         <p className="text-xs font-medium text-slate-600">Correo de inicio de sesión</p>
                         <p className="mt-1 break-all text-slate-900">{user.email}</p>
                     </div>
-                    {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+                    {error && <p id="account-save-error" ref={errorAlert} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{error}</p>}
                     <div className="flex flex-wrap gap-2">
                         <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
                         <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>Cancelar edición</button>
@@ -117,6 +127,9 @@ export default function ProfilePage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [retry, setRetry] = useState(0);
+    const submitting = useRef(false);
+    const pictureError = useRef<HTMLParagraphElement>(null);
+    useEffect(() => { if (saveError) pictureError.current?.focus(); }, [saveError]);
 
     useEffect(() => {
         let active = true;
@@ -155,13 +168,15 @@ export default function ProfilePage() {
 
     async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!user || saving || picture.trim() === savedPicture) return;
+        if (!user || submitting.current || picture.trim() === savedPicture) return;
         const value = parseProfilePicture(picture);
         if (value === null) {
             setSaveError("Usa una dirección de imagen que empiece con https:// o http://.");
+            requestAnimationFrame(() => pictureError.current?.focus());
             return;
         }
 
+        submitting.current = true;
         setSaving(true);
         setSaveError("");
         setNotice("");
@@ -172,8 +187,10 @@ export default function ProfilePage() {
             setNotice("Perfil guardado.");
         } else {
             setSaveError(result.message);
+            requestAnimationFrame(() => pictureError.current?.focus());
         }
         setSaving(false);
+        submitting.current = false;
     }
 
     const name = user ? `${user.name} ${user.last_name}`.trim() : "";
@@ -186,28 +203,16 @@ export default function ProfilePage() {
                 <header className="flex items-center gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
                     <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700"><AppIcon name="profile" /></span>
                     <div>
-                        <h1 id="profile-title" className="text-lg font-bold text-slate-900">Mi perfil</h1>
+                        <h1 id="profile-title" tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Mi perfil</h1>
                         <p className="mt-0.5 text-xs text-slate-600">Edita tus datos y personaliza tu foto.</p>
                     </div>
                 </header>
 
                 <div className="space-y-4 p-3 sm:p-5">
-                    {loading && <p role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">Cargando tu perfil…</p>}
-                    {error && (
-                        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm">
-                            {error.status === 401 ? (
-                                <>
-                                    <p className="text-slate-700">Inicia sesión para ver tu perfil.</p>
-                                    <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="text-rose-800">No se pudo cargar tu perfil. {error.message}</p>
-                                    <button type="button" className={panelSecondary} onClick={() => { setError(null); setLoading(true); setRetry(n => n + 1); }}>Reintentar</button>
-                                </>
-                            )}
-                        </div>
-                    )}
+                    {(loading || error) && <RequestFeedback loading="Cargando tu perfil…"
+                        error={error && (error.status === 401 ? "Inicia sesión para ver tu perfil." : `No se pudo cargar tu perfil. ${error.message}`)}
+                        onRetry={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} successFocusId="profile-title" />}
+                    {error?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
 
                     {user && (
                         <>
@@ -231,10 +236,10 @@ export default function ProfilePage() {
                                     <h3 className="font-bold text-slate-900">Foto de perfil</h3>
                                     <p id="profile-picture-hint" className="mt-1 text-sm text-slate-600">Pega el enlace de una imagen para previsualizarla en tu tarjeta.</p>
 
-                                    <form onSubmit={handleSave} className="mt-4 space-y-3">
+                                    <form onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3">
                                         <Input id="picture" name="picture" type="url" label="Enlace de la imagen" placeholder="https://…"
-                                            value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
-                                            aria-describedby="profile-picture-hint" className="w-full min-w-0 text-sm" />
+                                            maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
+                                            aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
                                         <div className="flex flex-wrap gap-2">
                                             <button type="submit" className={panelPrimary} disabled={saving || picture.trim() === savedPicture}>
                                                 {saving ? "Guardando…" : "Guardar foto"}
@@ -246,7 +251,7 @@ export default function ProfilePage() {
                                             )}
                                         </div>
                                         {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
-                                        {saveError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{saveError}</p>}
+                                        {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{saveError}</p>}
                                     </form>
                                 </section>
                             </div>
