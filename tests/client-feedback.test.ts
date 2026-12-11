@@ -5,6 +5,7 @@ import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar"
 import NotificationsPage from "@/app/(app)/notifications/page";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
+import { profileFields } from "@/app/lib/profile-form";
 import { apiGet } from "@/app/lib/api/client";
 import { VenueEditor } from "@/app/components/dashboard/schedule-controls";
 import { venueDraftError } from "@/app/components/dashboard/venue-form";
@@ -99,5 +100,30 @@ describe("VB-23 venue editing", () => {
         expect(html).toContain("Referencia QA");
         expect(html).toContain("Lugar activo");
         expect(html).not.toContain('checked=""');
+    });
+});
+
+
+describe("VB-63 accessible profile validation", () => {
+    const fields = (name: string, surname = "", phone = "") => {
+        const form = new FormData();
+        form.set("name", name); form.set("last_name", surname); form.set("phone", phone);
+        form.set("email", "private@example.test"); form.set("ownerId", "999");
+        return profileFields(form);
+    };
+    it("rejects whitespace-only names and identifies the invalid field", () => {
+        expect(fields(" ").errors).toEqual({ name: "Escribe tu nombre." });
+    });
+    it("normalizes editable identity fields without copying credentials or owner ids", () => {
+        expect(fields("  Ana  ", "  QA  ", "  +506 88293745  ")).toEqual({
+            errors: {}, data: { name: "Ana", last_name: "QA", phone: "+506 88293745" }
+        });
+    });
+    it("keeps surname/phone optional and enforces existing editor limits", () => {
+        expect(fields("a".repeat(100), "b".repeat(100), "1".repeat(50)).errors).toEqual({});
+        expect(fields("a".repeat(101), "b".repeat(101), "1".repeat(51)).errors).toEqual({
+            name: "El nombre admite hasta 100 caracteres.", last_name: "Los apellidos admiten hasta 100 caracteres.", phone: "El teléfono admite hasta 50 caracteres."
+        });
+        expect(fields("Ana").data).toEqual({ name: "Ana", last_name: "", phone: "" });
     });
 });

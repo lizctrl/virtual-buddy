@@ -7,6 +7,7 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
+import { profileFields } from "@/app/lib/profile-form";
 import { parseProfilePicture } from "@/app/lib/profile-picture";
 import type { User } from "@/app/types/types";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -34,6 +35,8 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
     const [notice, setNotice] = useState("");
     const submitting = useRef(false);
     const editButton = useRef<HTMLButtonElement>(null);
+    const form = useRef<HTMLFormElement>(null);
+    const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof profileFields>["errors"]>({});
     const errorAlert = useRef<HTMLParagraphElement>(null);
     useEffect(() => { if (error) errorAlert.current?.focus(); }, [error]);
 
@@ -41,32 +44,35 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
         setEditing(open);
         setError("");
         setNotice("");
+        setFieldErrors({});
         if (!open) requestAnimationFrame(() => editButton.current?.focus());
     }
 
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (submitting.current) return;
-        submitting.current = true;
-        const values = new FormData(event.currentTarget);
-        setSaving(true);
+        const fields = profileFields(new FormData(event.currentTarget));
+        setFieldErrors(fields.errors);
         setError("");
-        const result = await apiPut<{ user: User }>(`/api/v1/user/${user.id}`, {
-            name: values.get("name"),
-            last_name: values.get("last_name"),
-            phone: values.get("phone")
-        });
-        setSaving(false);
-        submitting.current = false;
-        if (!result.ok) {
-            setError(result.message);
-            requestAnimationFrame(() => errorAlert.current?.focus());
+        const first = Object.keys(fields.errors)[0];
+        if (first) {
+            requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus());
             return;
         }
-        onSave(result.data.user);
-        setEditing(false);
-        setNotice("Datos de la cuenta guardados.");
-        requestAnimationFrame(() => editButton.current?.focus());
+        submitting.current = true;
+        setSaving(true);
+        try {
+            const result = await apiPut<{ user: User }>(`/api/v1/user/${user.id}`, fields.data);
+            if (!result.ok) {
+                setError(result.message);
+                requestAnimationFrame(() => errorAlert.current?.focus());
+                return;
+            }
+            onSave(result.data.user);
+            setEditing(false);
+            setNotice("Datos de la cuenta guardados.");
+            requestAnimationFrame(() => editButton.current?.focus());
+        } finally { setSaving(false); submitting.current = false; }
     }
 
     return (
@@ -78,12 +84,15 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
                 )}
             </div>
             {editing ? (
-                <form onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="mt-3 space-y-3">
+                <form ref={form} onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="mt-3 space-y-3">
                     <Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
+                        error={fieldErrors.name} onChange={() => setFieldErrors(previous => ({ ...previous, name: undefined }))}
                         autoComplete="given-name" autoFocus required maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
                     <Input id="account-last-name" name="last_name" label="Apellidos" defaultValue={user.last_name}
+                        error={fieldErrors.last_name} onChange={() => setFieldErrors(previous => ({ ...previous, last_name: undefined }))}
                         autoComplete="family-name" maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
                     <Input id="account-phone" name="phone" label="Teléfono" defaultValue={user.phone}
+                        error={fieldErrors.phone} onChange={() => setFieldErrors(previous => ({ ...previous, phone: undefined }))}
                         type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
                     <div className="text-sm">
                         <p className="text-xs font-medium text-slate-600">Correo de inicio de sesión</p>
@@ -129,6 +138,8 @@ export default function ProfilePage() {
     const [retry, setRetry] = useState(0);
     const submitting = useRef(false);
     const pictureError = useRef<HTMLParagraphElement>(null);
+    const pictureForm = useRef<HTMLFormElement>(null);
+    const [invalidPicture, setInvalidPicture] = useState(false);
     useEffect(() => { if (saveError) pictureError.current?.focus(); }, [saveError]);
 
     useEffect(() => {
@@ -162,6 +173,7 @@ export default function ProfilePage() {
 
     function editPicture(value: string) {
         setPicture(value);
+        setInvalidPicture(false);
         setNotice("");
         setSaveError("");
     }
@@ -171,6 +183,7 @@ export default function ProfilePage() {
         if (!user || submitting.current || picture.trim() === savedPicture) return;
         const value = parseProfilePicture(picture);
         if (value === null) {
+            setInvalidPicture(true);
             setSaveError("Usa una dirección de imagen que empiece con https:// o http://.");
             requestAnimationFrame(() => pictureError.current?.focus());
             return;
@@ -180,18 +193,21 @@ export default function ProfilePage() {
         setSaving(true);
         setSaveError("");
         setNotice("");
-        const result = await apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value });
-        if (result.ok) {
-            setSavedPicture(result.data.profile.picture);
-            setPicture(result.data.profile.picture);
-            setNotice("Perfil guardado.");
-        } else {
-            setSaveError(result.message);
-            requestAnimationFrame(() => pictureError.current?.focus());
-        }
-        setSaving(false);
-        submitting.current = false;
+        try {
+            const result = await apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value });
+            if (result.ok) {
+                setSavedPicture(result.data.profile.picture);
+                setPicture(result.data.profile.picture);
+                setNotice("Perfil guardado.");
+            } else {
+                setSaveError(result.message);
+                requestAnimationFrame(() => pictureError.current?.focus());
+            }
+        } finally { setSaving(false); submitting.current = false; }
     }
+
+    const pictureDirty = picture.trim() !== savedPicture;
+    function focusPicture() { requestAnimationFrame(() => pictureForm.current?.querySelector<HTMLInputElement>("input")?.focus()); }
 
     const name = user ? `${user.name} ${user.last_name}`.trim() : "";
     const initials = name.split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("es-CR") || "?";
@@ -236,20 +252,23 @@ export default function ProfilePage() {
                                     <h3 className="font-bold text-slate-900">Foto de perfil</h3>
                                     <p id="profile-picture-hint" className="mt-1 text-sm text-slate-600">Pega el enlace de una imagen para previsualizarla en tu tarjeta.</p>
 
-                                    <form onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3">
+                                    <form ref={pictureForm} onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3">
                                         <Input id="picture" name="picture" type="url" label="Enlace de la imagen" placeholder="https://…"
-                                            maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
+                                            aria-invalid={invalidPicture || undefined} maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
                                             aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
                                         <div className="flex flex-wrap gap-2">
-                                            <button type="submit" className={panelPrimary} disabled={saving || picture.trim() === savedPicture}>
+                                            <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
                                                 {saving ? "Guardando…" : "Guardar foto"}
                                             </button>
                                             {!!picture && (
-                                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => editPicture("")}>
+                                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>
                                                     Usar iniciales
                                                 </button>
                                             )}
+                                            {pictureDirty && <button type="button" className={panelSecondary} disabled={saving}
+                                                onClick={() => { editPicture(savedPicture); focusPicture(); }}>Restaurar foto guardada</button>}
                                         </div>
+                                        {pictureDirty && <p role="status" className="text-xs text-indigo-900">Vista previa sin guardar. Guarda la foto para aplicar el cambio a tu perfil.</p>}
                                         {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
                                         {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{saveError}</p>}
                                     </form>
