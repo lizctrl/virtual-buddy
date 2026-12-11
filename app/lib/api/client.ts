@@ -1,4 +1,5 @@
 import type { ApiResponseCode } from "./responses";
+import { apiErrorMessage } from "./error-messages";
 
 /** Mirrors the `pagination` block every list route returns. */
 export interface Pagination {
@@ -82,9 +83,7 @@ async function request<T>(
         return {
             ok: false,
             data: null,
-            message:
-                readMessage(payload) ??
-                `No se pudo completar la solicitud (HTTP ${res.status}).`,
+            message: apiErrorMessage(res.status, isEnvelope(payload) ? payload.code : null, readMessage(payload)),
             code: isEnvelope(payload) ? payload.code : null,
             status: res.status
         };

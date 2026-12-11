@@ -1,0 +1,142 @@
+import type { ApiResponseCode } from "./responses";
+
+/** Reviewed public Spanish messages. Unknown server text is never rendered verbatim.
+ * Keep backend messages unchanged: this is presentation in the shared API client.
+ */
+const publicMessages = new Set([
+    "Cita no encontrada.",
+    "Negocio no encontrado.",
+    "Servicio no encontrado.",
+    "Bloqueo no encontrado.",
+    "Disponibilidad no encontrada.",
+    "Emprendimiento no encontrado.",
+    "Cliente del negocio no encontrado.",
+    "Disponibilidad inválida.",
+    "Hay turnos de este lugar que se cruzan con tu agenda. Elimina los horarios en conflicto antes de reactivarlo.",
+    "Lugar no encontrado.",
+    "Rango de fechas inválido.",
+    "Servicio o lugar no encontrado.",
+    "Servicio, lugar o disponibilidad no encontrados.",
+    "Cada intervalo debe cubrir la duración de los servicios y quedar separado de los demás.",
+    "Cancela las reservas explícitamente antes de eliminar la disponibilidad.",
+    "Esta disponibilidad tiene reservas. Cancélalas explícitamente antes de modificarla.",
+    "Este lugar tiene reservas vigentes. Conserva sus datos hasta que finalicen o se cancelen.",
+    "Divide esta configuración en grupos de menos fechas.",
+    "Revisa el nombre, la dirección y la información del lugar.",
+    "Revisa el servicio, lugar, fechas y horas.",
+    "Revisa las horas de cada día.",
+    "Revisa que los turnos no se solapen y que quepan en el día y en cada intervalo.",
+    "Selecciona días, servicios y lugar.",
+    "Selecciona fechas y horarios futuros.",
+    "Bloqueo inválido.",
+    "Catálogo no encontrado.",
+    "Cita, estado u horario inválido.",
+    "Correo o contraseña incorrectos.",
+    "Demasiados parámetros.",
+    "Duración inválida.",
+    "Día u horario inválido.",
+    "El JSON admite hasta 64 KiB.",
+    "El bloqueo debe terminar después de su inicio y de la hora actual.",
+    "El nombre admite hasta 100 caracteres.",
+    "Emprendimiento inválido.",
+    "Envía un objeto JSON válido.",
+    "Envía un objeto JSON.",
+    "Escribe el nombre y la descripción del negocio.",
+    "Escribe tu nombre.",
+    "Escribe un correo y una contraseña válidos.",
+    "Ese horario ya no está disponible.",
+    "Ese horario ya no está disponible. Elige otro.",
+    "Fecha, horario o servicio inválido.",
+    "Indica un estado válido y un motivo para bloquear.",
+    "Inicia sesión para reservar.",
+    "Inicia sesión.",
+    "La cita ya está cerrada o no se puede mover.",
+    "La descripción admite hasta 1000 caracteres.",
+    "Moderación inválida.",
+    "Moderación no encontrada.",
+    "Negocio inválido.",
+    "No puedes reservar en este negocio.",
+    "Protección temporalmente no disponible.",
+    "Recurso no encontrado.",
+    "Revisa el rango de fechas.",
+    "Revisa los apellidos y el teléfono.",
+    "Revisa los datos enviados.",
+    "Revisa tus datos, el correo y una contraseña de entre 8 y 100 caracteres.",
+    "Selecciona un cantón válido.",
+    "Selecciona un cliente válido e indica un motivo de hasta 500 caracteres para bloquearlo.",
+    "Selecciona un día de la semana válido.",
+    "Selecciona un horario futuro.",
+    "Selecciona un negocio y un cantón válidos.",
+    "Selecciona un servicio y un horario válidos.",
+    "Selecciona una fecha válida.",
+    "Servicio inválido.",
+    "Servicio o duración inválidos.",
+    "Servicio temporalmente no disponible.",
+    "Solo puedes consultar tu propio perfil.",
+    "Solo puedes consultar tus propios datos.",
+    "Solo puedes crear negocios para tu cuenta.",
+    "Solo puedes desactivar tu propia cuenta.",
+    "Solo puedes editar tus propios datos.",
+    "Solo puedes guardar tu propio perfil.",
+    "Tamaño de solicitud inválido.",
+    "Usa una dirección de imagen que empiece con https:// o http://.",
+    "Ya existe un registro con esos datos.",
+    "Ya existe una cuenta con ese correo.",
+]);
+
+const legacy: Record<string, string> = {
+    "User not authenticated": "Inicia sesión para continuar.",
+    "Unauthorized": "Inicia sesión para continuar.",
+    "Service not found": "Servicio no encontrado.",
+    "Business not found": "Negocio no encontrado.",
+    "Catalog not found": "Catálogo no encontrado.",
+    "User not found": "Usuario no encontrado.",
+    "Profile not found": "Perfil no encontrado.",
+    "Appointment not found": "Cita no encontrada.",
+    "Working hours not found": "Horario habitual no encontrado.",
+    "Availability not found": "Disponibilidad no encontrada.",
+    "Invalid startTime or endTime": "Revisa la hora de inicio y la hora de fin.",
+    "endTime must be after startTime": "La hora de fin debe ser posterior a la de inicio.",
+    "page must be a positive integer": "Selecciona una página válida.",
+    "limit must be between 1 and 100": "La cantidad de resultados debe estar entre 1 y 100.",
+    "Pagination offset exceeds 1000000": "La página solicitada supera el límite de consulta.",
+    "sortOrder must be either 'asc' or 'desc'": "Selecciona un orden válido para los resultados.",
+    "Usa Content-Type application/json.": "No se pudieron enviar los datos. Recarga la página e inténtalo de nuevo."
+};
+
+const fieldLabels: Record<string, string> = {
+    name: "nombre", last_name: "apellidos", email: "correo electrónico", password: "contraseña",
+    phone: "teléfono", description: "descripción", reason: "motivo", picture: "dirección de la foto",
+    startTime: "hora de inicio", endTime: "hora de fin", dueDate: "fecha y hora de la cita",
+    date: "fecha", dates: "fechas", weekDay: "día de la semana", days: "días",
+    hours: "horarios", durationMinutes: "duración", capacity: "capacidad", status: "estado",
+    cantonCode: "cantón", serviceId: "servicio", serviceIds: "servicios", venueId: "lugar",
+    businessId: "negocio", catalogId: "catálogo", state: "estado", replacesWeekly: "reemplazo del horario habitual"
+};
+
+export function apiErrorMessage(status: number, code: ApiResponseCode | null, raw: string | null): string {
+    // Infrastructure errors must never disclose SQL, stack traces, credentials or provider text.
+    if (status >= 500) return status === 503
+        ? "El servicio no está disponible temporalmente. Inténtalo de nuevo más tarde."
+        : "No se pudo completar la operación. Inténtalo de nuevo más tarde.";
+    if (status === 429) return "Has realizado demasiadas solicitudes. Espera un momento antes de volver a intentarlo.";
+    const message = raw?.trim() ?? "";
+    if (publicMessages.has(message)) return message;
+    // Only this reviewed 409 template may carry a dynamic value. Do not accept
+    // arbitrary Spanish text, prefixes, suffixes or provider details.
+    if (status === 409 && /^El \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) se cruza con otro turno personalizado, bloqueo o reserva\.$/.test(message)) return message;
+    if (Object.hasOwn(legacy, message) && (status === 401 || !["Unauthorized", "User not authenticated"].includes(message))) return legacy[message];
+    const field = /^(?:Revisa el campo (\w+)\.|Missing (\w+) (?:field|parameter)|Invalid (\w+) parameter)$/.exec(message);
+    const label = field && fieldLabels[field[1] ?? field[2] ?? field[3]];
+    if (label) return `Revisa el campo: ${label}.`;
+    if (status === 401) return "Inicia sesión para continuar.";
+    if (status === 403) return "No tienes permiso para realizar esta acción.";
+    if (status === 404) return "No se encontró la información solicitada.";
+    if (status === 409) return "Los datos cambiaron o la operación entra en conflicto con un registro existente. Actualiza la información antes de continuar.";
+    if (status === 413) return "La información enviada supera el tamaño permitido. Reduce su contenido e inténtalo de nuevo.";
+    if (code === "InvalidSorting") return "Revisa el orden de los resultados.";
+    if (code === "InvalidPagination") return "Revisa la página y la cantidad de resultados.";
+    if (code === "InvalidRange") return "Revisa el rango de fechas o valores.";
+    if (status === 400 || status === 422) return "Revisa los datos enviados e inténtalo de nuevo.";
+    return "No se pudo completar la solicitud. Inténtalo de nuevo.";
+}
