@@ -123,7 +123,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             }}
             onClick={event => { if (event.target === event.currentTarget) close(); }}
             style={placement}
-            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[var(--panel-x)] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
+            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[clamp(12px,var(--panel-x),calc(100%-22rem-12px))] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
             <div className="p-4 sm:p-5">
                 <header className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
