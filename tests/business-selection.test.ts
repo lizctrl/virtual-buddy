@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import { businessCreateFields } from "@/app/components/dashboard/business-create-form";
-import { loadOwnedBusinesses, type OwnedBusiness } from "@/app/lib/owned-businesses";
+import { filterOwnedBusinesses, loadOwnedBusinesses, type OwnedBusiness } from "@/app/lib/owned-businesses";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -50,6 +50,20 @@ describe("VB-30 business selection", () => {
 
 describe("VB-30 complete business directory for the owner", () => {
     const business = (id: number): OwnedBusiness => ({ id, name: `Negocio ${id}`, description: "QA", cantonCode: null, ownerId: 7, state: true });
+    it("matches combined words across name and description, ignoring accents and case", () => {
+        const rows = [{ ...business(1), name: "Estética San José", description: "Cortes y barba" }, { ...business(2), name: "San José", description: "Masajes" }];
+        expect(filterOwnedBusinesses(rows, " JOSE   ESTETICA barba ").map(row => row.id)).toEqual([1]);
+        expect(filterOwnedBusinesses(rows, "san jose").map(row => row.id)).toEqual([1, 2]);
+        expect(filterOwnedBusinesses(rows, "no existe")).toEqual([]);
+        expect(filterOwnedBusinesses(rows, "   ")).toEqual(rows);
+    });
+    it("does not mutate, reorder, drop duplicate names or search private ids/owners", () => {
+        const rows = [business(2), { ...business(1), name: "Negocio 2" }];
+        const before = structuredClone(rows);
+        expect(filterOwnedBusinesses(rows, "Negocio 2").map(row => row.id)).toEqual([2, 1]);
+        expect(filterOwnedBusinesses(rows, "7")).toEqual([]);
+        expect(rows).toEqual(before);
+    });
     const response = (businesses: OwnedBusiness[], hasNextPage: boolean) => new Response(JSON.stringify({
         code: "SUCCESS", message: "Correcto", data: { businesses, pagination: { hasNextPage } }
     }), { status: 200 });

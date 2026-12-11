@@ -9,8 +9,8 @@ import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner"
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
 import BusinessOnboarding from "@/app/components/dashboard/BusinessOnboarding";
+import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
 import Button from "@/app/components/ui/Button";
-import Select from "@/app/components/ui/Select";
 import { apiGet } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
@@ -194,19 +194,14 @@ export default function DashboardPage() {
 
                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     {businesses.length > 1 && (
-                        <Select
-                            aria-label="Seleccionar negocio"
-                            value={business.id}
-                            onChange={e => {
-                                const id = Number(e.target.value);
+                        <BusinessSelector
+                            businesses={businesses}
+                            selected={business.id}
+                            onSelect={id => {
                                 if (!businesses.some(item => item.id === id)) return;
                                 setSelectedBusiness(id);
                                 rememberBusinessSelection(user.id, id);
                             }}
-                            options={businesses.map(b => ({
-                                label: b.name,
-                                value: b.id
-                            }))}
                         />
                     )}
                     <Button id="new-business-button" type="button" variant="secondary" onClick={openCreate}>
