@@ -3,11 +3,31 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import NotificationsPage from "@/app/(app)/notifications/page";
+import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
+import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import { apiGet } from "@/app/lib/api/client";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("VB-23 client recovery states", () => {
+    it("does not expose moderation actions or a false empty result before an authorized read", () => {
+        const html = renderToStaticMarkup(createElement(BusinessModeration, { businessId: 1, businessName: "QA" }));
+        expect(html).toContain('aria-busy="true"');
+        expect(html).toContain("Cargando clientes…");
+        expect(html).toContain('role="status"');
+        expect(html).not.toContain("Los clientes aparecerán");
+        expect(html).not.toContain("Confirmar bloqueo");
+        expect(html).not.toContain("Desbloquear");
+        expect(html).not.toContain("Motivo interno");
+    });
+    it("renders a ready location form without a premature save confirmation", () => {
+        const html = renderToStaticMarkup(createElement(BusinessLocation, { businessId: 1, cantonCode: null, onSave() {} }));
+        expect(html).toContain('aria-busy="false"');
+        expect(html).toContain('type="submit"');
+        expect(html).toContain("Guardar ubicación");
+        expect(html).not.toContain("Ubicación guardada.");
+        expect(html).not.toContain('role="alert"');
+    });
     it("does not render an empty interactive agenda before its authorized read succeeds", () => {
         const html = renderToStaticMarkup(createElement(AppointmentCalendar, { mode: "personal" }));
         expect(html).toContain("Cargando agenda…");
