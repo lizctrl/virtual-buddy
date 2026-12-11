@@ -13,9 +13,9 @@ export const daysOfWeek = [
 ];
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
-export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy }: {
+export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy, allowEndOfDay = false }: {
     hours: Hours[]; onChange: (hours: Hours[]) => void; exact?: boolean; label: string; limit?: number;
-    invalid?: boolean; describedBy?: string;
+    invalid?: boolean; describedBy?: string; allowEndOfDay?: boolean;
 }) {
     const allowed = limit === undefined || hours.length < limit;
     return (
@@ -25,7 +25,7 @@ export function HoursFields({ hours, onChange, exact = false, label, limit, inva
                 <div key={index} className="flex flex-wrap items-end gap-2">
                     <TimePicker label={exact ? "Hora de inicio" : "Desde"} value={hour.start} invalid={invalid} describedBy={describedBy}
                         onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy}
+                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
                         onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
                     {hours.length > 1 && <button type="button" className={action}
                         aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}

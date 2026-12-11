@@ -227,6 +227,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     }} /> Seleccionar horas exactas
                 </label>}
                 <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}
+                    allowEndOfDay={mode === "INTERVALS"}
                     invalid={group && !validStart} describedBy={group ? summaryId : undefined}
                     exact={mode !== "INTERVALS"} limit={group ? 1 : undefined} onChange={setHours} />
                 {group && <div className="grid gap-3 sm:grid-cols-2">
