@@ -5,6 +5,7 @@ import Input from "@/app/components/ui/Input";
 import Select from "@/app/components/ui/Select";
 import AgendaDay from "@/app/components/dashboard/AgendaDay";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
+import { monthFocusTarget } from "@/app/components/calendar/month-keyboard";
 import { HoursFields } from "@/app/components/dashboard/schedule-controls";
 import type { Appointment } from "@/app/components/dashboard/agenda-events";
 
@@ -62,5 +63,60 @@ describe("accessible names, field errors and non-color states", () => {
         expect(html).toMatch(/aria-label="Ver detalles de [^"]*, Pendiente"/);
         expect(html).toContain('text-slate-700">Pendiente</span>');
         expect(html).not.toContain("Cancelar cita");
+    });
+});
+
+describe("VB-63 monthly calendar keyboard", () => {
+    const enabled = Array<boolean>(42).fill(false);
+    it("moves one day horizontally and a week vertically without wrapping past the grid", () => {
+        expect(monthFocusTarget("ArrowRight", 8, enabled)).toBe(9);
+        expect(monthFocusTarget("ArrowLeft", 8, enabled)).toBe(7);
+        expect(monthFocusTarget("ArrowDown", 8, enabled)).toBe(15);
+        expect(monthFocusTarget("ArrowUp", 8, enabled)).toBe(1);
+        for (const [key, index] of [["ArrowLeft", 0], ["ArrowRight", 41], ["ArrowUp", 3], ["ArrowDown", 40]] as const)
+            expect(monthFocusTarget(key, index, enabled)).toBeNull();
+    });
+    it("skips disabled dates vertically while keeping the same weekday", () => {
+        const disabled = [...enabled];
+        disabled[15] = true;
+        expect(monthFocusTarget("ArrowDown", 8, disabled)).toBe(22);
+        expect(monthFocusTarget("ArrowUp", 22, disabled)).toBe(8);
+        disabled[9] = true;
+        expect(monthFocusTarget("ArrowRight", 8, disabled)).toBe(10);
+    });
+    it("limits Home/End to enabled days in the same week", () => {
+        const disabled = [...enabled];
+        disabled[7] = true; disabled[13] = true;
+        expect(monthFocusTarget("Home", 10, disabled)).toBe(8);
+        expect(monthFocusTarget("End", 10, disabled)).toBe(12);
+        expect(monthFocusTarget("End", 10, Array(42).fill(true))).toBeNull();
+    });
+    it("leaves activation, Tab and unrelated keys to the native button", () => {
+        for (const key of ["Enter", " ", "Tab", "Escape", "PageDown"])
+            expect(monthFocusTarget(key, 8, enabled)).toBeNull();
+        expect(monthFocusTarget("ArrowRight", -1, enabled)).toBeNull();
+        expect(monthFocusTarget("ArrowLeft", 42, enabled)).toBeNull();
+        expect(monthFocusTarget("Home", 0, [])).toBeNull();
+    });
+    function renderDays(selected: number | null, today: number | null, disabled: number[] = []) {
+        const children = Array.from({ length: 7 }, (_, index) => createElement("button", {
+            key: index, "data-calendar-day": `2026-12-${14 + index}`, disabled: disabled.includes(index),
+            "aria-pressed": selected === index, "aria-current": today === index ? "date" as const : undefined,
+            type: "button" as const
+        }, `${14 + index}`));
+        // eslint-disable-next-line react/no-children-prop -- The typed createElement overload requires this component's children prop.
+        return renderToStaticMarkup(createElement(MonthGrid, { label: "Fechas QA", children }));
+    }
+    it("provides exactly one Tab entry on the selected enabled date before today", () => {
+        const html = renderDays(3, 2);
+        expect((html.match(/tabindex="0"/g) ?? [])).toHaveLength(1);
+        expect(html).toMatch(/data-calendar-day="2026-12-17"[^>]*tabindex="0"/);
+        expect(html).toContain("Tab sale del calendario.");
+        expect(html).toMatch(/aria-describedby="([^"]+)"/);
+    });
+    it("falls back to today then the first enabled day and never tabs into a disabled date", () => {
+        expect(renderDays(3, 2, [3])).toMatch(/data-calendar-day="2026-12-16"[^>]*tabindex="0"/);
+        expect(renderDays(null, null, [0])).toMatch(/data-calendar-day="2026-12-15"[^>]*tabindex="0"/);
+        expect(renderDays(3, 2, [0, 1, 2, 3, 4, 5, 6])).not.toContain('tabindex="0"');
     });
 });
