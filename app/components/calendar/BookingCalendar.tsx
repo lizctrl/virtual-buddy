@@ -7,8 +7,9 @@ import CalendarToolbar, { calendarControl } from "./CalendarToolbar";
 import DatePicker from "./DatePicker";
 import MonthGrid from "./MonthGrid";
 import TimeSlotPicker from "./TimeSlotPicker";
+import BookingSlotList from "./BookingSlotList";
 
-type View = "month" | "week" | "day";
+type View = "month" | "week" | "day" | "list";
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -50,28 +51,28 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
         requestAnimationFrame(() => monthRef.current?.querySelector<HTMLButtonElement>(`button[data-calendar-day="${day}"]`)?.focus({ preventScroll: true }));
     }
     function move(offset: number) {
-        const next = view === "month" ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)) : new Date(+date + offset * (view === "week" ? 7 : 1) * 86_400_000);
+        const next = view === "month" || view === "list" ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)) : new Date(+date + offset * (view === "week" ? 7 : 1) * 86_400_000);
         onDayChange(dayKey(next));
     }
-    const title = view === "month" ? monthLabel.format(month) : view === "day" ? dayLabel.format(date) : `${periodDate.format(week[0])} – ${periodDate.format(week[6])}`;
+    const title = view === "month" || view === "list" ? monthLabel.format(month) : view === "day" ? dayLabel.format(date) : `${periodDate.format(week[0])} – ${periodDate.format(week[6])}`;
 
     return <section aria-label="Calendario de reserva" className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         <fieldset disabled={disabled} className="relative min-w-0">
             <legend className="sr-only">Elige fecha y horario</legend>
             <div className="border-b border-slate-200 px-3 pb-2 sm:px-5">
-                <CalendarToolbar label={title} unit={view === "month" ? "Mes" : view === "week" ? "Semana" : "Día"} onMove={move} onToday={() => onDayChange(today)}>
-                    <div aria-label="Vista de disponibilidad" className="flex rounded-xl bg-slate-100 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
+                <CalendarToolbar label={title} unit={view === "month" || view === "list" ? "Mes" : view === "week" ? "Semana" : "Día"} onMove={move} onToday={() => onDayChange(today)}>
+                    <div aria-label="Vista de disponibilidad" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
+                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
                             className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors aria-pressed:bg-white aria-pressed:text-indigo-800 aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600"
                             onClick={() => setView(key)}>{label}</button>)}
                     </div>
                 </CalendarToolbar>
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-xs text-slate-600">
-                    <p>Selecciona un día y después uno de sus horarios.</p>
+                    <p>{view === "list" ? "Selecciona uno de los horarios publicados." : "Selecciona un día y después uno de sus horarios."}</p>
                     <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-indigo-500" /> Horarios disponibles · Costa Rica</span>
                 </div>
             </div>
-            {view === "month" ? <div ref={monthRef}>
+            {view === "list" ? <BookingSlotList byDay={byDay} monthKey={dayKey(month).slice(0, 7)} value={value} onChange={onChange} disabled={disabled} /> : view === "month" ? <div ref={monthRef}>
                 <MonthGrid label="Fechas de reserva" className="gap-px border-t border-slate-100 bg-slate-100">
                     {monthDays(month).map(date => {
                         const key = dayKey(date), available = byDay.get(key) ?? [];

@@ -1,3 +1,4 @@
+import BookingSlotList from "@/app/components/calendar/BookingSlotList";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -180,5 +181,33 @@ describe("VB-62 shared appointment list", () => {
         ] }));
         expect(html).toContain("Horario bloqueado · 00:00–24:00");
         expect(html).not.toContain("No hay citas");
+    });
+});
+
+
+describe("VB-62 public booking list", () => {
+    const first: BookingSlot = { id: 1, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 12, remaining: 3, venue: { id: 1, name: "Sala QA", address: "Dirección pública", information: "Información pública" } };
+    const second: BookingSlot = { ...first, id: 2, startsAt: "2026-12-16T15:00:00Z", endsAt: "2026-12-16T16:30:00Z", remaining: 0 };
+    const render = (extra = {}) => renderToStaticMarkup(createElement(BookingSlotList, {
+        byDay: new Map([["2026-12-16", [second]], ["2026-12-15", [first]], ["2027-01-01", [{ ...first, id: 3 }]]]), monthKey: "2026-12", value: first.startsAt, onChange() {}, disabled: false, ...extra
+    }));
+    it("keeps published dates, capacity, location and selection without creating an extra booking form", () => {
+        const html = render();
+        for (const text of ["3 de 12 cupos disponibles", "Sala QA", "Dirección pública", "Información pública", "90 min", "Horario seleccionado"]) expect(html).toContain(text);
+        expect(html).toContain('type="radio"');
+        expect(html).not.toContain("<form");
+        expect(html.indexOf("martes, 15")).toBeLessThan(html.indexOf("miércoles, 16"));
+        expect(html).not.toContain("enero de 2027");
+    });
+    it("leaves a full session disabled and does not enable choices while the parent is submitting", () => {
+        expect(render()).toMatch(/<input(?=[^>]*value="2026-12-16T15:00:00Z")(?=[^>]*disabled="")[^>]*>/);
+        expect(render({ disabled: true })).toContain('<fieldset disabled=""');
+        expect(render()).toContain("Completa");
+    });
+    it("distinguishes an empty published month and explains selection is not confirmation", () => {
+        const html = render({ monthKey: "2027-02" });
+        expect(html).toContain("No hay horarios publicados en este mes");
+        expect(html).toContain("Elegir un horario no confirma la reserva");
+        expect(html).not.toContain('type="radio"');
     });
 });
