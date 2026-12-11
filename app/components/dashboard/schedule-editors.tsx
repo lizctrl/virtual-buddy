@@ -192,11 +192,11 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
 
     return (
         <form onSubmit={save} className={card} aria-label="Configurar horario personalizado" aria-busy={busy}>
-            <fieldset disabled={busy} className="space-y-4">
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
                 {group && !services.length && <p role="status" className="text-sm text-slate-600">Crea un servicio en Catálogos y servicios antes de publicar una sesión grupal.</p>}
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block text-sm font-semibold">Servicio
+                    <label className="block min-w-0 text-sm font-semibold">Servicio
                         <select required className={field} value={serviceId || ""} onChange={event => {
                             const id = Number(event.target.value);
                             setServiceId(id);
@@ -241,7 +241,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         <span id={capacityHelpId} className="mt-1 block text-xs font-normal text-slate-600">Cantidad máxima de personas, sin decimales.</span>
                     </label>
                 </div>}
-                {group && <section id={summaryId} aria-label="Resumen de la sesión grupal" aria-live="polite" className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
+                {group && <section id={summaryId} aria-label="Resumen de la sesión grupal" aria-live="polite" className="min-w-0 rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm break-words text-violet-950">
                     <h3 className="font-bold">Resumen de la sesión grupal</h3>
                     <p className="mt-1 font-semibold">{service?.name ?? "Selecciona un servicio"}</p>
                     <p>{venue?.name ?? "Selecciona un lugar activo"}</p>
@@ -253,7 +253,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     {!validEnd && <p className="mt-2 font-semibold">La sesión debe tener una duración válida y terminar dentro del mismo día.</p>}
                     {occupied > 0 && <p className="mt-2 font-semibold">Esta sesión ya tiene reservas. No se puede cambiar su configuración hasta resolverlas.</p>}
                 </section>}
-                {!group && <section aria-label="Resumen de disponibilidad" aria-live="polite" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+                {!group && <section aria-label="Resumen de disponibilidad" aria-live="polite" className="min-w-0 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm break-words text-indigo-950">
                     <h3 className="font-bold">Resumen de disponibilidad</h3>
                     <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
                     <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>

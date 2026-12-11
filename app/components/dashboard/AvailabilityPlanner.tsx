@@ -200,7 +200,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
     return (
-        <section lang="es" aria-labelledby="availability-heading" className="space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">
+        <section lang="es" aria-labelledby="availability-heading" className="min-w-0 space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">
             <header className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Tu disponibilidad</h2>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
@@ -249,12 +249,12 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     {actionError && <p role="alert" className="mt-2 text-sm text-rose-800">{actionError}</p>}
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-slate-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
-                        {view.recurring.map(row => <li key={`weekly-${row.id}`} className="rounded-lg bg-slate-50 p-3 text-sm">
+                        {view.recurring.map(row => <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm break-words">
                             <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime}
                             {row.venueId && ` · ${venues.find(venue => venue.id === row.venueId)?.name}`}
                             <span className="block text-xs text-slate-600">Horario habitual</span>
                         </li>)}
-                        {view.dated.map(row => <li key={`dated-${row.id}`} className="rounded-lg bg-slate-50 p-3 text-sm">
+                        {view.dated.map(row => <li key={`dated-${row.id}`} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm break-words">
                             <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime}
                             <span className="block text-xs text-slate-600">{row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"}</span>
                         </li>)}
@@ -267,7 +267,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             const group = entry.mode === "GROUP";
                             const remaining = entry.slots.reduce((total, slot) => total +
                                 (slot.blocked || +new Date(slot.startsAt) <= Date.now() ? 0 : entry.capacity - slot.appointments.length), 0);
-                            return <li key={entry.id} className={`rounded-lg p-3 ${group ? "bg-violet-50" : "bg-indigo-50"}`}>
+                            return <li key={entry.id} className={`min-w-0 rounded-lg p-3 break-words ${group ? "bg-violet-50" : "bg-indigo-50"}`}>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="min-w-0 text-sm">
                                         <strong>{entry.service.name}</strong> · {entry.venue.name}
@@ -298,7 +298,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                 <summary className="cursor-pointer font-semibold">Lugares de atención</summary>
                 <ul className="mt-3 space-y-2">
                     {venues.map(venue => <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm">
-                        <div><strong>{venue.name}</strong> · {venue.state ? "Activo" : "Inactivo"}
+                        <div className="min-w-0 max-w-full break-words"><strong>{venue.name}</strong> · {venue.state ? "Activo" : "Inactivo"}
                             {venue.address && <p className="break-words text-slate-600">{venue.address}</p>}</div>
                         <button type="button" className={action} onClick={() => setEditingVenue(venue.id)}>Editar lugar</button>
                     </li>)}
