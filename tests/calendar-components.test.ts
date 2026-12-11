@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SessionCapacity } from "@/app/components/dashboard/AgendaDay";
 import DatePicker from "@/app/components/calendar/DatePicker";
 import TimeSlotPicker from "@/app/components/calendar/TimeSlotPicker";
 import TimeGrid from "@/app/components/calendar/TimeGrid";
@@ -85,5 +86,21 @@ describe("booking calendar and shared timeline lanes", () => {
         const placed = timelineLayout([{ start: 0, end: 60 }, { start: 15, end: 45 }, { start: 60, end: 90 }]);
         expect(placed.map(row => row.lanes)).toEqual([2, 2, 1]);
         expect(placed[2]).toMatchObject({ start: 60, end: 90, lane: 0 });
+    });
+});
+
+describe("VB-125 session capacity presentation", () => {
+    it("shows authoritative full counts without participant identities", () => {
+        const appointment = { id: 7, userId: 1, serviceId: 1, status: "confirmed", dueDate: "2026-12-15T21:00:00Z", endsAt: null,
+            session: { id: 10, mode: "GROUP" as const, capacity: 2, occupied: 2, remaining: 0, startsAt: "2026-12-15T21:00:00Z", endsAt: "2026-12-15T22:30:00Z" } };
+        const html = renderToStaticMarkup(createElement(SessionCapacity, { appointment }));
+        expect(html).toContain("2 personas como máximo");
+        expect(html).toContain("0");
+        expect(html).toContain("cupos libres");
+        expect(html).not.toContain("Participantes");
+        const grid = renderToStaticMarkup(createElement(TimeGrid, { day: "2026-12-15", appointments: [appointment], blocks: [], personal: true, showDetail() {} }));
+        expect(grid).toContain("Sesión grupal");
+        expect(grid).toContain("Confirmada");
+        expect(grid.match(/<article/g)).toHaveLength(1);
     });
 });
