@@ -6,6 +6,8 @@ import NotificationsPage from "@/app/(app)/notifications/page";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import { apiGet } from "@/app/lib/api/client";
+import { VenueEditor } from "@/app/components/dashboard/schedule-controls";
+import { venueDraftError } from "@/app/components/dashboard/venue-form";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,5 +65,39 @@ describe("VB-23 client recovery states", () => {
         const recovered = await apiGet<{ notifications: unknown[] }>("/api/v1/notification");
         expect(recovered.ok).toBe(true);
         if (recovered.ok) expect(recovered.data.notifications).toEqual([]);
+    });
+});
+
+describe("VB-23 venue editing", () => {
+    it("validates required names and the API text limits before submission", () => {
+        const draft = { name: "Sede", address: "", information: "" };
+        for (const name of ["", "   ", "x".repeat(101)]) expect(venueDraftError({ ...draft, name })?.field).toBe("name");
+        expect(venueDraftError({ ...draft, address: "x".repeat(501) })?.field).toBe("address");
+        expect(venueDraftError({ ...draft, information: "x".repeat(501) })?.field).toBe("information");
+        expect(venueDraftError({ name: "x".repeat(100), address: "x".repeat(500), information: "x".repeat(500) })).toBeNull();
+        expect(venueDraftError({ name: "  Sede  ", address: "  ", information: "" })).toBeNull();
+    });
+    it("renders an inline editor without a nested form or accidental submit buttons", () => {
+        const html = renderToStaticMarkup(createElement("form", null, createElement(VenueEditor, {
+            endpoint: "/api/v1/business-schedule/venues?businessId=1", onSave() {}, onClose() {}
+        })));
+        expect((html.match(/<form/g) ?? [])).toHaveLength(1);
+        expect((html.match(/<button type="button"/g) ?? [])).toHaveLength(2);
+        expect(html).toContain('aria-busy="false"');
+        expect(html).toContain("No incluyas contraseñas ni enlaces privados.");
+        expect(html).not.toContain('role="alert"');
+        expect(html).not.toContain('aria-invalid="true"');
+    });
+    it("preserves an existing venue's draft and state when opening its editor", () => {
+        const html = renderToStaticMarkup(createElement(VenueEditor, {
+            endpoint: "/api/v1/business-schedule/venues?businessId=1",
+            initial: { id: 5, name: "Sede QA", address: "Dirección QA", information: "Referencia QA", state: false },
+            onSave() {}, onClose() {}
+        }));
+        expect(html).toContain('value="Sede QA"');
+        expect(html).toContain('value="Dirección QA"');
+        expect(html).toContain("Referencia QA");
+        expect(html).toContain("Lugar activo");
+        expect(html).not.toContain('checked=""');
     });
 });
