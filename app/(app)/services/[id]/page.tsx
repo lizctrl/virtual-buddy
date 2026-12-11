@@ -133,11 +133,11 @@ function Booking({ id }: { id: string }) {
                     {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
-                            <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
+                            <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1 break-words"><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
                             <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
                             <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div><PublicShare kind="service" id={options.service.id} name={options.service.name} /></div>
                             {confirmation ? (
-                                <div role="status" className="mt-6 rounded-xl bg-emerald-50 p-5 text-emerald-950">
+                                <div role="status" className="mt-6 min-w-0 rounded-xl bg-emerald-50 p-5 break-words text-emerald-950">
                                     <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
                                     <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
                                     {confirmation.appointment.venue && <p className="mt-1 text-sm font-medium">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
