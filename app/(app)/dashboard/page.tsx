@@ -401,11 +401,11 @@ function Overview({
 
     const error =
         ownerId === null
-            ? "Este negocio no tiene un dueño asociado para consultar la agenda."
+            ? "Este negocio no tiene un dueño asociado para consultar la agenda. Selecciona otro negocio o contacta con soporte para revisar su configuración."
             : current?.error;
 
     if (error || !current?.catalogs || !current.appointments) return <RequestFeedback
-        loading="Cargando resumen del negocio…" error={error} successFocusId="business-overview-title" onRetry={() => setRetry(n => n + 1)} />;
+        loading="Cargando resumen del negocio…" error={error} successFocusId="business-overview-title" onRetry={ownerId === null ? undefined : () => setRetry(n => n + 1)} />;
     const catalogs = current.catalogs;
     const appointments = current.appointments;
 

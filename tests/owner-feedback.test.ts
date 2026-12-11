@@ -23,6 +23,15 @@ describe("VB-23 owner read states", () => {
         expect(html).toContain("Reintentar");
         expect(html).not.toContain('role="status"');
     });
+    it("does not offer an ineffective retry for a configuration error", () => {
+        const html = renderToStaticMarkup(createElement(RequestFeedback, {
+            loading: "Cargando…", error: "Selecciona otro negocio o contacta con soporte."
+        }));
+        expect(html).toContain('role="alert"');
+        expect(html).toContain("Selecciona otro negocio");
+        expect(html).not.toContain("Reintentar");
+        expect(html).not.toContain("<button");
+    });
     it("does not report an empty schedule while the first month is loading", () => {
         const html = renderToStaticMarkup(createElement(AvailabilityPlanner, { businessId: 22 }));
         expect(html).toContain("Cargando disponibilidad…");
