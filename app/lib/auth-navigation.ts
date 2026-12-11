@@ -11,3 +11,9 @@ export function authNavigation(next: unknown, intent: unknown) {
     if (service) query.set("next", service);
     return { destination, intent: purpose, query: query.toString(), service };
 }
+
+/** Keep public service context when entering auth through the shared menu. */
+export function loginHrefForPath(pathname: unknown) {
+    const navigation = authNavigation(pathname, undefined);
+    return navigation.service ? `/login?${navigation.query}` : "/login";
+}

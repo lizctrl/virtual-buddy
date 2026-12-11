@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { apiGet, apiPost } from "@/app/lib/api/client";
+import { loginHrefForPath } from "@/app/lib/auth-navigation";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { User } from "@/app/types/types";
 
@@ -13,7 +14,8 @@ const navItems: { href: string; label: string; icon: AppIconName }[] = [
     { href: "/explore", label: "Explorar", icon: "explore" },
     { href: "/my-appointments", label: "Mis citas", icon: "calendar" },
     { href: "/notifications", label: "Notificaciones", icon: "notifications" },
-    { href: "/profile", label: "Mi perfil", icon: "profile" }
+    { href: "/profile", label: "Mi perfil", icon: "profile" },
+    { href: "/help", label: "Ayuda", icon: "help" }
 ];
 
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
@@ -68,7 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     const displayedUser = user;
-    const items = user ? navItems : navItems.filter(item => item.href === "/explore");
+    const items = user ? navItems : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
     return (
@@ -128,7 +130,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             {logoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{logoutError}</p>}
                         </>
                     ) : (
-                        <Link href="/login" onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
+                        <Link href={loginHrefForPath(pathname)} onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>
                     )}

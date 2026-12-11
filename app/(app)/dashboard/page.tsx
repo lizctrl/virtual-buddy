@@ -13,6 +13,8 @@ import Button from "@/app/components/ui/Button";
 import Select from "@/app/components/ui/Select";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
+import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 interface Business {
     id: number;
@@ -79,7 +81,9 @@ export default function DashboardPage() {
 
     useEffect(() => {
         if (!pendingFocus.current) return;
-        document.getElementById(pendingFocus.current)?.focus();
+        const target = document.getElementById(pendingFocus.current);
+        if (!target) return;
+        target.focus();
         pendingFocus.current = null;
     });
 
@@ -98,6 +102,7 @@ export default function DashboardPage() {
         // Show the new business now; the reload then replaces the list with the server's.
         setBusinesses(list => list.some(b => b.id === created.id) ? list : [...list, created]);
         setSelectedBusiness(created.id);
+        if (user) rememberBusinessSelection(user.id, created.id);
         setCreating(false);
         setReloadCount(c => c + 1);
         pendingFocus.current = "business-title";
@@ -109,7 +114,7 @@ export default function DashboardPage() {
             .then(me => {
                 if (!active) return;
                 if (!me.ok) {
-                    setError(me.message);
+                    setError(me.status === 401 ? "Inicia sesión para gestionar tus negocios." : me.message);
                     setUser(null);
                     return null;
                 }
@@ -125,7 +130,7 @@ export default function DashboardPage() {
                     const list = result.data.businesses;
                     setBusinesses(list);
                     setSelectedBusiness(
-                        prev => prev ?? list[0]?.id ?? null
+                        prev => restoreBusinessSelection(me.data.id, list.map(b => b.id), prev)
                     );
                 });
             })
@@ -140,26 +145,22 @@ export default function DashboardPage() {
     if (loading) {
         return (
             <>
-                <p className="text-gray-500">Cargando tu panel…</p>
+                <p role="status" className="text-gray-500">Cargando tu panel…</p>
             </>
         );
     }
 
-    if (!user) {
-        return (
-            <>
-                <p className="text-gray-500">
-                    No se pudo cargar tu cuenta. Revisa tu conexión o vuelve a iniciar sesión.
-                </p>
-            </>
-        );
-    }
-
-    if (error) return <><section role="alert" className="rounded-2xl border border-rose-200 bg-white p-6"><h1 className="text-xl font-bold">No se pudo cargar el panel</h1><p className="mt-2 text-sm">{error}</p><Button type="button" className="mt-4" onClick={() => { setError(null); setLoading(true); setReloadCount(n => n + 1); }}>Reintentar</Button></section></>;
+    if (error || !user) return <section className="space-y-4">
+        <h1 className="text-xl font-bold">No se pudo cargar el panel</h1>
+        <RequestFeedback loading="Cargando tu panel…" error={error || "No se pudo cargar tu cuenta."}
+            successFocusId="business-title"
+            onRetry={() => { pendingFocus.current = "business-title"; setError(null); setLoading(true); setReloadCount(n => n + 1); }} />
+        {!user && <Link className="inline-flex min-h-11 items-center text-indigo-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
+    </section>;
 
     if (!businesses.length && !creating) return <>
         <section className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-8">
-            <h1 className="text-2xl font-bold">Tu cuenta, a tu manera</h1>
+            <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold">Tu cuenta, a tu manera</h1>
             <p className="mt-2 text-slate-600">Puedes reservar servicios y gestionar tus negocios con esta misma cuenta.</p>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl bg-indigo-50 p-4"><h2 className="font-bold">Quiero reservar una cita</h2><p className="mt-2 text-sm text-slate-600">Explora negocios y elige el horario que te convenga.</p><Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Explorar servicios</Link></div>
@@ -205,9 +206,12 @@ export default function DashboardPage() {
                         <Select
                             aria-label="Seleccionar negocio"
                             value={business.id}
-                            onChange={e =>
-                                setSelectedBusiness(Number(e.target.value))
-                            }
+                            onChange={e => {
+                                const id = Number(e.target.value);
+                                if (!businesses.some(item => item.id === id)) return;
+                                setSelectedBusiness(id);
+                                rememberBusinessSelection(user.id, id);
+                            }}
                             options={businesses.map(b => ({
                                 label: b.name,
                                 value: b.id
@@ -245,6 +249,7 @@ export default function DashboardPage() {
 
             {tab === "overview" && (
                 <Overview
+                    key={business.id}
                     businessId={business.id}
                     ownerId={business.ownerId}
                 />
@@ -374,42 +379,35 @@ function Overview({
     businessId: number;
     ownerId: number | null;
 }) {
-    const [catalogs, setCatalogs] = useState<Catalog[]>([]);
-    const [appointments, setAppointments] = useState<Appointment[]>([]);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [retry, setRetry] = useState(0);
+    const requestKey = `${businessId}:${ownerId}:${retry}`;
+    const [result, setResult] = useState<{ key: string; catalogs?: Catalog[]; appointments?: Appointment[]; error?: string } | null>(null);
+    const current = result?.key === requestKey ? result : null;
 
     useEffect(() => {
-        apiGet<{ catalogs: Catalog[] }>(
-            `/api/v1/catalog?businessId=${businessId}&state=true&service=true&limit=100`
-        ).then(result => {
-            if (!result.ok) {
-                setLoadError(result.message);
-                return;
-            }
-            setCatalogs(result.data.catalogs);
-        });
-    }, [businessId]);
-
-    useEffect(() => {
-        // The appointment route scopes by `ownerId`, which is the owner
-        // *user* id, not the business id.
+        let active = true;
         if (ownerId === null) return;
-
-        apiGet<{ appointments: Appointment[] }>(
-            `/api/v1/appointment?ownerId=${ownerId}&businessId=${businessId}&state=true&limit=100`
-        ).then(result => {
-            if (!result.ok) {
-                setLoadError(result.message);
-                return;
-            }
-            setAppointments(result.data.appointments);
+        Promise.all([
+            apiGet<{ catalogs: Catalog[] }>(`/api/v1/catalog?businessId=${businessId}&state=true&service=true&limit=100`),
+            apiGet<{ appointments: Appointment[] }>(`/api/v1/appointment?ownerId=${ownerId}&businessId=${businessId}&state=true&limit=100`)
+        ]).then(([catalogs, appointments]) => {
+            if (!active) return;
+            if (!catalogs.ok) setResult({ key: requestKey, error: catalogs.message });
+            else if (!appointments.ok) setResult({ key: requestKey, error: appointments.message });
+            else setResult({ key: requestKey, catalogs: catalogs.data.catalogs, appointments: appointments.data.appointments });
         });
-    }, [ownerId, businessId]);
+        return () => { active = false; };
+    }, [ownerId, businessId, requestKey]);
 
     const error =
         ownerId === null
-            ? "Este negocio no tiene un dueño asociado para consultar la agenda."
-            : loadError;
+            ? "Este negocio no tiene un dueño asociado para consultar la agenda. Selecciona otro negocio o contacta con soporte para revisar su configuración."
+            : current?.error;
+
+    if (error || !current?.catalogs || !current.appointments) return <RequestFeedback
+        loading="Cargando resumen del negocio…" error={error} successFocusId="business-overview-title" onRetry={ownerId === null ? undefined : () => setRetry(n => n + 1)} />;
+    const catalogs = current.catalogs;
+    const appointments = current.appointments;
 
     const totalServices = catalogs.reduce(
         (sum, c) => sum + c.services.length,
@@ -426,6 +424,7 @@ function Overview({
 
     return (
         <div className="space-y-4">
+            <h2 id="business-overview-title" tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Resumen del negocio</h2>
             {error && (
                 <p className="text-sm text-red-600">{error}</p>
             )}

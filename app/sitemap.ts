@@ -29,7 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const url = (path: string) => new URL(path, siteUrl).toString();
     const pages: MetadataRoute.Sitemap = [
         { url: url("/"), changeFrequency: "monthly", priority: 1 },
-        { url: url("/explore"), changeFrequency: "daily", priority: 0.9 }
+        { url: url("/explore"), changeFrequency: "daily", priority: 0.9 },
+        { url: url("/help"), changeFrequency: "monthly", priority: 0.4 }
     ];
     let businesses;
     try {

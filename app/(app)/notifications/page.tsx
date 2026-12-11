@@ -6,6 +6,7 @@ import NotificationIcon, { type NotificationKind } from "@/app/components/ui/Not
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { apiGet, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 interface Notice {
     id: number;
@@ -77,11 +78,12 @@ export default function NotificationsPage() {
     const [page, setPage] = useState(1);
     const [retry, setRetry] = useState(0);
     const [result, setResult] = useState<{
-        page: number;
+        key: string;
         data?: { notifications: Notice[]; pagination: Pagination };
         failure?: { message: string; status: number };
     } | null>(null);
-    const current = result?.page === page ? result : null;
+    const requestKey = `${page}:${retry}`;
+    const current = result?.key === requestKey ? result : null;
     const data = current?.data;
     const failure = current?.failure;
     const today = calendarDate(new Date());
@@ -92,11 +94,11 @@ export default function NotificationsPage() {
             `/api/v1/notification?appointment=true&sortBy=createTime&sortOrder=desc&limit=20&page=${page}`
         ).then(response => {
             if (!active) return;
-            if (response.ok) setResult({ page, data: response.data });
-            else setResult({ page, failure: { message: response.message, status: response.status } });
+            if (response.ok) setResult({ key: requestKey, data: response.data });
+            else setResult({ key: requestKey, failure: { message: response.message, status: response.status } });
         });
         return () => { active = false; };
-    }, [page, retry]);
+    }, [page, requestKey]);
 
     const days = new Map<string, Notice[]>();
     for (const notice of data?.notifications ?? []) {
@@ -113,7 +115,7 @@ export default function NotificationsPage() {
                     <div className="flex items-center gap-3">
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700"><NotificationIcon /></span>
                         <div>
-                            <h1 id="notifications-title" className="text-lg font-bold text-slate-900">Notificaciones</h1>
+                            <h1 id="notifications-title" tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Notificaciones</h1>
                             <p className="mt-0.5 text-xs text-slate-600">Actualizaciones de tus citas y de tu negocio.</p>
                         </div>
                     </div>
@@ -125,22 +127,10 @@ export default function NotificationsPage() {
                 </header>
 
                 <div className="space-y-5 p-3 sm:p-5">
-                    {!current && <p role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">Cargando notificaciones…</p>}
-                    {failure && (
-                        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-4 text-sm">
-                            {failure.status === 401 ? (
-                                <>
-                                    <p className="text-slate-700">Inicia sesión para ver tus notificaciones.</p>
-                                    <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="text-rose-800">No se pudieron cargar las notificaciones. {failure.message}</p>
-                                    <button type="button" className={panelSecondary} onClick={() => { setResult(null); setRetry(n => n + 1); }}>Reintentar</button>
-                                </>
-                            )}
-                        </div>
-                    )}
+                    {(!current || failure) && <RequestFeedback loading="Cargando notificaciones…"
+                        error={failure && (failure.status === 401 ? "Inicia sesión para ver tus notificaciones." : `No se pudieron cargar las notificaciones. ${failure.message}`)}
+                        onRetry={() => setRetry(n => n + 1)} successFocusId="notifications-title" />}
+                    {failure?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
                     {data?.notifications.length === 0 && (
                         <div className="rounded-xl border border-dashed border-indigo-200 bg-white px-4 py-8 text-center">
                             <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><NotificationIcon /></span>

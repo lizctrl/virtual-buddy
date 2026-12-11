@@ -10,6 +10,9 @@ import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/ap
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
+import PersonalCalendarFilters from "./PersonalCalendarFilters";
+import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { isGroupSession, calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -42,6 +45,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
     const [view, setView] = useState<"month" | "week" | "day">("month");
+    const [query, setQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
     const backButton = useRef<HTMLButtonElement>(null);
@@ -59,15 +64,17 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const from = calendarInstant(dayKey(days[0]), "00:00").toISOString();
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
-    const [snapshot, setSnapshot] = useState<{ from: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
-    const [failure, setFailure] = useState<{ from: string; message: string; status?: number } | null>(null);
-    const data = snapshot?.from === from ? snapshot : null;
-    const loadError = failure?.from === from
+    const scope = `${props.mode}:${ownerId ?? "mine"}:${businessId ?? "mine"}:${from}`;
+    const [snapshot, setSnapshot] = useState<{ scope: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
+    const [failure, setFailure] = useState<{ scope: string; message: string; status?: number } | null>(null);
+    const data = snapshot?.scope === scope ? snapshot : null;
+    const loadError = failure?.scope === scope
         ? personal && failure.status === 401 ? "Inicia sesión para consultar tus citas." : failure.message
         : "";
     const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
+    const mutating = useRef(false);
 
     useEffect(() => {
         let active = true;
@@ -89,18 +96,20 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
-            if (!appointments.ok) setFailure({ from, message: appointments.message, status: appointments.status });
-            else if (!blocks.ok) setFailure({ from, message: blocks.message });
+            if (!appointments.ok) setFailure({ scope, message: appointments.message, status: appointments.status });
+            else if (!blocks.ok) setFailure({ scope, message: blocks.message, status: blocks.status });
             else {
                 setFailure(null);
-                setSnapshot({ from, appointments: appointments.data, blocks: blocks.data.blocks, entries: blocks.data.entries });
+                setSnapshot({ scope, appointments: appointments.data, blocks: blocks.data.blocks, entries: blocks.data.entries });
             }
         });
         return () => { active = false; };
-    }, [personal, ownerId, businessId, from, to, retry]);
+    }, [personal, ownerId, businessId, from, to, scope, retry]);
 
     const byDay = new Map<string, Appointment[]>();
-    for (const appointment of calendarEvents(data?.appointments ?? [], data?.entries ?? [], personal)) {
+    const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
+    const hasFilters = personal && (query.trim() !== "" || statusFilter !== "all");
+    for (const appointment of calendarEvents(filtered, data?.entries ?? [], personal)) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -117,6 +126,16 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
     const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
     const loading = !data && !loadError;
+    const visibleDates = view === "month" ? days : view === "week" ? week : [selectedDate];
+    const firstVisible = dayKey(visibleDates[0]);
+    const lastVisible = dayKey(visibleDates[visibleDates.length - 1]);
+    const visibleCount = personal && data && !loadError ? appointmentsInPeriod(filtered, firstVisible, lastVisible).length : null;
+    const visibleTotal = personal && data && !loadError ? appointmentsInPeriod(data.appointments, firstVisible, lastVisible).length : null;
+
+    function clearFilters() {
+        setQuery("");
+        setStatusFilter("all");
+    }
 
     function selectDay(day: string) {
         setActionError(null);
@@ -140,8 +159,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
-        if (personal || saving !== null) return;
+        if (personal || mutating.current) return;
         if (status === "cancelled" && !window.confirm("¿Cancelar la cita y liberar su horario?")) return;
+        mutating.current = true;
         setActionError(null);
         setSaving(appointment.id);
         const result = await apiPut<{ appointment: { status: string } }>(`/api/v1/appointment/${appointment.id}`, { status });
@@ -157,6 +177,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
             setRetry(value => value + 1);
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
+        mutating.current = false;
     }
 
     const monthGrid = (
@@ -220,7 +241,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         </svg>
                     </span>
                     <div>
-                        <Heading className="text-lg font-bold text-slate-900">{title}</Heading>
+                        <Heading id={personal ? "personal-calendar-title" : "owner-calendar-title"} tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{title}</Heading>
                         <p className="text-xs text-slate-600">Hora de Costa Rica</p>
                     </div>
                 </div>
@@ -236,6 +257,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
             <div className="p-2.5 sm:p-4">
                 {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+                    clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
                     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
@@ -248,22 +270,22 @@ export default function AppointmentCalendar(props: CalendarProps) {
                                 className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
+                {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
+                    onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
                 {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
                     className={`${control} mb-3 min-h-11`}>← Volver al calendario</button>}
 
-                {loadError && (
-                    <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-sm text-red-800">
-                        <p>No se pudo cargar la agenda. {loadError}</p>
-                        <button type="button" className={control} onClick={() => { setFailure(null); setRetry(n => n + 1); }}>Reintentar</button>
-                    </div>
-                )}
+                {(loading || loadError) && <RequestFeedback loading="Cargando agenda…" error={loadError && `No se pudo cargar la agenda. ${loadError}`}
+                    successFocusId={personal ? "personal-calendar-title" : "owner-calendar-title"}
+                    onRetry={() => { setSnapshot(null); setFailure(null); setRetry(n => n + 1); }} />}
+                {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
 
-                {view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
-                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal}
+                {!loading && !loadError && (view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
                     saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
-                        saving={saving} personal={personal} updateStatus={personal ? undefined : updateStatus}
+                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={personal ? undefined : updateStatus}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-slate-200 bg-white p-3">
                                 <div className="mb-2 flex items-center justify-between gap-1">
@@ -279,10 +301,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     />
                 ) : (
                     <>
-                        {loading && <p role="status" className="mb-2 px-1 text-sm text-slate-600">Cargando agenda…</p>}
                         {monthGrid}
                     </>
-                )}
+                ))}
                     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-slate-700">
                         {[tones.confirmed, tones.pending, { ...tones.cancelled, label: "Cancelada o rechazada" }, ...(!personal ? [tones.block] : [])].map(tone => (
                             <span key={tone.label} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${tone.dot}`} />{tone.label}</span>

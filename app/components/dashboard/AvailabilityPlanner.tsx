@@ -12,6 +12,7 @@ import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
 import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 type DatedRow = Omit<WeeklyRow, "weekDay" | "venueId"> & { date: string; status: string };
 type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: WeeklyRow[]; dated: DatedRow[]; blocks: Block[] };
@@ -38,12 +39,10 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
-    const [services, setServices] = useState<Service[] | null>(null);
-    const [data, setData] = useState<CalendarData | null>(null);
+    const [catalogResult, setCatalogResult] = useState<{ key: string; services?: Service[]; error?: string } | null>(null);
+    const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
-    const [serviceError, setServiceError] = useState("");
-    const [loadError, setLoadError] = useState("");
     const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
     const [editor, setEditor] = useState<Editor | null>(null);
@@ -64,27 +63,34 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const days = monthDays(month);
     const from = dayKey(days[0]);
     const to = dayKey(new Date(+days[days.length - 1] + dayLength));
+    const catalogKey = `${businessId}:${reload}`;
+    const scheduleKey = `${endpoint}:${from}:${to}:${reload}`;
+    const catalogs = catalogResult?.key === catalogKey ? catalogResult : null;
+    const schedule = scheduleResult?.key === scheduleKey ? scheduleResult : null;
+    const services = catalogs?.services ?? null;
+    const data = schedule?.data ?? null;
+    const loadError = schedule?.error || catalogs?.error;
 
     useEffect(() => {
         let active = true;
         loadCatalogs(businessId).then(result => {
             if (!active) return;
-            if (result.ok) { setServices(result.data.flatMap(catalog => catalog.services)); setServiceError(""); }
-            else setServiceError(result.message);
+            if (result.ok) setCatalogResult({ key: catalogKey, services: result.data.flatMap(catalog => catalog.services) });
+            else setCatalogResult({ key: catalogKey, error: result.message });
         });
         return () => { active = false; };
-    }, [businessId, reload]);
+    }, [businessId, catalogKey]);
 
     useEffect(() => {
         let active = true;
         apiGet<CalendarData>(`${endpoint}&from=${from}&to=${to}`).then(result => {
             if (!active) return;
             if (result.ok) {
-                setData(result.data); setVenues(result.data.venues); setLoadError("");
-            } else { setLoadError(result.message); }
+                setScheduleResult({ key: scheduleKey, data: result.data }); setVenues(result.data.venues);
+            } else setScheduleResult({ key: scheduleKey, error: result.message });
         });
         return () => { active = false; };
-    }, [endpoint, from, to, reload]);
+    }, [endpoint, from, to, scheduleKey]);
 
     const managed = data?.weekly.filter(row => row.venueId !== null) ?? [];
     const managedServices = new Set(managed.map(row => row.service.id));
@@ -217,8 +223,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     </div>
                 </div>
             </div>
-            {(loadError || serviceError) && <p role="alert" className="text-sm text-rose-800">{loadError || serviceError} <button type="button" className={action} onClick={changed}>Reintentar</button></p>}
-            {!data && !loadError && <p role="status" className="text-sm text-slate-600">Cargando disponibilidad…</p>}
+            {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={changed} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-emerald-800">{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
@@ -231,7 +236,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             onDates(multiple ? dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] : [day]);
                         }, true)} />}
             </div>}
-            {editor?.kind !== "dated" && <div className="space-y-3">
+            {editor?.kind !== "dated" && <div className="space-y-3" aria-busy={!data && !loadError}>
                 <h3 className="font-bold">Calendario de disponibilidad</h3>
                 {renderCalendar([selected], setSelected)}
                 <div className="flex flex-wrap gap-2 text-xs font-medium">
@@ -242,7 +247,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     <h3 id="schedule-day" className="font-bold capitalize">{dateName.format(parseDay(selected)!)}</h3>
                     {view.replaces && <p className="mt-1 text-sm text-indigo-800">El horario habitual se reemplazó para este día.</p>}
                     {actionError && <p role="alert" className="mt-2 text-sm text-rose-800">{actionError}</p>}
-                    {!view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-slate-600">Sin horarios configurados para este día.</p>}
+                    {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-slate-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
                         {view.recurring.map(row => <li key={`weekly-${row.id}`} className="rounded-lg bg-slate-50 p-3 text-sm">
                             <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime}

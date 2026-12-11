@@ -7,6 +7,14 @@ export default defineConfig({
     test: {
         environment: "node",
         include: [
+            "tests/personal-calendar-filters.test.ts",
+            "tests/appointment-ics.test.ts",
+            "tests/landing.test.ts",
+            "tests/help.test.ts",
+            "tests/client-feedback.test.ts",
+            "tests/booking-qr.test.ts",
+            "tests/owner-feedback.test.ts",
+            "tests/business-selection.test.ts",
             "tests/frontend-ui.test.ts",
             "tests/group-session-form.test.ts",
             "tests/booking-auth-context.test.ts",

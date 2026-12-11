@@ -1,6 +1,7 @@
 "use client";
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
+import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -17,11 +18,12 @@ interface Props {
     actionError: { id: number; message: string } | null;
     saving: number | null;
     personal: boolean;
+    filtered?: boolean;
     updateStatus?: (appointment: Appointment, status: string) => void;
     calendar: ReactNode;
 }
 
-export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, updateStatus, calendar }: Props) {
+export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
     const relatedName = (appointment: Appointment) => eventRelatedName(appointment, personal);
     const [detail, setDetail] = useState<{ id: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
     const activeAppointment = appointments.find(appointment => appointment.id === detail?.id);
@@ -48,7 +50,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                 <section className="rounded-xl border border-slate-200 bg-white p-3">
                     <h4 className="text-sm font-bold text-slate-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-slate-500">· {appointments.length}</span></h4>
                     {loading && <p role="status" className="mt-2 text-xs text-slate-600">Cargando agenda…</p>}
-                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">No hay citas para este día.</p>}
+                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
                     <ul className="mt-2 divide-y divide-slate-100">
                         {appointments.map(appointment => (
                             <li key={appointment.id}>
@@ -123,7 +125,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             }}
             onClick={event => { if (event.target === event.currentTarget) close(); }}
             style={placement}
-            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[var(--panel-x)] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
+            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[clamp(12px,var(--panel-x),calc(100%-22rem-12px))] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
             <div className="p-4 sm:p-5">
                 <header className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -179,6 +181,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         Ver servicio
                     </Link>
                 )}
+                {personal && <AppointmentDownload key={appointment.id} event={{
+                    id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
+                    startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
+                }} />}
                 {actionError && <p role="alert" className="mt-3 text-sm text-red-800">{actionError}</p>}
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">

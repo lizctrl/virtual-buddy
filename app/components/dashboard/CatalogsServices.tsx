@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Input from "@/app/components/ui/Input";
 import Select from "@/app/components/ui/Select";
@@ -9,6 +9,7 @@ import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
 import { panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 function countLabel(count: number, singular: string, plural: string) {
     return `${count} ${count === 1 ? singular : plural}`;
@@ -23,6 +24,11 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
+    const submitting = useRef(false);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const triggerRef = useRef<HTMLElement | null>(null);
+    useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
     const selected = catalogs?.find(catalog => catalog.id === selectedId);
     const visible = selected ? [selected] : catalogs ?? [];
     const serviceCount = catalogs?.reduce((total, catalog) => total + catalog.services.length, 0) ?? 0;
@@ -32,16 +38,22 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         let active = true;
         loadCatalogs(businessId).then(result => {
             if (!active) return;
-            if (result.ok) setCatalogs(result.data);
+            if (result.ok) { setCatalogs(result.data); setLoadError(""); }
             else setLoadError(result.message);
         });
         return () => { active = false; };
     }, [businessId, retry]);
 
     function open(next: typeof editor) {
+        const closing = editor !== null && next === null;
+        if (next !== null && editor === null) triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setEditor(next);
         setError("");
         setNotice("");
+        if (closing) requestAnimationFrame(() => {
+            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+            else titleRef.current?.focus();
+        });
     }
 
     function selectCatalog(id: number | null) {
@@ -50,19 +62,25 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     }
 
     async function save<T>(request: () => Promise<ApiResult<T>>, update: (data: T) => void, message: string) {
-        if (saving) return;
+        if (submitting.current) return;
+        submitting.current = true;
         setSaving(true);
         setError("");
         setNotice("");
-        const result = await request();
-        setSaving(false);
-        if (!result.ok) {
-            setError(result.message);
-            return;
+        try {
+            const result = await request();
+            if (!result.ok) {
+                setError(result.message);
+                requestAnimationFrame(() => errorRef.current?.focus());
+                return;
+            }
+            update(result.data);
+            open(null);
+            setNotice(message);
+        } finally {
+            setSaving(false);
+            submitting.current = false;
         }
-        update(result.data);
-        setEditor(null);
-        setNotice(message);
     }
 
     function addCatalog(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +125,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                 : catalog) ?? []), "Duración actualizada.");
     }
 
-    const message = error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>;
+    const message = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{error}</p>;
 
     return (
         <section lang="es" aria-labelledby="catalog-panel-title" className="rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
@@ -119,7 +137,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                         </svg>
                     </span>
                     <div>
-                        <h2 id="catalog-panel-title" className="text-lg font-bold text-slate-900">Catálogos y servicios</h2>
+                        <h2 id="catalog-panel-title" ref={titleRef} tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Catálogos y servicios</h2>
                         <p className="text-xs text-slate-600">Organiza lo que tus clientes pueden reservar.</p>
                     </div>
                 </div>
@@ -132,13 +150,9 @@ export default function CatalogsServices({ businessId }: { businessId: number })
             </header>
 
             <div className="p-3 sm:p-4">
-                {loadError && (
-                    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800">
-                        <p>No se pudieron cargar los catálogos. {loadError}</p>
-                        <button type="button" className={secondary} onClick={() => { setLoadError(""); setRetry(n => n + 1); }}>Reintentar</button>
-                    </div>
-                )}
-                {!catalogs && !loadError && <p role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">Cargando catálogos…</p>}
+                {(loadError || !catalogs) && <RequestFeedback loading="Cargando catálogos…" error={loadError}
+                    successFocusId="catalog-panel-title"
+                    onRetry={() => { setLoadError(""); setRetry(n => n + 1); }} />}
                 {notice && <p role="status" className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
 
                 {catalogs && (
