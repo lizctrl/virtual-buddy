@@ -8,6 +8,9 @@ export const helpSupport = {
 
 /** Public product guidance only: no account information or support messages. */
 export const helpArticles = [
+    { id: "descargar-calendario", topic: "booking", question: "¿Cómo llevo una cita a mi calendario personal?",
+        answer: "Abre Mis citas, elige el día y abre el detalle de la cita. Usa Descargar cita (.ics) e importa el archivo en tu calendario. La copia incluye servicio, negocio y horario; no incluye notas ni contactos y no se actualiza automáticamente. Si la cita cambia, actualiza también la copia. Las citas sin una hora final registrada no se pueden exportar.",
+        href: "/my-appointments", action: "Abrir mis citas" },
     { id: "reservar", topic: "booking", question: "¿Cómo reservo una cita?",
         answer: "Busca un emprendimiento en Explorar, abre un servicio y elige un día y horario disponibles. Revisa el resumen y confirma. Si necesitas iniciar sesión o registrarte, conservarás el servicio que elegiste. La cita se confirma automáticamente si el horario sigue disponible.",
         href: "/explore", action: "Explorar servicios" },

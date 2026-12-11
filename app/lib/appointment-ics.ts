@@ -1,0 +1,73 @@
+import { parseDay } from "./calendar";
+
+export interface PersonalCalendarCopy {
+    id: number;
+    serviceName: string;
+    businessName: string;
+    startsAt: string;
+    endsAt: string | null;
+    status: string;
+}
+
+const statuses: Record<string, string> = {
+    confirmed: "CONFIRMED", pending: "TENTATIVE", cancelled: "CANCELLED", rejected: "CANCELLED"
+};
+
+function instant(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i.test(value) || !parseDay(value.slice(0, 10))) return null;
+    const date = new Date(value);
+    return Number.isFinite(+date) && date.getUTCFullYear() >= 1000 && date.getUTCFullYear() <= 9999 ? date : null;
+}
+
+export function calendarCopyError(event: PersonalCalendarCopy) {
+    if (!Number.isSafeInteger(event.id) || event.id <= 0 || !Object.hasOwn(statuses, event.status))
+        return "Esta cita no se puede exportar con su información actual.";
+    const start = instant(event.startsAt);
+    const end = event.endsAt ? instant(event.endsAt) : null;
+    if (!start || !end || +end <= +start)
+        return "La cita necesita una hora de inicio y finalización válidas para descargarla.";
+    return null;
+}
+
+function text(value: string) {
+    return value.replace(/\r\n|\r/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+        .replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
+}
+
+/** RFC 5545 folds at 75 UTF-8 octets, without splitting a code point. */
+function fold(line: string) {
+    const encoder = new TextEncoder();
+    const lines: string[] = [];
+    let current = "", size = 0;
+    for (const character of line) {
+        const bytes = encoder.encode(character).length;
+        if (size + bytes > 75) { lines.push(current); current = " "; size = 1; }
+        current += character; size += bytes;
+    }
+    lines.push(current);
+    return lines.join("\r\n");
+}
+
+const timestamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+
+/** Whitelist-only export: never serialize the appointment or its related records. */
+export function createAppointmentIcs(event: PersonalCalendarCopy, origin: string, now = new Date()) {
+    const error = calendarCopyError(event);
+    if (error) throw new Error(error);
+    const source = new URL(origin);
+    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password || !instant(now.toISOString()))
+        throw new Error("Invalid calendar export source");
+    const cancelled = statuses[event.status] === "CANCELLED";
+    const lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Virtual Buddy//Personal appointment copy//ES", "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        `UID:appointment-${event.id}-${encodeURIComponent(source.origin)}@virtual-buddy`,
+        `DTSTAMP:${timestamp(now)}`,
+        `DTSTART:${timestamp(instant(event.startsAt)!)}`,
+        `DTEND:${timestamp(instant(event.endsAt!)!)}`,
+        `SUMMARY:${text(`${event.serviceName} · ${event.businessName}`)}`,
+        `STATUS:${statuses[event.status]}`, "CLASS:PRIVATE", `TRANSP:${cancelled ? "TRANSPARENT" : "OPAQUE"}`,
+        "END:VEVENT", "END:VCALENDAR"
+    ];
+    return { text: lines.map(fold).join("\r\n") + "\r\n", filename: `virtual-buddy-cita-${event.id}.ics` };
+}

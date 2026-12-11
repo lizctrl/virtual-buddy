@@ -1,6 +1,7 @@
 "use client";
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
+import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -179,6 +180,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         Ver servicio
                     </Link>
                 )}
+                {personal && <AppointmentDownload key={appointment.id} event={{
+                    id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
+                    startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
+                }} />}
                 {actionError && <p role="alert" className="mt-3 text-sm text-red-800">{actionError}</p>}
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">
