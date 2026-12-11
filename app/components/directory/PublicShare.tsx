@@ -4,6 +4,7 @@ import { useId, useRef, useState, useSyncExternalStore } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { deliverPublicLink, publicShareData, whatsappShareUrl, type PublicShareTarget } from "@/app/lib/public-share";
+import BookingQr from "./BookingQr";
 
 const subscribeOrigin = () => () => {};
 const shareControl = `${panelSecondary} min-h-11`;
@@ -58,6 +59,7 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
                 WhatsApp <span className="sr-only">(abre otra pestaña; tú eliges el destinatario)</span>
             </a>}
         </div>
+        <BookingQr key={`${kind}:${id}:${origin}`} target={{ kind, id, name }} origin={origin} />
         <p role="status" className="text-xs text-indigo-900">{notice}</p>
         {manual && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
             <label htmlFor={labelId} className="mb-1 block text-xs font-semibold">Enlace público para compartir</label>
