@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import BookingCalendar from "@/app/components/calendar/BookingCalendar";
+import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 import AppIcon from "@/app/components/ui/AppIcon";
 import Button from "@/app/components/ui/Button";
 import PublicShare from "@/app/components/directory/PublicShare";
@@ -31,12 +32,12 @@ function Booking({ id }: { id: string }) {
     const [selectedDay, setSelectedDay] = useState("");
     const [selected, setSelected] = useState("");
     const [description, setDescription] = useState("");
-    const [loadError, setLoadError] = useState("");
+    const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [bookingError, setBookingError] = useState("");
     const [needsLogin, setNeedsLogin] = useState(false);
     const submittingRef = useRef(false);
+    const refreshingRef = useRef(true);
     const errorRef = useRef<HTMLParagraphElement>(null);
-    const loadErrorRef = useRef<HTMLDivElement>(null);
     const confirmationRef = useRef<HTMLHeadingElement>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const focusAfterRetry = useRef(false);
@@ -48,7 +49,6 @@ function Booking({ id }: { id: string }) {
     } | null>(null);
 
     useEffect(() => { if (bookingError) errorRef.current?.focus(); }, [bookingError]);
-    useEffect(() => { if (loadError) loadErrorRef.current?.focus(); }, [loadError]);
     useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
     useEffect(() => {
         let active = true;
@@ -61,7 +61,8 @@ function Booking({ id }: { id: string }) {
                     requestAnimationFrame(() => { if (active) titleRef.current?.focus(); });
                 }
             }
-            else setLoadError(result.message);
+            else setLoadError({ message: result.message, status: result.status });
+            refreshingRef.current = false;
             setLoading(false);
         });
         return () => { active = false; };
@@ -80,10 +81,13 @@ function Booking({ id }: { id: string }) {
     const selectedSlot = times.find(slot => slot.startsAt === selected);
 
     function reloadSlots() {
+        if (submittingRef.current || refreshingRef.current || confirmation) return;
+        refreshingRef.current = true;
         focusAfterRetry.current = true;
         setSelected("");
         setOptions(null);
-        setLoadError("");
+        setLoadError(null);
+        setBookingError("");
         setLoading(true);
         setRetry(value => value + 1);
         requestAnimationFrame(() => loadingRef.current?.focus());
@@ -92,31 +96,37 @@ function Booking({ id }: { id: string }) {
     async function book(event: React.FormEvent) {
         event.preventDefault();
         const slot = times.find(item => item.startsAt === selected);
-        if (!slot || slot.remaining <= 0 || submittingRef.current) return;
+        if (!slot || slot.remaining <= 0 || submittingRef.current || refreshingRef.current) return;
         submittingRef.current = true;
         setSubmitting(true);
         setBookingError("");
         setNeedsLogin(false);
-        const result = await apiPost<NonNullable<typeof confirmation>>("/api/v1/appointment", {
-            serviceId: Number(id), dueDate: slot.startsAt, slotId: slot.id ?? undefined, venueId: slot.venue?.id ?? null, description
-        });
-        if (result.ok) {
-            setConfirmation(result.data);
-        } else {
-            setBookingError(result.status === 401 ? "Inicia sesión para confirmar tu cita. El horario todavía no está reservado." : result.message);
-            setNeedsLogin(result.status === 401);
-            if (result.status === 409) {
-                setSelected("");
-                setOptions(null);
-                setLoading(true);
-                const fresh = await apiGet<BookingOptions>(endpoint);
-                if (fresh.ok) setOptions(fresh.data);
-                else setLoadError(fresh.message);
-                setLoading(false);
+        try {
+            const result = await apiPost<NonNullable<typeof confirmation>>("/api/v1/appointment", {
+                serviceId: Number(id), dueDate: slot.startsAt, slotId: slot.id ?? undefined, venueId: slot.venue?.id ?? null, description
+            });
+            if (result.ok) {
+                setConfirmation(result.data);
+            } else {
+                setBookingError(result.status === 401 ? "Inicia sesión para confirmar tu cita. El horario todavía no está reservado." : result.message);
+                setNeedsLogin(result.status === 401);
+                if (result.status === 409) {
+                    refreshingRef.current = true;
+                    setSelected("");
+                    setOptions(null);
+                    setLoading(true);
+                    const fresh = await apiGet<BookingOptions>(endpoint);
+                    if (fresh.ok) setOptions(fresh.data);
+                    else setLoadError({ message: fresh.message, status: fresh.status });
+                    refreshingRef.current = false;
+                    setLoading(false);
+                }
             }
+        } finally {
+            submittingRef.current = false;
+            refreshingRef.current = false;
+            setSubmitting(false);
         }
-        submittingRef.current = false;
-        setSubmitting(false);
     }
 
     return (
@@ -127,17 +137,21 @@ function Booking({ id }: { id: string }) {
                 </Link>
                 <section className="mt-4 min-w-0 text-slate-900">
                     {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
-                    {loadError && <div ref={loadErrorRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">
-                        <p>No se pudieron actualizar los horarios. {loadError}</p>
-                        <button type="button" className={calendarControl} onClick={reloadSlots}>Reintentar horarios</button>
-                    </div>}
+                    {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
                     {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
                     {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
                             <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1 break-words"><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
                             <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
-                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div><PublicShare kind="service" id={options.service.id} name={options.service.name} /></div>
+                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div>
+                            <div className="min-w-0 space-y-2">
+                                <PublicShare kind="service" id={options.service.id} name={options.service.name} />
+                                {!confirmation && <div className="max-w-sm space-y-1">
+                                    <button type="button" className={calendarControl} disabled={submitting} onClick={reloadSlots}>Actualizar horarios</button>
+                                    <p className="text-xs text-slate-600">Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.</p>
+                                </div>}
+                            </div></div>
                             {confirmation ? (
                                 <div role="status" className="mt-6 min-w-0 rounded-xl bg-emerald-50 p-5 break-words text-emerald-950">
                                     <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
@@ -157,7 +171,6 @@ function Booking({ id }: { id: string }) {
                                     <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
                                         No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
-                                    <button type="button" className={calendarControl} onClick={reloadSlots}>Actualizar horarios</button>
                                 </div>
                             ) : (
                                 <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
