@@ -51,6 +51,13 @@ describe("shared calendar presentation", () => {
         expect(Number(html.match(/<article[^>]*height:([\d.]+)px/)?.[1])).toBeCloseTo(126); // 90 minutes at 84 px/hour.
         expect(html).toContain("Sesión grupal");
         expect(html).toContain("2 / 12 plazas ocupadas");
+        const detailLabel = html.match(/aria-label="(Ver detalles de [^"]+)"/)?.[1];
+        expect(detailLabel?.match(/Sesión grupal/g)).toHaveLength(1);
+        const blocked = { ...entry, slots: [{ ...entry.slots[0], blocked: true }] };
+        const blockedHtml = renderToStaticMarkup(createElement(TimeGrid, { day: entry.date, appointments: calendarEvents(participants, [blocked]), blocks: [], personal: false, showDetail() {} }));
+        const blockedLabel = blockedHtml.match(/aria-label="(Ver detalles de [^"]+)"/)?.[1];
+        expect(blockedLabel?.match(/Sesión grupal/g)).toHaveLength(1);
+        expect(blockedLabel).toContain("Horario bloqueado");
     });
 });
 
