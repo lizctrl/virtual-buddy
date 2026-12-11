@@ -13,6 +13,7 @@ import Button from "@/app/components/ui/Button";
 import Select from "@/app/components/ui/Select";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
+import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 
 interface Business {
     id: number;
@@ -98,6 +99,7 @@ export default function DashboardPage() {
         // Show the new business now; the reload then replaces the list with the server's.
         setBusinesses(list => list.some(b => b.id === created.id) ? list : [...list, created]);
         setSelectedBusiness(created.id);
+        if (user) rememberBusinessSelection(user.id, created.id);
         setCreating(false);
         setReloadCount(c => c + 1);
         pendingFocus.current = "business-title";
@@ -125,7 +127,7 @@ export default function DashboardPage() {
                     const list = result.data.businesses;
                     setBusinesses(list);
                     setSelectedBusiness(
-                        prev => prev ?? list[0]?.id ?? null
+                        prev => restoreBusinessSelection(me.data.id, list.map(b => b.id), prev)
                     );
                 });
             })
@@ -205,9 +207,12 @@ export default function DashboardPage() {
                         <Select
                             aria-label="Seleccionar negocio"
                             value={business.id}
-                            onChange={e =>
-                                setSelectedBusiness(Number(e.target.value))
-                            }
+                            onChange={e => {
+                                const id = Number(e.target.value);
+                                if (!businesses.some(item => item.id === id)) return;
+                                setSelectedBusiness(id);
+                                rememberBusinessSelection(user.id, id);
+                            }}
                             options={businesses.map(b => ({
                                 label: b.name,
                                 value: b.id
@@ -245,6 +250,7 @@ export default function DashboardPage() {
 
             {tab === "overview" && (
                 <Overview
+                    key={business.id}
                     businessId={business.id}
                     ownerId={business.ownerId}
                 />
