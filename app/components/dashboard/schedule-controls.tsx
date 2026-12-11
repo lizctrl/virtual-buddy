@@ -4,7 +4,7 @@ import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
 import { panelSecondary } from "./panel-styles";
 
-export const field = "min-h-10 w-full min-w-0 rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600";
+export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600";
 export const card = "min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5";
 export const action = "rounded px-1.5 py-1 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
 export const daysOfWeek = [
@@ -59,7 +59,7 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
         setBusy(false);
     }
     return (
-        <fieldset disabled={busy} className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
+        <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
             <legend className="px-1 text-sm font-semibold">{initial ? "Editar lugar" : "Nuevo lugar"}</legend>
             <label className="block text-sm">Nombre<input className={field} maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
             <label className="block text-sm">Dirección <span className="text-slate-500">(opcional)</span>
@@ -85,8 +85,8 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd }: {
 }) {
     const [adding, setAdding] = useState(false);
     return (
-        <div className="space-y-2">
-            <label className="block text-sm font-semibold">Lugar de atención
+        <div className="min-w-0 space-y-2">
+            <label className="block min-w-0 text-sm font-semibold">Lugar de atención
                 <select required className={field} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
                     <option value="">Selecciona un lugar</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>

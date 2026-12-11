@@ -231,8 +231,8 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                 )}
 
                                 {visible.filter(catalog => catalog.services.length > 0).map(catalog => (
-                                    <section key={catalog.id} aria-label={catalog.name}>
-                                        {!selected && <h4 className="mb-2 text-xs font-bold tracking-wide text-slate-600 uppercase">{catalog.name}</h4>}
+                                    <section key={catalog.id} aria-label={catalog.name} className="min-w-0">
+                                        {!selected && <h4 className="mb-2 text-xs font-bold tracking-wide break-words text-slate-600 uppercase">{catalog.name}</h4>}
                                         <ul className="space-y-2">
                                             {catalog.services.map(service => (
                                                 <li key={service.id} className="rounded-xl border border-slate-200 px-3.5 py-3">
