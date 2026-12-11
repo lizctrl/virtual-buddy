@@ -6,6 +6,39 @@ import { ApiResponseCode } from "@/app/lib/api/responses";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("VB-22 Spanish API presentation", () => {
+    it.each(["2026-12-16", "2027-01-01", "2028-02-29"])("preserves the conflicting date in the reviewed 409 template: %s", async date => {
+        const message = `El ${date} se cruza con otro turno personalizado, bloqueo o reserva.`;
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "InvalidParameter", message, data: null }), { status: 409 })));
+        expect(await apiPost("/api/v1/business-schedule", {})).toEqual({ ok: false, status: 409, code: "InvalidParameter", data: null, message });
+    });
+    it.each([
+        "El 2026-12-16 se cruza con otro turno personalizado, bloqueo o reserva. Prisma secret",
+        "Prisma secret El 2026-12-16 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-12-16\nse cruza con otro turno personalizado, bloqueo o reserva.",
+        "El <script>secret</script> se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-1-1 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-13-01 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-00-10 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-12-32 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-12-00 se cruza con otro turno personalizado, bloqueo o reserva.",
+        "El 2026-12-16 se cruza con otro turno personalizado, bloqueo o reserva.\nsecret"
+    ])("rejects unreviewed variations of the date conflict: %s", raw => {
+        expect(apiErrorMessage(409, null, raw)).toBe(apiErrorMessage(409, null, null));
+    });
+    it.each([400, 403, 404, 429, 500, 503])("does not accept the conflict template at HTTP %i", status => {
+        const raw = "El 2026-12-16 se cruza con otro turno personalizado, bloqueo o reserva.";
+        expect(apiErrorMessage(status, null, raw)).toBe(apiErrorMessage(status, null, null));
+    });
+    it.each([
+        "Cita no encontrada.", "Negocio no encontrado.", "Servicio no encontrado.",
+        "Bloqueo no encontrado.", "Disponibilidad no encontrada.",
+        "Emprendimiento no encontrado.", "Cliente del negocio no encontrado."
+    ])("preserves a reviewed Spanish 404 through the API client: %s", async message => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: "NotFound", message, data: null }), { status: 404 })));
+        expect(await apiGet("/api/v1/business/22")).toEqual({ ok: false, status: 404, code: "NotFound", data: null, message });
+        expect(apiErrorMessage(500, null, message)).toBe(apiErrorMessage(500, null, null));
+        expect(apiErrorMessage(404, null, message + " secret")).toBe(apiErrorMessage(404, null, null));
+    });
     it.each([
         [401, "User not authenticated", "Inicia sesión para continuar."],
         [401, "Unauthorized", "Inicia sesión para continuar."],

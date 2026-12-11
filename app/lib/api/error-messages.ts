@@ -4,6 +4,13 @@ import type { ApiResponseCode } from "./responses";
  * Keep backend messages unchanged: this is presentation in the shared API client.
  */
 const publicMessages = new Set([
+    "Cita no encontrada.",
+    "Negocio no encontrado.",
+    "Servicio no encontrado.",
+    "Bloqueo no encontrado.",
+    "Disponibilidad no encontrada.",
+    "Emprendimiento no encontrado.",
+    "Cliente del negocio no encontrado.",
     "Disponibilidad inválida.",
     "Hay turnos de este lugar que se cruzan con tu agenda. Elimina los horarios en conflicto antes de reactivarlo.",
     "Lugar no encontrado.",
@@ -115,6 +122,9 @@ export function apiErrorMessage(status: number, code: ApiResponseCode | null, ra
     if (status === 429) return "Has realizado demasiadas solicitudes. Espera un momento antes de volver a intentarlo.";
     const message = raw?.trim() ?? "";
     if (publicMessages.has(message)) return message;
+    // Only this reviewed 409 template may carry a dynamic value. Do not accept
+    // arbitrary Spanish text, prefixes, suffixes or provider details.
+    if (status === 409 && /^El \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) se cruza con otro turno personalizado, bloqueo o reserva\.$/.test(message)) return message;
     if (Object.hasOwn(legacy, message) && (status === 401 || !["Unauthorized", "User not authenticated"].includes(message))) return legacy[message];
     const field = /^(?:Revisa el campo (\w+)\.|Missing (\w+) (?:field|parameter)|Invalid (\w+) parameter)$/.exec(message);
     const label = field && fieldLabels[field[1] ?? field[2] ?? field[3]];
