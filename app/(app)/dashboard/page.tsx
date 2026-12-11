@@ -15,15 +15,8 @@ import { apiGet, apiPost } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import { loadOwnedBusinesses, type OwnedBusiness as Business } from "@/app/lib/owned-businesses";
 
-interface Business {
-    id: number;
-    name: string;
-    description: string;
-    cantonCode: number | null;
-    ownerId: number | null;
-    state: boolean;
-}
 interface Service {
     id: number;
     name: string;
@@ -119,15 +112,13 @@ export default function DashboardPage() {
                     return null;
                 }
                 setUser(me.data);
-                return apiGet<{ businesses: Business[] }>(
-                    `/api/v1/business?ownerId=${me.data.id}&state=true&limit=100`
-                ).then(result => {
-                    if (!active) return;
+                return loadOwnedBusinesses(me.data.id, () => active).then(result => {
+                    if (!active || !result) return;
                     if (!result.ok) {
                         setError(result.message);
                         return;
                     }
-                    const list = result.data.businesses;
+                    const list = result.data;
                     setBusinesses(list);
                     setSelectedBusiness(
                         prev => restoreBusinessSelection(me.data.id, list.map(b => b.id), prev)
