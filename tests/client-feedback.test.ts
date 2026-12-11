@@ -30,7 +30,9 @@ describe("VB-23 client recovery states", () => {
         expect(result.ok).toBe(false);
         if (!result.ok) {
             expect(result.status).toBe(status);
-            expect(result.message).toBe("Error sintético de recuperación");
+            expect(result.message).toBe(status === 401 ? "Inicia sesión para continuar." : status === 429
+                ? "Has realizado demasiadas solicitudes. Espera un momento antes de volver a intentarlo."
+                : "El servicio no está disponible temporalmente. Inténtalo de nuevo más tarde.");
             expect(result.data).toBeNull();
         }
     });
