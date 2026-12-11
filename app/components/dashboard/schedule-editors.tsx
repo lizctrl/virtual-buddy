@@ -7,7 +7,7 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
 import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError } from "./weekly-schedule-form";
-import { datedRangeSelection, datedSchedulePreview } from "./dated-schedule-form";
+import { datedRangeSelection, datedSchedulePreview, rangeWeekdays } from "./dated-schedule-form";
 import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -130,6 +130,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [selectedDates, setDates] = useState(edit && entry ? [entry.date] : []);
     const [useRange, setUseRange] = useState(false);
     const [range, setRange] = useState({ start: "", end: "" });
+    const [includedWeekdays, setIncludedWeekdays] = useState(() => rangeWeekdays.map(day => day.value));
     const [hours, setHours] = useState(entry?.hours ?? (initialMode === "GROUP" ? [{ start: "15:00" }] : firstHours));
     const [serviceId, setServiceId] = useState(entry?.service.id ?? (services.length === 1 ? services[0].id : 0));
     const [venueId, setVenueId] = useState(entry?.venue.id ?? venues.find(venue => venue.state)?.id ?? 0);
@@ -140,7 +141,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [error, setError] = useState("");
     const group = mode === "GROUP";
     const rangeActive = useRange && !edit && !group;
-    const rangeSelection = datedRangeSelection(range.start, range.end);
+    const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
     const dates = rangeActive ? rangeSelection.dates : selectedDates;
     const summaryId = useId();
     const errorId = useId();
@@ -223,10 +224,24 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             <button type="button" className={`${panelSecondary} aria-pressed:border-indigo-600 aria-pressed:bg-indigo-100`} aria-pressed={!rangeActive} onClick={() => setUseRange(false)}>Fechas sueltas</button>
                             <button type="button" className={`${panelSecondary} aria-pressed:border-indigo-600 aria-pressed:bg-indigo-100`} aria-pressed={rangeActive} onClick={() => setUseRange(true)}>Rango de fechas</button>
                         </div>
-                        {rangeActive && <p className="text-xs text-slate-600">Aplica el mismo servicio, lugar y horario a todos los días del rango, incluidos sábados y domingos. Hasta 62 días.</p>}
+                        {rangeActive && <p className="text-xs text-slate-600">Aplica el mismo servicio, lugar y horario a los días que elijas dentro del rango. Hasta 62 días entre la primera y la última fecha; no se repite fuera de ese rango.</p>}
                     </div>}
                     {rangeActive ? <DateRangePicker start={range.start} end={range.end} namePrefix="availability" disabled={busy}
                         onChange={(start, end) => setRange({ start, end })} /> : calendar(dates, setDates, !edit && !group)}
+                    {rangeActive && <fieldset className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3">
+                        <legend className="px-1 text-sm font-semibold">Días de la semana dentro del rango</legend>
+                        <div className="mb-3 flex flex-wrap gap-2">
+                            <button type="button" className={panelSecondary} onClick={() => setIncludedWeekdays(rangeWeekdays.map(day => day.value))}>Todos los días</button>
+                            <button type="button" className={panelSecondary} onClick={() => setIncludedWeekdays([1, 2, 3, 4, 5])}>Lunes a viernes</button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            {rangeWeekdays.map(day => <label key={day.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-indigo-100 px-3 py-2 text-sm has-checked:border-indigo-500 has-checked:bg-indigo-50">
+                                <input type="checkbox" checked={includedWeekdays.includes(day.value)} onChange={event => setIncludedWeekdays(current => event.target.checked ? [...current, day.value] : current.filter(value => value !== day.value))} />
+                                {day.label}
+                            </label>)}
+                        </div>
+                        <p className="mt-2 text-xs text-slate-600">Esta configuración no agrega ni reemplaza horarios en los días sin marcar. Sus horarios existentes se conservan.</p>
+                    </fieldset>}
                     {dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
                         {[...dates].sort().map(day => <li key={day}>
                             {rangeActive ? <span className="inline-block rounded-full bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-900">{selectedDate.format(parseDay(day)!)}</span> :

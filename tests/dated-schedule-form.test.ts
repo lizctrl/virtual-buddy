@@ -49,6 +49,40 @@ describe("dated individual availability preview", () => {
 });
 
 describe("VB-40 continuous date selection", () => {
+    it("publishes only selected weekdays in a bounded range, without altering the API contract", () => {
+        const weekdays = [1, 2, 3, 4, 5];
+        const selection = range("2026-12-11", "2026-12-15", now, weekdays);
+        expect(selection).toEqual({ error: "", dates: ["2026-12-11", "2026-12-14", "2026-12-15"] });
+        expect(weekdays).toEqual([1, 2, 3, 4, 5]);
+        const hours = [{ start: "09:00", end: "10:00" }];
+        expect(preview(selection.dates, "INTERVALS", hours, 30, now).turns).toBe(6);
+        expect(scheduleInput({ serviceId: 1, venueId: 1, dates: selection.dates, mode: "INTERVALS", hours })?.dates).toEqual(selection.dates);
+    });
+    it("supports individual weekend days across a year boundary without duplicate dates", () => {
+        expect(range("2026-12-31", "2027-01-04", now, [0, 6, 0]).dates).toEqual(["2027-01-02", "2027-01-03"]);
+        expect(range("2026-12-13", "2026-12-13", now, [0]).dates).toEqual(["2026-12-13"]);
+    });
+    it("rejects an empty or invalid weekday selection and ranges with no matching dates", () => {
+        for (const weekdays of [[], [-1], [7], [1.5], [NaN]]) {
+            expect(range("2026-12-07", "2026-12-09", now, weekdays)).toMatchObject({ dates: [] });
+            expect(range("2026-12-07", "2026-12-09", now, weekdays).error).not.toBe("");
+        }
+        expect(range("2026-12-12", "2026-12-13", now, [1, 2, 3, 4, 5]).error).toContain("no contiene");
+    });
+    it("keeps the 62-day span limit even when weekday filtering would select fewer dates", () => {
+        expect(range("2026-12-07", "2027-02-07", now, [1])).toMatchObject({ dates: [] });
+        expect(range("2026-12-07", "2027-02-07", now, [1]).error).toContain("62");
+        expect(range("2026-12-07", "2027-02-06", now, [1]).dates).toHaveLength(9);
+    });
+    it("filters using the calendar date, independently of the browser timezone", () => {
+        const previous = process.env.TZ;
+        try {
+            for (const timezone of ["Asia/Tokyo", "Pacific/Honolulu"]) {
+                process.env.TZ = timezone;
+                expect(range("2026-12-11", "2026-12-14", now, [1]).dates).toEqual(["2026-12-14"]);
+            }
+        } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+    });
     it("includes both endpoints and every intermediate date, including a one-day range", () => {
         expect(range("2026-12-07", "2026-12-09", now)).toEqual({ error: "", dates: ["2026-12-07", "2026-12-08", "2026-12-09"] });
         expect(range("2026-12-07", "2026-12-07", now).dates).toEqual(["2026-12-07"]);
