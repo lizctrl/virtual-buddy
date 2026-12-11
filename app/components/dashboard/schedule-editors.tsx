@@ -39,30 +39,30 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const [venueId, setVenueId] = useState(rows[0]?.venueId ?? venues.find(venue => venue.state)?.id ?? 0);
     const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState<{ message: string; source: "hours" | "general" } | null>(null);
     const errorId = useId();
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
     const selectedServices = services.filter(service => serviceIds.includes(service.id));
     const serviceDuration = Math.max(0, ...selectedServices.map(service => service.durationMinutes));
-    const invalidHours = (hours: Hours[]) => Boolean(error) && selectedServices.length > 0 &&
+    const invalidHours = (hours: Hours[]) => error?.source === "hours" && selectedServices.length > 0 &&
         Boolean(weeklyHoursError([{ weekDay: "Monday", hours }], serviceDuration));
-    function reportError(message: string) {
-        setError(message);
+    function reportError(message: string, source: "hours" | "general" = "general") {
+        setError({ message, source });
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
     async function save(event: FormEvent) {
         event.preventDefault();
         if (submitting.current) return;
-        setError("");
+        setError(null);
         if (!serviceIds.length || selectedServices.length !== serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)) {
             reportError("Selecciona al menos un servicio y un lugar activo de este negocio.");
             return;
         }
         const schedule = days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }));
         const validation = weeklyHoursError(schedule, serviceDuration);
-        if (validation) { reportError(validation); return; }
+        if (validation) { reportError(validation, "hours"); return; }
         submitting.current = true;
         setBusy(true);
         try {
@@ -110,7 +110,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     </div>
                 </fieldset>
                 <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
-                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
+                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error.message}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button className={panelPrimary} disabled={!days.length || !serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : "Guardar horario"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
