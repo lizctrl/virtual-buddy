@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import BookingReturnNotice from "@/app/components/auth/BookingReturnNotice";
-import { authNavigation } from "@/app/lib/auth-navigation";
+import { authNavigation, loginHrefForPath } from "@/app/lib/auth-navigation";
 
 describe("booking context across authentication", () => {
     it("keeps the chosen service through repeated registration/login changes", () => {
@@ -30,5 +30,20 @@ describe("booking context across authentication", () => {
             expect(renderToStaticMarkup(createElement(BookingReturnNotice, { service: navigation.service }))).toBe("");
         }
         expect(authNavigation(null, "business").destination).toBe("/dashboard");
+    });
+});
+
+describe("shared menu sign-in entry (VB-94)", () => {
+    it("keeps the service when entering login from the public service menu", () => {
+        const link = new URL(loginHrefForPath("/services/20"), "https://virtualbuddy.test");
+        expect(link.pathname).toBe("/login");
+        const navigation = authNavigation(link.searchParams.get("next"), link.searchParams.get("intent"));
+        expect(navigation.service).toBe("/services/20");
+        expect(navigation.destination).toBe("/services/20");
+        expect(navigation.intent).toBe("booking");
+    });
+    it("keeps generic sign-in for other pages and rejects untrusted destinations", () => {
+        for (const path of ["/explore", "/businesses/19", "/dashboard", "/services/0", "/services/20?next=//evil.test", "//evil.test/services/20", "https://evil.test/services/20", null])
+            expect(loginHrefForPath(path)).toBe("/login");
     });
 });

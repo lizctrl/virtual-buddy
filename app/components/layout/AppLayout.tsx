@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { apiGet, apiPost } from "@/app/lib/api/client";
+import { loginHrefForPath } from "@/app/lib/auth-navigation";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { User } from "@/app/types/types";
 
@@ -128,7 +129,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             {logoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{logoutError}</p>}
                         </>
                     ) : (
-                        <Link href="/login" onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
+                        <Link href={loginHrefForPath(pathname)} onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>
                     )}
