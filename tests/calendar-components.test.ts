@@ -1,3 +1,4 @@
+import AppointmentList from "@/app/components/calendar/AppointmentList";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -141,5 +142,43 @@ describe("VB-125 session capacity presentation", () => {
         expect(grid).toContain("Sesión grupal");
         expect(grid).toContain("Confirmada");
         expect(grid.match(/<article/g)).toHaveLength(1);
+    });
+});
+
+
+describe("VB-62 shared appointment list", () => {
+    const row = { id: 21, userId: 1, serviceId: 2, status: "cancelled", dueDate: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T15:30:00Z",
+        service: { name: "Corte clásico", catalog: { business: { id: 4, name: "Salón Aurora" } } },
+        description: "Nota privada", user: { name: "Privado", last_name: "Secreto", email: "secreto@example.test" } };
+    const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, actionError: null };
+    it("shows public service, business, time and cancellation without private notes or contacts", () => {
+        const html = renderToStaticMarkup(createElement(AppointmentList, base));
+        for (const text of ["Corte clásico", "Salón Aurora", "09:00", "Cancelada", "Ver detalles"]) expect(html).toContain(text);
+        for (const text of ["Nota privada", "Privado", "Secreto", "secreto@example.test"]) expect(html).not.toContain(text);
+    });
+    it("does not list adjacent fetched dates outside the requested display period", () => {
+        const html = renderToStaticMarkup(createElement(AppointmentList, { ...base, days: [new Date("2027-01-01T00:00:00Z")] }));
+        expect(html).not.toContain("Corte clásico");
+        expect(html).toContain("No hay citas ni sesiones");
+        const filtered = renderToStaticMarkup(createElement(AppointmentList, { ...base, byDay: new Map(), filtered: true }));
+        expect(filtered).toContain("No hay citas que coincidan con los filtros");
+    });
+    it("orders rows by actual start without mutating the projection and ignores business blocks in personal mode", () => {
+        const later = { ...row, id: 22, dueDate: "2026-12-15T20:00:00Z", service: { name: "Tarde" } };
+        const earlier = { ...row, service: { name: "Mañana" } };
+        const original = [later, earlier];
+        const html = renderToStaticMarkup(createElement(AppointmentList, { ...base, byDay: new Map([["2026-12-15", original]]), blocksForDay: () => [
+            { id: 1, startsAt: "2026-12-15T06:00:00Z", endsAt: "2026-12-16T06:00:00Z" }
+        ] }));
+        expect(html.indexOf("Mañana")).toBeLessThan(html.indexOf("Tarde"));
+        expect(original.map(item => item.id)).toEqual([22, 21]);
+        expect(html).not.toContain("Horario bloqueado");
+    });
+    it("shows a business closure without falsely claiming an empty agenda and clips its hours to the displayed day", () => {
+        const html = renderToStaticMarkup(createElement(AppointmentList, { ...base, personal: false, byDay: new Map(), blocksForDay: () => [
+            { id: 1, startsAt: "2026-12-14T06:00:00Z", endsAt: "2026-12-16T06:00:00Z" }
+        ] }));
+        expect(html).toContain("Horario bloqueado · 00:00–24:00");
+        expect(html).not.toContain("No hay citas");
     });
 });

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { dayKey } from "@/app/lib/calendar";
-import { appointmentHours, eventRelatedName, serviceName, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 import TimeGrid from "./TimeGrid";
+import AppointmentList from "./AppointmentList";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -43,14 +44,8 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
         </div>
         <details className="rounded-lg bg-white p-3 text-sm text-slate-900">
             <summary className="min-h-11 cursor-pointer font-semibold">Ver citas de la semana como lista</summary>
-            <ul className="space-y-2">
-                {days.flatMap(date => (byDay.get(dayKey(date)) ?? []).map(row => <li key={row.id}>
-                    <button type="button" onClick={event => showDetail(row, event.currentTarget)} className="min-h-11 w-full rounded-lg border border-indigo-100 p-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-600">
-                        {dateLabel.format(date)} · {appointmentHours(row)} · {serviceName(row)} · {eventRelatedName(row, personal)}
-                    </button>
-                </li>))}
-            </ul>
-            {!loading && !days.some(date => byDay.get(dayKey(date))?.length) && <p>{filtered ? "No hay citas que coincidan con los filtros esta semana." : "No hay citas esta semana."}</p>}
+            {!loading && <AppointmentList days={days} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay}
+                personal={personal} filtered={filtered} saving={saving} actionError={actionError} updateStatus={updateStatus} />}
         </details>
         {active && detail && <AppointmentDetail appointment={active} anchor={detail.anchor} trigger={detail.trigger} close={() => setDetail(null)}
             saving={saving} personal={personal} updateStatus={updateStatus}
