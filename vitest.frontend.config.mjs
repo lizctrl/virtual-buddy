@@ -7,6 +7,7 @@ export default defineConfig({
     test: {
         environment: "node",
         include: [
+            "tests/public-recovery.test.ts",
             "tests/api-client-messages.test.ts",
             "tests/personal-calendar-filters.test.ts",
             "tests/appointment-ics.test.ts",
