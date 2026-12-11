@@ -9,8 +9,40 @@ import { calendarEvents } from "@/app/components/dashboard/agenda-events";
 import type { AvailabilityEntry, BookingSlot } from "@/app/lib/flexible-schedule";
 import BookingCalendar from "@/app/components/calendar/BookingCalendar";
 import { timelineLayout } from "@/app/components/calendar/timeline-layout";
+import { calendarDate, formatAppointment } from "@/app/lib/calendar";
+import { appointmentHours } from "@/app/components/dashboard/agenda-events";
 
 describe("shared calendar presentation", () => {
+    it("keeps an overnight appointment's date, timeline position and detail time across timezones (VB-42)", () => {
+        const appointment = { id: 147, userId: 1, serviceId: 1, status: "confirmed",
+            dueDate: "2027-01-04T05:30:00Z", endsAt: "2027-01-04T06:00:00Z" };
+        const previous = process.env.TZ;
+        try {
+            const snapshots = ["America/Costa_Rica", "Asia/Tokyo", "America/Los_Angeles"].map(zone => {
+                process.env.TZ = zone;
+                return {
+                    day: calendarDate(new Date(appointment.dueDate)),
+                    hours: appointmentHours(appointment),
+                    detailDate: formatAppointment(appointment.dueDate),
+                    timeline: renderToStaticMarkup(createElement(TimeGrid, {
+                        day: "2027-01-03", appointments: [appointment], blocks: [], personal: true, showDetail() {}
+                    }))
+                };
+            });
+            expect(snapshots[1]).toEqual(snapshots[0]);
+            expect(snapshots[2]).toEqual(snapshots[0]);
+            expect(snapshots[0].day).toBe("2027-01-03");
+            expect(snapshots[0].hours).toBe("23:30 – 00:00");
+            expect(snapshots[0].detailDate).toContain("3 ene 2027");
+            const placement = snapshots[0].timeline.match(/<article[^>]*top:([\d.]+)px;height:([\d.]+)px/);
+            expect(Number(placement?.[1])).toBeCloseTo(1974);
+            expect(Number(placement?.[2])).toBeCloseTo(42);
+            expect(snapshots[0].timeline.match(/<article/g)).toHaveLength(1);
+        } finally {
+            if (previous === undefined) delete process.env.TZ;
+            else process.env.TZ = previous;
+        }
+    });
     it("marks available days from server slots and disables the rest", () => {
         const html = renderToStaticMarkup(createElement(DatePicker, {
             label: "Día", value: "2026-12-15", availableDays: ["2026-12-15"], onChange() {}
