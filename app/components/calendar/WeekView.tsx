@@ -8,10 +8,10 @@ import TimeGrid from "./TimeGrid";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-export default function WeekView({ days, byDay, blocksForDay, selected, onSelect, loading, personal, saving, actionError, updateStatus }: {
+export default function WeekView({ days, byDay, blocksForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus }: {
     days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay: (day: string) => Block[]; selected: string;
     onSelect: (day: string) => void; loading: boolean;
-} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "saving" | "actionError" | "updateStatus">) {
+} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus">) {
     const scroll = useRef<HTMLDivElement>(null);
     const [detail, setDetail] = useState<{ appointment: Appointment; trigger: HTMLElement; anchor: DOMRect } | null>(null);
     // Resolve the event again after owner actions so capacity/status never stays stale.
@@ -50,7 +50,7 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
                     </button>
                 </li>))}
             </ul>
-            {!loading && !days.some(date => byDay.get(dayKey(date))?.length) && <p>No hay citas esta semana.</p>}
+            {!loading && !days.some(date => byDay.get(dayKey(date))?.length) && <p>{filtered ? "No hay citas que coincidan con los filtros esta semana." : "No hay citas esta semana."}</p>}
         </details>
         {active && detail && <AppointmentDetail appointment={active} anchor={detail.anchor} trigger={detail.trigger} close={() => setDetail(null)}
             saving={saving} personal={personal} updateStatus={updateStatus}

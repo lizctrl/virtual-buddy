@@ -18,11 +18,12 @@ interface Props {
     actionError: { id: number; message: string } | null;
     saving: number | null;
     personal: boolean;
+    filtered?: boolean;
     updateStatus?: (appointment: Appointment, status: string) => void;
     calendar: ReactNode;
 }
 
-export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, updateStatus, calendar }: Props) {
+export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
     const relatedName = (appointment: Appointment) => eventRelatedName(appointment, personal);
     const [detail, setDetail] = useState<{ id: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
     const activeAppointment = appointments.find(appointment => appointment.id === detail?.id);
@@ -49,7 +50,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                 <section className="rounded-xl border border-slate-200 bg-white p-3">
                     <h4 className="text-sm font-bold text-slate-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-slate-500">· {appointments.length}</span></h4>
                     {loading && <p role="status" className="mt-2 text-xs text-slate-600">Cargando agenda…</p>}
-                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">No hay citas para este día.</p>}
+                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
                     <ul className="mt-2 divide-y divide-slate-100">
                         {appointments.map(appointment => (
                             <li key={appointment.id}>

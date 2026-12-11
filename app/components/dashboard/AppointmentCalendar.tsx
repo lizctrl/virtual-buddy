@@ -10,6 +10,8 @@ import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/ap
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
+import PersonalCalendarFilters from "./PersonalCalendarFilters";
+import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { isGroupSession, calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
@@ -43,6 +45,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
     const [view, setView] = useState<"month" | "week" | "day">("month");
+    const [query, setQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
     const backButton = useRef<HTMLButtonElement>(null);
@@ -103,7 +107,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }, [personal, ownerId, businessId, from, to, scope, retry]);
 
     const byDay = new Map<string, Appointment[]>();
-    for (const appointment of calendarEvents(data?.appointments ?? [], data?.entries ?? [], personal)) {
+    const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
+    const hasFilters = personal && (query.trim() !== "" || statusFilter !== "all");
+    for (const appointment of calendarEvents(filtered, data?.entries ?? [], personal)) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -120,6 +126,17 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
     const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
     const loading = !data && !loadError;
+    const visibleDates = view === "month" ? days : view === "week" ? week : [selectedDate];
+    const firstVisible = dayKey(visibleDates[0]);
+    const lastVisible = dayKey(visibleDates[visibleDates.length - 1]);
+    const visibleCount = personal && data && !loadError ? appointmentsInPeriod(filtered, firstVisible, lastVisible).length : null;
+    const visibleTotal = personal && data && !loadError ? appointmentsInPeriod(data.appointments, firstVisible, lastVisible).length : null;
+
+    function clearFilters() {
+        setQuery("");
+        setStatusFilter("all");
+    }
+
     function selectDay(day: string) {
         setActionError(null);
         setSelected(day);
@@ -240,6 +257,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
             <div className="p-2.5 sm:p-4">
                 {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+                    clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
                     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
@@ -252,6 +270,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                                 className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
+                {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
+                    onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
                 {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
                     className={`${control} mb-3 min-h-11`}>← Volver al calendario</button>}
 
@@ -261,11 +281,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
 
                 {!loading && !loadError && (view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
-                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal}
+                    onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
                     saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
-                        saving={saving} personal={personal} updateStatus={personal ? undefined : updateStatus}
+                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={personal ? undefined : updateStatus}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-slate-200 bg-white p-3">
                                 <div className="mb-2 flex items-center justify-between gap-1">
