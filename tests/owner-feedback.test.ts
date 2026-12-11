@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
 
 describe("VB-23 owner read states", () => {
@@ -21,6 +22,13 @@ describe("VB-23 owner read states", () => {
         expect(html).toContain('type="button"');
         expect(html).toContain("Reintentar");
         expect(html).not.toContain('role="status"');
+    });
+    it("does not report an empty schedule while the first month is loading", () => {
+        const html = renderToStaticMarkup(createElement(AvailabilityPlanner, { businessId: 22 }));
+        expect(html).toContain("Cargando disponibilidad…");
+        expect(html).not.toContain("Sin horarios configurados para este día.");
+        expect(html).toContain('aria-busy="true"');
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Agregar fechas/);
     });
     it("does not offer a false first-catalog onboarding during loading", () => {
         const html = renderToStaticMarkup(createElement(CatalogsServices, { businessId: 22 }));
