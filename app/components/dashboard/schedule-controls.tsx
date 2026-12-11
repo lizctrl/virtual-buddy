@@ -19,13 +19,13 @@ export function HoursFields({ hours, onChange, exact = false, label, limit, inva
 }) {
     const allowed = limit === undefined || hours.length < limit;
     return (
-        <fieldset className="space-y-2">
+        <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy}>
             <legend className="mb-1 text-sm font-semibold">{label}</legend>
             {hours.map((hour, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-2">
                     <TimePicker label={exact ? "Hora de inicio" : "Desde"} value={hour.start} invalid={invalid} describedBy={describedBy}
                         onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""}
+                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy}
                         onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
                     {hours.length > 1 && <button type="button" className={action}
                         aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}

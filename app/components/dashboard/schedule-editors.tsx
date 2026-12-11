@@ -40,8 +40,13 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const errorId = useId();
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
+    const selectedServices = services.filter(service => serviceIds.includes(service.id));
+    const serviceDuration = Math.max(0, ...selectedServices.map(service => service.durationMinutes));
+    const invalidHours = (hours: Hours[]) => Boolean(error) && selectedServices.length > 0 &&
+        Boolean(weeklyHoursError([{ weekDay: "Monday", hours }], serviceDuration));
     function reportError(message: string) {
         setError(message);
         requestAnimationFrame(() => errorRef.current?.focus());
@@ -51,13 +56,12 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         event.preventDefault();
         if (submitting.current) return;
         setError("");
-        const selectedServices = services.filter(service => serviceIds.includes(service.id));
         if (!serviceIds.length || selectedServices.length !== serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)) {
             reportError("Selecciona al menos un servicio y un lugar activo de este negocio.");
             return;
         }
         const schedule = days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }));
-        const validation = weeklyHoursError(schedule, Math.max(...selectedServices.map(service => service.durationMinutes)));
+        const validation = weeklyHoursError(schedule, serviceDuration);
         if (validation) { reportError(validation); return; }
         submitting.current = true;
         setBusy(true);
@@ -73,7 +77,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
 
     return (
         <form onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
-            <fieldset disabled={busy} className="space-y-4">
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
                 <div>
                     <p className="mb-2 text-sm font-semibold">Días de atención</p>
@@ -86,24 +90,27 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     </div>
                 </div>
                 {personal ? daysOfWeek.filter(([day]) => days.includes(day)).map(([day, label]) =>
-                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2} onChange={hours => setByDay({ ...byDay, [day]: hours })} />
-                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2} />}
+                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2}
+                        invalid={invalidHours(byDay[day] ?? common)} describedBy={invalidHours(byDay[day] ?? common) ? errorId : undefined}
+                        onChange={hours => setByDay({ ...byDay, [day]: hours })} />
+                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2}
+                    invalid={invalidHours(common)} describedBy={invalidHours(common) ? errorId : undefined} />}
                 <label className="flex w-fit items-center gap-2 text-sm text-indigo-900">
                     <input type="checkbox" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día
                 </label>
-                <fieldset className="space-y-2">
+                <fieldset className="min-w-0 space-y-2">
                     <legend className="mb-1 text-sm font-semibold">Servicios</legend>
                     {!services.length && <p className="text-sm text-slate-600">Agrega un servicio en Catálogos y servicios.</p>}
                     <div className="flex flex-wrap gap-2">
-                        {services.map(service => <label key={service.id} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                        {services.map(service => <label key={service.id} className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                             <input type="checkbox" checked={serviceIds.includes(service.id)}
                                 onChange={event => setServiceIds(event.target.checked ? [...serviceIds, service.id] : serviceIds.filter(id => id !== service.id))} />
-                            {service.name}
+                            <span className="min-w-0 break-words">{service.name}</span>
                         </label>)}
                     </div>
                 </fieldset>
                 <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
-                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
+                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button className={panelPrimary} disabled={!days.length || !serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : "Guardar horario"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
