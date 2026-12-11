@@ -14,7 +14,8 @@ const navItems: { href: string; label: string; icon: AppIconName }[] = [
     { href: "/explore", label: "Explorar", icon: "explore" },
     { href: "/my-appointments", label: "Mis citas", icon: "calendar" },
     { href: "/notifications", label: "Notificaciones", icon: "notifications" },
-    { href: "/profile", label: "Mi perfil", icon: "profile" }
+    { href: "/profile", label: "Mi perfil", icon: "profile" },
+    { href: "/help", label: "Ayuda", icon: "help" }
 ];
 
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
@@ -69,7 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     const displayedUser = user;
-    const items = user ? navItems : navItems.filter(item => item.href === "/explore");
+    const items = user ? navItems : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
     return (
