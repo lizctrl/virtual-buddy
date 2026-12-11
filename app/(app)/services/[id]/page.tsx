@@ -40,6 +40,7 @@ function Booking({ id }: { id: string }) {
     const confirmationRef = useRef<HTMLHeadingElement>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const focusAfterRetry = useRef(false);
+    const loadingRef = useRef<HTMLParagraphElement>(null);
     const [submitting, setSubmitting] = useState(false);
     const [confirmation, setConfirmation] = useState<{
         appointment: { id: number; dueDate: string; venue: VenueSummary | null };
@@ -85,6 +86,7 @@ function Booking({ id }: { id: string }) {
         setLoadError("");
         setLoading(true);
         setRetry(value => value + 1);
+        requestAnimationFrame(() => loadingRef.current?.focus());
     }
 
     async function book(event: React.FormEvent) {
@@ -124,7 +126,7 @@ function Booking({ id }: { id: string }) {
                     ← Explorar servicios
                 </Link>
                 <section className="mt-4 min-w-0 text-slate-900">
-                    {loading && <p role="status">Cargando horarios…</p>}
+                    {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
                     {loadError && <div ref={loadErrorRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg bg-rose-50 p-4 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">
                         <p>No se pudieron actualizar los horarios. {loadError}</p>
                         <button type="button" className={calendarControl} onClick={reloadSlots}>Reintentar horarios</button>
@@ -152,9 +154,10 @@ function Booking({ id }: { id: string }) {
                                 </div>
                             ) : days.length === 0 ? (
                                 <div className="mt-6 space-y-3">
-                                    <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
+                                    <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
                                         No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
+                                    <button type="button" className={calendarControl} onClick={reloadSlots}>Actualizar horarios</button>
                                 </div>
                             ) : (
                                 <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">

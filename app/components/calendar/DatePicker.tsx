@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
+import { manualDateError, manualDateSelectionError } from "@/app/lib/calendar-validation";
 import CalendarToolbar from "./CalendarToolbar";
 import MonthGrid from "./MonthGrid";
 
@@ -14,11 +15,26 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
 }) {
     const today = calendarDate(new Date());
     const id = useId();
-    const [month, setMonth] = useState((value || availableDays?.[0] || today).slice(0, 7));
+    const [month, setMonth] = useState(() => (parseDay(value) ? value : availableDays?.find(day => parseDay(day)) ?? today).slice(0, 7));
     const [previousValue, setPreviousValue] = useState(value);
+    const [draft, setDraft] = useState(value);
+    const [touched, setTouched] = useState(false);
+    const manualInput = useRef<HTMLInputElement>(null);
     if (previousValue !== value) {
         setPreviousValue(value);
+        setDraft(value);
+        setTouched(false);
         if (parseDay(value)) setMonth(value.slice(0, 7));
+    }
+    const validation = manualDateSelectionError(draft, value, required, availableDays);
+    const error = touched || draft ? validation : "";
+    const description = [availableDays ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+    useEffect(() => { manualInput.current?.setCustomValidity(validation); }, [validation]);
+
+    function chooseDay(day: string) {
+        setDraft(day);
+        setTouched(false);
+        onChange(day);
     }
     const first = parseDay(`${month}-01`)!;
     function move(offset: number) {
@@ -35,7 +51,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                 return <button key={key} data-calendar-day={key} type="button" disabled={!available}
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
-                    onClick={() => onChange(key)}
+                    onClick={() => chooseDay(key)}
                     className={`relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-35 ${value === key ? "bg-indigo-700 text-white" : inRange ? "bg-indigo-100 text-indigo-950" : "hover:bg-indigo-50"} ${key.slice(0, 7) !== month ? "opacity-50" : ""}`}>
                     <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>
                     {availableDays && available && <span className="text-[8px] leading-none" aria-hidden="true">●</span>}
@@ -46,11 +62,21 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
         <details className="mt-2 text-xs text-slate-600">
             <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-indigo-600">Escribir fecha manualmente</summary>
             <label htmlFor={id} className="mt-1 block">Fecha exacta</label>
-            <input id={id} type="date" name={name} value={value} required={required}
-                onInvalid={event => { const details = event.currentTarget.closest("details"); if (details) details.open = true; }}
-                aria-describedby={availableDays ? `${id}-hint` : undefined}
-                onChange={event => { if (!availableDays || availableDays.includes(event.target.value)) onChange(event.target.value); }}
+            <input ref={manualInput} id={id} type="date" name={name} value={draft} required={required}
+                onInvalid={event => { setTouched(true); const details = event.currentTarget.closest("details"); if (details) details.open = true; }}
+                aria-invalid={error ? true : undefined} aria-describedby={description}
+                onChange={event => {
+                    const next = event.target.value;
+                    const failure = manualDateError(next, required, availableDays);
+                    event.currentTarget.setCustomValidity(failure);
+                    setDraft(next);
+                    setTouched(true);
+                    // Clearing must also clear the parent's old selection. A rejected
+                    // nonempty draft remains visible and blocks native form submission.
+                    if (!next || !failure) onChange(next);
+                }}
                 className="mt-1 min-h-11 max-w-full rounded-lg border border-slate-500 bg-white p-2 text-sm text-slate-900" />
+            {error && <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-rose-800">{error}</p>}
         </details>
     </fieldset>;
 }
