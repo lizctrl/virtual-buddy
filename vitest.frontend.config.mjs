@@ -7,6 +7,7 @@ export default defineConfig({
     test: {
         environment: "node",
         include: [
+            "tests/landing.test.ts",
             "tests/help.test.ts",
             "tests/booking-qr.test.ts",
             "tests/client-feedback.test.ts",
