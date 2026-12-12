@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import NotificationIcon, { type NotificationKind } from "@/app/components/ui/NotificationIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
@@ -77,6 +77,8 @@ function NoticeCard({ notice }: { notice: Notice }) {
 export default function NotificationsPage() {
     const [page, setPage] = useState(1);
     const [retry, setRetry] = useState(0);
+    const changingPage = useRef(false);
+    const resultSummary = useRef<HTMLParagraphElement>(null);
     const [result, setResult] = useState<{
         key: string;
         data?: { notifications: Notice[]; pagination: Pagination };
@@ -94,11 +96,21 @@ export default function NotificationsPage() {
             `/api/v1/notification?appointment=true&sortBy=createTime&sortOrder=desc&limit=20&page=${page}`
         ).then(response => {
             if (!active) return;
-            if (response.ok) setResult({ key: requestKey, data: response.data });
-            else setResult({ key: requestKey, failure: { message: response.message, status: response.status } });
+            if (response.ok) {
+                setResult({ key: requestKey, data: response.data });
+                if (changingPage.current) requestAnimationFrame(() => { if (active) resultSummary.current?.focus(); });
+            } else setResult({ key: requestKey, failure: { message: response.message, status: response.status } });
+            changingPage.current = false;
         });
         return () => { active = false; };
     }, [page, requestKey]);
+
+    function movePage(next: number) {
+        if (!data || changingPage.current || next === page || next < 1 || next > Math.max(1, data.pagination.totalPages)) return;
+        changingPage.current = true;
+        setPage(next);
+        requestAnimationFrame(() => document.getElementById("notifications-title")?.focus());
+    }
 
     const days = new Map<string, Notice[]>();
     for (const notice of data?.notifications ?? []) {
@@ -131,11 +143,16 @@ export default function NotificationsPage() {
                         error={failure && (failure.status === 401 ? "Inicia sesión para ver tus notificaciones." : `No se pudieron cargar las notificaciones. ${failure.message}`)}
                         onRetry={() => setRetry(n => n + 1)} successFocusId="notifications-title" />}
                     {failure?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
+                    {data && <p ref={resultSummary} tabIndex={-1} role="status" aria-atomic="true"
+                        className="rounded-lg px-1 text-sm font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                        {data.pagination.totalItems === 0 ? "No hay notificaciones." : `Página ${page} · ${data.notifications.length} avisos de ${data.pagination.totalItems} en total.`}
+                    </p>}
                     {data?.notifications.length === 0 && (
                         <div className="rounded-xl border border-dashed border-indigo-200 bg-white px-4 py-8 text-center">
                             <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><NotificationIcon /></span>
-                            <p className="font-semibold text-slate-900">Todavía no tienes avisos</p>
-                            <p className="mt-1 text-sm text-slate-600">Aquí aparecerán las actualizaciones de tus citas.</p>
+                            <p className="font-semibold text-slate-900">{data.pagination.totalItems > 0 ? "No hay avisos en esta página" : "Todavía no tienes avisos"}</p>
+                            <p className="mt-1 text-sm text-slate-600">{data.pagination.totalItems > 0 ? "La bandeja cambió. Vuelve a la primera página para consultar los avisos disponibles." : "Aquí aparecerán las actualizaciones de tus citas."}</p>
+                            {page > 1 && <button type="button" className={`${panelSecondary} mt-3 min-h-11`} onClick={() => movePage(1)}>Volver a la primera página</button>}
                         </div>
                     )}
                     {[...days].map(([day, notices]) => (
@@ -148,11 +165,11 @@ export default function NotificationsPage() {
                             </ul>
                         </section>
                     ))}
-                    {data && data.pagination.totalPages > 1 && (
+                    {data && data.notifications.length > 0 && data.pagination.totalPages > 1 && (
                         <nav aria-label="Páginas de notificaciones" className="flex flex-wrap items-center justify-between gap-2">
-                            <button type="button" className={panelSecondary} disabled={!data.pagination.hasPreviousPage} onClick={() => setPage(p => p - 1)}>Anterior</button>
+                            <button type="button" className={`${panelSecondary} min-h-11`} disabled={!data.pagination.hasPreviousPage} onClick={() => movePage(page - 1)}>Anterior</button>
                             <span className="text-xs font-semibold text-slate-600">Página {page} de {data.pagination.totalPages}</span>
-                            <button type="button" className={panelSecondary} disabled={!data.pagination.hasNextPage} onClick={() => setPage(p => p + 1)}>Siguiente</button>
+                            <button type="button" className={`${panelSecondary} min-h-11`} disabled={!data.pagination.hasNextPage} onClick={() => movePage(page + 1)}>Siguiente</button>
                         </nav>
                     )}
                 </div>

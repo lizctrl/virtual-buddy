@@ -27,7 +27,14 @@ export default function ExplorePage() {
     const errorAlert = useRef<HTMLDivElement>(null);
     const loadStatus = useRef<HTMLParagraphElement>(null);
     const focusAfterRetry = useRef(false);
+    const resultsList = useRef<HTMLUListElement>(null);
+    const firstAddedResult = useRef<number | null>(null);
     useEffect(() => { if (error) errorAlert.current?.focus(); }, [error]);
+    useEffect(() => {
+        const index = firstAddedResult.current;
+        firstAddedResult.current = null;
+        if (index !== null) resultsList.current?.children[index]?.querySelector<HTMLAnchorElement>("a")?.focus();
+    }, [limit]);
 
     function clearFilters() {
         setSearch(""); setProvinceCode(0); setCantonCode(0); setLimit(pageSize);
@@ -121,7 +128,7 @@ export default function ExplorePage() {
                         {businesses && (
                             <>
                                 <p role="status" className="mb-3 px-1 text-sm font-semibold text-slate-700">
-                                    {count} {resultLabel}{hasFilters ? (count === 1 ? " encontrado" : " encontrados") : " en el directorio"}
+                                    {count} {resultLabel}{hasFilters ? (count === 1 ? " encontrado" : " encontrados") : " en el directorio"}{count > 0 && ` · Mostrando ${Math.min(count, limit)}.`}
                                 </p>
                                 {count === 0 && (
                                     <div className="rounded-xl border border-dashed border-indigo-200 bg-white p-7 text-center">
@@ -129,7 +136,7 @@ export default function ExplorePage() {
                                         {hasFilters && <p className="mt-2 text-sm text-slate-600">Prueba otro nombre o lugar, o limpia los filtros para ver todos los emprendimientos.</p>}
                                     </div>
                                 )}
-                                <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                                <ul ref={resultsList} id="directory-results" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                                     {tab === "businesses" ? listedBusinesses.slice(0, limit).map(business => {
                                         const categories = business.catalogs.filter(catalog => catalog.services.length > 0);
                                         const services = categories.flatMap(catalog => catalog.services);
@@ -186,7 +193,10 @@ export default function ExplorePage() {
                                 </ul>
                                 {count > limit && (
                                     <div className="mt-5 text-center">
-                                        <button type="button" className={control} onClick={() => setLimit(n => n + pageSize)}>Mostrar más</button>
+                                        <button type="button" className={control} aria-controls="directory-results" onClick={() => {
+                                            firstAddedResult.current = limit;
+                                            setLimit(n => n + pageSize);
+                                        }}>Mostrar más</button>
                                     </div>
                                 )}
                             </>
