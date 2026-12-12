@@ -162,8 +162,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
-        if (personal || mutating.current) return;
-        if (status === "cancelled" && !window.confirm("¿Cancelar la cita y liberar su horario?")) return;
+        if (personal || mutating.current || appointment.id <= 0) return false;
         mutating.current = true;
         setActionError(null);
         setSaving(appointment.id);
@@ -181,6 +180,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
         mutating.current = false;
+        return result.ok;
     }
 
     const monthGrid = (

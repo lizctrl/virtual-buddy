@@ -19,7 +19,7 @@ interface Props {
     saving: number | null;
     personal: boolean;
     filtered?: boolean;
-    updateStatus?: (appointment: Appointment, status: string) => void;
+    updateStatus?: (appointment: Appointment, status: string) => Promise<boolean>;
     calendar: ReactNode;
 }
 
@@ -88,6 +88,51 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const dialog = useRef<HTMLDialogElement>(null);
     const closeButton = useRef<HTMLButtonElement>(null);
     const headingId = useId();
+    const cancellationId = useId();
+    const [cancelling, setCancelling] = useState<Appointment | null>(null);
+    const [notice, setNotice] = useState("");
+    const cancellationTrigger = useRef<HTMLButtonElement | null>(null);
+    const keepButton = useRef<HTMLButtonElement>(null);
+    const actionErrorRef = useRef<HTMLParagraphElement>(null);
+    const submitting = useRef(false);
+
+    useEffect(() => {
+        if (cancelling) keepButton.current?.focus();
+    }, [cancelling]);
+    useEffect(() => {
+        if (actionError) actionErrorRef.current?.focus();
+    }, [actionError]);
+
+    function requestCancellation(row: Appointment, trigger: HTMLButtonElement) {
+        setNotice("");
+        cancellationTrigger.current = trigger;
+        setCancelling(row);
+    }
+    function keepReservation() {
+        if (submitting.current || saving !== null) return;
+        setCancelling(null);
+        requestAnimationFrame(() => {
+            if (cancellationTrigger.current?.isConnected) cancellationTrigger.current.focus();
+            else closeButton.current?.focus();
+        });
+    }
+    async function confirmCancellation() {
+        if (!cancelling || !updateStatus || personal || submitting.current || saving !== null) return;
+        submitting.current = true;
+        try {
+            const success = await updateStatus(cancelling, "cancelled");
+            if (success) {
+                setNotice(`Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`);
+                setCancelling(null);
+                requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
+            }
+        } finally { submitting.current = false; }
+    }
+    function dismiss() {
+        if (submitting.current || saving !== null) return;
+        if (cancelling) keepReservation();
+        else close();
+    }
     const tone = toneFor(appointment.status);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
     const capacity = groupCapacity(appointment);
@@ -109,7 +154,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     }, [trigger]);
 
     return (
-        <dialog ref={dialog} aria-labelledby={headingId} onCancel={close}
+        <dialog ref={dialog} aria-labelledby={headingId} onCancel={event => { event.preventDefault(); dismiss(); }}
             onKeyDown={event => {
                 if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
                 const panel = event.currentTarget;
@@ -123,16 +168,16 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     event.preventDefault(); first.focus();
                 }
             }}
-            onClick={event => { if (event.target === event.currentTarget) close(); }}
+            onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
             className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[clamp(12px,var(--panel-x),calc(100%-22rem-12px))] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
             <div className="p-4 sm:p-5">
                 <header className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <p className="text-xs font-medium text-slate-500">{appointment.group ? `Sesión grupal · Turno #${appointment.group.slotId}` : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}Reserva #${appointment.id}`}</p>
-                        <h4 id={headingId} className="mt-1 break-words text-xl font-bold">{serviceName(appointment)}</h4>
+                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">{serviceName(appointment)}</h4>
                     </div>
-                    <button ref={closeButton} type="button" onClick={close} aria-label="Cerrar detalle"
+                    <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label="Cerrar detalle"
                         className="min-h-11 min-w-11 shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-lg leading-tight text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-600">×</button>
                 </header>
                 <div className="mt-3 rounded-xl bg-slate-50 p-3">
@@ -152,8 +197,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                {row.status === "pending" && <button type="button" disabled={saving !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
-                                <button type="button" disabled={saving !== null} onClick={() => updateStatus(row, "cancelled")} className="min-h-11 max-w-full break-words rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
+                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
+                                <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
                             </div>}
                         </li>)}
                     </ul>
@@ -185,19 +230,35 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
-                {actionError && <p role="alert" className="mt-3 text-sm text-red-800">{actionError}</p>}
+                {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+                {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-rose-700">{actionError}</p>}
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={saving !== null} onClick={() => updateStatus(appointment, "confirmed")}
+                        <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "confirmed")}
                             className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
-                        <button type="button" disabled={saving !== null} onClick={() => updateStatus(appointment, "rejected")}
+                        <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "rejected")}
                             className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
                     </div>
                 )}
                 {!personal && !appointment.group && updateStatus && appointment.status === "confirmed" && new Date(appointment.dueDate) > new Date() && (
-                    <button type="button" disabled={saving !== null} onClick={() => updateStatus(appointment, "cancelled")}
+                    <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(appointment, event.currentTarget)}
                         className="mt-3 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
                 )}
+                {!personal && cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
+                    className="mt-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
+                    <h5 id={cancellationId} className="font-bold text-rose-950">¿Cancelar esta reserva?</h5>
+                    <p className="break-words text-sm text-rose-950">{clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
+                    <p className="text-sm text-rose-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
+                    <p className="text-sm text-rose-900">{appointment.group
+                        ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
+                        : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
+                    <div className="flex flex-wrap gap-2">
+                        <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Conservar reserva</button>
+                        <button type="button" disabled={saving !== null} onClick={confirmCancellation}
+                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : "Sí, cancelar reserva"}</button>
+                    </div>
+                </section>}
             </div>
         </dialog>
     );
