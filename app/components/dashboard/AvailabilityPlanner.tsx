@@ -40,6 +40,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
+    const [calendarView, setCalendarView] = useState<"month" | "list">("month");
     const [catalogResult, setCatalogResult] = useState<{ key: string; services?: Service[]; error?: string } | null>(null);
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
@@ -57,6 +58,9 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const removalHeadingId = useId();
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
+    const dayHeadingRef = useRef<HTMLHeadingElement>(null);
+    const selectedDateRow = useRef<HTMLButtonElement>(null);
+    const listHeadingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
     function closeEditor() {
         setEditor(null);
@@ -239,6 +243,12 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     const view = itemsFor(selected);
+    const configuredDays = days.filter(date => date.getUTCMonth() === month.getUTCMonth()).flatMap(date => {
+        const day = dayKey(date);
+        const items = itemsFor(day);
+        return items.entries.length || items.recurring.length || items.dated.length || items.blocks.length
+            ? [{ day, date, items }] : [];
+    });
     const activeVenue = venues.find(venue => venue.id === editingVenue);
     const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
@@ -296,13 +306,56 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
             </div>}
             {editor?.kind !== "dated" && <div className="space-y-3" aria-busy={!data && !loadError}>
                 <h3 className="font-bold">Calendario de disponibilidad</h3>
-                {renderCalendar([selected], setSelected)}
+                <div aria-label="Vista de disponibilidad" className="flex w-fit rounded-xl bg-indigo-100 p-1">
+                    {([["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
+                        <button key={value} type="button" aria-pressed={calendarView === value} onClick={() => setCalendarView(value)}
+                            className="min-h-11 rounded-lg px-4 text-sm font-semibold text-indigo-900 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
+                </div>
+                {calendarView === "month" ? renderCalendar([selected], setSelected) : <section aria-label="Fechas configuradas del mes" className={card}>
+                    <h4 ref={listHeadingRef} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Fechas configuradas</h4>
+                    <CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, false)} onToday={() => {
+                        setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
+                        setSelected(today);
+                    }} />
+                    <p className="mb-3 text-sm text-slate-600">Fechas del mes con horarios o bloqueos configurados. Selecciona una para ver su detalle y sus acciones. No indica disponibilidad libre para reservar.</p>
+                    {data && services && !loadError && <>
+                        <p role="status" className="mb-3 text-sm font-semibold text-indigo-900">{configuredDays.length} {configuredDays.length === 1 ? "fecha con configuración" : "fechas con configuración"} en este mes.</p>
+                        {!configuredDays.length && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-slate-700">No hay horarios ni bloqueos configurados en este mes. Puedes cambiar de mes o agregar fechas.</p>}
+                        <ul className="space-y-2">
+                            {configuredDays.map(({ day, date, items }) => {
+                                const groups = items.entries.filter(entry => entry.mode === "GROUP").length;
+                                return <li key={day}>
+                                    <button type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
+                                        ref={day === selected ? selectedDateRow : undefined}
+                                        aria-controls="schedule-day-detail" onClick={() => {
+                                            setSelected(day);
+                                            requestAnimationFrame(() => { dayHeadingRef.current?.focus(); });
+                                        }}
+                                        className="flex min-h-11 w-full min-w-0 flex-col gap-1 rounded-xl border border-indigo-100 bg-white p-3 text-left text-sm break-words hover:bg-indigo-50 aria-pressed:border-indigo-500 aria-pressed:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                                        <span className="font-semibold capitalize">{removalDateName.format(date)}</span>
+                                        <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700">
+                                            {items.recurring.length > 0 && <span>Horario habitual · {items.recurring.length} {items.recurring.length === 1 ? "franja" : "franjas"}</span>}
+                                            {items.entries.length - groups > 0 && <span>Individual · {items.entries.length - groups} {items.entries.length - groups === 1 ? "configuración" : "configuraciones"}</span>}
+                                            {groups > 0 && <span>Grupal · {groups} {groups === 1 ? "sesión" : "sesiones"}</span>}
+                                            {items.dated.length > 0 && <span>{items.dated.length} {items.dated.length === 1 ? "horario por servicio" : "horarios por servicio"}</span>}
+                                            {items.blocks.length > 0 && <span>{items.blocks.length} {items.blocks.length === 1 ? "bloqueo del negocio" : "bloqueos del negocio"}</span>}
+                                            {items.replaces && <span>Reemplaza el horario habitual</span>}
+                                        </span>
+                                        <span className="text-xs font-semibold text-indigo-800">Ver detalle del día →</span>
+                                    </button>
+                                </li>;
+                            })}
+                        </ul>
+                    </>}
+                </section>}
                 <div className="flex flex-wrap gap-2 text-xs font-medium">
                     {([["weekly", "Habitual"], ["individual", "Individual"], ["group", "Grupal"], ["block", "Bloqueo"]] as const)
                         .map(([tone, label]) => <span key={tone} className={`rounded-full px-2 py-1 ${color[tone]}`}>{label}</span>)}
                 </div>
-                <section className={card} aria-labelledby="schedule-day">
-                    <h3 id="schedule-day" className="font-bold capitalize">{dateName.format(parseDay(selected)!)}</h3>
+                <section id="schedule-day-detail" className={card} aria-labelledby="schedule-day">
+                    <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="font-bold capitalize focus-visible:outline-2 focus-visible:outline-indigo-600">{dateName.format(parseDay(selected)!)}</h3>
+                    {calendarView === "list" && <button type="button" className={`${panelSecondary} mt-2 min-h-11`}
+                        onClick={() => (selectedDateRow.current ?? listHeadingRef.current)?.focus()}>← Volver a las fechas configuradas</button>}
                     {view.replaces && <p className="mt-1 text-sm text-indigo-800">El horario habitual se reemplazó para este día.</p>}
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-slate-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
