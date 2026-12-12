@@ -2,7 +2,7 @@
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
 import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
@@ -19,6 +19,7 @@ type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: Wee
 type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: AvailabilityEntry; edit: boolean };
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const removalDateName = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
 const color = {
     individual: "bg-indigo-100 text-indigo-950",
     group: "bg-violet-100 text-violet-950",
@@ -48,6 +49,12 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [editor, setEditor] = useState<Editor | null>(null);
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
+    const [removal, setRemoval] = useState<AvailabilityEntry | null>(null);
+    const deleting = useRef(false);
+    const removalTrigger = useRef<HTMLElement | null>(null);
+    const removalHeading = useRef<HTMLHeadingElement>(null);
+    const removalError = useRef<HTMLParagraphElement>(null);
+    const removalHeadingId = useId();
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
@@ -123,6 +130,8 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     function start(next: Editor) {
+        if (deleting.current) return;
+        setRemoval(null);
         editorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setNotice("");
         setActionError("");
@@ -149,14 +158,48 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
         changed();
     }
 
-    async function remove(entry: AvailabilityEntry) {
-        if (!window.confirm(`¿Eliminar la disponibilidad de ${entry.service.name} para el ${dateName.format(parseDay(entry.date)!)}?`)) return;
-        setRemoving(entry.id);
+    function askRemoval(entry: AvailabilityEntry) {
+        if (deleting.current) return;
+        removalTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setEditor(null);
+        setRemoval(entry);
         setActionError("");
-        const result = await apiDelete(`${endpoint}&id=${entry.id}`);
-        if (result.ok) saved("Disponibilidad eliminada.");
-        else setActionError(result.message);
-        setRemoving(null);
+        setNotice("");
+        requestAnimationFrame(() => removalHeading.current?.focus());
+    }
+
+    function cancelRemoval() {
+        if (deleting.current) return;
+        setRemoval(null);
+        setActionError("");
+        requestAnimationFrame(() => {
+            const target = removalTrigger.current;
+            if (target?.isConnected && !(target instanceof HTMLButtonElement && target.disabled)) target.focus();
+            else headingRef.current?.focus();
+        });
+    }
+
+    async function remove() {
+        if (!removal || deleting.current) return;
+        deleting.current = true;
+        setRemoving(removal.id);
+        setActionError("");
+        try {
+            const result = await apiDelete(`${endpoint}&id=${removal.id}`);
+            if (result.ok) {
+                setRemoval(null);
+                setNotice("Disponibilidad eliminada.");
+                changed();
+                requestAnimationFrame(() => headingRef.current?.focus());
+            } else {
+                setActionError(result.message);
+                if (result.status === 409 || result.status === 404) changed();
+                requestAnimationFrame(() => removalError.current?.focus());
+            }
+        } finally {
+            deleting.current = false;
+            setRemoving(null);
+        }
     }
 
     function renderCalendar(selection: string[], onSelect: (day: string) => void, selecting = false) {
@@ -205,12 +248,27 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                 <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Tu disponibilidad</h2>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
             </header>
+            {removal && <section aria-labelledby={removalHeadingId} aria-busy={removing !== null}
+                onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelRemoval(); } }}
+                className={`${card} space-y-3 border-rose-200`}>
+                <h3 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Eliminar esta disponibilidad?</h3>
+                <p className="text-sm break-words"><strong>{removal.service.name}</strong> · {removal.venue.name}</p>
+                <p className="text-sm first-letter:uppercase">{removalDateName.format(parseDay(removal.date)!)} · Hora de Costa Rica</p>
+                <p className="text-sm">{removal.hours.map(hour => `${hour.start}${hour.end ? `–${hour.end}` : ""}`).join(", ")} · {removal.mode === "GROUP" ? "Sesión grupal" : "Citas individuales"}</p>
+                <p className="text-sm text-slate-600">Se quitará esta configuración de horarios. Las reservas y los demás horarios se conservan. El servidor impedirá eliminarla si tiene reservas activas.</p>
+                {removal.replacesWeekly && <p className="text-sm text-indigo-900">Esta configuración dejará de reemplazar el horario habitual. Otros horarios personalizados de la fecha pueden seguir reemplazándolo.</p>}
+                {actionError && <p ref={removalError} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{actionError}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" className={`${panelSecondary} min-h-11 text-rose-800`} disabled={removing !== null} onClick={() => void remove()}>{removing !== null ? "Eliminando…" : "Eliminar disponibilidad"}</button>
+                    <button type="button" className={`${panelSecondary} min-h-11`} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
+                </div>
+            </section>}
             <div className="grid gap-3 md:grid-cols-2">
                 <div className={card}>
                     <h3 className="font-bold">Horario habitual</h3>
                     <p className="mt-1 text-sm text-slate-600">Configura los días y horas en los que atiendes normalmente.</p>
                     {summary && <p className="mt-2 text-sm font-semibold first-letter:uppercase">{summary}</p>}
-                    <button type="button" className={`${panelPrimary} mt-3`} disabled={!data || !services} onClick={() => start({ kind: "weekly" })}>
+                    <button type="button" className={`${panelPrimary} mt-3`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
                         {managed.length ? "Editar" : "Configurar horario"}
                     </button>
                 </div>
@@ -218,8 +276,8 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     <h3 className="font-bold">Horario personalizado</h3>
                     <p className="mt-1 text-sm text-slate-600">Agrega fechas y horarios especiales cuando los necesites.</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" className={panelPrimary} disabled={!data || !services} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}>Agregar fechas</button>
-                        <button type="button" className={panelSecondary} disabled={!data || !services} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
+                        <button type="button" className={panelPrimary} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}>Agregar fechas</button>
+                        <button type="button" className={panelSecondary} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
                     </div>
                 </div>
             </div>
@@ -246,7 +304,6 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                 <section className={card} aria-labelledby="schedule-day">
                     <h3 id="schedule-day" className="font-bold capitalize">{dateName.format(parseDay(selected)!)}</h3>
                     {view.replaces && <p className="mt-1 text-sm text-indigo-800">El horario habitual se reemplazó para este día.</p>}
-                    {actionError && <p role="alert" className="mt-2 text-sm text-rose-800">{actionError}</p>}
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-slate-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
                         {view.recurring.map(row => <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm break-words">
@@ -274,11 +331,11 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                                         <p className="text-xs text-slate-700">{group ? "Evento grupal" : "Sesiones individuales"} · {entry.durationMinutes} min</p>
                                     </div>
                                     <div className="flex flex-wrap gap-1">
-                                        <button type="button" className={action} disabled={reservations.length > 0 || selected < today}
+                                        <button type="button" className={action} disabled={reservations.length > 0 || selected < today || removing !== null}
                                             onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: true })}>Editar</button>
-                                        <button type="button" className={action} onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: false })}>Duplicar</button>
+                                        <button type="button" className={action} disabled={removing !== null} onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: false })}>Duplicar</button>
                                         <button type="button" className={`${action} text-rose-800`} disabled={reservations.length > 0 || removing !== null}
-                                            onClick={() => remove(entry)}>Eliminar</button>
+                                            onClick={() => askRemoval(entry)}>Eliminar</button>
                                     </div>
                                 </div>
                                 <p className="mt-1 text-sm">{group ? `${reservations.length} / ${entry.capacity} participantes · ${remaining} cupos disponibles` :
