@@ -20,17 +20,18 @@ export default function TimePicker({ value, onChange, label, name, disabled, inv
     const minute = /^\d{2}:\d{2}$/.test(value) ? value.slice(3) : "00";
     const helpId = `${id}-end-of-day`;
     const inputDescription = [describedBy, allowEndOfDay ? helpId : null].filter(Boolean).join(" ") || undefined;
-    const choice = "min-h-11 min-w-0 rounded-lg border border-indigo-100 px-1 text-xs font-semibold text-indigo-900 aria-pressed:bg-indigo-700 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-indigo-600";
+    const choice = "min-h-11 min-w-0 whitespace-nowrap rounded-lg border border-indigo-100 px-1 text-xs font-semibold tabular-nums text-indigo-900 aria-pressed:bg-indigo-700 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-indigo-600";
+    const choices = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.5rem),1fr))] gap-1";
     return <fieldset disabled={disabled} aria-describedby={describedBy} className="min-w-[min(100%,16rem)] flex-1 space-y-2 rounded-xl border border-indigo-100 bg-white p-2 text-slate-900">
         <legend className="px-1 text-xs font-semibold">{label} · {value || "Sin elegir"}</legend>
-        <div className="grid grid-cols-4 gap-1" aria-label={`${label}: tramo del día`}>
+        <div className={choices} aria-label={`${label}: tramo del día`}>
             {["00–05", "06–11", "12–17", "18–23"].map((text, index) => <button key={text} type="button" className={choice} aria-pressed={period === index} onClick={() => setPeriod(index)}>{text}</button>)}
         </div>
-        <div className="grid grid-cols-3 gap-1" aria-label={`${label}: hora`}>
+        <div className={choices} aria-label={`${label}: hora`}>
             {Array.from({ length: 6 }, (_, i) => String(period * 6 + i).padStart(2, "0")).map(h =>
                 <button key={h} type="button" className={choice} aria-pressed={value.slice(0, 2) === h} onClick={() => onChange(`${h}:${minute}`)}>{h}:{minute}</button>)}
         </div>
-        <div className="grid grid-cols-4 gap-1" aria-label={`${label}: minutos`}>
+        <div className={choices} aria-label={`${label}: minutos`}>
             {["00", "15", "30", "45"].map(m => <button key={m} type="button" className={choice} disabled={endOfDay} aria-label={`${label}: minuto ${m}`} aria-pressed={!endOfDay && value.length > 0 && minute === m}
                 onClick={() => onChange(`${value.slice(0, 2) || String(period * 6).padStart(2, "0")}:${m}`)}>:{m}</button>)}
         </div>

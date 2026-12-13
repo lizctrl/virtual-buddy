@@ -97,7 +97,7 @@ function BusinessDetail({ id }: { id: string }) {
                                         {catalog.services.map(service => (
                                             <li key={service.id} className="flex min-w-0 flex-col rounded-xl border border-indigo-100 bg-white p-4">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <h4 className="font-semibold break-words text-slate-900">{service.name}</h4>
+                                                    <h4 className="min-w-0 max-w-full font-semibold break-words text-slate-900">{service.name}</h4>
                                                     <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800">{service.durationMinutes} min</span>
                                                 </div>
                                                 {business.acceptsBookings && (
