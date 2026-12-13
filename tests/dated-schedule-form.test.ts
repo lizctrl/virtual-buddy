@@ -49,6 +49,35 @@ describe("dated individual availability preview", () => {
 });
 
 describe("VB-40 continuous date selection", () => {
+    it("omits individual exceptions after weekday filtering and sends only included dates to the current API", () => {
+        const weekdays = [1, 2, 3, 4, 5];
+        const excluded = ["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"];
+        const selection = range("2026-12-07", "2026-12-09", now, weekdays, excluded);
+        expect(selection).toEqual({ error: "", dates: ["2026-12-07", "2026-12-09"] });
+        const hours = [{ start: "09:00", end: "10:00" }];
+        expect(preview(selection.dates, "INTERVALS", hours, 30, now).turns).toBe(4);
+        expect(scheduleInput({ serviceId: 1, venueId: 1, dates: selection.dates, mode: "INTERVALS", hours })?.dates).toEqual(selection.dates);
+        expect(excluded).toEqual(["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"]);
+        expect(weekdays).toEqual([1, 2, 3, 4, 5]);
+    });
+    it("rejects excluding every date, including a one-day range", () => {
+        for (const end of ["2026-12-07", "2026-12-08"]) {
+            const selection = range("2026-12-07", end, now, [1, 2], ["2026-12-07", "2026-12-08"]);
+            expect(selection.dates).toEqual([]);
+            expect(selection.error).toContain("Conserva al menos una fecha");
+        }
+    });
+    it("does not let exclusions bypass span, date or weekday validation", () => {
+        expect(range("2026-12-07", "2027-02-07", now, [1], ["2026-12-07"]).error).toContain("62 días");
+        expect(range("2026-12-02", "2026-12-08", now, [1, 2], ["2026-12-02"]).error).toContain("hoy");
+        expect(range("2026-12-07", "2026-12-09", now, [], ["2026-12-08"]).error).toContain("día de la semana");
+    });
+    it("retains an exception when dates reenter the range and restores all dates when cleared", () => {
+        const excluded = ["2026-12-08"];
+        expect(range("2026-12-09", "2026-12-10", now, [1, 2, 3, 4, 5], excluded).dates).toEqual(["2026-12-09", "2026-12-10"]);
+        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], excluded).dates).not.toContain("2026-12-08");
+        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], []).dates).toHaveLength(3);
+    });
     it("publishes only selected weekdays in a bounded range, without altering the API contract", () => {
         const weekdays = [1, 2, 3, 4, 5];
         const selection = range("2026-12-11", "2026-12-15", now, weekdays);

@@ -131,6 +131,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [useRange, setUseRange] = useState(false);
     const [range, setRange] = useState({ start: "", end: "" });
     const [includedWeekdays, setIncludedWeekdays] = useState(() => rangeWeekdays.map(day => day.value));
+    const [excludedDates, setExcludedDates] = useState<string[]>([]);
     const [hours, setHours] = useState(entry?.hours ?? (initialMode === "GROUP" ? [{ start: "15:00" }] : firstHours));
     const [serviceId, setServiceId] = useState(entry?.service.id ?? (services.length === 1 ? services[0].id : 0));
     const [venueId, setVenueId] = useState(entry?.venue.id ?? venues.find(venue => venue.state)?.id ?? 0);
@@ -141,7 +142,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [error, setError] = useState("");
     const group = mode === "GROUP";
     const rangeActive = useRange && !edit && !group;
-    const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
+    const rangeBase = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
+    const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays, excludedDates);
+    const excludedCount = rangeBase.dates.length - rangeSelection.dates.length;
     const dates = rangeActive ? rangeSelection.dates : selectedDates;
     const summaryId = useId();
     const errorId = useId();
@@ -242,12 +245,24 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </div>
                         <p className="mt-2 text-xs text-slate-600">Esta configuración no agrega ni reemplaza horarios en los días sin marcar. Sus horarios existentes se conservan.</p>
                     </fieldset>}
-                    {dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
+                    {rangeActive && rangeBase.dates.length > 0 && <fieldset className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3">
+                        <legend className="px-1 text-sm font-semibold">Ajustar fechas del rango</legend>
+                        <p className="mb-2 text-xs text-slate-600">Desmarca las fechas en las que no quieres agregar ni reemplazar horarios. Sus horarios y reservas existentes se conservan. Las exclusiones se mantienen al ajustar el rango o los días de la semana.</p>
+                        <p role="status" className="mb-2 text-sm font-semibold text-indigo-950">{rangeSelection.dates.length} {rangeSelection.dates.length === 1 ? "fecha" : "fechas"} para publicar · {excludedCount} {excludedCount === 1 ? "excluida" : "excluidas"}</p>
+                        <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {rangeBase.dates.map(day => <label key={day} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-indigo-100 px-3 py-2 text-sm has-checked:border-indigo-500 has-checked:bg-indigo-50">
+                                <input type="checkbox" checked={!excludedDates.includes(day)}
+                                    onChange={event => setExcludedDates(current => event.target.checked ? current.filter(value => value !== day) : [...current, day])} />
+                                <span className="min-w-0 break-words">{selectedDate.format(parseDay(day)!)}</span>
+                            </label>)}
+                        </div>
+                        <button type="button" className={`${panelSecondary} mt-3`} disabled={excludedCount === 0} onClick={() => setExcludedDates([])}>Restaurar todas las fechas del rango</button>
+                    </fieldset>}
+                    {!rangeActive && dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
                         {[...dates].sort().map(day => <li key={day}>
-                            {rangeActive ? <span className="inline-block rounded-full bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-900">{selectedDate.format(parseDay(day)!)}</span> :
                             <button type="button" className="rounded-full bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-900 hover:bg-indigo-200"
                                 aria-label={`Quitar ${selectedDate.format(parseDay(day)!)}`}
-                                onClick={() => setDates(dates.filter(date => date !== day))}>{selectedDate.format(parseDay(day)!)} ×</button>}
+                                onClick={() => setDates(dates.filter(date => date !== day))}>{selectedDate.format(parseDay(day)!)} ×</button>
                         </li>)}
                     </ul>}
                 </div>

@@ -9,7 +9,7 @@ export const rangeWeekdays = [
 ];
 
 /** Expand only an explicit, bounded range into the existing API's dates array. */
-export function datedRangeSelection(start: string, end: string, now = new Date(), weekdays: readonly number[] = rangeWeekdays.map(day => day.value)) {
+export function datedRangeSelection(start: string, end: string, now = new Date(), weekdays: readonly number[] = rangeWeekdays.map(day => day.value), excludedDates: readonly string[] = []) {
     const first = parseDay(start), last = parseDay(end);
     const fail = (error: string) => ({ error, dates: [] as string[] });
     if (!first || !last) return fail("Selecciona el primer y el último día del rango.");
@@ -22,7 +22,10 @@ export function datedRangeSelection(start: string, end: string, now = new Date()
     const dates = Array.from({ length: count }, (_, i) => new Date(+first + i * 86_400_000))
         .filter(date => weekdays.includes(date.getUTCDay())).map(dayKey);
     if (!dates.length) return fail("El rango no contiene los días de la semana elegidos. Ajusta las fechas o los días.");
-    return { error: "", dates };
+    const excluded = new Set(excludedDates);
+    const included = dates.filter(day => !excluded.has(day));
+    if (!included.length) return fail("Conserva al menos una fecha del rango para publicar disponibilidad.");
+    return { error: "", dates: included };
 }
 
 /** Presentation validation only; the server owns conflicts, permissions and publication. */
