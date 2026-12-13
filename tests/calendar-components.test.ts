@@ -15,6 +15,30 @@ import { calendarDate, formatAppointment } from "@/app/lib/calendar";
 import { appointmentHours } from "@/app/components/dashboard/agenda-events";
 
 describe("shared calendar presentation", () => {
+    it("distinguishes short appointment details by Costa Rica date and time without exposing contacts (VB-63)", () => {
+        const rows = [0, 1].map(minute => ({ id: minute + 1, userId: 1, serviceId: 1, status: "confirmed",
+            dueDate: `2026-12-16T15:0${minute}:00Z`, endsAt: `2026-12-16T15:0${minute + 1}:00Z`,
+            service: { name: "Consulta", catalog: { business: { id: 1, name: "Estudio" } } },
+            user: { name: "Cliente", last_name: "Privado", email: "private@example.test" }, description: "Private notes" }));
+        const previous = process.env.TZ;
+        try {
+            const labels = ["Asia/Tokyo", "Pacific/Honolulu"].map(zone => {
+                process.env.TZ = zone;
+                const html = renderToStaticMarkup(createElement(TimeGrid, {
+                    day: "2026-12-16", appointments: rows, blocks: [], personal: true, showDetail() {}
+                }));
+                expect(html).not.toContain("private@example.test");
+                expect(html).not.toContain("Private notes");
+                expect(html).not.toContain("Cliente Privado");
+                return [...html.matchAll(/aria-label="(Ver detalles de [^"]+)"/g)].map(match => match[1]);
+            });
+            expect(labels[1]).toEqual(labels[0]);
+            expect(new Set(labels[0]).size).toBe(2);
+            expect(labels[0][0]).toContain("16 dic 2026");
+            expect(labels[0][0]).toContain("09:00 – 09:01");
+            expect(labels[0][1]).toContain("09:01 – 09:02");
+        } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+    });
     it("keeps an overnight appointment's date, timeline position and detail time across timezones (VB-42)", () => {
         const appointment = { id: 147, userId: 1, serviceId: 1, status: "confirmed",
             dueDate: "2027-01-04T05:30:00Z", endsAt: "2027-01-04T06:00:00Z" };

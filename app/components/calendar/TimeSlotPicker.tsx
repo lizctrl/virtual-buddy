@@ -50,7 +50,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
                     <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-dashed border-slate-100" />
                 </div>)}
                 <div className={`absolute inset-y-0 right-1 ${showHours ? "left-12" : "left-0"}`}>
-                    {events.map(({ slot, start, end, lane, lanes }) => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="absolute min-w-0 cursor-pointer"
+                    {events.map(({ slot, start, end, lane, lanes }) => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="calendar-timeline-event absolute min-w-0 cursor-pointer"
                         title={`${timeLabel.format(new Date(slot.startsAt))} · ${slot.mode === "GROUP" ? `${slot.remaining} de ${slot.capacity} cupos` : "Disponible"}`}
                         style={{ top: start * hourHeight / 60, height: Math.max(2, (end - start) * hourHeight / 60), left: `calc(${lane / lanes * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
                         {choice(slot, true)}
