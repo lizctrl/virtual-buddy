@@ -57,15 +57,15 @@ describe("VB-62 selected weekday scroll geometry", () => {
 
 describe("VB-62 shared week viewport behavior", () => {
     it("resets the time axis only when the week changes, not when selection changes", () => {
-        const props = { label: "Semana QA", selected, start };
-        const { rerender } = render(createElement(WeekViewport, { ...props, children: createElement("button", { "data-week-day": selected }, "Domingo QA") }));
+        const props = { label: "Semana QA", selected, start, children: null };
+        const { rerender } = render(createElement(WeekViewport, props, createElement("button", { "data-week-day": selected }, "Domingo QA")));
         const viewport = screen.getByRole("region", { name: "Semana QA" });
         expect(viewport.tabIndex).toBe(0);
         expect(viewport.scrollTop).toBe(672);
         viewport.scrollTop = 900;
-        rerender(createElement(WeekViewport, { ...props, selected: "2099-01-10", children: createElement("button", { "data-week-day": "2099-01-10" }, "Sábado QA") }));
+        rerender(createElement(WeekViewport, { ...props, selected: "2099-01-10" }, createElement("button", { "data-week-day": "2099-01-10" }, "Sábado QA")));
         expect(viewport.scrollTop).toBe(900);
-        rerender(createElement(WeekViewport, { ...props, start: "2099-01-12", children: createElement("button", null, "Otra semana") }));
+        rerender(createElement(WeekViewport, { ...props, start: "2099-01-12" }, createElement("button", null, "Otra semana")));
         expect(viewport.scrollTop).toBe(672);
     });
     it("rechecks the selected column on viewport resize and disconnects the observer", () => {
@@ -76,7 +76,8 @@ describe("VB-62 shared week viewport behavior", () => {
             observe = observe;
             disconnect = disconnect;
         });
-        const { unmount } = render(createElement(WeekViewport, { label: "Semana QA", selected, start, children: createElement("button", { "data-week-day": selected }, "Domingo QA") }));
+        const props = { label: "Semana QA", selected, start, children: null };
+        const { unmount } = render(createElement(WeekViewport, props, createElement("button", { "data-week-day": selected }, "Domingo QA")));
         const viewport = screen.getByRole("region", { name: "Semana QA" });
         Object.defineProperty(viewport, "clientWidth", { value: 320 });
         viewport.getBoundingClientRect = () => ({ left: 0 } as DOMRect);
