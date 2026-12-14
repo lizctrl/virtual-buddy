@@ -9,9 +9,9 @@ import MonthGrid from "./MonthGrid";
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
 
-export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range }: {
+export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId }: {
     value: string; onChange: (day: string) => void; label: string; availableDays?: readonly string[];
-    disabled?: boolean; name?: string; required?: boolean; range?: { start: string; end: string };
+    disabled?: boolean; name?: string; required?: boolean; range?: { start: string; end: string }; keyboardHelpId?: string;
 }) {
     const today = calendarDate(new Date());
     const id = useId();
@@ -43,7 +43,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
     return <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-indigo-100 bg-white p-2 text-slate-900">
         <legend className="px-1 text-sm font-semibold">{label}</legend>
         <CalendarToolbar label={monthLabel.format(first)} onMove={move} onToday={() => setMonth(today.slice(0, 7))} />
-        <MonthGrid label={`${label}: calendario`} className="gap-0.5">
+        <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={keyboardHelpId}>
             {monthDays(first).map(date => {
                 const key = dayKey(date);
                 const available = !availableDays || availableDays.includes(key);

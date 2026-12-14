@@ -1,4 +1,6 @@
-# VB-94 — Recuperación del recorrido de reserva
+# VB-23 — Recuperación del recorrido de reserva
+
+> Corrección de trazabilidad aprobada el 2026-12-14 tras la revisión de German: la implementación y las pruebas de recuperación del commit `a4eaa13` corresponden a **VB-23**. VB-94 conserva únicamente el recorrido y la evidencia QA. El nombre histórico de este archivo y el mensaje del commit publicado se conservan para no romper enlaces ni reescribir historia.
 
 ## Selección y plan
 

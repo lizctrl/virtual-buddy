@@ -9,10 +9,11 @@ function isDay(node: ReactNode): node is ReactElement<DayProps> {
 }
 
 /** Shared geometry and keyboard movement. Consumers retain their authorized data. */
-export default function MonthGrid({ children, className = "", label = "Calendario mensual" }: {
-    children: ReactNode; className?: string; label?: string;
+export default function MonthGrid({ children, className = "", label = "Calendario mensual", keyboardHelpId }: {
+    children: ReactNode; className?: string; label?: string; keyboardHelpId?: string;
 }) {
-    const helpId = useId();
+    const ownHelpId = useId();
+    const helpId = keyboardHelpId ?? ownHelpId;
     const [focusedDay, setFocusedDay] = useState<string | null>(null);
     const days = Children.toArray(children).filter(isDay).filter(day => !day.props.disabled);
     const tabStop = days.find(day => day.props["data-calendar-day"] === focusedDay) ??
@@ -42,6 +43,13 @@ export default function MonthGrid({ children, className = "", label = "Calendari
                 tabIndex: !child.props.disabled && child.props["data-calendar-day"] === tabDay ? 0 : -1
             }) : child)}
         </div>
-        <p id={helpId} className="px-1 py-2 text-xs text-slate-600">Usa las flechas para recorrer fechas, Inicio y Fin para ir a los extremos de la semana y Enter o Espacio para elegir. Tab sale del calendario. Para cambiar de mes, usa los botones anterior y siguiente.</p>
+        {!keyboardHelpId && <CalendarKeyboardHelp id={helpId} />}
     </div>;
+}
+
+export function CalendarKeyboardHelp({ id }: { id: string }) {
+    return <details className="px-1 py-2 text-xs text-slate-600">
+        <summary className="min-h-11 cursor-pointer rounded py-3 font-semibold focus-visible:outline-2 focus-visible:outline-indigo-600">Ayuda de teclado del calendario</summary>
+        <p id={id} className="pb-2">Usa las flechas para recorrer fechas, Inicio y Fin para ir a los extremos de la semana y Enter o Espacio para elegir. Tab sale del calendario. Para cambiar de mes, usa los botones anterior y siguiente.</p>
+    </details>;
 }

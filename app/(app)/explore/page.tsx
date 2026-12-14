@@ -151,7 +151,7 @@ export default function ExplorePage() {
                                                         {categories.length > 0 && (
                                                             <div className="mt-3 flex flex-wrap gap-1.5">
                                                                 {categories.slice(0, 2).map(category => (
-                                                                    <span key={category.id} className="max-w-full truncate rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">{category.name}</span>
+                                                                    <span key={category.id} title={category.name} className="max-w-full truncate rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">{category.name}</span>
                                                                 ))}
                                                                 {categories.length > 2 && <span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">+{categories.length - 2}</span>}
                                                             </div>

@@ -230,7 +230,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                             className={`relative min-h-12 min-w-0 bg-white p-1 text-left align-top text-xs hover:bg-indigo-50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-45 aria-pressed:bg-indigo-50 aria-pressed:ring-2 aria-pressed:ring-indigo-500 aria-pressed:ring-inset sm:min-h-22 sm:p-1.5 ${date.getUTCMonth() !== month.getUTCMonth() ? "text-slate-500" : "text-slate-900"}`}>
                             <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "bg-indigo-700 text-white" : ""}`}>{date.getUTCDate()}</span>
                             <span className="mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5">
-                                {markers.slice(0, 3).map((marker, i) => <span key={i} className={`block size-1.5 rounded-full sm:h-auto sm:w-full sm:truncate sm:rounded sm:px-1 ${color[marker.tone]} ${dots[marker.tone]}`}>
+                                {markers.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${color[marker.tone]} ${dots[marker.tone]}`}>
                                     <span className="hidden sm:inline">{marker.text}</span>
                                 </span>)}
                                 {markers.length > 3 && <span className="hidden px-1 text-[10px] sm:block">+{markers.length - 3}</span>}
@@ -277,9 +277,9 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                 <div className={card}>
                     <h3 className="font-bold">Horario habitual</h3>
                     <p className="mt-1 text-sm text-slate-600">Configura los días y horas en los que atiendes normalmente.</p>
-                    {summary && <p className="mt-2 text-sm font-semibold first-letter:uppercase">{summary}</p>}
+                    {summary && !loadError && <p className="mt-2 text-sm font-semibold first-letter:uppercase">{summary}</p>}
                     <button type="button" className={`${panelPrimary} mt-3`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
-                        {managed.length ? "Editar" : "Configurar horario"}
+                        {loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? "Editar" : "Configurar horario"}
                     </button>
                 </div>
                 <div className={card}>
@@ -332,7 +332,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                                             requestAnimationFrame(() => { dayHeadingRef.current?.focus(); });
                                         }}
                                         className="flex min-h-11 w-full min-w-0 flex-col gap-1 rounded-xl border border-indigo-100 bg-white p-3 text-left text-sm break-words hover:bg-indigo-50 aria-pressed:border-indigo-500 aria-pressed:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
-                                        <span className="font-semibold capitalize">{removalDateName.format(date)}</span>
+                                        <span className="font-semibold first-letter:uppercase">{removalDateName.format(date)}</span>
                                         <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700">
                                             {items.recurring.length > 0 && <span>Horario habitual · {items.recurring.length} {items.recurring.length === 1 ? "franja" : "franjas"}</span>}
                                             {items.entries.length - groups > 0 && <span>Individual · {items.entries.length - groups} {items.entries.length - groups === 1 ? "configuración" : "configuraciones"}</span>}
@@ -353,7 +353,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                         .map(([tone, label]) => <span key={tone} className={`rounded-full px-2 py-1 ${color[tone]}`}>{label}</span>)}
                 </div>
                 <section id="schedule-day-detail" className={card} aria-labelledby="schedule-day">
-                    <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="font-bold capitalize focus-visible:outline-2 focus-visible:outline-indigo-600">{dateName.format(parseDay(selected)!)}</h3>
+                    <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="font-bold first-letter:uppercase focus-visible:outline-2 focus-visible:outline-indigo-600">{dateName.format(parseDay(selected)!)}</h3>
                     {calendarView === "list" && <button type="button" className={`${panelSecondary} mt-2 min-h-11`}
                         onClick={() => (selectedDateRow.current ?? listHeadingRef.current)?.focus()}>← Volver a las fechas configuradas</button>}
                     {view.replaces && <p className="mt-1 text-sm text-indigo-800">El horario habitual se reemplazó para este día.</p>}
@@ -404,7 +404,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     </ul>
                 </section>
             </div>}
-            <details className={card}>
+            <div hidden={!data || !services || Boolean(loadError)} className="space-y-4"><details className={card}>
                 <summary className="cursor-pointer font-semibold">Lugares de atención</summary>
                 <ul className="mt-3 space-y-2">
                     {venues.map(venue => <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm">
@@ -417,7 +417,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                     initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} /> :
                     <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>}
             </details>
-            <BusinessAvailability businessId={businessId} onChange={changed} />
+            <BusinessAvailability businessId={businessId} onChange={changed} refreshKey={reload} /></div>
         </section>
     );
 }

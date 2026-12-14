@@ -23,7 +23,7 @@ function blockLabel(block: Block) {
     return { kind: first === last ? "Día completo" : "Días completos", range: first === last ? first : `${first} – ${last}` };
 }
 
-export default function ScheduleBlocks({ businessId, onChange }: { businessId: number; onChange: () => void }) {
+export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }: { businessId: number; onChange: () => void; refreshKey?: number }) {
     const endpoint = `/api/v1/schedule-block?businessId=${businessId}`;
     const [blocks, setBlocks] = useState<Block[] | null>(null);
     const [editing, setEditing] = useState(false);
@@ -52,11 +52,11 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
         let active = true;
         apiGet<{ blocks: Block[] }>(endpoint).then(result => {
             if (!active) return;
-            if (result.ok) setBlocks(result.data.blocks);
+            if (result.ok) { setBlocks(result.data.blocks); setLoadError(""); }
             else setLoadError(result.message);
         });
         return () => { active = false; };
-    }, [endpoint, retry]);
+    }, [endpoint, retry, refreshKey]);
 
     function toggleEditor(open: boolean) {
         setEditing(open);

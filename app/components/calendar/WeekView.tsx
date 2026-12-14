@@ -32,7 +32,7 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
                     const blocks = blocksForDay(day);
                     return <div key={day} className="relative min-w-0 border-r border-indigo-100 last:border-r-0">
                         <button type="button" aria-pressed={day === selected} onClick={() => onSelect(day)}
-                            className="sticky top-0 z-20 min-h-14 w-full border-b border-indigo-100 bg-white px-2 text-sm font-bold text-indigo-950 capitalize aria-pressed:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                            className="sticky top-0 z-20 min-h-14 w-full border-b border-indigo-100 bg-white px-2 text-sm font-bold text-indigo-950 first-letter:uppercase aria-pressed:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
                             {dateLabel.format(date)}
                             {blocks.length > 0 && <span className="block text-[10px] text-amber-900">Contiene bloqueos</span>}
                         </button>

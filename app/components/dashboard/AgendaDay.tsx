@@ -3,6 +3,7 @@
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import Link from "next/link";
+import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
@@ -155,19 +156,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
 
     return (
         <dialog ref={dialog} aria-labelledby={headingId} onCancel={event => { event.preventDefault(); dismiss(); }}
-            onKeyDown={event => {
-                if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
-                const panel = event.currentTarget;
-                const controls = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]
-                    .filter(control => control.getClientRects().length > 0);
-                const first = controls[0], last = controls.at(-1);
-                if (!first) { event.preventDefault(); panel.focus(); }
-                else if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
-                    event.preventDefault(); last?.focus();
-                } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panel)) {
-                    event.preventDefault(); first.focus();
-                }
-            }}
+            onKeyDown={trapDialogFocus}
             onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
             className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[clamp(12px,var(--panel-x),calc(100%-22rem-12px))] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">

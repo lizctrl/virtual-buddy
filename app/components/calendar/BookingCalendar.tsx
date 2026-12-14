@@ -81,15 +81,15 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                             className={`group flex min-h-20 min-w-0 flex-col items-start gap-2 bg-white p-1.5 text-left transition-colors hover:bg-indigo-50/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:min-h-20 sm:p-2.5 ${key === day ? "bg-indigo-50/70 ring-1 ring-inset ring-indigo-300" : ""} ${key.slice(0, 7) !== dayKey(month).slice(0, 7) ? "text-slate-400" : "text-slate-700"}`}>
                             <span className={`ml-auto flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${key === today ? "bg-indigo-700 text-white" : key === day ? "bg-indigo-100 text-indigo-900" : ""}`}>{date.getUTCDate()}</span>
                             {available.length > 0 && <span className="w-full min-w-0">
-                                <span className="flex items-center gap-1 text-[10px] font-semibold text-indigo-800"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" /><span className="truncate">{available.length}<span className="hidden sm:inline"> {available.length === 1 ? "horario" : "horarios"}</span></span></span>
-                                <span className="mt-1 hidden truncate text-[10px] text-slate-500 sm:block">Desde {time.format(new Date(available[0].startsAt))}</span>
+                                <span className="flex flex-wrap items-center gap-1 text-[10px] font-semibold text-indigo-800"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" /><span className="min-w-0 break-words">{available.length}<span className="hidden sm:inline"> {available.length === 1 ? "horario" : "horarios"}</span></span></span>
+                                <span className="mt-1 hidden text-[10px] break-words text-slate-500 sm:block">Desde {time.format(new Date(available[0].startsAt))}</span>
                             </span>}
                         </button>;
                     })}
                 </MonthGrid>
             </div> : view === "day" ? <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-3 sm:px-5">
-                    <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold capitalize text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{dayLabel.format(date)} · {times.length} {times.length === 1 ? "horario" : "horarios"}</h2>
+                    <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold first-letter:uppercase text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{dayLabel.format(date)} · {times.length} {times.length === 1 ? "horario" : "horarios"}</h2>
                     <button type="button" className={`${calendarControl} text-xs`} onClick={returnToMonth}>← Ver mes completo</button>
                 </div>
                 {times.length ? <TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} day={day} timeline label="Selecciona un bloque horario" /> :
@@ -99,7 +99,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                 <div ref={weekScroll} tabIndex={0} aria-label="Disponibilidad semanal desplazable" className="max-h-[36rem] overflow-auto focus-visible:outline-2 focus-visible:outline-indigo-600">
                     <div className="grid min-w-[56rem] grid-cols-7">
                         {week.map((date, index) => { const key = dayKey(date); return <div key={key} className="min-w-0 border-r border-slate-100 last:border-r-0">
-                            <button type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} className="sticky top-0 z-10 min-h-14 w-full border-b border-slate-200 bg-white p-2 text-xs font-semibold capitalize text-slate-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{shortDay.format(date)}<span className="block text-[10px] font-normal">{byDay.get(key)?.length ?? 0} {byDay.get(key)?.length === 1 ? "horario" : "horarios"}</span></button>
+                            <button type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} className="sticky top-0 z-10 min-h-14 w-full border-b border-slate-200 bg-white p-2 text-xs font-semibold first-letter:uppercase text-slate-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{shortDay.format(date)}<span className="block text-[10px] font-normal">{byDay.get(key)?.length ?? 0} {byDay.get(key)?.length === 1 ? "horario" : "horarios"}</span></button>
                             <TimeSlotPicker slots={byDay.get(key) ?? []} value={value} onChange={onChange} disabled={disabled} timeline day={key} scrollable={false} showHours={index === 0} label={`Horarios de ${dayLabel.format(date)}`} />
                         </div>; })}
                     </div>

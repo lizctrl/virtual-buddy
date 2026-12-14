@@ -26,7 +26,7 @@ const quietAction = "rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 
 
 type ScheduleResource = "workingHours" | "availability";
 
-export default function BusinessAvailability({ businessId, onChange }: { businessId: number; onChange: () => void }) {
+export default function BusinessAvailability({ businessId, onChange, refreshKey = 0 }: { businessId: number; onChange: () => void; refreshKey?: number }) {
     const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
     const [serviceId, setServiceId] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -36,11 +36,11 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
         let active = true;
         loadCatalogs(businessId).then(result => {
             if (!active) return;
-            if (result.ok) setCatalogs(result.data);
+            if (result.ok) { setCatalogs(result.data); setError(""); }
             else setError(result.message);
         });
         return () => { active = false; };
-    }, [businessId, retry]);
+    }, [businessId, retry, refreshKey]);
 
     const services = catalogs?.flatMap(catalog => catalog.services.map(service => ({
         value: service.id, label: `${service.name} · ${catalog.name}`
@@ -49,7 +49,7 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
 
     return (
         <div className="space-y-3">
-            <ScheduleBlocks businessId={businessId} onChange={onChange} />
+            <ScheduleBlocks businessId={businessId} onChange={onChange} refreshKey={refreshKey} />
             <details className="rounded-xl border border-indigo-100 bg-white p-3">
                 <summary className="cursor-pointer px-1 py-2 font-semibold text-slate-900">Horarios anteriores y aperturas puntuales</summary>
                 <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
@@ -75,7 +75,7 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
                     ) : !catalogs ? (
                         <p role="status" className="p-4 text-sm text-slate-600">Cargando servicios…</p>
                     ) : selected ? (
-                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} />
+                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} refreshKey={refreshKey} />
                     ) : (
                         <p className="m-4 rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
                             Agrega un servicio en Catálogos y servicios para configurar su horario.
@@ -87,7 +87,7 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
     );
 }
 
-function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange: () => void }) {
+function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: number; onChange: () => void; refreshKey: number }) {
     const [weekly, setWeekly] = useState<WeeklyWindow[] | null>(null);
     const [dated, setDated] = useState<DatedWindow[] | null>(null);
     const [editor, setEditor] = useState<ScheduleResource | null>(null);
@@ -108,7 +108,7 @@ function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange:
             } else setLoadError({ message: result.message, status: result.status });
         });
         return () => { active = false; };
-    }, [serviceId, retry]);
+    }, [serviceId, retry, refreshKey]);
 
     function open(next: ScheduleResource | null) {
         setEditor(next);
