@@ -152,6 +152,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const rangeBase = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
     const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays, excludedDates);
     const excludedCount = rangeBase.dates.length - rangeSelection.dates.length;
+    const excludedAll = rangeActive && rangeBase.dates.length > 0 && rangeSelection.dates.length === 0;
+    const dateSelectionErrorId = useId();
+    const dateSelectionGroup = useRef<HTMLFieldSetElement>(null);
     const dates = rangeActive ? rangeSelection.dates : selectedDates;
     const summaryId = useId();
     const errorId = useId();
@@ -196,7 +199,13 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     async function save(event: FormEvent) {
         event.preventDefault();
         if (submitting.current || review) return;
-        if (rangeActive && rangeSelection.error) { reportDatedError(rangeSelection.error); return; }
+        if (rangeActive && rangeSelection.error) {
+            if (excludedAll) {
+                setError("");
+                requestAnimationFrame(() => dateSelectionGroup.current?.focus());
+            } else reportDatedError(rangeSelection.error);
+            return;
+        }
         if (group && (dates.length !== 1 || !service || !venue)) {
             setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
@@ -272,7 +281,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </div>
                         <p className="mt-2 text-xs text-slate-600">Esta configuración no agrega ni reemplaza horarios en los días sin marcar. Sus horarios existentes se conservan.</p>
                     </fieldset>}
-                    {rangeActive && rangeBase.dates.length > 0 && <fieldset className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3">
+                    {rangeActive && rangeBase.dates.length > 0 && <fieldset ref={dateSelectionGroup} tabIndex={-1}
+                        aria-invalid={excludedAll || undefined} aria-describedby={excludedAll ? dateSelectionErrorId : undefined}
+                        className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3 focus-visible:outline-2 focus-visible:outline-indigo-600">
                         <legend className="px-1 text-sm font-semibold">Ajustar fechas del rango</legend>
                         <p className="mb-2 text-xs text-slate-600">Desmarca las fechas en las que no quieres agregar ni reemplazar horarios. Sus horarios y reservas existentes se conservan. Las exclusiones se mantienen al ajustar el rango o los días de la semana.</p>
                         <p role="status" className="mb-2 text-sm font-semibold text-indigo-950">{rangeSelection.dates.length} {rangeSelection.dates.length === 1 ? "fecha" : "fechas"} para publicar · {excludedCount} {excludedCount === 1 ? "excluida" : "excluidas"}</p>
@@ -284,6 +295,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             </label>)}
                         </div>
                         <button type="button" className={`${panelSecondary} mt-3`} disabled={excludedCount === 0} onClick={() => setExcludedDates([])}>Restaurar todas las fechas del rango</button>
+                        {excludedAll && <p id={dateSelectionErrorId} role="alert" className="mt-2 text-sm font-semibold text-rose-800">{rangeSelection.error}</p>}
                     </fieldset>}
                     {!rangeActive && dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
                         {[...dates].sort().map(day => <li key={day}>
@@ -331,7 +343,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <h3 className="font-bold">Resumen de disponibilidad</h3>
                     <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
                     <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>
-                    <p>{(rangeActive && rangeSelection.error) || preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
+                    <p>{excludedAll ? "Selecciona al menos una fecha en Ajustar fechas del rango para continuar." : (rangeActive && rangeSelection.error) || preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
                     <p className="mt-2 text-xs">{replace ? "Reemplaza el horario habitual de todo el negocio en estas fechas. Conserva las reservas y otros horarios personalizados." : "Agrega estos horarios al horario habitual, sin sustituirlo."}</p>
                     {occupied > 0 && <p className="mt-2 font-semibold">No se puede modificar esta disponibilidad mientras tenga reservas activas.</p>}
                 </section>}

@@ -147,4 +147,25 @@ describe("VB-40 dated publication review", () => {
         expect(screen.queryByRole("region", { name: "Revisa antes de publicar" })).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
     });
+    it("associates an empty date selection error with its group and clears it on restore", async () => {
+        setup();
+        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
+        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
+        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-04" } });
+        const group = screen.getByRole("group", { name: "Ajustar fechas del rango" });
+        await userEvent.click(within(group).getByRole("checkbox", { name: "4 ene 2099" }));
+        const error = screen.getByRole("alert");
+        expect(error.textContent).toContain("Conserva al menos una fecha");
+        expect(group.getAttribute("aria-invalid")).toBe("true");
+        expect(group.getAttribute("aria-describedby")).toBe(error.id);
+        expect((screen.getByRole("button", { name: "Guardar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario personalizado" }));
+        await waitFor(() => expect(document.activeElement).toBe(group));
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
+        await userEvent.click(within(group).getByRole("button", { name: "Restaurar todas las fechas del rango" }));
+        expect(group.hasAttribute("aria-invalid")).toBe(false);
+        expect(group.hasAttribute("aria-describedby")).toBe(false);
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(apiPost).not.toHaveBeenCalled();
+    });
 });
