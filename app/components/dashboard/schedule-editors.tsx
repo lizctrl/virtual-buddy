@@ -138,6 +138,13 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [durationMinutes, setDuration] = useState(String(entry?.durationMinutes ?? services.find(service => service.id === serviceId)?.durationMinutes ?? 60));
     const [capacity, setCapacity] = useState(String(entry?.capacity ?? 15));
     const [replace, setReplace] = useState(entry?.replacesWeekly ?? false);
+    const [review, setReview] = useState<{
+        payload: { id?: number; serviceId: number; venueId: number; dates: string[]; mode: ScheduleMode; hours: Hours[]; durationMinutes: number; capacity: number; replacesWeekly: boolean };
+        serviceName: string; venueName: string; turns: number;
+    } | null>(null);
+    const reviewTitle = useRef<HTMLHeadingElement>(null);
+    const saveButton = useRef<HTMLButtonElement>(null);
+    const reviewId = useId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const group = mode === "GROUP";
@@ -145,6 +152,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const rangeBase = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
     const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays, excludedDates);
     const excludedCount = rangeBase.dates.length - rangeSelection.dates.length;
+    const excludedAll = rangeActive && rangeBase.dates.length > 0 && rangeSelection.dates.length === 0;
+    const dateSelectionErrorId = useId();
+    const dateSelectionGroup = useRef<HTMLFieldSetElement>(null);
     const dates = rangeActive ? rangeSelection.dates : selectedDates;
     const summaryId = useId();
     const errorId = useId();
@@ -164,10 +174,38 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
+    function returnToDraft() {
+        if (submitting.current) return;
+        setReview(null);
+        setError("");
+        requestAnimationFrame(() => saveButton.current?.focus());
+    }
+
+    async function publish(payload: NonNullable<typeof review>["payload"]) {
+        if (submitting.current) return;
+        submitting.current = true;
+        setBusy(true);
+        setError("");
+        try {
+            const result = await (edit ? apiPut : apiPost)(endpoint, payload);
+            if (result.ok) onSave();
+            else reportDatedError(result.message);
+        } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
+    }
+
     async function save(event: FormEvent) {
         event.preventDefault();
-        if (submitting.current) return;
-        if (rangeActive && rangeSelection.error) { reportDatedError(rangeSelection.error); return; }
+        if (submitting.current || review) return;
+        if (rangeActive && rangeSelection.error) {
+            if (excludedAll) {
+                setError("");
+                requestAnimationFrame(() => dateSelectionGroup.current?.focus());
+            } else reportDatedError(rangeSelection.error);
+            return;
+        }
         if (group && (dates.length !== 1 || !service || !venue)) {
             setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
@@ -185,25 +223,23 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                 !validCapacity ? "La capacidad debe ser un número entero de 1 a 2147483647 personas." : "La sesión debe terminar dentro del mismo día.");
             return;
         }
-        submitting.current = true;
-        setBusy(true);
         setError("");
-        try {
-            const result = await (edit ? apiPut : apiPost)(endpoint, {
-                id: entry?.id, serviceId, venueId, dates, mode, hours,
-                durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
-            });
-            if (result.ok) onSave();
-            else reportDatedError(result.message);
-        } finally {
-            submitting.current = false;
-            setBusy(false);
+        const payload = {
+            id: entry?.id, serviceId, venueId, dates: [...dates].sort(), mode, hours: hours.map(hour => ({ ...hour })),
+            durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
+        };
+        if (!group && (dates.length > 1 || replace)) {
+            setReview({ payload, serviceName: service!.name, venueName: venue!.name, turns: preview!.turns });
+            requestAnimationFrame(() => reviewTitle.current?.focus());
+            return;
         }
+        await publish(payload);
     }
 
     return (
-        <form onSubmit={save} className={card} aria-label="Configurar horario personalizado" aria-busy={busy}>
-            <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <form onSubmit={save} className={card} aria-label="Configurar horario personalizado" aria-busy={busy}
+            onKeyDown={event => { if (review && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); returnToDraft(); } }}>
+            <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
                 {group && !services.length && <p role="status" className="text-sm text-slate-600">Crea un servicio en Catálogos y servicios antes de publicar una sesión grupal.</p>}
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -245,7 +281,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </div>
                         <p className="mt-2 text-xs text-slate-600">Esta configuración no agrega ni reemplaza horarios en los días sin marcar. Sus horarios existentes se conservan.</p>
                     </fieldset>}
-                    {rangeActive && rangeBase.dates.length > 0 && <fieldset className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3">
+                    {rangeActive && rangeBase.dates.length > 0 && <fieldset ref={dateSelectionGroup} tabIndex={-1}
+                        aria-invalid={excludedAll || undefined} aria-describedby={excludedAll ? dateSelectionErrorId : undefined}
+                        className="mt-3 min-w-0 rounded-xl border border-indigo-100 p-3 focus-visible:outline-2 focus-visible:outline-indigo-600">
                         <legend className="px-1 text-sm font-semibold">Ajustar fechas del rango</legend>
                         <p className="mb-2 text-xs text-slate-600">Desmarca las fechas en las que no quieres agregar ni reemplazar horarios. Sus horarios y reservas existentes se conservan. Las exclusiones se mantienen al ajustar el rango o los días de la semana.</p>
                         <p role="status" className="mb-2 text-sm font-semibold text-indigo-950">{rangeSelection.dates.length} {rangeSelection.dates.length === 1 ? "fecha" : "fechas"} para publicar · {excludedCount} {excludedCount === 1 ? "excluida" : "excluidas"}</p>
@@ -257,6 +295,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             </label>)}
                         </div>
                         <button type="button" className={`${panelSecondary} mt-3`} disabled={excludedCount === 0} onClick={() => setExcludedDates([])}>Restaurar todas las fechas del rango</button>
+                        {excludedAll && <p id={dateSelectionErrorId} role="alert" className="mt-2 text-sm font-semibold text-rose-800">{rangeSelection.error}</p>}
                     </fieldset>}
                     {!rangeActive && dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
                         {[...dates].sort().map(day => <li key={day}>
@@ -304,7 +343,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <h3 className="font-bold">Resumen de disponibilidad</h3>
                     <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
                     <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>
-                    <p>{(rangeActive && rangeSelection.error) || preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
+                    <p>{excludedAll ? "Selecciona al menos una fecha en Ajustar fechas del rango para continuar." : (rangeActive && rangeSelection.error) || preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
                     <p className="mt-2 text-xs">{replace ? "Reemplaza el horario habitual de todo el negocio en estas fechas. Conserva las reservas y otros horarios personalizados." : "Agrega estos horarios al horario habitual, sin sustituirlo."}</p>
                     {occupied > 0 && <p className="mt-2 font-semibold">No se puede modificar esta disponibilidad mientras tenga reservas activas.</p>}
                 </section>}
@@ -315,12 +354,30 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     </select>
                     {replace && <span className="mt-1 block text-xs font-normal text-slate-600">Se aplica a todo el negocio. Las reservas existentes y los otros horarios personalizados se conservan.</span>}
                 </label>}
-                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
                 <div className="flex flex-wrap gap-2">
-                    <button className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
+                    <button ref={saveButton} className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
                 </div>
             </fieldset>
+            {review && <section aria-labelledby={reviewId} className="min-w-0 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm break-words text-indigo-950 sm:p-4">
+                <h3 id={reviewId} ref={reviewTitle} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Revisa antes de publicar</h3>
+                <p className="font-semibold">{review.serviceName} · {review.venueName}</p>
+                <p>{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"} · {review.turns} turnos previstos · Hora de Costa Rica</p>
+                <p>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}: {review.payload.hours.map(hour => hour.end ? `${hour.start} – ${hour.end}` : hour.start).join(" · ")}</p>
+                <details>
+                    <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver todas las fechas que se publicarán</summary>
+                    <ul className="grid gap-1 sm:grid-cols-2">{review.payload.dates.map(day => <li key={day}>{selectedDate.format(parseDay(day)!)}</li>)}</ul>
+                </details>
+                <p className={review.payload.replacesWeekly ? "font-semibold text-amber-950" : ""}>{review.payload.replacesWeekly
+                    ? "Reemplazará el horario habitual de todo el negocio únicamente en estas fechas. Las reservas y otros horarios personalizados se conservan."
+                    : "Agregará estos horarios sin reemplazar el horario habitual."}</p>
+                <p>Vista previa, sin publicar todavía. El servidor comprobará permisos, conflictos y reservas al confirmar; los turnos previstos no garantizan cupos libres.</p>
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" className={panelSecondary} disabled={busy} onClick={returnToDraft}>Volver a editar</button>
+                    <button type="button" className={panelPrimary} disabled={busy} onClick={() => publish(review.payload)}>{busy ? "Publicando…" : "Confirmar publicación"}</button>
+                </div>
+            </section>}
+            {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>}
         </form>
     );
 }

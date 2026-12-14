@@ -142,10 +142,10 @@ function Booking({ id }: { id: string }) {
                     {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
-                            <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1 break-words"><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
+                            <div className="mb-6 flex flex-col items-start justify-between gap-4 xl:flex-row"><div className="w-full min-w-0 flex-1 break-words xl:w-auto"><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
                             <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
                             <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div>
-                            <div className="min-w-0 space-y-2">
+                            <div className="w-full min-w-0 space-y-2 xl:w-auto xl:max-w-sm">
                                 <PublicShare kind="service" id={options.service.id} name={options.service.name} />
                                 {!confirmation && <div className="max-w-sm space-y-1">
                                     <button type="button" className={calendarControl} disabled={submitting} onClick={reloadSlots}>Actualizar horarios</button>

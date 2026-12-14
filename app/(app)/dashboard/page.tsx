@@ -160,7 +160,7 @@ export default function DashboardPage() {
         </section>
     </>;
 
-    if (businesses.length === 0 || creating) {
+    if (businesses.length === 0) {
         return (
             <>
                 {error && (
@@ -182,6 +182,8 @@ export default function DashboardPage() {
 
     return (
         <>
+            {creating && <BusinessOnboarding onCreated={businessCreated} onCancel={cancelCreate} />}
+            <div hidden={creating}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 max-w-full">
                     <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-gray-900 outline-none">
@@ -262,6 +264,7 @@ export default function DashboardPage() {
             {tab === "moderation" && (
                 <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} />
             )}
+            </div>
         </>
     );
 }

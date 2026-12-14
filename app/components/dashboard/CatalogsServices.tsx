@@ -10,6 +10,7 @@ import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
 import { panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { catalogDurationError, catalogNameError, serviceFormFields } from "./catalog-form";
 
 function countLabel(count: number, singular: string, plural: string) {
@@ -26,11 +27,20 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     const [fieldErrors, setFieldErrors] = useState<{ name?: string; catalogId?: string; durationMinutes?: string }>({});
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
+    const [dirty, setDirty] = useState(false);
+    const [pendingChange, setPendingChange] = useState<{ editor: typeof editor; catalogId?: number | null } | null>(null);
+    const discardTrigger = useRef<HTMLElement | null>(null);
     const submitting = useRef(false);
     const errorRef = useRef<HTMLParagraphElement>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const triggerRef = useRef<HTMLElement | null>(null);
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
     const selected = catalogs?.find(catalog => catalog.id === selectedId);
     const visible = selected ? [selected] : catalogs ?? [];
     const serviceCount = catalogs?.reduce((total, catalog) => total + catalog.services.length, 0) ?? 0;
@@ -50,6 +60,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         const closing = editor !== null && next === null;
         if (next !== null && editor === null) triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setEditor(next);
+        setDirty(false);
         setError("");
         setFieldErrors({});
         setNotice("");
@@ -59,13 +70,24 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         });
     }
 
-    function selectCatalog(id: number | null) {
-        setSelectedId(id);
-        open(null);
+    function navigate(next: typeof editor, catalogId?: number | null) {
+        if (submitting.current || pendingChange) return;
+        if (editor !== null && dirty) {
+            discardTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setPendingChange({ editor: next, catalogId });
+            return;
+        }
+        if (catalogId !== undefined) setSelectedId(catalogId);
+        open(next);
+    }
+
+    function keepDraft() {
+        setPendingChange(null);
+        requestAnimationFrame(() => discardTrigger.current?.focus());
     }
 
     async function save<T>(request: () => Promise<ApiResult<T>>, update: (data: T) => void, message: string) {
-        if (submitting.current) return;
+        if (submitting.current || pendingChange) return;
         submitting.current = true;
         setSaving(true);
         setError("");
@@ -157,13 +179,13 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                 </div>
                 {!!catalogs?.length && (
                     <button type="button" className={primary} disabled={saving} aria-expanded={editor === "service"}
-                        onClick={() => open(editor === "service" ? null : "service")}>
+                        onClick={() => navigate(editor === "service" ? null : "service")}>
                         <span aria-hidden="true">+</span> Nuevo servicio
                     </button>
                 )}
             </header>
 
-            <div className="p-3 sm:p-4">
+            <div inert={!!pendingChange} className="p-3 sm:p-4">
                 {(loadError || !catalogs) && <RequestFeedback loading="Cargando catálogos…" error={loadError}
                     successFocusId="catalog-panel-title"
                     onRetry={() => { setLoadError(""); setRetry(n => n + 1); }} />}
@@ -183,7 +205,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     }))].map(item => (
                                         <li key={item.id ?? "all"}>
                                             <button type="button" aria-pressed={selectedId === item.id} disabled={saving}
-                                                onClick={() => selectCatalog(item.id)}
+                                                onClick={() => navigate(null, item.id)}
                                                 className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-700 ${selectedId === item.id
                                                     ? "border-indigo-100 bg-indigo-50 font-semibold text-indigo-900"
                                                     : "border-transparent text-slate-700 hover:bg-slate-50"}`}>
@@ -195,16 +217,16 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                 </ul>
                             )}
                             {editor === "catalog" ? (
-                                <form noValidate onSubmit={addCatalog} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                                <form noValidate onChange={() => setDirty(true)} onSubmit={addCatalog} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
                                     <Input id="new-catalog-name" name="name" label="Nombre del catálogo" placeholder="Ej. Cortes" maxLength={100} error={fieldErrors.name} autoFocus required disabled={saving} className="w-full bg-white text-sm" />
                                     {message}
                                     <div className="flex flex-wrap gap-2">
                                         <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear catálogo"}</button>
-                                        <button type="button" className={secondary} disabled={saving} onClick={() => open(null)}>Cancelar</button>
+                                        <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
                                     </div>
                                 </form>
                             ) : (
-                                <button type="button" className={`mt-3 w-full ${secondary}`} disabled={saving} onClick={() => open("catalog")}>
+                                <button type="button" className={`mt-3 w-full ${secondary}`} disabled={saving} onClick={() => navigate("catalog")}>
                                     <span aria-hidden="true">+</span> Nuevo catálogo
                                 </button>
                             )}
@@ -218,7 +240,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
 
                             <div className="space-y-5 p-4 sm:p-5">
                                 {editor === "service" && (
-                                    <form noValidate onSubmit={addService} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+                                    <form noValidate onChange={() => setDirty(true)} onSubmit={addService} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
                                         <h4 className="text-sm font-bold text-slate-900">Nuevo servicio</h4>
                                         <Select id="new-service-catalog" name="catalogId" label="Catálogo"
                                             defaultValue={selected?.id ?? (catalogs.length === 1 ? catalogs[0].id : "")}
@@ -232,7 +254,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                         {message}
                                         <div className="flex flex-wrap gap-2">
                                             <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear servicio"}</button>
-                                            <button type="button" className={secondary} disabled={saving} onClick={() => open(null)}>Cancelar</button>
+                                            <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
                                         </div>
                                     </form>
                                 )}
@@ -262,18 +284,18 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                         </div>
                                                         <button type="button" className={secondary} aria-expanded={editor === service.id} disabled={saving}
                                                             aria-label={`Editar duración de ${service.name}`}
-                                                            onClick={() => open(editor === service.id ? null : service.id)}>
+                                                            onClick={() => navigate(editor === service.id ? null : service.id)}>
                                                             Editar duración
                                                         </button>
                                                     </div>
                                                     {editor === service.id && (
-                                                        <form noValidate onSubmit={event => saveDuration(event, service.id)} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                                                        <form noValidate onChange={() => setDirty(true)} onSubmit={event => saveDuration(event, service.id)} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
                                                             <div className="flex flex-wrap items-end gap-2">
                                                                 <Input id={`duration-${service.id}`} name="durationMinutes" type="number" label="Duración (min)"
                                                                     min={1} max={maxDuration} step={1} error={fieldErrors.durationMinutes} defaultValue={service.durationMinutes} autoFocus required disabled={saving}
                                                                     className="w-28 text-sm" />
                                                                 <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
-                                                                <button type="button" className={secondary} disabled={saving} onClick={() => open(null)}>Cancelar</button>
+                                                                <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
                                                             </div>
                                                             {message}
                                                         </form>
@@ -288,6 +310,17 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                     </div>
                 )}
             </div>
+            {pendingChange && <DiscardDraftDialog label="Descartar cambios de catálogos y servicios"
+                question="¿Descartar los cambios sin guardar?"
+                description={editor === "catalog" ? "El nuevo catálogo aún no se ha guardado. Si continúas, perderás su nombre."
+                    : editor === "service" ? "El nuevo servicio aún no se ha guardado. Si continúas, perderás su nombre, catálogo y duración."
+                    : "La nueva duración aún no se ha guardado. Si continúas, se conservará la duración anterior."}
+                onKeep={keepDraft} onDiscard={() => {
+                    const next = pendingChange;
+                    setPendingChange(null);
+                    if (next.catalogId !== undefined) setSelectedId(next.catalogId);
+                    open(next.editor);
+                }} />}
         </section>
     );
 }
