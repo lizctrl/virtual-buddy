@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import BusinessDetailPage from "@/app/(app)/businesses/[id]/page";
 import ServiceDetailPage from "@/app/(app)/services/[id]/page";
+import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }) }));
 
@@ -25,6 +26,29 @@ describe("VB-23 public discovery and booking recovery", () => {
         expect(html).toContain("Cargando horarios…");
         expect(html).not.toContain("No hay horarios disponibles");
         expect(html).not.toContain("Actualizar horarios");
+        expect(html).not.toContain("Confirmar cita");
+    });
+});
+
+describe("VB-94 availability recovery", () => {
+    it.each([400, 401, 403, 404, 422])("does not offer a retry or booking for a non-transient HTTP %i", status => {
+        const html = renderToStaticMarkup(createElement(BookingAvailabilityFeedback, {
+            error: { status, message: "No disponible." }, onRetry() {}
+        }));
+        expect(html).toContain('role="alert"');
+        expect(html).toContain("Puedes volver a Explorar");
+        expect(html).not.toContain("Reintentar");
+        expect(html).not.toContain("Confirmar cita");
+        expect(html).not.toContain("No hay horarios disponibles");
+        if (status === 404) expect(html).toContain("Este servicio no está disponible");
+    });
+    it.each([0, 408, 429, 500, 503])("offers a manual read retry for temporary failure %i", status => {
+        const html = renderToStaticMarkup(createElement(BookingAvailabilityFeedback, {
+            error: { status, message: "Inténtalo más tarde." }, onRetry() {}
+        }));
+        expect(html).toContain("Reintentar");
+        expect(html).toContain('type="button"');
+        expect(html).not.toContain("Este servicio no está disponible");
         expect(html).not.toContain("Confirmar cita");
     });
 });

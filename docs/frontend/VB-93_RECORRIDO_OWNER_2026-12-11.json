@@ -1,0 +1,124 @@
+{
+  "database": "vb12_1797030208839_ui_test",
+  "baseCommit": "c88c9e5",
+  "businesses": [
+    {
+      "id": 9104,
+      "name": "QA VB93 Recorrido owner",
+      "cantonCode": 102,
+      "catalogs": [
+        {
+          "id": 9206,
+          "name": "QA Bienestar VB93",
+          "services": [
+            {
+              "id": 9306,
+              "name": "QA Consulta VB93",
+              "durationMinutes": 45
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "venues": [
+    {
+      "id": 2,
+      "name": "Sala QA VB93"
+    }
+  ],
+  "weekly": [
+    {
+      "weekDay": "Monday",
+      "startTime": "1970-01-01T09:00:00.000Z",
+      "endTime": "1970-01-01T17:00:00.000Z",
+      "venueId": 2
+    },
+    {
+      "weekDay": "Tuesday",
+      "startTime": "1970-01-01T09:00:00.000Z",
+      "endTime": "1970-01-01T17:00:00.000Z",
+      "venueId": 2
+    },
+    {
+      "weekDay": "Wednesday",
+      "startTime": "1970-01-01T09:00:00.000Z",
+      "endTime": "1970-01-01T17:00:00.000Z",
+      "venueId": 2
+    },
+    {
+      "weekDay": "Thursday",
+      "startTime": "1970-01-01T09:00:00.000Z",
+      "endTime": "1970-01-01T17:00:00.000Z",
+      "venueId": 2
+    },
+    {
+      "weekDay": "Friday",
+      "startTime": "1970-01-01T09:00:00.000Z",
+      "endTime": "1970-01-01T17:00:00.000Z",
+      "venueId": 2
+    }
+  ],
+  "entries": [
+    {
+      "id": 9,
+      "date": "2026-12-15T00:00:00.000Z",
+      "mode": "GROUP",
+      "capacity": 2,
+      "durationMinutes": 60,
+      "slots": [
+        {
+          "id": 86,
+          "startsAt": "2026-12-15T21:00:00.000Z",
+          "endsAt": "2026-12-15T22:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "reservations": [
+    {
+      "id": 9412,
+      "status": "cancelled",
+      "dueDate": "2026-12-15T21:00:00.000Z",
+      "endsAt": "2026-12-15T22:00:00.000Z",
+      "userId": 9001,
+      "flexibleSlotId": 86,
+      "state": true
+    }
+  ],
+  "blocks": [
+    {
+      "id": 2,
+      "startsAt": "2026-12-15T06:00:00.000Z",
+      "endsAt": "2026-12-17T06:00:00.000Z",
+      "state": false
+    }
+  ],
+  "preserved": [
+    {
+      "id": 9406,
+      "status": "confirmed",
+      "state": true
+    },
+    {
+      "id": 9407,
+      "status": "confirmed",
+      "state": true
+    },
+    {
+      "id": 9409,
+      "status": "confirmed",
+      "state": true
+    },
+    {
+      "id": 9410,
+      "status": "confirmed",
+      "state": true
+    },
+    {
+      "id": 9411,
+      "status": "confirmed",
+      "state": true
+    }
+  ]
+}

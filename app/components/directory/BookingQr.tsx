@@ -68,7 +68,11 @@ export default function BookingQr({ target, origin }: { target: PublicShareTarge
             {ready && !busy && !error && <>
                 <Image src={ready.png} width={256} height={256} unoptimized alt={`Código QR del enlace público de ${target.name}`}
                     className="mx-auto mt-3 h-auto max-w-full rounded-lg" />
-                <a href={ready.png} download={ready.filename} className={`${panelSecondary} mt-3 min-h-11`}>Descargar QR en PNG</a>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <a href={ready.png} download={ready.filename} className={`${panelSecondary} min-h-11`}>Descargar QR en PNG</a>
+                    <a href={ready.svg} download={ready.svgFilename} className={`${panelSecondary} min-h-11`}>Descargar QR en SVG</a>
+                </div>
+                <p className="mt-2 text-xs text-slate-600">PNG para compartir como imagen. SVG para imprimir o ampliar sin perder nitidez.</p>
             </>}
             {data && <>
                 <a href={data.url} className="mt-3 block min-h-11 break-all py-2 text-sm text-indigo-800 underline">{data.url}</a>

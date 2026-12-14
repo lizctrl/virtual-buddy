@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 import DateTimePicker from "@/app/components/calendar/DateTimePicker";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
@@ -23,7 +23,7 @@ function blockLabel(block: Block) {
     return { kind: first === last ? "Día completo" : "Días completos", range: first === last ? first : `${first} – ${last}` };
 }
 
-export default function ScheduleBlocks({ businessId, onChange }: { businessId: number; onChange: () => void }) {
+export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }: { businessId: number; onChange: () => void; refreshKey?: number }) {
     const endpoint = `/api/v1/schedule-block?businessId=${businessId}`;
     const [blocks, setBlocks] = useState<Block[] | null>(null);
     const [editing, setEditing] = useState(false);
@@ -34,6 +34,10 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
+    const [removal, setRemoval] = useState<Block | null>(null);
+    const removalHeadingId = useId();
+    const removalHeading = useRef<HTMLHeadingElement>(null);
+    const removalTrigger = useRef<HTMLElement | null>(null);
     const submitting = useRef(false);
     const editor = useRef<HTMLFormElement>(null);
     const newButton = useRef<HTMLButtonElement>(null);
@@ -48,11 +52,11 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
         let active = true;
         apiGet<{ blocks: Block[] }>(endpoint).then(result => {
             if (!active) return;
-            if (result.ok) setBlocks(result.data.blocks);
+            if (result.ok) { setBlocks(result.data.blocks); setLoadError(""); }
             else setLoadError(result.message);
         });
         return () => { active = false; };
-    }, [endpoint, retry]);
+    }, [endpoint, retry, refreshKey]);
 
     function toggleEditor(open: boolean) {
         setEditing(open);
@@ -68,7 +72,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
 
     async function add(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (submitting.current) return;
+        if (submitting.current || removal) return;
         const data = new FormData(event.currentTarget);
         const range = scheduleBlockRange(String(data.get("blockStart") ?? ""), String(data.get("blockEnd") ?? ""), wholeDays);
         if (!range.ok) { reportError(range.error); return; }
@@ -90,15 +94,35 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
         } finally { submitting.current = false; setBusy(false); }
     }
 
-    async function remove(id: number) {
+    function askRemoval(block: Block) {
         if (submitting.current) return;
+        removalTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setRemoval(block);
+        setError("");
+        setNotice("");
+        requestAnimationFrame(() => removalHeading.current?.focus());
+    }
+
+    function cancelRemoval() {
+        if (submitting.current) return;
+        setRemoval(null);
+        setError("");
+        requestAnimationFrame(() => {
+            if (removalTrigger.current?.isConnected) removalTrigger.current.focus();
+            else newButton.current?.focus();
+        });
+    }
+
+    async function remove() {
+        if (!removal || submitting.current) return;
         submitting.current = true;
-        toggleEditor(false);
         setBusy(true);
+        setError("");
         try {
-            const result = await apiDelete(`${endpoint}&id=${id}`);
+            const result = await apiDelete(`${endpoint}&id=${removal.id}`);
             if (result.ok) {
-                setBlocks(previous => previous?.filter(block => block.id !== id) ?? null);
+                setBlocks(previous => previous?.filter(block => block.id !== removal.id) ?? null);
+                setRemoval(null);
                 setNotice("Bloqueo eliminado.");
                 onChange();
                 returnFocus();
@@ -107,6 +131,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
     }
 
     const errorMessage = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>;
+    const locked = busy || removal !== null;
 
     return (
         <section aria-labelledby="schedule-blocks-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
@@ -118,7 +143,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                     </div>
                     <p className="mt-1 text-sm text-slate-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
                 </div>
-                <button ref={newButton} type="button" className={panelSecondary} disabled={busy || !blocks} aria-expanded={editing}
+                <button ref={newButton} type="button" className={panelSecondary} disabled={locked || !blocks} aria-expanded={editing}
                     onClick={() => toggleEditor(!editing)}>
                     <span aria-hidden="true">+</span> Nuevo bloqueo
                 </button>
@@ -132,10 +157,20 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                     </div>
                 )}
                 {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
-                {!editing && errorMessage}
+                {!editing && !removal && errorMessage}
+                {removal && <section aria-labelledby={removalHeadingId} aria-busy={busy} className="min-w-0 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
+                    <h4 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Quitar este bloqueo?</h4>
+                    <p className="break-words text-sm text-slate-800">{blockLabel(removal).kind} · {blockLabel(removal).range} · Hora de Costa Rica</p>
+                    <p className="text-sm text-slate-700">Afecta a todos los servicios de este negocio. Los horarios configurados podrían volver a estar disponibles si no hay otros bloqueos o reservas. Las citas existentes se conservan.</p>
+                    {errorMessage}
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className={panelSecondary} disabled={busy} onClick={cancelRemoval}>Conservar bloqueo</button>
+                        <button type="button" className={`${panelSecondary} text-rose-800`} disabled={busy} onClick={() => void remove()}>{busy ? "Quitando bloqueo…" : "Confirmar quitar bloqueo"}</button>
+                    </div>
+                </section>}
                 {editing && (
                     <form ref={editor} onSubmit={add} aria-label="Crear bloqueo" aria-busy={busy} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 sm:p-4">
-                        <fieldset disabled={busy}>
+                        <fieldset disabled={locked}>
                             <legend className="mb-2 text-sm font-semibold text-slate-900">Tipo de bloqueo</legend>
                             <div className="flex flex-wrap gap-2">
                                 {[
@@ -152,15 +187,15 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                                 ))}
                             </div>
                         </fieldset>
-                        {wholeDays ? <DateRangePicker start={range.start} end={range.end} onChange={(start, end) => setRange({ start, end })} disabled={busy} /> :
+                        {wholeDays ? <DateRangePicker start={range.start} end={range.end} onChange={(start, end) => setRange({ start, end })} disabled={locked} /> :
                             <div className="grid min-w-0 gap-3 xl:grid-cols-2">
-                                <DateTimePicker name="blockStart" label="Desde" disabled={busy} />
-                                <DateTimePicker name="blockEnd" label="Hasta" disabled={busy} />
+                                <DateTimePicker name="blockStart" label="Desde" disabled={locked} />
+                                <DateTimePicker name="blockEnd" label="Hasta" disabled={locked} />
                             </div>}
-                        {errorMessage}
+                        {!removal && errorMessage}
                         <div className="flex flex-wrap gap-2">
-                            <button type="submit" className={panelPrimary} disabled={busy}>{busy ? "Guardando…" : "Bloquear"}</button>
-                            <button type="button" className={panelSecondary} disabled={busy} onClick={() => toggleEditor(false)}>Cancelar</button>
+                            <button type="submit" className={panelPrimary} disabled={locked}>{busy ? "Guardando…" : "Bloquear"}</button>
+                            <button type="button" className={panelSecondary} disabled={locked} onClick={() => toggleEditor(false)}>Cancelar</button>
                         </div>
                     </form>
                 )}
@@ -176,7 +211,7 @@ export default function ScheduleBlocks({ businessId, onChange }: { businessId: n
                                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">{kind}</span>
                                         <span className="text-sm text-slate-800">{range}</span>
                                     </div>
-                                    <button type="button" disabled={busy} onClick={() => remove(block.id)}
+                                    <button type="button" disabled={locked} onClick={() => askRemoval(block)}
                                         aria-label={`Quitar bloqueo, ${range}`}
                                         className="min-h-11 rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50">
                                         Quitar bloqueo

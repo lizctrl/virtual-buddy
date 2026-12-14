@@ -1,6 +1,8 @@
 "use client";
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
+import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
@@ -44,7 +46,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const Heading = personal ? "h1" : "h2";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "week" | "day">("month");
+    const [view, setView] = useState<"month" | "week" | "day" | "list">("month");
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
@@ -126,7 +128,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
     const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
     const loading = !data && !loadError;
-    const visibleDates = view === "month" ? days : view === "week" ? week : [selectedDate];
+    const listDays = days.filter(day => dayKey(day).startsWith(monthKey));
+    const visibleDates = view === "list" ? listDays : view === "month" ? days : view === "week" ? week : [selectedDate];
     const firstVisible = dayKey(visibleDates[0]);
     const lastVisible = dayKey(visibleDates[visibleDates.length - 1]);
     const visibleCount = personal && data && !loadError ? appointmentsInPeriod(filtered, firstVisible, lastVisible).length : null;
@@ -142,7 +145,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         setSelected(day);
     }
 
-    function changeView(next: "month" | "week" | "day") {
+    function changeView(next: "month" | "week" | "day" | "list") {
         if (next === view) return;
         moveFocus.current = true;
         setView(next);
@@ -154,13 +157,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     function movePeriod(offset: number) {
-        if (view === "month") moveMonth(offset);
+        if (view === "month" || view === "list") moveMonth(offset);
         else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
-        if (personal || mutating.current) return;
-        if (status === "cancelled" && !window.confirm("¿Cancelar la cita y liberar su horario?")) return;
+        if (personal || mutating.current || appointment.id <= 0) return false;
         mutating.current = true;
         setActionError(null);
         setSaving(appointment.id);
@@ -178,6 +180,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
         mutating.current = false;
+        return result.ok;
     }
 
     const monthGrid = (
@@ -264,12 +267,16 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 }} />}
                 <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <div aria-label="Vista del calendario" className="flex rounded-xl bg-slate-100 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"]] as const).map(([value, label]) =>
+                    <div aria-label="Vista del calendario" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
+                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
                             <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
                                 className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
+                <CalendarDateNavigation selected={selected} onSelect={day => {
+                    selectDay(day);
+                    requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
+                }} />
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
                 {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
@@ -280,7 +287,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     onRetry={() => { setSnapshot(null); setFailure(null); setRetry(n => n + 1); }} />}
                 {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
 
-                {!loading && !loadError && (view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
+                    <p className="text-sm text-slate-600">Citas y sesiones del mes seleccionado. Abre una fila para ver sus detalles.{!personal && " También se muestran los bloqueos del negocio."}</p>
+                    <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
+                        saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} />
+                </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
                     saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}

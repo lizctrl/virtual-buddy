@@ -1,10 +1,11 @@
 import TimePicker from "@/app/components/calendar/TimePicker";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
 import { panelSecondary } from "./panel-styles";
+import { venueDraftError, type VenueDraft } from "./venue-form";
 
-export const field = "min-h-10 w-full min-w-0 rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600";
+export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600";
 export const card = "min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5";
 export const action = "rounded px-1.5 py-1 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
 export const daysOfWeek = [
@@ -13,9 +14,9 @@ export const daysOfWeek = [
 ];
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
-export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy }: {
+export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy, allowEndOfDay = false }: {
     hours: Hours[]; onChange: (hours: Hours[]) => void; exact?: boolean; label: string; limit?: number;
-    invalid?: boolean; describedBy?: string;
+    invalid?: boolean; describedBy?: string; allowEndOfDay?: boolean;
 }) {
     const allowed = limit === undefined || hours.length < limit;
     return (
@@ -25,7 +26,7 @@ export function HoursFields({ hours, onChange, exact = false, label, limit, inva
                 <div key={index} className="flex flex-wrap items-end gap-2">
                     <TimePicker label={exact ? "Hora de inicio" : "Desde"} value={hour.start} invalid={invalid} describedBy={describedBy}
                         onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy}
+                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
                         onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
                     {hours.length > 1 && <button type="button" className={action}
                         aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}
@@ -48,32 +49,65 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
     const [information, setInformation] = useState(initial?.information ?? "");
     const [active, setActive] = useState(initial?.state ?? true);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState<{ message: string; field?: keyof VenueDraft } | null>(null);
+    const errorId = useId();
+    const helpId = useId();
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const nameRef = useRef<HTMLInputElement>(null);
+    const submitting = useRef(false);
+    useEffect(() => { nameRef.current?.focus(); }, []);
+    function reportError(problem: NonNullable<typeof error>) {
+        setError(problem);
+        requestAnimationFrame(() => errorRef.current?.focus());
+    }
     async function save() {
+        if (submitting.current) return;
+        const validation = venueDraftError({ name, address, information });
+        if (validation) { reportError(validation); return; }
+        submitting.current = true;
         setBusy(true);
-        setError("");
-        const body = { name, address, information, state: active, id: initial?.id };
-        const result = await (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body);
-        if (result.ok) onSave(result.data.venue);
-        else setError(result.message);
-        setBusy(false);
+        setError(null);
+        try {
+            const body = { name: name.trim(), address: address.trim(), information: information.trim(), state: active, id: initial?.id };
+            const result = await (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body);
+            if (result.ok) onSave(result.data.venue);
+            else reportError({ message: result.message });
+        } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
     }
     return (
-        <fieldset disabled={busy} className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
+        <fieldset disabled={busy} aria-busy={busy} aria-describedby={helpId}
+            onKeyDown={event => {
+                // This editor may live inside a weekly/dated form. Enter must not submit that parent.
+                if (event.key === "Enter" && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void save();
+                }
+            }} className="min-w-0 space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
             <legend className="px-1 text-sm font-semibold">{initial ? "Editar lugar" : "Nuevo lugar"}</legend>
-            <label className="block text-sm">Nombre<input className={field} maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
+            <p id={helpId} className="text-xs text-slate-600">Estos datos pueden mostrarse a los clientes. No incluyas contraseñas ni enlaces privados.</p>
+            <label className="block text-sm">Nombre<input ref={nameRef} className={field} maxLength={100} value={name}
+                aria-invalid={error?.field === "name" || undefined} aria-describedby={error?.field === "name" ? errorId : undefined}
+                onChange={event => setName(event.target.value)} /></label>
             <label className="block text-sm">Dirección <span className="text-slate-500">(opcional)</span>
-                <input className={field} maxLength={500} value={address} onChange={event => setAddress(event.target.value)} />
+                <input className={field} maxLength={500} value={address}
+                    aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? errorId : undefined}
+                    onChange={event => setAddress(event.target.value)} />
             </label>
             <label className="block text-sm">Información adicional <span className="text-slate-500">(opcional)</span>
-                <textarea className={field} rows={2} maxLength={500} value={information} onChange={event => setInformation(event.target.value)} />
+                <textarea className={field} rows={2} maxLength={500} value={information}
+                    aria-invalid={error?.field === "information" || undefined} aria-describedby={error?.field === "information" ? errorId : undefined}
+                    onChange={event => setInformation(event.target.value)} />
             </label>
             {initial && <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} /> Lugar activo
             </label>}
-            {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+            {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error.message}</p>}
             <div className="flex flex-wrap gap-2">
-                <button type="button" className={panelSecondary} disabled={!name.trim()} onClick={save}>{busy ? "Guardando…" : "Guardar lugar"}</button>
+                <button type="button" className={panelSecondary} onClick={save}>{busy ? "Guardando…" : "Guardar lugar"}</button>
                 <button type="button" className={action} onClick={onClose}>Cerrar</button>
             </div>
         </fieldset>
@@ -84,18 +118,24 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd }: {
     endpoint: string; venues: Venue[]; value: number; onChange: (id: number) => void; onAdd: (venue: Venue) => void;
 }) {
     const [adding, setAdding] = useState(false);
+    const addButton = useRef<HTMLButtonElement>(null);
+    const select = useRef<HTMLSelectElement>(null);
     return (
-        <div className="space-y-2">
-            <label className="block text-sm font-semibold">Lugar de atención
-                <select required className={field} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
+        <div className="min-w-0 space-y-2">
+            <label className="block min-w-0 text-sm font-semibold">Lugar de atención
+                <select ref={select} required className={field} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
                     <option value="">Selecciona un lugar</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
                 </select>
             </label>
-            {adding ? <VenueEditor endpoint={endpoint} onClose={() => setAdding(false)} onSave={venue => {
+            {adding ? <VenueEditor endpoint={endpoint} onClose={() => {
+                setAdding(false);
+                requestAnimationFrame(() => addButton.current?.focus());
+            }} onSave={venue => {
                 onAdd(venue); onChange(venue.id); setAdding(false);
-            }} /> : <button type="button" className={action} onClick={() => setAdding(true)}>+ Agregar lugar</button>}
+                requestAnimationFrame(() => select.current?.focus());
+            }} /> : <button ref={addButton} type="button" className={action} onClick={() => setAdding(true)}>+ Agregar lugar</button>}
         </div>
     );
 }

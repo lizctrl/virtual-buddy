@@ -16,8 +16,19 @@ describe("VB-70 public booking QR", () => {
         expect(decoded?.data).toBe(`https://virtualbuddy.example/${route}/23`);
         expect(decoded?.data).toBe(result.url);
         expect(result.filename).toBe(`virtual-buddy-${kind}-23-qr.png`);
+        expect(result.svgFilename).toBe(`virtual-buddy-${kind}-23-qr.svg`);
         expect(png.width).toBe(1024);
         expect(result.url).not.toMatch(/token|email|contact|profile|secret/);
+    });
+    it("exports a self-contained vector without embedding public names or private origin fragments as markup", async () => {
+        const result = await createBookingQr({ kind: "service", id: 23, name: '<script>alert("private-name")</script>' },
+            "https://virtualbuddy.example/profile?token=secret-token#private-fragment");
+        expect(result.svg.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
+        const svg = decodeURIComponent(result.svg.slice(result.svg.indexOf(",") + 1));
+        expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+        expect(svg).toContain('viewBox="');
+        expect(svg).toContain('shape-rendering="crispEdges"');
+        expect(svg).not.toMatch(/<script|foreignObject|href=|private-name|secret-token|private-fragment/);
     });
     it("rejects invalid destinations before producing an image", async () => {
         const target = { kind: "service" as const, id: 23, name: "Servicio" };

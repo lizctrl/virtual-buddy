@@ -10,6 +10,7 @@ import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
 import { panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import { catalogDurationError, catalogNameError, serviceFormFields } from "./catalog-form";
 
 function countLabel(count: number, singular: string, plural: string) {
     return `${count} ${count === 1 ? singular : plural}`;
@@ -22,6 +23,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     const [saving, setSaving] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState<{ name?: string; catalogId?: string; durationMinutes?: string }>({});
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const submitting = useRef(false);
@@ -49,6 +51,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         if (next !== null && editor === null) triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setEditor(next);
         setError("");
+        setFieldErrors({});
         setNotice("");
         if (closing) requestAnimationFrame(() => {
             if (triggerRef.current?.isConnected) triggerRef.current.focus();
@@ -86,8 +89,10 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     function addCatalog(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
-        if (!name) {
-            setError("Escribe el nombre del catálogo.");
+        const failure = catalogNameError(name, "catálogo");
+        setFieldErrors({ name: failure });
+        if (failure) {
+            focusInvalid(event.currentTarget);
             return;
         }
         void save(() => apiPost<{ catalog: Omit<Catalog, "services"> }>("/api/v1/catalog", { name, businessId }),
@@ -100,14 +105,13 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     function addService(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
-        const name = String(values.get("name") ?? "").trim();
-        const catalogId = Number(values.get("catalogId"));
-        const durationMinutes = Number(values.get("durationMinutes"));
-        if (!name) {
-            setError("Escribe el nombre del servicio.");
+        const { data, errors } = serviceFormFields(values, (catalogs ?? []).map(catalog => catalog.id));
+        setFieldErrors(errors);
+        if (Object.values(errors).some(Boolean)) {
+            focusInvalid(event.currentTarget);
             return;
         }
-        void save(() => apiPost<{ service: Service }>("/api/v1/service", { name, catalogId, durationMinutes }),
+        void save(() => apiPost<{ service: Service }>("/api/v1/service", data),
             ({ service }) => {
                 setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                     ? { ...catalog, services: [...catalog.services, service] }
@@ -118,11 +122,21 @@ export default function CatalogsServices({ businessId }: { businessId: number })
 
     function saveDuration(event: FormEvent<HTMLFormElement>, serviceId: number) {
         event.preventDefault();
-        const durationMinutes = Number(new FormData(event.currentTarget).get("durationMinutes"));
+        const raw = String(new FormData(event.currentTarget).get("durationMinutes") ?? "");
+        const failure = catalogDurationError(raw);
+        setFieldErrors({ durationMinutes: failure });
+        if (failure) { focusInvalid(event.currentTarget); return; }
+        const durationMinutes = Number(raw);
         void save(() => apiPut<{ service: Service }>(`/api/v1/service/${serviceId}`, { durationMinutes }),
             ({ service }) => setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                 ? { ...catalog, services: catalog.services.map(item => item.id === service.id ? service : item) }
                 : catalog) ?? []), "Duración actualizada.");
+    }
+
+    function focusInvalid(form: HTMLFormElement) {
+        setError("");
+        setNotice("");
+        requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     }
 
     const message = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{error}</p>;
@@ -181,8 +195,8 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                 </ul>
                             )}
                             {editor === "catalog" ? (
-                                <form onSubmit={addCatalog} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
-                                    <Input id="new-catalog-name" name="name" label="Nombre del catálogo" placeholder="Ej. Cortes" autoFocus required disabled={saving} className="w-full bg-white text-sm" />
+                                <form noValidate onSubmit={addCatalog} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                                    <Input id="new-catalog-name" name="name" label="Nombre del catálogo" placeholder="Ej. Cortes" maxLength={100} error={fieldErrors.name} autoFocus required disabled={saving} className="w-full bg-white text-sm" />
                                     {message}
                                     <div className="flex flex-wrap gap-2">
                                         <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear catálogo"}</button>
@@ -204,16 +218,16 @@ export default function CatalogsServices({ businessId }: { businessId: number })
 
                             <div className="space-y-5 p-4 sm:p-5">
                                 {editor === "service" && (
-                                    <form onSubmit={addService} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+                                    <form noValidate onSubmit={addService} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
                                         <h4 className="text-sm font-bold text-slate-900">Nuevo servicio</h4>
                                         <Select id="new-service-catalog" name="catalogId" label="Catálogo"
                                             defaultValue={selected?.id ?? (catalogs.length === 1 ? catalogs[0].id : "")}
                                             options={[{ label: "Selecciona un catálogo", value: "" }, ...catalogs.map(catalog => ({ label: catalog.name, value: catalog.id }))]}
-                                            autoFocus={!selected && catalogs.length > 1} required disabled={saving} className="w-full bg-white text-sm" />
+                                            error={fieldErrors.catalogId} autoFocus={!selected && catalogs.length > 1} required disabled={saving} className="w-full bg-white text-sm" />
                                         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                                            <Input id="new-service-name" name="name" label="Nombre del servicio" placeholder="Ej. Corte clásico" autoFocus={!!selected || catalogs.length === 1} required disabled={saving} className="w-full bg-white text-sm" />
+                                            <Input id="new-service-name" name="name" label="Nombre del servicio" placeholder="Ej. Corte clásico" maxLength={100} error={fieldErrors.name} autoFocus={!!selected || catalogs.length === 1} required disabled={saving} className="w-full bg-white text-sm" />
                                             <Input id="new-service-duration" name="durationMinutes" type="number" label="Duración (min)" min={1} max={maxDuration}
-                                                defaultValue={defaultDuration} required disabled={saving} className="w-full bg-white text-sm" />
+                                                step={1} error={fieldErrors.durationMinutes} defaultValue={defaultDuration} required disabled={saving} className="w-full bg-white text-sm" />
                                         </div>
                                         {message}
                                         <div className="flex flex-wrap gap-2">
@@ -231,8 +245,8 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                 )}
 
                                 {visible.filter(catalog => catalog.services.length > 0).map(catalog => (
-                                    <section key={catalog.id} aria-label={catalog.name}>
-                                        {!selected && <h4 className="mb-2 text-xs font-bold tracking-wide text-slate-600 uppercase">{catalog.name}</h4>}
+                                    <section key={catalog.id} aria-label={catalog.name} className="min-w-0">
+                                        {!selected && <h4 className="mb-2 text-xs font-bold tracking-wide break-words text-slate-600 uppercase">{catalog.name}</h4>}
                                         <ul className="space-y-2">
                                             {catalog.services.map(service => (
                                                 <li key={service.id} className="rounded-xl border border-slate-200 px-3.5 py-3">
@@ -253,10 +267,10 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                         </button>
                                                     </div>
                                                     {editor === service.id && (
-                                                        <form onSubmit={event => saveDuration(event, service.id)} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                                                        <form noValidate onSubmit={event => saveDuration(event, service.id)} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
                                                             <div className="flex flex-wrap items-end gap-2">
                                                                 <Input id={`duration-${service.id}`} name="durationMinutes" type="number" label="Duración (min)"
-                                                                    min={1} max={maxDuration} defaultValue={service.durationMinutes} autoFocus required disabled={saving}
+                                                                    min={1} max={maxDuration} step={1} error={fieldErrors.durationMinutes} defaultValue={service.durationMinutes} autoFocus required disabled={saving}
                                                                     className="w-28 text-sm" />
                                                                 <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
                                                                 <button type="button" className={secondary} disabled={saving} onClick={() => open(null)}>Cancelar</button>

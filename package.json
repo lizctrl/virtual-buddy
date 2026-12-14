@@ -14,7 +14,8 @@
     "test": "vitest run",
     "db:constraints": "npx prisma db execute --file prisma/sql/users-email-lowercase.sql --schema prisma/schema.prisma",
     "db:rate-limits": "npx prisma db execute --file prisma/sql/request-rate-limits.sql --schema prisma/schema.prisma",
-    "db:rate-limits:inspect": "node --env-file=.env scripts/rate-limit-maintenance.mjs"
+    "db:rate-limits:inspect": "node --env-file=.env scripts/rate-limit-maintenance.mjs",
+    "test:frontend": "vitest run --config vitest.frontend.config.mts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
@@ -29,6 +30,9 @@
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
     "@types/pngjs": "6.0.5",
@@ -39,6 +43,7 @@
     "eslint-config-next": "16.4.6",
     "husky": "^9.1.7",
     "ical.js": "2.2.1",
+    "jsdom": "31.3.0",
     "jsqr": "1.4.0",
     "pngjs": "5.0.0",
     "prisma": "6.19.3",

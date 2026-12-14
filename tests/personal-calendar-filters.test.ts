@@ -63,6 +63,6 @@ describe("personal calendar discovery", () => {
         const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 14 + i)));
         const week = renderToStaticMarkup(createElement(WeekView, { ...shared, days, byDay: new Map(), blocksForDay: () => [], selected: "2026-12-15", onSelect: () => {} }));
         expect(day).toContain("No hay citas que coincidan con los filtros para este día.");
-        expect(week).toContain("No hay citas que coincidan con los filtros esta semana.");
+        expect(week).toContain("No hay citas que coincidan con los filtros en estas fechas.");
     });
 });

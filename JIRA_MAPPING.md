@@ -172,3 +172,11 @@ No hay fechas ni capacidad semanal confirmadas. No iniciar trabajo de todos los 
 [Informe final](INFORME_JIRA_BACKLOG.md), [snapshot mínimo posterior](docs/jira/JIRA_RESULTADOS_2026-11-30.json), [propuesta aprobada](docs/archive/JIRA_MAPPING_FASE_B.md), [snapshot anterior](docs/jira/JIRA_INVENTARIO_2026-11-30.json). El JSON de resultados incluye claves reales, jerarquía, responsables, estados, prioridades, versiones, etiquetas, enlaces y hash de descripción, sin correos ni credenciales. Jira contiene los criterios completos.
 
 Validación: lectura inmediata tras cada creación/edición; lectura de la relación y dirección tras cada enlace; reconsulta global paginada al terminar; unicidad de IDs lógicos, conteos, épicas, responsables, prioridades, versiones, criterios, preservación y cola inicial comprobados por script. No se ejecutaron pruebas de aplicación ni se tocó una base de datos.
+
+
+## Corrección de trazabilidad PR #11 (2026-12-14)
+
+- Por la revisión de German y la autorización de la propietaria, la implementación de recuperación de reservas del commit `a4eaa13` se asocia a **VB-23 / HU-043** (estados, errores y recuperación). Incluye `app/(app)/services/[id]/page.tsx`, `BookingAvailabilityFeedback.tsx` y `tests/public-recovery.test.ts`.
+- **VB-94 / QA-006** mantiene el recorrido y su evidencia de pruebas; no es el ticket de implementación de esa recuperación.
+- El SHA y el mensaje publicados se conservan. La correspondencia correcta se registra aquí y en el informe de correcciones, sin rebase, cambios a Jira ni modificación remota del PR en esta fase.
+- La PO aprobó expresamente el 2026-12-14 el alcance frontend de **Lista**, **Ir a fecha** y **rangos inclusivos de hasta 62 días**. No cambia los contratos de API, límites ni criterios de release.

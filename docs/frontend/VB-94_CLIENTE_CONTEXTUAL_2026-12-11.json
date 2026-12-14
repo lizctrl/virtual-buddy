@@ -1,0 +1,17 @@
+{
+  "database": "vb12_1797030208839_ui_test",
+  "appointmentId": 9410,
+  "userId": 9002,
+  "serviceId": 9304,
+  "status": "confirmed",
+  "duplicateCount": 1,
+  "startsAt": "2026-12-28T15:00:00.000Z",
+  "icsFile": "virtual-buddy-cita-9410.ics",
+  "icsParsed": true,
+  "icsPrivateDataAbsent": true,
+  "existingGroupOccupied": 3,
+  "head": "0295c6b",
+  "registrationSubmitted": false,
+  "emailDeliveryVerified": false,
+  "sourceChanged": false
+}

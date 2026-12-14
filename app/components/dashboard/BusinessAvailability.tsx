@@ -4,11 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import DatePicker from "@/app/components/calendar/DatePicker";
 import TimePicker from "@/app/components/calendar/TimePicker";
 import Select from "@/app/components/ui/Select";
-import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
+import { apiDelete, apiPost } from "@/app/lib/api/client";
 import { weekDays } from "@/app/lib/calendar";
 import ScheduleBlocks from "./ScheduleBlocks";
 import { loadCatalogs, type Catalog } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import { loadServiceSchedule, type DatedWindow, type WeeklyWindow } from "./service-schedule";
+import Link from "next/link";
 
 const weekdays = [
     ...weekDays.slice(1),
@@ -21,24 +24,9 @@ const weekdays = [
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: "UTC" });
 const quietAction = "rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50";
 
-interface TimeWindow {
-    id: number;
-    startTime: string;
-    endTime: string;
-}
-
-interface WeeklyWindow extends TimeWindow {
-    weekDay: string;
-}
-
-interface DatedWindow extends TimeWindow {
-    date: string;
-    status: string;
-}
-
 type ScheduleResource = "workingHours" | "availability";
 
-export default function BusinessAvailability({ businessId, onChange }: { businessId: number; onChange: () => void }) {
+export default function BusinessAvailability({ businessId, onChange, refreshKey = 0 }: { businessId: number; onChange: () => void; refreshKey?: number }) {
     const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
     const [serviceId, setServiceId] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -48,11 +36,11 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
         let active = true;
         loadCatalogs(businessId).then(result => {
             if (!active) return;
-            if (result.ok) setCatalogs(result.data);
+            if (result.ok) { setCatalogs(result.data); setError(""); }
             else setError(result.message);
         });
         return () => { active = false; };
-    }, [businessId, retry]);
+    }, [businessId, retry, refreshKey]);
 
     const services = catalogs?.flatMap(catalog => catalog.services.map(service => ({
         value: service.id, label: `${service.name} · ${catalog.name}`
@@ -61,7 +49,7 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
 
     return (
         <div className="space-y-3">
-            <ScheduleBlocks businessId={businessId} onChange={onChange} />
+            <ScheduleBlocks businessId={businessId} onChange={onChange} refreshKey={refreshKey} />
             <details className="rounded-xl border border-indigo-100 bg-white p-3">
                 <summary className="cursor-pointer px-1 py-2 font-semibold text-slate-900">Horarios anteriores y aperturas puntuales</summary>
                 <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
@@ -87,7 +75,7 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
                     ) : !catalogs ? (
                         <p role="status" className="p-4 text-sm text-slate-600">Cargando servicios…</p>
                     ) : selected ? (
-                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} />
+                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} refreshKey={refreshKey} />
                     ) : (
                         <p className="m-4 rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
                             Agrega un servicio en Catálogos y servicios para configurar su horario.
@@ -99,30 +87,28 @@ export default function BusinessAvailability({ businessId, onChange }: { busines
     );
 }
 
-function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange: () => void }) {
+function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: number; onChange: () => void; refreshKey: number }) {
     const [weekly, setWeekly] = useState<WeeklyWindow[] | null>(null);
     const [dated, setDated] = useState<DatedWindow[] | null>(null);
     const [editor, setEditor] = useState<ScheduleResource | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
-    const [loadError, setLoadError] = useState("");
+    const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [retry, setRetry] = useState(0);
 
     useEffect(() => {
         let active = true;
-        const query = `serviceId=${serviceId}&state=true&limit=100`;
-        Promise.all([
-            apiGet<{ workingHours: WeeklyWindow[] }>(`/api/v1/workingHours?${query}`),
-            apiGet<{ availabilities: DatedWindow[] }>(`/api/v1/availability?${query}`)
-        ]).then(([hours, slots]) => {
+        loadServiceSchedule(serviceId, () => active).then(result => {
             if (!active) return;
-            if (hours.ok) setWeekly(hours.data.workingHours);
-            if (slots.ok) setDated(slots.data.availabilities);
-            if (!hours.ok || !slots.ok) setLoadError(!hours.ok ? hours.message : slots.message);
+            if (result.ok) {
+                setWeekly(result.data.weekly);
+                setDated(result.data.dated);
+                setLoadError(null);
+            } else setLoadError({ message: result.message, status: result.status });
         });
         return () => { active = false; };
-    }, [serviceId, retry]);
+    }, [serviceId, retry, refreshKey]);
 
     function open(next: ScheduleResource | null) {
         setEditor(next);
@@ -190,12 +176,12 @@ function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange:
 
     return (
         <div className="space-y-3 p-3 sm:p-4">
-            {loadError && (
-                <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                    <p>No se pudo cargar el horario completo. {loadError}</p>
-                    <button type="button" className={panelSecondary} disabled={saving} onClick={() => { setLoadError(""); setRetry(n => n + 1); }}>Reintentar</button>
-                </div>
-            )}
+            {(!weekly || !dated || loadError) && <RequestFeedback loading="Cargando el horario completo…"
+                error={loadError && `No se pudo cargar el horario completo. ${loadError.message}`} successFocusId={`legacy-schedule-${serviceId}`}
+                onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => {
+                    setWeekly(null); setDated(null); setLoadError(null); setRetry(n => n + 1);
+                }} />}
+            {loadError?.status === 401 && <Link href="/login?intent=business" className={`${panelSecondary} inline-flex min-h-11 items-center`}>Iniciar sesión para gestionar horarios</Link>}
             {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
             {!editor && errorMessage}
 
@@ -203,7 +189,7 @@ function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange:
                 <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h4 className="font-semibold text-slate-900">Horario semanal</h4>
+                            <h4 id={`legacy-schedule-${serviceId}`} tabIndex={-1} className="font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Horario semanal</h4>
                             <p className="mt-0.5 text-xs text-slate-600">Se repite cada semana.</p>
                         </div>
                         <button type="button" className={panelSecondary} aria-expanded={editor === "workingHours"} disabled={saving || !weekly}
@@ -236,7 +222,7 @@ function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange:
                                 );
                             })}
                         </dl>
-                    ) : !loadError && <p role="status" className="mt-3 text-sm text-slate-600">Cargando horario…</p>}
+                    ) : null}
                 </section>
 
                 <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
@@ -277,7 +263,6 @@ function ServiceSchedule({ serviceId, onChange }: { serviceId: number; onChange:
                         </ul>
                     )}
                     {dated?.length === 0 && <p className="mt-3 rounded-lg border border-dashed border-indigo-200 bg-white px-3 py-4 text-sm text-slate-600">No hay aperturas puntuales.</p>}
-                    {!dated && !loadError && <p role="status" className="mt-3 text-sm text-slate-600">Cargando aperturas…</p>}
                 </section>
             </div>
         </div>

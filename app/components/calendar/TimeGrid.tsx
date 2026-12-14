@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { calendarInstant } from "@/app/lib/calendar";
+import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
 import { isGroupSession, appointmentEnd, appointmentHours, compactTime, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import CurrentTimeLine from "./CurrentTimeLine";
 import { timelineLayout } from "./timeline-layout";
@@ -63,7 +63,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                                             const card = event.currentTarget;
                                             showDetail(appointment, card, card.querySelector("button") ?? card);
                                         }}
-                                        className={`pointer-events-auto absolute flex min-w-0 cursor-default items-start gap-1 overflow-hidden rounded-md border-l-4 border-current px-1.5 py-0.5 ${tone.chip}`}
+                                        className={`calendar-timeline-event pointer-events-auto absolute flex min-w-0 cursor-default items-start gap-1 overflow-hidden rounded-md border-l-4 border-current px-1.5 py-0.5 ${tone.chip}`}
                                         style={{ top: start * minuteHeight,
                                             height: Math.max(2, (end - start) * minuteHeight),
                                             left: `calc(${lane / lanes * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}>
@@ -72,8 +72,8 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                                             <p className="truncate text-[11px] leading-tight">{appointmentHours(appointment)} · {relatedName(appointment)}</p>
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
-                                        <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${appointment.group ? appointment.group.blocked ? "Sesión grupal, Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal, " : ""}${tone.label}`}`}
-                                            title="Ver detalles" className="shrink-0 rounded px-1.5 py-0.5 min-h-9 min-w-9 text-sm font-bold hover:bg-white/70 focus-visible:outline-2"
+                                        <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${formatAppointment(appointment.dueDate)}, ${appointmentHours(appointment)}, ${appointment.group ? appointment.group.blocked ? "Sesión grupal, Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal, " : ""}${tone.label}`}`}
+                                            title="Ver detalles" className="shrink-0 rounded px-1.5 py-0.5 min-h-11 min-w-11 text-sm font-bold hover:bg-white/70 focus-visible:outline-2"
                                             onClick={event => { event.stopPropagation(); showDetail(appointment, event.currentTarget.closest("article") ?? event.currentTarget, event.currentTarget); }}>···</button>
                                     </article>
                                 );
