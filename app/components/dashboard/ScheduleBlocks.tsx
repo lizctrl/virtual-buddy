@@ -158,7 +158,9 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                 )}
                 {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
                 {!editing && !removal && errorMessage}
-                {removal && <section aria-labelledby={removalHeadingId} aria-busy={busy} className="min-w-0 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
+                {removal && <section aria-labelledby={removalHeadingId} aria-busy={busy}
+                    onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelRemoval(); } }}
+                    className="min-w-0 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
                     <h4 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Quitar este bloqueo?</h4>
                     <p className="break-words text-sm text-slate-800">{blockLabel(removal).kind} · {blockLabel(removal).range} · Hora de Costa Rica</p>
                     <p className="text-sm text-slate-700">Afecta a todos los servicios de este negocio. Los horarios configurados podrían volver a estar disponibles si no hay otros bloqueos o reservas. Las citas existentes se conservan.</p>
