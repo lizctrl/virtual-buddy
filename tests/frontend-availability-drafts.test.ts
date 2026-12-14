@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
+import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
+
+// Real planner/editors/dialog, simulated transport. No database or permission proof.
+vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
+const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
+const pagination = { hasNextPage: false };
+const service = { id: 2, name: "Consulta QA", catalogId: 3, state: true, durationMinutes: 30 };
+const venue = { id: 4, name: "Sala QA", address: null, information: null, state: true };
+const dialogName = "Descartar borrador de disponibilidad";
+
+beforeAll(() => {
+    // jsdom does not implement native top-layer behavior or layout.
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(apiGet).mockImplementation(async url => {
+        if (url.includes("/business-schedule?")) return ok({ entries: [], venues: [venue], weekly: [], dated: [], blocks: [] });
+        if (url.includes("/catalog?")) return ok({ catalogs: [{ id: 3, name: "QA", services: [service] }], pagination });
+        if (url.includes("/schedule-block?")) return ok({ blocks: [] });
+        if (url.includes("/workingHours?")) return ok({ workingHours: [], pagination });
+        if (url.includes("/availability?")) return ok({ availabilities: [], pagination });
+        throw Error(`Unexpected request ${url}`);
+    });
+});
+afterEach(cleanup);
+function unload() {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+}
+async function setup(dirty = true) {
+    render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    const add = await screen.findByRole("button", { name: "Agregar fechas" });
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(add);
+    if (dirty) {
+        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
+        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
+        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-06" } });
+        await userEvent.click(within(screen.getByRole("group", { name: "Ajustar fechas del rango" })).getByRole("checkbox", { name: "5 ene 2099" }));
+    }
+}
+function expectNoWrites() {
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(apiDelete).not.toHaveBeenCalled();
+}
+
+describe("VB-40 dated availability draft protection", () => {
+    it("closes a pristine editor without prompting or enabling the unload guard", async () => {
+        await setup(false);
+        expect(unload()).toBe(false);
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+        expectNoWrites();
+    });
+    it("preserves range, exclusions and focus when cancellation is declined or Escape is used", async () => {
+        await setup();
+        const cancel = screen.getByRole("button", { name: "Cancelar" });
+        await userEvent.click(cancel);
+        let dialog = screen.getByRole("alertdialog", { name: dialogName });
+        expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        expect(dialog.textContent).toContain("los horarios publicados y las reservas se conservan");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        await waitFor(() => expect(document.activeElement).toBe(cancel));
+        expect((document.querySelector('input[name="availabilityStart"]') as HTMLInputElement).value).toBe("2099-01-04");
+        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        await userEvent.click(cancel);
+        dialog = screen.getByRole("alertdialog");
+        fireEvent(dialog, new Event("cancel", { cancelable: true }));
+        await waitFor(() => expect(document.activeElement).toBe(cancel));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(unload()).toBe(true);
+        expectNoWrites();
+    });
+    it("discards only after confirmation, removes the unload listener and restores the opener", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar fechas" })));
+        expect(unload()).toBe(false);
+        expectNoWrites();
+    });
+    it.each(["Configurar horario", "Crear evento grupal", "Agregar fechas"])("defers switching to %s and starts clean only on explicit discard", async destination => {
+        await setup();
+        const startInput = document.querySelector('input[name="availabilityStart"]');
+        const target = screen.getByRole("button", { name: destination });
+        await userEvent.click(target);
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(startInput?.isConnected).toBe(true);
+        await waitFor(() => expect(document.activeElement).toBe(target));
+        await userEvent.click(target);
+        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        expect(startInput?.isConnected).toBe(false);
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(unload()).toBe(false);
+        expectNoWrites();
+    });
+    it("keeps a reviewed draft intact when another editor is requested", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        const review = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(review.isConnected).toBe(true);
+        expect(review.textContent).toContain("2 fechas · 32 turnos previstos");
+        expectNoWrites();
+    });
+    it("prevents switching during publication and clears protection after success", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        let finish!: (value: ApiResult<unknown>) => void;
+        vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await userEvent.dblClick(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.getByRole("button", { name: "Publicando…" })).toBeTruthy();
+        expect(unload()).toBe(true);
+        expect(apiPost).toHaveBeenCalledTimes(1);
+        await act(async () => finish(ok(null)));
+        expect(await screen.findByText("Disponibilidad guardada.")).toBeTruthy();
+        expect(unload()).toBe(false);
+        await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.getByRole("form", { name: "Configurar horario habitual" })).toBeTruthy();
+    });
+    it.each([409, 503])("keeps the draft protected after a %s response", async status => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, status, code: null, data: null, message: "No se pudo publicar QA" });
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        expect((await screen.findByRole("alert")).textContent).toContain("No se pudo publicar QA");
+        await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
+        expect(screen.getByRole("alertdialog", { name: dialogName })).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("2 fechas");
+        expect(unload()).toBe(true);
+        expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+});

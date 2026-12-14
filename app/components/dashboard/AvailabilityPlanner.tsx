@@ -2,7 +2,7 @@
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
 import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
@@ -13,6 +13,7 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
 import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 
 type DatedRow = Omit<WeeklyRow, "weekDay" | "venueId"> & { date: string; status: string };
 type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: WeeklyRow[]; dated: DatedRow[]; blocks: Block[] };
@@ -48,6 +49,10 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
     const [editor, setEditor] = useState<Editor | null>(null);
+    const [editorVersion, setEditorVersion] = useState(0);
+    const draftState = useRef({ dirty: false, busy: false });
+    const onDraftStateChange = useCallback((state: { dirty: boolean; busy: boolean }) => { draftState.current = state; }, []);
+    const [pendingEditorChange, setPendingEditorChange] = useState<{ run: () => void; trigger: HTMLElement | null } | null>(null);
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
     const [removal, setRemoval] = useState<AvailabilityEntry | null>(null);
@@ -62,6 +67,17 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const selectedDateRow = useRef<HTMLButtonElement>(null);
     const listHeadingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
+    function requestEditorChange(run: () => void) {
+        if (draftState.current.busy) return;
+        if (draftState.current.dirty) {
+            setPendingEditorChange({ run, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+        } else run();
+    }
+    function keepDraft() {
+        const trigger = pendingEditorChange?.trigger;
+        setPendingEditorChange(null);
+        requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
+    }
     function closeEditor() {
         setEditor(null);
         requestAnimationFrame(() => {
@@ -135,14 +151,19 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
 
     function start(next: Editor) {
         if (deleting.current) return;
-        setRemoval(null);
-        editorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setNotice("");
-        setActionError("");
-        setEditor(next);
-        requestAnimationFrame(() => {
-            editorAnchor.current?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
-            editorAnchor.current?.scrollIntoView({ block: "nearest" });
+        const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        requestEditorChange(() => {
+            draftState.current = { dirty: false, busy: false };
+            setRemoval(null);
+            editorTrigger.current = trigger;
+            setNotice("");
+            setActionError("");
+            setEditorVersion(value => value + 1);
+            setEditor(next);
+            requestAnimationFrame(() => {
+                editorAnchor.current?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
+                editorAnchor.current?.scrollIntoView({ block: "nearest" });
+            });
         });
     }
 
@@ -151,6 +172,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     function saved(message: string) {
+        draftState.current = { dirty: false, busy: false };
         closeEditor();
         setNotice(message);
         changed();
@@ -254,6 +276,15 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
 
     return (
         <section lang="es" aria-labelledby="availability-heading" className="min-w-0 space-y-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-3 text-slate-900 shadow-sm sm:p-5">
+            {pendingEditorChange && <DiscardDraftDialog label="Descartar borrador de disponibilidad"
+                question="¿Descartar los cambios de disponibilidad?"
+                description="Las fechas, exclusiones y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
+                onKeep={keepDraft} onDiscard={() => {
+                    const run = pendingEditorChange.run;
+                    draftState.current = { dirty: false, busy: false };
+                    setPendingEditorChange(null);
+                    run();
+                }} />}
             <header className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Tu disponibilidad</h2>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-800">Hora de Costa Rica</span>
@@ -296,7 +327,8 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
                     rows={managed} onSave={() => saved("Horario habitual guardado.")} /> :
-                    <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}`} {...editorProps}
+                    <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
+                        onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
                         onSave={() => saved("Disponibilidad guardada.")}
                         calendar={(dates, onDates, multiple) => renderCalendar(dates, day => {
