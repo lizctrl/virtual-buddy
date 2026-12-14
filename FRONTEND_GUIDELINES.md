@@ -8,6 +8,8 @@ Las rutas internas comparten `app/(app)/layout.tsx` y una única instancia de `A
 
 En escritorio, sidebar visible con altura de viewport y desplazamiento propio si hace falta; el contenido principal tiene scroll independiente y `min-w-0`. Tablet utiliza ancho compacto. Móvil utiliza un menú desplegable con las mismas opciones de la sesión; no reduce el ancho del calendario con una columna lateral permanente. El menú se cierra al elegir destino. Marcar la sección activa con texto/estilo y `aria-current`, incluidos detalles de negocios y servicios bajo Explorar.
 
+Decisión explícita de la propietaria del 2026-12-14: en escritorio, el menú lateral y la barra superior deben permanecer visibles al hacer scroll y cambiar de ruta interna. La barra superior pertenece al layout compartido y queda fuera del área desplazable de main; muestra la sección y accesos de cuenta según la sesión. No repetir el menú completo ni añadir otra comprobación de sesión. En móvil se conserva la navegación adaptable existente.
+
 La navegación anónima muestra Explorar e inicio de sesión. Una misma cuenta puede gestionar negocios y reservar: no inventar roles excluyentes ni ocultar Panel a un cliente que puede crear un negocio. Los controles administrativos siguen sujetos a las APIs existentes. El selector de negocio sigue en Panel, donde tiene contexto; no crear un selector global que altere el negocio de una página pública.
 
 Perfil se mantiene accesible desde el menú y el nombre de cuenta. Tras un guardado real del perfil, sincronizar su nombre con `useAppAccount`; nunca simular un guardado. Conservar salto al contenido y foco del contenido al cambiar de ruta. Marketing `/`, login y registro quedan fuera de este shell y se evalúan por separado.

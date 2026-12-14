@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { createElement, type ReactNode } from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AppLayout from "@/app/components/layout/AppLayout";
+import { apiGet } from "@/app/lib/api/client";
+
+const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.path, useRouter: () => navigation }));
+vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
+const owner = { id: 1, name: "Lizbeth", last_name: "Montero", email: "qa@virtualbuddy.test", phone: "", state: true };
+function shell(children: ReactNode) {
+    const props = { children };
+    return createElement(AppLayout, props);
+}
+beforeEach(() => {
+    vi.clearAllMocks(); navigation.path = "/dashboard";
+    HTMLElement.prototype.scrollTo = vi.fn();
+    vi.mocked(apiGet).mockResolvedValue({ ok: true, data: owner, message: "Correcto" });
+});
+afterEach(cleanup);
+
+describe("VB-62 persistent desktop sidebar and top bar", () => {
+    it("provides one main menu and separate named quick actions without another session request", async () => {
+        render(shell(createElement("h1", null, "Contenido QA")));
+        const header = screen.getByRole("banner", { name: "Barra superior" });
+        const sidebar = screen.getByRole("complementary");
+        await within(header).findByRole("link", { name: "Abrir mi perfil" });
+        expect(within(header).getByRole("link", { name: "Abrir notificaciones" }).getAttribute("href")).toBe("/notifications");
+        expect(within(header).getByRole("link", { name: "Abrir mi perfil" }).getAttribute("href")).toBe("/profile");
+        expect(within(sidebar).getByRole("navigation", { name: "Menú principal" })).toBeTruthy();
+        expect(within(header).getByRole("navigation", { name: "Accesos rápidos" })).toBeTruthy();
+        expect(screen.getAllByRole("navigation", { name: "Menú principal" })).toHaveLength(1);
+        expect(apiGet).toHaveBeenCalledExactlyOnceWith("/api/v1/auth/me");
+    });
+    it("preserves the shell DOM and account when the content and active route change", async () => {
+        const { rerender } = render(shell(createElement("h1", null, "Agenda QA")));
+        const header = screen.getByRole("banner", { name: "Barra superior" });
+        const sidebar = screen.getByRole("complementary"), main = screen.getByRole("main");
+        await within(header).findByRole("link", { name: "Abrir mi perfil" });
+        for (const [path, title] of [["/profile", "Mi perfil"], ["/my-appointments", "Mis citas"], ["/services/9301", "Explorar"]]) {
+            navigation.path = path;
+            rerender(shell(createElement("h1", null, `Contenido ${title}`)));
+            expect(screen.getByRole("banner", { name: "Barra superior" })).toBe(header);
+            expect(screen.getByRole("complementary")).toBe(sidebar);
+            expect(screen.getByRole("main")).toBe(main);
+            expect(within(header).getByText(title)).toBeTruthy();
+            expect(within(sidebar).getByRole("link", { name: title }).getAttribute("aria-current")).toBe("page");
+            await waitFor(() => expect(document.activeElement).toBe(main));
+        }
+        expect(apiGet).toHaveBeenCalledTimes(1);
+        expect(main.scrollTo).toHaveBeenCalledWith({ top: 0 });
+    });
+    it("keeps the service return on guest login links and omits private quick actions", async () => {
+        navigation.path = "/services/9301";
+        vi.mocked(apiGet).mockResolvedValue({ ok: false, status: 401, code: null, data: null, message: "Inicia sesión" });
+        render(shell("Servicio público QA"));
+        const header = screen.getByRole("banner", { name: "Barra superior" });
+        const login = await within(header).findByRole("link", { name: "Iniciar sesión" });
+        expect(login.getAttribute("href")).toBe("/login?intent=booking&next=%2Fservices%2F9301");
+        expect(within(header).queryByRole("link", { name: "Abrir mi perfil" })).toBeNull();
+        expect(within(header).queryByRole("link", { name: "Abrir notificaciones" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Panel" })).toBeNull();
+    });
+    it("retains the mobile menu control, Escape and the skip link to the content", async () => {
+        render(shell(createElement("h1", null, "Contenido QA")));
+        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        expect(screen.getByRole("link", { name: "Saltar al contenido" }).getAttribute("href")).toBe("#main-content");
+        const menu = screen.getByRole("button", { name: "Menú" });
+        await userEvent.click(menu);
+        expect(menu.getAttribute("aria-expanded")).toBe("true");
+        await userEvent.keyboard("{Escape}");
+        expect(menu.getAttribute("aria-expanded")).toBe("false");
+        expect(document.activeElement).toBe(menu);
+    });
+});

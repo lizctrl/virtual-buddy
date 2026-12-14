@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-14",
+  "ticket": "VB-62",
+  "branch": "codex/frontend-sprint-1",
+  "head": "f448974f624a4f5f2c4f202ceb5b684234b71ea4",
+  "tree": "includes uncommitted VB-40 and VB-62 changes recorded in prior reports",
+  "environment": {
+    "browser": "Chrome via connected extension",
+    "origin": "http://localhost:3154",
+    "components": [
+      "AppLayout",
+      "Dashboard",
+      "AvailabilityPlanner",
+      "DatedEditor",
+      "DiscardDraftDialog"
+    ],
+    "transport": "explicitly labelled mock API; no database",
+    "framework": "temporary Vite fixture loading actual project components and production CSS"
+  },
+  "cases": [
+    {
+      "viewport": [
+        960,
+        400
+      ],
+      "documentWidth": 960,
+      "sidebarHeight": 400,
+      "sidebarScrollHeight": 558,
+      "sidebarScrollTopAfterKeyboard": 158,
+      "focusedAction": "Cerrar sesión",
+      "focusedTop": 340,
+      "focusedBottom": 384,
+      "navbarTop": 0,
+      "navbarBottom": 69,
+      "result": "pass"
+    },
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "documentClientWidth": 305,
+      "documentScrollWidth": 305,
+      "action": "Enter opens mobile menu; Escape closes it and restores focus to Menú",
+      "result": "pass"
+    },
+    {
+      "viewport": [
+        320,
+        568
+      ],
+      "documentClientWidth": 305,
+      "documentScrollWidth": 305,
+      "action": "25 and 26 December 2026 selected; Guardar disponibilidad opens review without publishing; Tab focuses Confirmar publicación",
+      "focusedTop": 314,
+      "focusedBottom": 358,
+      "focusedLeft": 59,
+      "focusedRight": 235.578125,
+      "actionHeight": 44,
+      "result": "pass"
+    },
+    {
+      "viewport": [
+        360,
+        200
+      ],
+      "documentClientWidth": 345,
+      "documentScrollWidth": 345,
+      "action": "Nuevo negocio with reviewed draft opens native discard dialog; Tab reaches Descartar y salir; Escape restores Nuevo negocio and preserves review",
+      "dialogTop": 12,
+      "dialogBottom": 188,
+      "dialogClientHeight": 174,
+      "dialogScrollHeight": 280,
+      "dialogScrollTopAfterKeyboard": 103,
+      "focusedTop": 130,
+      "focusedBottom": 174,
+      "actionHeight": 44,
+      "result": "pass"
+    },
+    {
+      "viewport": [
+        768,
+        400
+      ],
+      "documentClientWidth": 768,
+      "documentScrollWidth": 768,
+      "focusedAction": "Confirmar publicación",
+      "focusedTop": 212.5,
+      "focusedBottom": 256.5,
+      "mainScrollTop": 1072.5,
+      "navbarTop": 0,
+      "navbarBottom": 69,
+      "result": "pass"
+    },
+    {
+      "viewport": [
+        1440,
+        400
+      ],
+      "documentClientWidth": 1440,
+      "documentScrollWidth": 1440,
+      "focusedAction": "Cerrar sesión",
+      "focusedTop": 340,
+      "focusedBottom": 384,
+      "navbarTop": 0,
+      "navbarBottom": 69,
+      "result": "pass"
+    }
+  ],
+  "realBrowserZoom": {
+    "status": "not verified",
+    "initialCssViewport": [
+      1492,
+      745
+    ],
+    "initialDevicePixelRatio": 2,
+    "afterShortcutCssViewport": [
+      1492,
+      745
+    ],
+    "afterShortcutDevicePixelRatio": 2,
+    "reason": "shortcut did not change effective scale; native Chrome controls timed out; duplicate app identifier resolved to explicit app path but still timed out",
+    "notEquivalent": "viewport resizing is reflow verification, not proof of 200% or 400% browser zoom"
+  },
+  "cleanup": {
+    "draft": "explicitly discarded; no publication or creation submitted",
+    "viewport": "reset",
+    "temporaryTab": "closed",
+    "temporaryServer": "stopped"
+  },
+  "limitations": [
+    "mock transport does not verify backend or persistence",
+    "no Preview or deployment",
+    "no VoiceOver",
+    "not a full browser/device matrix",
+    "no Jira writes; not Done",
+    "no product source changes during this verification"
+  ]
+}
