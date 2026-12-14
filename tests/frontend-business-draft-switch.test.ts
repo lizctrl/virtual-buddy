@@ -142,3 +142,214 @@ describe("VB-40 business switch with an availability draft", () => {
         expect(destinationReads()).toHaveLength(0);
     });
 });
+
+describe("VB-40 availability drafts when leaving the dashboard section", () => {
+    it("keeps the mounted editor and excluded dates when changing section is declined", async () => {
+        await setup();
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
+        const agenda = screen.getByRole("button", { name: "Agenda" });
+        await userEvent.click(agenda);
+        const dialog = screen.getByRole("alertdialog", { name: "Salir de disponibilidad sin guardar" });
+        expect(dialog.textContent).toContain("Agenda");
+        expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
+        await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        await waitFor(() => expect(document.activeElement).toBe(agenda));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expectNoWrites();
+    });
+    it.each(["Resumen", "Catálogos y servicios", "Ubicación", "Moderación"])("does not enter %s or load its data before discarding", async label => {
+        await setup();
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
+        const reads = vi.mocked(apiGet).mock.calls.length;
+        await userEvent.click(screen.getByRole("button", { name: label }));
+        expect(screen.getByRole("alertdialog").textContent).toContain(label);
+        expect(vi.mocked(apiGet).mock.calls).toHaveLength(reads);
+        fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expect((document.querySelector('input[name="availabilityStart"]') as HTMLInputElement).value).toBe("2099-01-04");
+        expectNoWrites();
+    });
+    it("enters only the confirmed section and opens a clean availability editor on return", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        const agenda = screen.getByRole("button", { name: "Agenda" });
+        await waitFor(() => expect(document.activeElement).toBe(agenda));
+        expect(agenda.getAttribute("aria-pressed")).toBe("true");
+        expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Agregar fechas" }));
+        expect(screen.queryByRole("checkbox", { name: "5 ene 2099" })).toBeNull();
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expectNoWrites();
+    });
+    it("leaves a pristine editor without a prompt", async () => {
+        await setup(false);
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.getByRole("button", { name: "Agenda" }).getAttribute("aria-pressed")).toBe("true");
+        expectNoWrites();
+    });
+    it("keeps the publication review after Escape and ignores selecting the current section", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        const review = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
+        expect(screen.getByRole("region", { name: "Revisa antes de publicar" })).toBe(review);
+        expect(review.textContent).toContain("2 fechas · 32 turnos previstos");
+        expectNoWrites();
+    });
+    it("also protects a group draft and keeps its duration", async () => {
+        await setup(false);
+        await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
+        await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("form", { name: "Configurar horario personalizado" })).getByRole("combobox", { name: "Servicio" })));
+        await userEvent.clear(screen.getByRole("spinbutton", { name: /Duración/ }));
+        await userEvent.type(screen.getByRole("spinbutton", { name: /Duración/ }), "90");
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect((screen.getByRole("spinbutton", { name: /Duración/ }) as HTMLInputElement).value).toBe("90");
+        expectNoWrites();
+    });
+    it.each([409, 503])("blocks navigation during publication and keeps the draft after %s", async status => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        let finish!: (result: ApiResult<unknown>) => void;
+        vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain("antes de cambiar de sección");
+        await waitFor(() => expect(document.activeElement).toBe(alert));
+        await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        expect(screen.getByRole("alertdialog")).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("2 fechas · 32 turnos previstos");
+        await userEvent.click(screen.getByRole("button", { name: "Volver a editar" }));
+        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expect(apiPost).toHaveBeenCalledTimes(1);
+        expect(apiPut).not.toHaveBeenCalled(); expect(apiDelete).not.toHaveBeenCalled();
+    });
+    it("clears protection after a successful publication without applying a previously blocked navigation", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        let finish!: (result: ApiResult<unknown>) => void;
+        vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        await act(async () => finish(ok(null)));
+        await screen.findByText("Disponibilidad guardada.");
+        expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
+        await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(screen.getByRole("button", { name: "Agenda" }).getAttribute("aria-pressed")).toBe("true");
+        expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+
+});
+
+describe("VB-40 availability draft before creating another business", () => {
+    it("requires a decision before showing onboarding and preserves the editor when declined", async () => {
+        await setup();
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
+        const create = screen.getByRole("button", { name: "Nuevo negocio" });
+        await userEvent.click(create);
+        const dialog = screen.getByRole("alertdialog", { name: "Crear negocio con disponibilidad sin guardar" });
+        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
+        expect(apiPost).not.toHaveBeenCalled();
+        await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        await waitFor(() => expect(document.activeElement).toBe(create));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        await userEvent.click(create);
+        fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expectNoWrites();
+    });
+    it("discards the availability editor only after approval and does not revive it when onboarding is cancelled", async () => {
+        await setup();
+        const before = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(before);
+        expect(before.defaultPrevented).toBe(true);
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Nombre del negocio" })));
+        const after = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+        await screen.findByRole("heading", { name: "Estudio QA" });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Nuevo negocio" })));
+        expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Agregar fechas" }));
+        expect(screen.queryByRole("checkbox", { name: "5 ene 2099" })).toBeNull();
+        expectNoWrites();
+    });
+    it("opens and cancels onboarding directly without remounting a pristine availability editor", async () => {
+        await setup(false);
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
+        const reads = vi.mocked(apiGet).mock.calls.length;
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expect(apiGet).toHaveBeenCalledTimes(reads);
+        expectNoWrites();
+    });
+    it("also preserves a group draft when the owner declines creating another business", async () => {
+        await setup(false);
+        await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
+        await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole("combobox", { name: "Servicio" })));
+        fireEvent.change(screen.getByRole("spinbutton", { name: /Capacidad máxima/ }), { target: { value: "8" } });
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
+        expect((screen.getByRole("spinbutton", { name: /Capacidad máxima/ }) as HTMLInputElement).value).toBe("8");
+        expectNoWrites();
+    });
+    it.each([409, 503])("does not open onboarding during publication and protects the draft after %s", async status => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        let finish!: (result: ApiResult<unknown>) => void;
+        vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain("antes de crear otro negocio");
+        await waitFor(() => expect(document.activeElement).toBe(alert));
+        await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.getByRole("alertdialog", { name: "Crear negocio con disponibilidad sin guardar" })).toBeTruthy();
+        expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+    it("allows opening onboarding after a successful publication without reopening it automatically", async () => {
+        await setup();
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        let finish!: (result: ApiResult<unknown>) => void;
+        vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await act(async () => finish(ok(null)));
+        await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+
+});

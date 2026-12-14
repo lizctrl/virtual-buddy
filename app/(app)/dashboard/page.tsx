@@ -50,6 +50,8 @@ type Tab =
     | "moderation"
     | "location";
 
+type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab } | { kind: "create" };
+
 const tabs: { id: Tab; label: string }[] = [
     { id: "appointments", label: "Agenda" },
     { id: "overview", label: "Resumen" },
@@ -71,9 +73,10 @@ export default function DashboardPage() {
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
+    const [availabilityVersion, setAvailabilityVersion] = useState(0);
     const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => { availabilityDraft.current = state; }, []);
-    const [pendingBusiness, setPendingBusiness] = useState<{ id: number; trigger: HTMLElement | null } | null>(null);
-    const [businessSwitchError, setBusinessSwitchError] = useState("");
+    const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
+    const [navigationError, setNavigationError] = useState("");
     const switchErrorRef = useRef<HTMLParagraphElement>(null);
     // Element id to focus after the next render; the button or form being left unmounts with the focus.
     const pendingFocus = useRef<string | null>(null);
@@ -99,25 +102,46 @@ export default function DashboardPage() {
 
     function selectBusiness(id: number) {
         if (!user || !businesses.some(item => item.id === id)) return;
-        setBusinessSwitchError("");
+        setNavigationError("");
         setSelectedBusiness(id);
         rememberBusinessSelection(user.id, id);
         pendingFocus.current = "business-title";
     }
 
-    function requestBusinessChange(id: number) {
-        if (id === selectedBusiness || !businesses.some(item => item.id === id)) return;
+    function completeAvailabilityExit(target: AvailabilityExit) {
+        if (target.kind === "business") selectBusiness(target.id);
+        else if (target.kind === "tab") {
+            setNavigationError("");
+            setTab(target.id);
+            pendingFocus.current = `dashboard-tab-${target.id}`;
+        } else {
+            setNavigationError("");
+            openCreate();
+        }
+    }
+
+    function requestAvailabilityExit(target: AvailabilityExit) {
         if (availabilityDraft.current.busy) {
-            setBusinessSwitchError("Espera a que termine la publicación de disponibilidad antes de cambiar de negocio.");
+            setNavigationError(target.kind === "create"
+                ? "Espera a que termine la publicación de disponibilidad antes de crear otro negocio."
+                : `Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
             requestAnimationFrame(() => switchErrorRef.current?.focus());
         } else if (availabilityDraft.current.dirty) {
-            setPendingBusiness({ id, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
-        } else selectBusiness(id);
+            setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+        } else completeAvailabilityExit(target);
+    }
+
+    function requestBusinessChange(id: number) {
+        if (id !== selectedBusiness && businesses.some(item => item.id === id)) requestAvailabilityExit({ kind: "business", id });
+    }
+
+    function requestTabChange(id: Tab) {
+        if (id !== tab) requestAvailabilityExit({ kind: "tab", id });
     }
 
     function keepAvailabilityDraft() {
-        const trigger = pendingBusiness?.trigger;
-        setPendingBusiness(null);
+        const trigger = pendingExit?.trigger;
+        setPendingExit(null);
         requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
     }
 
@@ -209,18 +233,28 @@ export default function DashboardPage() {
 
     const business =
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
+    const exitTarget = pendingExit?.target;
 
     return (
         <>
-            {pendingBusiness && <DiscardDraftDialog label="Cambiar de negocio con disponibilidad sin guardar"
-                question="¿Descartar la disponibilidad y cambiar de negocio?"
-                description={`Cambiar de ${business.name} a ${businesses.find(item => item.id === pendingBusiness.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`}
+            {pendingExit && exitTarget && <DiscardDraftDialog
+                label={exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : exitTarget.kind === "create" ? "Crear negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
+                question={exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : exitTarget.kind === "create" ? "¿Descartar la disponibilidad y crear otro negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
+                description={exitTarget.kind === "business"
+                    ? `Cambiar de ${business.name} a ${businesses.find(item => item.id === exitTarget.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`
+                    : exitTarget.kind === "tab"
+                        ? `Ir a ${tabs.find(item => item.id === exitTarget.id)?.label} descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`
+                        : `Abrir Nuevo negocio descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`}
                 onKeep={keepAvailabilityDraft} onDiscard={() => {
-                    const id = pendingBusiness.id;
+                    const target = exitTarget;
                     availabilityDraft.current = { dirty: false, busy: false };
-                    setPendingBusiness(null);
-                    selectBusiness(id);
+                    setPendingExit(null);
+                    // Onboarding hides the panel rather than unmounting it. Only an explicit
+                    // discard resets its planner, so cancelled onboarding cannot revive the draft.
+                    if (target.kind === "create") setAvailabilityVersion(version => version + 1);
+                    completeAvailabilityExit(target);
                 }} />}
+
             {creating && <BusinessOnboarding onCreated={businessCreated} onCancel={cancelCreate} />}
             <div hidden={creating}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -241,14 +275,14 @@ export default function DashboardPage() {
                             onSelect={requestBusinessChange}
                         />
                     )}
-                    <Button id="new-business-button" type="button" variant="secondary" onClick={openCreate}>
+                    <Button id="new-business-button" type="button" variant="secondary" onClick={() => requestAvailabilityExit({ kind: "create" })}>
                         Nuevo negocio
                     </Button>
                 </div>
             </div>
 
-            {businessSwitchError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
-                className="mb-4 rounded-xl border border-rose-200 bg-white p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">{businessSwitchError}</p>}
+            {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
+                className="mb-4 rounded-xl border border-rose-200 bg-white p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">{navigationError}</p>}
 
             {error && (
                 <p className="mb-4 text-sm text-red-600">{error}</p>
@@ -258,9 +292,10 @@ export default function DashboardPage() {
                 {tabs.map(t => (
                     <button
                         key={t.id}
+                        id={`dashboard-tab-${t.id}`}
                         aria-pressed={tab === t.id}
                         type="button"
-                        onClick={() => setTab(t.id)}
+                        onClick={() => requestTabChange(t.id)}
                         className={`
                             min-h-11 rounded-t-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-700
                             ${tab === t.id
@@ -284,7 +319,7 @@ export default function DashboardPage() {
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={business.id} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} />
+                <AvailabilityPlanner key={`${business.id}:${availabilityVersion}`} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} />
             )}
             {tab === "appointments" && (
                 <AppointmentCalendar
@@ -292,7 +327,7 @@ export default function DashboardPage() {
                     key={business.id}
                     ownerId={user.id}
                     businessId={business.id}
-                    onManageAvailability={() => setTab("availability")}
+                    onManageAvailability={() => requestTabChange("availability")}
                 />
             )}
             {tab === "location" && (
