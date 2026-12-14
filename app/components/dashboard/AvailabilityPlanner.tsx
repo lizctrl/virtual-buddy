@@ -37,7 +37,9 @@ function time(value: string | Date) {
     return compactTime.format(new Date(value));
 }
 
-export default function AvailabilityPlanner({ businessId }: { businessId: number }) {
+export default function AvailabilityPlanner({ businessId, onDraftStateChange: notifyDraftStateChange }: {
+    businessId: number; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
+}) {
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
@@ -51,7 +53,11 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     const [editor, setEditor] = useState<Editor | null>(null);
     const [editorVersion, setEditorVersion] = useState(0);
     const draftState = useRef({ dirty: false, busy: false });
-    const onDraftStateChange = useCallback((state: { dirty: boolean; busy: boolean }) => { draftState.current = state; }, []);
+    const onDraftStateChange = useCallback((state: { dirty: boolean; busy: boolean }) => {
+        draftState.current = state;
+        notifyDraftStateChange?.(state);
+    }, [notifyDraftStateChange]);
+    useEffect(() => () => notifyDraftStateChange?.({ dirty: false, busy: false }), [notifyDraftStateChange]);
     const [pendingEditorChange, setPendingEditorChange] = useState<{ run: () => void; trigger: HTMLElement | null } | null>(null);
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
@@ -153,7 +159,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
         if (deleting.current) return;
         const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         requestEditorChange(() => {
-            draftState.current = { dirty: false, busy: false };
+            onDraftStateChange({ dirty: false, busy: false });
             setRemoval(null);
             editorTrigger.current = trigger;
             setNotice("");
@@ -172,7 +178,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
     }
 
     function saved(message: string) {
-        draftState.current = { dirty: false, busy: false };
+        onDraftStateChange({ dirty: false, busy: false });
         closeEditor();
         setNotice(message);
         changed();
@@ -281,7 +287,7 @@ export default function AvailabilityPlanner({ businessId }: { businessId: number
                 description="Las fechas, exclusiones y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
                 onKeep={keepDraft} onDiscard={() => {
                     const run = pendingEditorChange.run;
-                    draftState.current = { dirty: false, busy: false };
+                    onDraftStateChange({ dirty: false, busy: false });
                     setPendingEditorChange(null);
                     run();
                 }} />}

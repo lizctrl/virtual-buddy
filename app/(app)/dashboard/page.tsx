@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
@@ -15,6 +15,7 @@ import { apiGet } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { loadOwnedBusinesses, type OwnedBusiness as Business } from "@/app/lib/owned-businesses";
 
 interface Service {
@@ -69,6 +70,11 @@ export default function DashboardPage() {
     const [error, setError] = useState<string | null>(null);
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
+    const availabilityDraft = useRef({ dirty: false, busy: false });
+    const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => { availabilityDraft.current = state; }, []);
+    const [pendingBusiness, setPendingBusiness] = useState<{ id: number; trigger: HTMLElement | null } | null>(null);
+    const [businessSwitchError, setBusinessSwitchError] = useState("");
+    const switchErrorRef = useRef<HTMLParagraphElement>(null);
     // Element id to focus after the next render; the button or form being left unmounts with the focus.
     const pendingFocus = useRef<string | null>(null);
 
@@ -89,6 +95,30 @@ export default function DashboardPage() {
         setCreating(false);
         pendingFocus.current = "new-business-button";
         window.scrollTo(0, 0);
+    }
+
+    function selectBusiness(id: number) {
+        if (!user || !businesses.some(item => item.id === id)) return;
+        setBusinessSwitchError("");
+        setSelectedBusiness(id);
+        rememberBusinessSelection(user.id, id);
+        pendingFocus.current = "business-title";
+    }
+
+    function requestBusinessChange(id: number) {
+        if (id === selectedBusiness || !businesses.some(item => item.id === id)) return;
+        if (availabilityDraft.current.busy) {
+            setBusinessSwitchError("Espera a que termine la publicación de disponibilidad antes de cambiar de negocio.");
+            requestAnimationFrame(() => switchErrorRef.current?.focus());
+        } else if (availabilityDraft.current.dirty) {
+            setPendingBusiness({ id, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+        } else selectBusiness(id);
+    }
+
+    function keepAvailabilityDraft() {
+        const trigger = pendingBusiness?.trigger;
+        setPendingBusiness(null);
+        requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
     }
 
     function businessCreated(created: Business) {
@@ -182,6 +212,15 @@ export default function DashboardPage() {
 
     return (
         <>
+            {pendingBusiness && <DiscardDraftDialog label="Cambiar de negocio con disponibilidad sin guardar"
+                question="¿Descartar la disponibilidad y cambiar de negocio?"
+                description={`Cambiar de ${business.name} a ${businesses.find(item => item.id === pendingBusiness.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`}
+                onKeep={keepAvailabilityDraft} onDiscard={() => {
+                    const id = pendingBusiness.id;
+                    availabilityDraft.current = { dirty: false, busy: false };
+                    setPendingBusiness(null);
+                    selectBusiness(id);
+                }} />}
             {creating && <BusinessOnboarding onCreated={businessCreated} onCancel={cancelCreate} />}
             <div hidden={creating}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -199,11 +238,7 @@ export default function DashboardPage() {
                         <BusinessSelector
                             businesses={businesses}
                             selected={business.id}
-                            onSelect={id => {
-                                if (!businesses.some(item => item.id === id)) return;
-                                setSelectedBusiness(id);
-                                rememberBusinessSelection(user.id, id);
-                            }}
+                            onSelect={requestBusinessChange}
                         />
                     )}
                     <Button id="new-business-button" type="button" variant="secondary" onClick={openCreate}>
@@ -211,6 +246,9 @@ export default function DashboardPage() {
                     </Button>
                 </div>
             </div>
+
+            {businessSwitchError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
+                className="mb-4 rounded-xl border border-rose-200 bg-white p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">{businessSwitchError}</p>}
 
             {error && (
                 <p className="mb-4 text-sm text-red-600">{error}</p>
@@ -246,7 +284,7 @@ export default function DashboardPage() {
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={business.id} businessId={business.id} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} />
             )}
             {tab === "appointments" && (
                 <AppointmentCalendar
