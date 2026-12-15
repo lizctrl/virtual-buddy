@@ -76,7 +76,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     const displayedUser = user;
-    const items = user ? navItems : navItems.filter(item => item.href === "/explore" || item.href === "/help");
+    const items = user ? [...(user.capabilities?.superAdmin ? [{ href: "/admin", label: "Administración", icon: "panel" as const }] : []), ...navItems] : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
     return (
@@ -151,7 +151,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
                             <AppIcon name="back" className="size-5" /> Volver
                         </button>
-                        <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                        <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{items.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
                     </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser ? <>

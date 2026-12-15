@@ -32,9 +32,9 @@ async function loadAppointments(params: URLSearchParams) {
     }
 }
 
-type CalendarProps =
+type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void };
+    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void }) & { initialView?: "month" | "week" | "day" | "list" };
 
 const control = "inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600";
 
@@ -46,7 +46,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const Heading = personal ? "h1" : "h2";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "week" | "day" | "list">("month");
+    const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
