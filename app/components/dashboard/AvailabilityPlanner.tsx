@@ -48,6 +48,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
+    const [catalogRetry, setCatalogRetry] = useState(0);
     const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
     const [editor, setEditor] = useState<Editor | null>(null);
@@ -96,7 +97,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const days = monthDays(month);
     const from = dayKey(days[0]);
     const to = dayKey(new Date(+days[days.length - 1] + dayLength));
-    const catalogKey = `${businessId}:${reload}`;
+    // Schedule/venue mutations do not change catalogs. Invalidating both made
+    // mounted editors receive [] and reject a selected service during refresh.
+    const catalogKey = `${businessId}:${catalogRetry}`;
     const scheduleKey = `${endpoint}:${from}:${to}:${reload}`;
     const catalogs = catalogResult?.key === catalogKey ? catalogResult : null;
     const schedule = scheduleResult?.key === scheduleKey ? scheduleResult : null;
@@ -175,6 +178,11 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
 
     function changed() {
         setReload(value => value + 1);
+    }
+
+    function retryLoading() {
+        if (catalogs?.error) setCatalogRetry(value => value + 1);
+        changed();
     }
 
     function saved(message: string) {
@@ -328,7 +336,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                     </div>
                 </div>
             </div>
-            {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={changed} successFocusId="availability-heading" />}
+            {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-emerald-800">{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
