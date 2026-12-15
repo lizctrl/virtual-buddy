@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-14",
+  "ticket": "VB-62",
+  "head": "09c1950781f935ba83b15a63ef3762da42a5b607",
+  "branch": "codex/frontend-sprint-1",
+  "environment": "native macOS Safari and Firefox; localhost:3154; actual AppLayout/Dashboard/AvailabilityPlanner/DatedEditor/DiscardDraftDialog, compiled project CSS, explicitly mocked API, no database",
+  "method": "native View/Visualización menu Zoom In/Acercar; no viewport override or CSS zoom; visible metrics rendered by temporary fixture with innerWidth/height, document clientWidth/scrollWidth and devicePixelRatio",
+  "measurements": [
+    {
+      "browser": "Safari",
+      "scale": "100% baseline",
+      "width": 1512,
+      "height": 803,
+      "client": 1512,
+      "scroll": 1512,
+      "dpr": 1
+    },
+    {
+      "browser": "Safari",
+      "scale": "200% effective",
+      "width": 756,
+      "height": 401,
+      "client": 748,
+      "scroll": 748,
+      "dpr": 2,
+      "checks": [
+        "mobile menu opens/closes",
+        "two dates selected",
+        "review retains dates",
+        "Option+Shift+Tab reaches Confirmar publicación; not submitted"
+      ]
+    },
+    {
+      "browser": "Safari",
+      "scale": "300% effective, Acercar disabled at native maximum",
+      "width": 504,
+      "height": 267,
+      "client": 498,
+      "scroll": 498,
+      "dpr": 3,
+      "checks": [
+        "review accessible",
+        "native discard dialog focuses Seguir editando",
+        "both actions visible",
+        "discard opens onboarding; cancel returns without resurrecting draft"
+      ]
+    },
+    {
+      "browser": "Firefox",
+      "scale": "100% baseline",
+      "width": 1280,
+      "height": 694,
+      "client": 1280,
+      "scroll": 1280,
+      "dpr": 2
+    },
+    {
+      "browser": "Firefox",
+      "scale": "200% native toolbar",
+      "width": 640,
+      "height": 347,
+      "client": 633,
+      "scroll": 633,
+      "dpr": 4,
+      "checks": [
+        "mobile menu and availability available"
+      ]
+    },
+    {
+      "browser": "Firefox",
+      "scale": "400% native toolbar",
+      "width": 341,
+      "height": 185,
+      "client": 337,
+      "scroll": 337,
+      "dpr": 7.5,
+      "checks": [
+        "two dates to review",
+        "three Tabs reach Confirmar publicación with focused button fully visible",
+        "native draft dialog focus Seguir editando -> Tab Descartar y salir with internal scroll",
+        "Escape restores Nuevo negocio and preserves two dates/32-turn review",
+        "discard and cancel onboarding clean temporary draft"
+      ],
+      "note": "Report actual browser metrics: not exactly one quarter of baseline width or DPR8; do not replace observed data with expected arithmetic."
+    },
+    {
+      "browser": "Safari",
+      "scale": "restored baseline",
+      "width": 1512,
+      "height": 803,
+      "client": 1512,
+      "scroll": 1512,
+      "dpr": 1
+    },
+    {
+      "browser": "Firefox",
+      "scale": "restored baseline",
+      "width": 1280,
+      "height": 694,
+      "client": 1280,
+      "scroll": 1280,
+      "dpr": 2
+    }
+  ],
+  "cleanup": [
+    "temporary server stopped",
+    "temporary fixture restored",
+    "Safari QA window and Firefox QA tab closed",
+    "no publication submitted",
+    "browser default unchanged; initial Firefox default prompt dismissed with Not now"
+  ],
+  "limitations": [
+    "not live API/DB/Preview validation",
+    "not all product routes or physical devices",
+    "Chrome native attempt not counted as zoom evidence; existing tab selection changed and prior URL restored",
+    "no VoiceOver or WCAG certification",
+    "no source changes or test rerun; no commit/push/Jira/PR updates"
+  ]
+}
