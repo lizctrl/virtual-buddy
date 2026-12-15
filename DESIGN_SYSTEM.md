@@ -99,3 +99,7 @@ El mismo error debe recibir foco en cada intento, aunque su texto no cambie. Al 
 ## Métricas Owner por período y moneda
 
 Tarjetas de clientes con cita hoy/semana/mes distinguen personas de reservas. Ingresos siempre rotulados estimados y separados por código de moneda; sin importe registrado no equivale a cero. Mostrar cobertura incompleta y metodología. Precio editable con Input/Select existentes, moneda junto al importe y visibilidad antes de reservar.
+
+## Dashboard — composición aprobada, 2026-12-15
+
+Usar un lienzo gris frío tenue, tarjetas blancas con borde y sombra suaves, esquinas amplias y acentos violeta, menta, azul y melocotón. Cinco indicadores encabezan el resumen; después, paneles de anchuras distintas para agenda, automatización y actividad. Mantener etiquetas legibles, foco y navegación existentes. Adaptar a una columna en móvil. Gráficos e indicadores solo representan datos de API; explicar cobertura desconocida y no mezclar monedas. No imitar mapas o porcentajes ficticios de las referencias.
