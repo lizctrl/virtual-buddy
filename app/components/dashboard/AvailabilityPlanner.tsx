@@ -68,6 +68,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const removalHeading = useRef<HTMLHeadingElement>(null);
     const removalError = useRef<HTMLParagraphElement>(null);
     const removalHeadingId = useId();
+    useEffect(() => { if (actionError) removalError.current?.focus(); }, [actionError]);
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const dayHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -234,7 +235,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             } else {
                 setActionError(result.message);
                 if (result.status === 409 || result.status === 404) changed();
-                requestAnimationFrame(() => removalError.current?.focus());
             }
         } finally {
             deleting.current = false;

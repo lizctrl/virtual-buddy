@@ -104,6 +104,7 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
     const datedHeading = useRef<HTMLHeadingElement>(null);
     const removalErrorRef = useRef<HTMLParagraphElement>(null);
     const removalId = useId();
+    useEffect(() => { if (removalError) removalErrorRef.current?.focus(); }, [removalError]);
 
     useEffect(() => {
         let active = true;
@@ -189,7 +190,6 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
             const result = await apiDelete(`/api/v1/availability/${removal.id}`);
             if (!result.ok) {
                 setRemovalError(result.message);
-                requestAnimationFrame(() => removalErrorRef.current?.focus());
                 return;
             }
             setDated(previous => previous?.filter(window => window.id !== removal.id) ?? null);

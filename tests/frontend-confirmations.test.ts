@@ -42,7 +42,7 @@ beforeEach(() => {
         throw new Error(`Unexpected frontend request: ${url}`);
     });
 });
-afterEach(() => { cleanup(); document.body.innerHTML = ""; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function openRemoval() {
     render(createElement(AvailabilityPlanner, { businessId: 7 }));
@@ -75,10 +75,13 @@ describe("PR 11 availability removal interaction", () => {
         const message = status === 409 ? "Hay reservas activas." : "Disponibilidad no encontrada.";
         vi.mocked(apiDelete).mockResolvedValueOnce(fail(status, message));
         const { panel } = await openRemoval();
+        // Simulate the frame arriving before React commits the async error.
+        const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(performance.now()); return 0; });
         await userEvent.click(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
         const alert = await within(panel).findByRole("alert");
         expect(alert.textContent).toBe(message);
         await waitFor(() => expect(document.activeElement).toBe(alert));
+        frame.mockRestore();
         expect(apiDelete).toHaveBeenCalledWith("/api/v1/business-schedule?businessId=7&id=8");
         expect(screen.getByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBe(panel);
         let finish!: (result: ApiResult<unknown>) => void;

@@ -74,10 +74,15 @@ export default function DashboardPage() {
     const [creating, setCreating] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [availabilityVersion, setAvailabilityVersion] = useState(0);
-    const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => { availabilityDraft.current = state; }, []);
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
     const switchErrorRef = useRef<HTMLParagraphElement>(null);
+    const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => {
+        const wasBusy = availabilityDraft.current.busy;
+        availabilityDraft.current = state;
+        if (wasBusy && !state.busy) setNavigationError("");
+    }, []);
+    useEffect(() => { if (navigationError) switchErrorRef.current?.focus(); }, [navigationError]);
     // Element id to focus after the next render; the button or form being left unmounts with the focus.
     const pendingFocus = useRef<string | null>(null);
 
@@ -125,7 +130,6 @@ export default function DashboardPage() {
             setNavigationError(target.kind === "create"
                 ? "Espera a que termine la publicación de disponibilidad antes de crear otro negocio."
                 : `Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
-            requestAnimationFrame(() => switchErrorRef.current?.focus());
         } else if (availabilityDraft.current.dirty) {
             setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         } else completeAvailabilityExit(target);

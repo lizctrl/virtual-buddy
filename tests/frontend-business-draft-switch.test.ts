@@ -125,6 +125,7 @@ describe("VB-40 business switch with an availability draft", () => {
         expect(screen.queryByRole("alertdialog")).toBeNull();
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         await screen.findByRole("heading", { name: "Segundo QA" });
         expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -227,6 +228,8 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         expect(alert.textContent).toContain("antes de cambiar de sección");
         await waitFor(() => expect(document.activeElement).toBe(alert));
         await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
+        expect(screen.getByRole("alert").textContent).toBe(`Fallo QA ${status}`);
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.getByRole("alertdialog")).toBeTruthy();
@@ -246,6 +249,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
         expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -331,6 +335,8 @@ describe("VB-40 availability draft before creating another business", () => {
         expect(alert.textContent).toContain("antes de crear otro negocio");
         await waitFor(() => expect(document.activeElement).toBe(alert));
         await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
+        expect(screen.getByRole("alert").textContent).toBe(`Fallo QA ${status}`);
         await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
         expect(screen.getByRole("alertdialog", { name: "Crear negocio con disponibilidad sin guardar" })).toBeTruthy();
         expect(apiPost).toHaveBeenCalledTimes(1);
@@ -344,6 +350,7 @@ describe("VB-40 availability draft before creating another business", () => {
         await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
         expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
