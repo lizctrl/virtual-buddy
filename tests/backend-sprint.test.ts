@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -271,6 +272,60 @@ describe("group booking participant contract", () => {
         signIn(owner);
         expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", confirmed[0].id))).status).toBe(200);
         expect(await remaining()).toBe(1);
+    });
+
+    describe("VB-92 concurrent group capacity", () => {
+        // Concurrent handlers each read the session; AsyncLocalStorage gives every call its own user.
+        const session = new AsyncLocalStorage<User>();
+        const as = <T,>(user: User, call: () => Promise<T>) => session.run(user, call);
+        const book = (body: object) => appointments.POST(request("/appointment", "POST", body));
+        const cancel = (id: number) => appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+        const participant = (label: string) => prisma.user.create({
+            data: { name: "Backend", last_name: label, email: "backend-" + label + "-" + run + "@test", phone: "1", password: "unused", state: true },
+            select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
+        });
+        async function groupSlot(offset: number, start: string) {
+            signIn(owner);
+            const day = dayKey(new Date(+parseDay(calendarDate(new Date()))! + offset * 86_400_000));
+            expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {
+                serviceId, venueId, dates: [day], mode: "GROUP", hours: [{ start }], durationMinutes: 60, capacity: 2
+            }))).status).toBe(201);
+            const dueDate = calendarInstant(day, start).toISOString();
+            const offered = await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json();
+            const slot = offered.data.slots.find((row: { startsAt: string }) => row.startsAt === dueDate);
+            expect(slot).toMatchObject({ mode: "GROUP", capacity: 2, remaining: 2 });
+            vi.mocked(getCurrentUser).mockImplementation(async () => session.getStore() ?? null);
+            return { body: { serviceId, dueDate, slotId: slot.id }, slotId: slot.id as number };
+        }
+        const confirmed = (slotId: number) => prisma.appointment.findMany({ where: { flexibleSlotId: slotId, status: "confirmed", state: true } });
+
+        it("gives one seat to a client sending the same booking twice at once", async () => {
+            const { body, slotId } = await groupSlot(28, "17:00");
+            const results = await Promise.all([as(client, () => book(body)), as(client, () => book(body))]);
+            expect(results.map(response => response.status).sort()).toEqual([201, 409]);
+            const rows = await confirmed(slotId);
+            expect(rows).toHaveLength(1);
+            expect(rows[0].userId).toBe(client.id);
+        });
+
+        it("never oversells when a cancellation races two new bookings", async () => {
+            const { body, slotId } = await groupSlot(29, "17:00");
+            expect((await as(client, () => book(body))).status).toBe(201);
+            expect((await as(other, () => book(body))).status).toBe(201);
+            const [leaving] = (await confirmed(slotId)).filter(row => row.userId === client.id);
+            const [fourth, fifth] = await Promise.all([participant("fourth"), participant("fifth")]);
+            const [cancelled, ...bookings] = await Promise.all([
+                as(owner, () => cancel(leaving.id)), as(fourth, () => book(body)), as(fifth, () => book(body))
+            ]);
+            expect(cancelled.status).toBe(200);
+            const statuses = bookings.map(response => response.status).sort();
+            // Bookings that ran before the cancellation found the session full; at most one fits after it.
+            expect([[201, 409], [409, 409]]).toContainEqual(statuses);
+            const rows = await confirmed(slotId);
+            expect(rows).toHaveLength(1 + statuses.filter(status => status === 201).length);
+            expect(rows.length).toBeLessThanOrEqual(2);
+            expect(rows.some(row => row.userId === client.id)).toBe(false);
+        });
     });
 
     it("adds session metadata to authorized appointment reads only", async () => {
