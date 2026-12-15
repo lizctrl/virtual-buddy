@@ -109,6 +109,7 @@ describe("PR 11 availability removal interaction", () => {
     it("keeps a block draft mounted through a failed calendar refresh and retry", async () => {
         const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
         render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        await userEvent.click(screen.getByRole("button", { name: "Mes" }));
         const create = await screen.findByRole("button", { name: "Nuevo bloqueo" });
         await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(create);

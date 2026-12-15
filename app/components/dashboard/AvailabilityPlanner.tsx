@@ -13,6 +13,7 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
 import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import WeeklyHoursGrid, { type ScheduleColumn } from "./WeeklyHoursGrid";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 
 type DatedRow = Omit<WeeklyRow, "weekDay" | "venueId"> & { date: string; status: string };
@@ -37,13 +38,13 @@ function time(value: string | Date) {
     return compactTime.format(new Date(value));
 }
 
-export default function AvailabilityPlanner({ businessId, onDraftStateChange: notifyDraftStateChange }: {
-    businessId: number; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
+export default function AvailabilityPlanner({ businessId, onDraftStateChange: notifyDraftStateChange, onViewAgenda }: {
+    businessId: number; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void; onViewAgenda?: () => void;
 }) {
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
-    const [calendarView, setCalendarView] = useState<"month" | "list">("month");
+    const [calendarView, setCalendarView] = useState<"day" | "week" | "month" | "list">("week");
     const [catalogResult, setCatalogResult] = useState<{ key: string; services?: Service[]; error?: string } | null>(null);
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
@@ -285,6 +286,29 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         return items.entries.length || items.recurring.length || items.dated.length || items.blocks.length
             ? [{ day, date, items }] : [];
     });
+    const selectedDay = parseDay(selected)!;
+    const weekStart = new Date(+selectedDay - ((selectedDay.getUTCDay() + 6) % 7) * dayLength);
+    const visibleDates = calendarView === "day" ? [selectedDay] : Array.from({ length: 7 }, (_, index) => new Date(+weekStart + index * dayLength));
+    const hourColumns: ScheduleColumn[] = visibleDates.map(date => {
+        const day = dayKey(date);
+        const items = itemsFor(day);
+        const ranges = [
+            ...items.recurring.map(row => ({ start: row.startTime, end: row.endTime })),
+            ...items.dated.filter(row => row.status === "available").map(row => ({ start: row.startTime, end: row.endTime })),
+            ...items.entries.flatMap(entry => entry.slots.filter(slot => !slot.blocked).map(slot => ({ start: time(slot.startsAt), end: +new Date(slot.endsAt) >= +items.end ? "24:00" : time(slot.endsAt) })))
+        ];
+        const blocks = [
+            ...items.dated.filter(row => row.status !== "available").map(row => ({ start: row.startTime, end: row.endTime })),
+            ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt) })),
+            ...items.entries.flatMap(entry => entry.slots.filter(slot => slot.blocked).map(slot => ({ start: time(slot.startsAt), end: +new Date(slot.endsAt) >= +items.end ? "24:00" : time(slot.endsAt) })))
+        ];
+        return { key: day, label: dateName.format(date), hours: ranges, blocks,
+            detail: [...new Set([...items.recurring.map(row => `${row.service.name} ${row.startTime}–${row.endTime}`), ...items.entries.map(entry => `${entry.service.name} · ${entry.mode === "GROUP" ? "grupal" : "individual"}`)])].join(" · ") };
+    });
+    function moveHours(offset: number) {
+        const day = dayKey(new Date(+selectedDay + offset * (calendarView === "week" ? 7 : 1) * dayLength));
+        setSelected(day); setMonth(parseDay(`${day.slice(0, 7)}-01`)!);
+    }
     const activeVenue = venues.find(venue => venue.id === editingVenue);
     const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
@@ -339,8 +363,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-emerald-800">{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
+                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Estás preparando un nuevo horario habitual compartido. Los horarios anteriores por servicio siguen vigentes hasta guardar. Revisa las horas, los servicios y el lugar: al guardar, este horario se utilizará en lugar de los horarios semanales anteriores de los servicios seleccionados.</p>}
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    rows={managed} onSave={() => saved("Horario habitual guardado.")} /> :
+                    key={`weekly-${editorVersion}`} rows={managed} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
@@ -350,14 +375,19 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             onDates(multiple ? dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] : [day]);
                         }, true)} />}
             </div>}
-            {editor?.kind !== "dated" && <div className="space-y-3" aria-busy={!data && !loadError}>
+            {editor?.kind !== "dated" && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}>
                 <h3 className="font-bold">Calendario de disponibilidad</h3>
                 <div aria-label="Vista de disponibilidad" className="flex w-fit rounded-xl bg-indigo-100 p-1">
-                    {([["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
+                    {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
                         <button key={value} type="button" aria-pressed={calendarView === value} onClick={() => setCalendarView(value)}
                             className="min-h-11 rounded-lg px-4 text-sm font-semibold text-indigo-900 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                 </div>
-                {calendarView === "month" ? renderCalendar([selected], setSelected) : <section aria-label="Fechas configuradas del mes" className={card}>
+                {onViewAgenda && <button type="button" className={`${panelSecondary} min-h-11`} onClick={onViewAgenda}>Ver ocupación en Agenda →</button>}
+                {calendarView === "day" || calendarView === "week" ? <div className={card}>
+                    <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${removalDateName.format(visibleDates[0])} — ${removalDateName.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
+                    {data && !loadError && <WeeklyHoursGrid columns={hourColumns} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
+                    <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>
+                </div> : calendarView === "month" ? renderCalendar([selected], setSelected) : <section aria-label="Fechas configuradas del mes" className={card}>
                     <h4 ref={listHeadingRef} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Fechas configuradas</h4>
                     <CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, false)} onToday={() => {
                         setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
