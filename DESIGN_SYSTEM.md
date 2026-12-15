@@ -91,3 +91,7 @@ separado de la cita. No hay retención provisional ni aprobación manual nueva.
 ## Dashboards y disponibilidad comercial — 2026-12-15
 
 Owner abre Inicio con métricas del negocio elegido; Admin utiliza navegación agrupada y cifras por moneda, con período/metodología visibles. Mostrar no disponible cuando no existe fuente. Reutilizar Button/Input/Select y confirmaciones con motivo para acciones comerciales. Horario habitual: cuadrícula blanca, menta para horas configuradas, violeta para selección/acciones, no confundir configuración con cupos libres. Día/Semana/Mes/Lista; atajo lunes–viernes08–17 prepara borrador y requiere guardar. En móvil la semana tiene scroll local contenido, sin ampliar el documento; controles de44px y alternativa manual para intervalos con minutos.
+
+## Foco en disponibilidad — VB-40
+
+El mismo error debe recibir foco en cada intento, aunque su texto no cambie. Al cerrar después de guardar, esperar la recarga antes de enfocar el botón de apertura; si no está disponible, enfocar el encabezado. Los diálogos de descarte permiten partir palabras largas, sin cortar el contenido.

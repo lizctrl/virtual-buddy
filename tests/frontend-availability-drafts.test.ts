@@ -31,7 +31,7 @@ beforeEach(() => {
         throw Error(`Unexpected request ${url}`);
     });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function unload() {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
@@ -148,4 +148,25 @@ describe("VB-40 dated availability draft protection", () => {
         expect(unload()).toBe(true);
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
+});
+
+it("VB-40 restores the Add dates opener after a slow successful publication refresh", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+    const previousGet = vi.mocked(apiGet).getMockImplementation()!;
+    let refresh!: (result: ApiResult<unknown>) => void;
+    vi.mocked(apiGet).mockImplementation(url => url.includes("/business-schedule?")
+        ? new Promise(resolve => { refresh = resolve; }) : previousGet(url));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    vi.mocked(apiPost).mockResolvedValueOnce(ok(null));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+    const opener = screen.getByRole("button", { name: "Agregar fechas" });
+    expect((opener as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { frames.splice(0).forEach(callback => callback(0)); });
+    expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+    await act(async () => refresh(ok({ entries: [], venues: [venue], weekly: [], dated: [], blocks: [] })));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(unload()).toBe(false);
 });

@@ -91,3 +91,18 @@ describe("VB-63 retry focus in business blocks", () => {
         target.remove();
     });
 });
+
+it("VB-40 focuses the same validation error on every block submission without sending a request", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(ok);
+    render(createElement(ScheduleBlocks, { businessId: 7, onChange: vi.fn() }));
+    await userEvent.click(await screen.findByRole("button", { name: "Nuevo bloqueo" }));
+    const form = screen.getByRole("form", { name: "Crear bloqueo" });
+    const submit = within(form).getByRole("button", { name: "Bloquear" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        submit.focus();
+        fireEvent.submit(form);
+        await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole("alert")));
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiDelete).not.toHaveBeenCalled();
+});

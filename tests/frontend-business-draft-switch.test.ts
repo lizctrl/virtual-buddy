@@ -363,3 +363,21 @@ describe("VB-40 availability draft before creating another business", () => {
     });
 
 });
+
+it("VB-40 returns focus to the publication warning when the same section is clicked again", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+    let finish!: (result: ApiResult<unknown>) => void;
+    vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+    const agenda = screen.getByRole("button", { name: "Agenda" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await userEvent.click(agenda);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+        expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
+    }
+    await act(async () => finish({ ok: false, data: null, code: null, status: 409, message: "Conflicto QA" }));
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
+    expect(destinationReads()).toHaveLength(0);
+});

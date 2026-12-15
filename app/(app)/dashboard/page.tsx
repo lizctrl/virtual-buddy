@@ -59,13 +59,14 @@ export default function DashboardPage() {
     const [availabilityVersion, setAvailabilityVersion] = useState(0);
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
+    const [navigationAttempt, setNavigationAttempt] = useState(0);
     const switchErrorRef = useRef<HTMLParagraphElement>(null);
     const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => {
         const wasBusy = availabilityDraft.current.busy;
         availabilityDraft.current = state;
         if (wasBusy && !state.busy) setNavigationError("");
     }, []);
-    useEffect(() => { if (navigationError) switchErrorRef.current?.focus(); }, [navigationError]);
+    useEffect(() => { if (navigationError) switchErrorRef.current?.focus(); }, [navigationError, navigationAttempt]);
     // Element id to focus after the next render; the button or form being left unmounts with the focus.
     const pendingFocus = useRef<string | null>(null);
 
@@ -110,6 +111,8 @@ export default function DashboardPage() {
 
     function requestAvailabilityExit(target: AvailabilityExit) {
         if (availabilityDraft.current.busy) {
+            // Otro clic en el mismo destino también debe volver a enfocar el aviso.
+            setNavigationAttempt(attempt => attempt + 1);
             setNavigationError(target.kind === "create"
                 ? "Espera a que termine la publicación de disponibilidad antes de crear otro negocio."
                 : `Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);

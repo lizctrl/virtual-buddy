@@ -77,6 +77,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const selectedDateRow = useRef<HTMLButtonElement>(null);
     const listHeadingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
+    const pendingEditorFocus = useRef(false);
     function requestEditorChange(run: () => void) {
         if (draftState.current.busy) return;
         if (draftState.current.dirty) {
@@ -89,11 +90,8 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
     }
     function closeEditor() {
+        pendingEditorFocus.current = true;
         setEditor(null);
-        requestAnimationFrame(() => {
-            if (editorTrigger.current?.isConnected) editorTrigger.current.focus();
-            else headingRef.current?.focus();
-        });
     }
     const endpoint = `/api/v1/business-schedule?businessId=${businessId}`;
     const venueEndpoint = `/api/v1/business-schedule/venues?businessId=${businessId}`;
@@ -109,6 +107,16 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const services = catalogs?.services ?? null;
     const data = schedule?.data ?? null;
     const loadError = schedule?.error || catalogs?.error;
+
+    useEffect(() => {
+        // Tras guardar, el botón queda deshabilitado mientras se recarga el calendario.
+        // Esperamos a que termine para devolver el foco a un elemento que sí pueda recibirlo.
+        if (!pendingEditorFocus.current || editor || (!data && !loadError)) return;
+        const trigger = editorTrigger.current;
+        const target = trigger?.isConnected && !trigger.matches(":disabled") ? trigger : headingRef.current;
+        target?.focus();
+        pendingEditorFocus.current = false;
+    }, [editor, data, loadError]);
 
     useEffect(() => {
         let active = true;

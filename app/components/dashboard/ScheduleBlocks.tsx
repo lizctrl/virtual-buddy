@@ -32,6 +32,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
     const [busy, setBusy] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [error, setError] = useState("");
+    const [errorAttempt, setErrorAttempt] = useState(0);
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const [removal, setRemoval] = useState<Block | null>(null);
@@ -59,9 +60,11 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
             focusFrame.current = null;
         }
         errorRef.current?.focus();
-    }, [error]);
+    }, [error, errorAttempt]);
     function reportError(message: string) {
         setError(message);
+        // El texto puede ser el mismo. Cada intento debe volver a llevar el foco al error.
+        setErrorAttempt(attempt => attempt + 1);
     }
     function returnFocus() { moveFocus(() => newButton.current); }
 
