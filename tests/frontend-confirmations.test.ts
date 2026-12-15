@@ -63,6 +63,18 @@ describe("PR 11 availability removal interaction", () => {
         expect(apiDelete).not.toHaveBeenCalled();
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
+    it("does not leave a heading frame that can steal focus from a later error", async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frames.push(callback); return frames.length; });
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 503, data: null, code: null, message: "Fallo foco QA" });
+        const { panel } = await openRemoval();
+        expect(document.activeElement).toBe(within(panel).getByRole("heading"));
+        await userEvent.click(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
+        const alert = await screen.findByRole("alert");
+        expect(document.activeElement).toBe(alert);
+        await act(async () => { for (const frame of frames) frame(0); });
+        expect(document.activeElement).toBe(alert);
+    });
     it.each(["confirmed", "pending"])("disables removal when a %s participant exists", async status => {
         entries = [{ ...entry, slots: [{ ...entry.slots[0], appointments: [{ status }] }] }];
         render(createElement(AvailabilityPlanner, { businessId: 7 }));

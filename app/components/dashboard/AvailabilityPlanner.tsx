@@ -68,6 +68,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const removalHeading = useRef<HTMLHeadingElement>(null);
     const removalError = useRef<HTMLParagraphElement>(null);
     const removalHeadingId = useId();
+    useEffect(() => { if (removal) removalHeading.current?.focus(); }, [removal]);
     useEffect(() => { if (actionError) removalError.current?.focus(); }, [actionError]);
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
@@ -206,7 +207,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         setRemoval(entry);
         setActionError("");
         setNotice("");
-        requestAnimationFrame(() => removalHeading.current?.focus());
     }
 
     function cancelRemoval() {
