@@ -22,3 +22,12 @@ Criterio de revisión: comprobar tablet (768/1024 px) y PC (1440 px), con conten
 ## Estilo del calendario
 
 Referencia aprobada el 15 de diciembre de 2026: blanco limpio, líneas sutiles, acciones/selección violeta y citas pastel con texto legible. Conservar estados textuales, horas de Costa Rica, navegación mes/semana/día/lista, foco, detalles y controles existentes. Los colores no sustituyen las etiquetas ni alteran reglas de reserva o permisos.
+
+## Regreso desde la barra superior
+
+Decisión de PO del 15 de diciembre de 2026: el navbar compartido siempre ofrece
+«Volver», también en móvil. Usa la entrada anterior del historial del navegador;
+no sustituye el regreso por una ruta padre fija. Si una pestaña se abrió sin
+historial anterior, lleva a Explorar. Control de 44 px, etiqueta accesible y foco
+visible. En móvil la barra superior permanece sticky; desde 768 px conserva su
+posición fuera del scroll independiente del contenido.

@@ -59,6 +59,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         return () => { active = false; };
     }, [retry]);
 
+    function goBack() {
+        setMenuOpen(false);
+        if (window.history.length > 1) router.back();
+        else router.replace("/explore");
+    }
+
     async function handleLogout() {
         if (loggingOut) return;
         setLoggingOut(true);
@@ -139,8 +145,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </aside>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header aria-label="Barra superior" className="hidden min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-6 py-3 md:flex lg:px-8">
-                    <p className="min-w-0 truncate text-sm font-semibold text-ink">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                <header aria-label="Barra superior" className="sticky top-0 z-40 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6 md:static md:py-3 lg:px-8">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+                            <AppIcon name="back" className="size-5" /> Volver
+                        </button>
+                        <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                    </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser ? <>
                             <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"

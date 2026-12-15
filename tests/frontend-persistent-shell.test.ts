@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "@/app/components/layout/AppLayout";
 import { apiGet } from "@/app/lib/api/client";
 
-const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn() }));
+const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.path, useRouter: () => navigation }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const owner = { id: 1, name: "Lizbeth", last_name: "Montero", email: "qa@virtualbuddy.test", phone: "", state: true };
@@ -73,5 +73,27 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         await userEvent.keyboard("{Escape}");
         expect(menu.getAttribute("aria-expanded")).toBe("false");
         expect(document.activeElement).toBe(menu);
+    });
+});
+
+
+describe("global back navigation", () => {
+    it("uses actual browser history instead of a fixed parent route", async () => {
+        const length = vi.spyOn(window.history, "length", "get").mockReturnValue(3);
+        try {
+            render(shell("Contenido"));
+            await userEvent.click(within(screen.getByRole("banner", { name: "Barra superior" })).getByRole("button", { name: "Volver a la página anterior" }));
+            expect(navigation.back).toHaveBeenCalledExactlyOnceWith();
+            expect(navigation.replace).not.toHaveBeenCalled();
+        } finally { length.mockRestore(); }
+    });
+    it("offers the directory when a directly opened tab has no previous entry", async () => {
+        const length = vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+        try {
+            render(shell("Contenido"));
+            await userEvent.click(screen.getByRole("button", { name: "Volver a la página anterior" }));
+            expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/explore");
+            expect(navigation.back).not.toHaveBeenCalled();
+        } finally { length.mockRestore(); }
     });
 });
