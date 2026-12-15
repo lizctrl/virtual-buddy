@@ -241,6 +241,38 @@ describe("group booking participant contract", () => {
         expect((await free.json()).data.slots.find((row: { id: number }) => row.id === slot.id).remaining).toBe(1);
     });
 
+    it("accepts two of three simultaneous bookings for two seats and frees one on cancellation (VB-45)", async () => {
+        const today = parseDay(calendarDate(new Date()))!;
+        const day = dayKey(new Date(+today + 27 * 86_400_000));
+        expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {
+            serviceId, venueId, dates: [day], mode: "GROUP", hours: [{ start: "17:00" }], durationMinutes: 60, capacity: 2
+        }))).status).toBe(201);
+        const offered = await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json();
+        const dueDate = calendarInstant(day, "17:00").toISOString();
+        const slot = offered.data.slots.find((row: { startsAt: string }) => row.startsAt === dueDate);
+        expect(slot).toMatchObject({ mode: "GROUP", capacity: 2, remaining: 2 });
+        const third = await prisma.user.create({
+            data: { name: "Backend", last_name: "third", email: "backend-third-" + run + "@test", phone: "1", password: "unused", state: true },
+            select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
+        });
+        // Each POST reads the session once, so every concurrent request gets its own participant.
+        const queue = [client, other, third];
+        vi.mocked(getCurrentUser).mockImplementation(async () => queue.shift()!);
+        const body = { serviceId, dueDate, slotId: slot.id };
+        const results = await Promise.all([1, 2, 3].map(() => appointments.POST(request("/appointment", "POST", body))));
+        expect(results.map(response => response.status).sort()).toEqual([201, 201, 409]);
+        const confirmed = await prisma.appointment.findMany({ where: { flexibleSlotId: slot.id, status: "confirmed", state: true } });
+        expect(confirmed).toHaveLength(2);
+        expect(new Set(confirmed.map(row => row.userId)).size).toBe(2);
+        const remaining = async () => (await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json())
+            .data.slots.find((row: { id: number }) => row.id === slot.id)?.remaining;
+        expect(await remaining()).toBeUndefined();
+
+        signIn(owner);
+        expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", confirmed[0].id))).status).toBe(200);
+        expect(await remaining()).toBe(1);
+    });
+
     it("adds session metadata to authorized appointment reads only", async () => {
         const today = parseDay(calendarDate(new Date()))!;
         const at = (offset: number) => dayKey(new Date(+today + offset * 86_400_000));
