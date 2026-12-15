@@ -25,7 +25,7 @@ describe("VB-63 retry focus in business blocks", () => {
         await userEvent.click(await screen.findByRole("button", { name: /^Quitar bloqueo,/ }));
         await userEvent.click(screen.getByRole("button", { name: "Confirmar quitar bloqueo" }));
         const alert = await screen.findByRole("alert");
-        expect(frames.size).toBe(1);
+        expect(frames.size).toBe(0);
         await act(async () => { for (const callback of frames.values()) callback(0); frames.clear(); });
         expect(document.activeElement).toBe(alert);
     });

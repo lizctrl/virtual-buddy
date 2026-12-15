@@ -52,9 +52,16 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
         focusFrame.current = requestAnimationFrame(() => { focusFrame.current = null; target()?.focus(); });
     }
     useEffect(() => () => { if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current); }, []);
+    useEffect(() => {
+        if (!error) return;
+        if (focusFrame.current !== null) {
+            cancelAnimationFrame(focusFrame.current);
+            focusFrame.current = null;
+        }
+        errorRef.current?.focus();
+    }, [error]);
     function reportError(message: string) {
         setError(message);
-        moveFocus(() => errorRef.current);
     }
     function returnFocus() { moveFocus(() => newButton.current); }
 
