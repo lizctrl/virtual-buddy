@@ -41,7 +41,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                         <CurrentTimeLine day={day} minuteHeight={minuteHeight} />
                         {hours.map(hour => (
                             <div key={hour} className="flex border-t border-slate-100 first:border-0" style={{ height: hourHeight }}>
-                                <span className={`${showHours ? "w-12 sm:w-16" : "w-0 overflow-hidden"} shrink-0 px-0 pt-1 text-right text-[10px] font-semibold tabular-nums text-slate-500`}>{hour}</span>
+                                <span aria-hidden={!showHours} className={`${showHours ? "w-12 sm:w-16" : "w-0 overflow-hidden"} shrink-0 px-0 pt-1 text-right text-[10px] font-semibold tabular-nums text-slate-500`}>{hour}</span>
                                 <span className="mt-[41px] flex-1 border-t border-dashed border-slate-100" aria-hidden="true" />
                             </div>
                         ))}

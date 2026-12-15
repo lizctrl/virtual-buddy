@@ -377,4 +377,44 @@ describe("unified business schedule", () => {
         expect((await prisma.appointment.findUniqueOrThrow({ where: { id } })).venueId).toBe(main);
     });
 
+    it("VB-40 keeps dated slots and bookings unchanged after 409 and unauthorized edits", async () => {
+        const date = day(22);
+        const input = { serviceId: serviceB, venueId: main, dates: [date], mode: "EXACT",
+            replacesWeekly: true, hours: [{ start: "09:15" }] };
+        expect((await schedule.POST(req(range(), "POST", input))).status).toBe(201);
+        const entry = (await entries()).find(row => row.date === date)!;
+        const selected = (await options()).find(slot => slot.id === entry.slots[0].id)!;
+        expect(selected.startsAt).toBe(calendarInstant(date, "09:15").toISOString());
+        signIn(client);
+        expect((await appointments.POST(req("/appointment", "POST", {
+            serviceId: serviceB, slotId: selected.id, dueDate: selected.startsAt
+        }))).status).toBe(201);
+        async function snapshot() {
+            return Promise.all([
+                prisma.flexibleAvailability.findMany({ orderBy: { id: "asc" }, include: { slots: { orderBy: { id: "asc" } } } }),
+                prisma.appointment.findMany({ orderBy: { id: "asc" } }),
+                prisma.workingHours.findMany({ orderBy: { id: "asc" } }),
+                prisma.venue.findMany({ orderBy: { id: "asc" } })
+            ]);
+        }
+        const before = await snapshot();
+        signIn(ownerB);
+        expect((await schedule.PUT(req(range(), "PUT", { ...input, id: entry.id, hours: [{ start: "10:15" }] }))).status).toBe(409);
+        expect(await snapshot()).toEqual(before);
+        expect((await schedule.DELETE(req(`${range()}&id=${entry.id}`, "DELETE"))).status).toBe(409);
+        expect(await snapshot()).toEqual(before);
+        signIn(ownerA);
+        expect((await schedule.GET(req(range()))).status).toBe(404);
+        expect((await schedule.PUT(req(range(), "PUT", { ...input, id: entry.id }))).status).toBe(404);
+        expect((await schedule.DELETE(req(`${range()}&id=${entry.id}`, "DELETE"))).status).toBe(404);
+        // Supplying the intruder's own business must not authorize the target row.
+        expect((await schedule.PUT(req(`/schedule?businessId=${bizA}`, "PUT", { ...input, id: entry.id }))).status).toBe(404);
+        expect(await snapshot()).toEqual(before);
+        signIn(null);
+        expect((await schedule.GET(req(range()))).status).toBe(401);
+        expect((await schedule.PUT(req(range(), "PUT", { ...input, id: entry.id }))).status).toBe(401);
+        expect((await schedule.DELETE(req(`${range()}&id=${entry.id}`, "DELETE"))).status).toBe(401);
+        expect(await snapshot()).toEqual(before);
+    });
+
 });

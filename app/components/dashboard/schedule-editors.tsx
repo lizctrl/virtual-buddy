@@ -122,9 +122,10 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
 }
 
 export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose,
-    entry, edit, initialMode, calendar, hasWeekly }: EditorProps & {
+    entry, edit, initialMode, calendar, hasWeekly, onDraftStateChange }: EditorProps & {
     entry?: AvailabilityEntry; edit: boolean; initialMode: ScheduleMode; hasWeekly: boolean;
     calendar: (dates: string[], onDates: (dates: string[]) => void, multiple: boolean) => ReactNode;
+    onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
     const [mode, setMode] = useState(entry?.mode ?? initialMode);
     const [selectedDates, setDates] = useState(edit && entry ? [entry.date] : []);
@@ -147,6 +148,17 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const reviewId = useId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const draft = JSON.stringify({ mode, selectedDates, useRange, range, includedWeekdays, excludedDates,
+        hours, serviceId, venueId, durationMinutes, capacity, replace });
+    const [initialDraft] = useState(draft);
+    const dirty = draft !== initialDraft;
+    useEffect(() => { onDraftStateChange?.({ dirty, busy }); }, [dirty, busy, onDraftStateChange]);
+    useEffect(() => {
+        if (!dirty && !busy) return;
+        const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty, busy]);
     const group = mode === "GROUP";
     const rangeActive = useRange && !edit && !group;
     const rangeBase = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
@@ -184,14 +196,17 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     async function publish(payload: NonNullable<typeof review>["payload"]) {
         if (submitting.current) return;
         submitting.current = true;
+        onDraftStateChange?.({ dirty, busy: true });
         setBusy(true);
         setError("");
+        let saved = false;
         try {
             const result = await (edit ? apiPut : apiPost)(endpoint, payload);
-            if (result.ok) onSave();
+            if (result.ok) { saved = true; onSave(); }
             else reportDatedError(result.message);
         } finally {
             submitting.current = false;
+            onDraftStateChange?.({ dirty: !saved && dirty, busy: false });
             setBusy(false);
         }
     }

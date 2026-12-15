@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import CalendarToolbar, { calendarControl } from "./CalendarToolbar";
@@ -8,6 +8,7 @@ import DatePicker from "./DatePicker";
 import MonthGrid from "./MonthGrid";
 import TimeSlotPicker from "./TimeSlotPicker";
 import BookingSlotList from "./BookingSlotList";
+import WeekViewport from "./WeekViewport";
 
 type View = "month" | "week" | "day" | "list";
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -24,7 +25,6 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
     const [view, setView] = useState<View>("month");
     const heading = useRef<HTMLHeadingElement>(null);
     const monthRef = useRef<HTMLDivElement>(null);
-    const weekScroll = useRef<HTMLDivElement>(null);
     const today = calendarDate(new Date());
     const date = parseDay(day) ?? parseDay(today)!;
     const month = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
@@ -37,9 +37,6 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
     const weekStart = new Date(+date - ((date.getUTCDay() + 6) % 7) * 86_400_000);
     const week = Array.from({ length: 7 }, (_, i) => new Date(+weekStart + i * 86_400_000));
     const weekKey = dayKey(weekStart);
-    useEffect(() => {
-        if (view === "week" && weekScroll.current) weekScroll.current.scrollTop = 8 * 84;
-    }, [view, weekKey]);
 
     function chooseDate(next: string) {
         onDayChange(next);
@@ -96,14 +93,12 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                     <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-slate-600"><p>No hay horarios publicados para este día.</p><button type="button" className={calendarControl} onClick={returnToMonth}>Elegir otro día</button></div>}
                 <details className="border-t border-slate-100 p-3"><summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-indigo-800 focus-visible:outline-2">Ver horarios y cupos como lista</summary><TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} /></details>
             </> : <>
-                <div ref={weekScroll} tabIndex={0} aria-label="Disponibilidad semanal desplazable" className="max-h-[36rem] overflow-auto focus-visible:outline-2 focus-visible:outline-indigo-600">
-                    <div className="grid min-w-[56rem] grid-cols-7">
-                        {week.map((date, index) => { const key = dayKey(date); return <div key={key} className="min-w-0 border-r border-slate-100 last:border-r-0">
-                            <button type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} className="sticky top-0 z-10 min-h-14 w-full border-b border-slate-200 bg-white p-2 text-xs font-semibold first-letter:uppercase text-slate-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{shortDay.format(date)}<span className="block text-[10px] font-normal">{byDay.get(key)?.length ?? 0} {byDay.get(key)?.length === 1 ? "horario" : "horarios"}</span></button>
-                            <TimeSlotPicker slots={byDay.get(key) ?? []} value={value} onChange={onChange} disabled={disabled} timeline day={key} scrollable={false} showHours={index === 0} label={`Horarios de ${dayLabel.format(date)}`} />
+                <WeekViewport label="Disponibilidad semanal desplazable" selected={day} start={weekKey}>
+                        {week.map(date => { const key = dayKey(date); return <div key={key} className="min-w-0 border-r border-slate-100 last:border-r-0">
+                            <button data-week-day={key} type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} className="sticky top-0 z-10 h-14 w-full border-b border-slate-200 bg-white p-2 text-xs font-semibold first-letter:uppercase text-slate-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{shortDay.format(date)}<span className="block text-[10px] font-normal">{byDay.get(key)?.length ?? 0} {byDay.get(key)?.length === 1 ? "horario" : "horarios"}</span></button>
+                            <TimeSlotPicker slots={byDay.get(key) ?? []} value={value} onChange={onChange} disabled={disabled} timeline day={key} scrollable={false} showHours={false} label={`Horarios de ${dayLabel.format(date)}`} />
                         </div>; })}
-                    </div>
-                </div>
+                </WeekViewport>
                 <p className="px-4 py-3 text-xs text-slate-500">Desplaza la semana o abre un día para ver sus horarios y cupos como lista.</p>
             </>}
             <details className="border-t border-slate-100 px-4 py-2 text-xs text-slate-600"><summary className="min-h-11 cursor-pointer py-3 focus-visible:outline-2 focus-visible:outline-indigo-600">Ir a una fecha concreta</summary>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import DatePicker from "@/app/components/calendar/DatePicker";
 import TimePicker from "@/app/components/calendar/TimePicker";
 import Select from "@/app/components/ui/Select";
@@ -75,7 +75,7 @@ export default function BusinessAvailability({ businessId, onChange, refreshKey 
                     ) : !catalogs ? (
                         <p role="status" className="p-4 text-sm text-slate-600">Cargando servicios…</p>
                     ) : selected ? (
-                        <ServiceSchedule key={selected.value} serviceId={selected.value} onChange={onChange} refreshKey={refreshKey} />
+                        <ServiceSchedule key={selected.value} serviceId={selected.value} serviceName={selected.label} onChange={onChange} refreshKey={refreshKey} />
                     ) : (
                         <p className="m-4 rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
                             Agrega un servicio en Catálogos y servicios para configurar su horario.
@@ -87,7 +87,7 @@ export default function BusinessAvailability({ businessId, onChange, refreshKey 
     );
 }
 
-function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: number; onChange: () => void; refreshKey: number }) {
+function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { serviceId: number; serviceName: string; onChange: () => void; refreshKey: number }) {
     const [weekly, setWeekly] = useState<WeeklyWindow[] | null>(null);
     const [dated, setDated] = useState<DatedWindow[] | null>(null);
     const [editor, setEditor] = useState<ScheduleResource | null>(null);
@@ -96,6 +96,14 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
     const [notice, setNotice] = useState("");
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [retry, setRetry] = useState(0);
+    const [removal, setRemoval] = useState<DatedWindow | null>(null);
+    const [removalError, setRemovalError] = useState("");
+    const removing = useRef(false);
+    const removalTrigger = useRef<HTMLElement | null>(null);
+    const removalHeading = useRef<HTMLHeadingElement>(null);
+    const datedHeading = useRef<HTMLHeadingElement>(null);
+    const removalErrorRef = useRef<HTMLParagraphElement>(null);
+    const removalId = useId();
 
     useEffect(() => {
         let active = true;
@@ -153,17 +161,58 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
         setNotice(resource === "workingHours" ? "Horario semanal agregado." : "Apertura agregada.");
     }
 
-    async function remove(resource: ScheduleResource, id: number) {
+    function askDatedRemoval(window: DatedWindow) {
+        if (saving || removing.current) return;
+        removalTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setRemoval(window);
+        setRemovalError("");
+        setNotice("");
+        requestAnimationFrame(() => removalHeading.current?.focus());
+    }
+
+    function cancelDatedRemoval() {
+        if (removing.current) return;
+        setRemoval(null);
+        setRemovalError("");
+        requestAnimationFrame(() => {
+            if (removalTrigger.current?.isConnected) removalTrigger.current.focus();
+            else datedHeading.current?.focus();
+        });
+    }
+
+    async function removeDated() {
+        if (!removal || saving || removing.current) return;
+        removing.current = true;
+        setSaving(true);
+        setRemovalError("");
+        try {
+            const result = await apiDelete(`/api/v1/availability/${removal.id}`);
+            if (!result.ok) {
+                setRemovalError(result.message);
+                requestAnimationFrame(() => removalErrorRef.current?.focus());
+                return;
+            }
+            setDated(previous => previous?.filter(window => window.id !== removal.id) ?? null);
+            setRemoval(null);
+            setNotice("Apertura eliminada.");
+            onChange();
+            requestAnimationFrame(() => datedHeading.current?.focus());
+        } finally {
+            removing.current = false;
+            setSaving(false);
+        }
+    }
+
+    async function removeWeekly(id: number) {
         if (saving) return;
         open(null);
         setSaving(true);
-        const result = await apiDelete(`/api/v1/${resource}/${id}`);
+        const result = await apiDelete(`/api/v1/workingHours/${id}`);
         if (!result.ok) setError(result.message);
         else {
-            if (resource === "workingHours") setWeekly(previous => previous?.filter(window => window.id !== id) ?? null);
-            else setDated(previous => previous?.filter(window => window.id !== id) ?? null);
+            setWeekly(previous => previous?.filter(window => window.id !== id) ?? null);
             onChange();
-            setNotice(resource === "workingHours" ? "Horario eliminado." : "Apertura eliminada.");
+            setNotice("Horario eliminado.");
         }
         setSaving(false);
     }
@@ -185,7 +234,21 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
             {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
             {!editor && errorMessage}
 
-            <div className="grid items-start gap-3 xl:grid-cols-2">
+            {removal && <section aria-labelledby={removalId} aria-busy={saving}
+                onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelDatedRemoval(); } }}
+                className="space-y-3 rounded-xl border border-rose-200 bg-white p-3 sm:p-4">
+                <h4 id={removalId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Eliminar esta apertura puntual?</h4>
+                <p className="min-w-0 break-words text-sm font-semibold">{serviceName}</p>
+                <p className="text-sm">{dateLabel.format(new Date(removal.date))} · {removal.startTime} – {removal.endTime} · Hora de Costa Rica</p>
+                <p className="text-sm text-slate-600">Se quitará solo esta apertura del servicio seleccionado. Las reservas y los demás horarios se conservan. El servidor comprobará si puede eliminarla.</p>
+                {removalError && <p ref={removalErrorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{removalError}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={saving} className={`${panelSecondary} min-h-11`} onClick={cancelDatedRemoval}>Conservar apertura</button>
+                    <button type="button" disabled={saving} className={`${panelSecondary} min-h-11 text-rose-800`} onClick={() => void removeDated()}>{saving ? "Eliminando…" : "Eliminar apertura"}</button>
+                </div>
+            </section>}
+
+            <fieldset disabled={!!removal} className="grid min-w-0 items-start gap-3 xl:grid-cols-2">
                 <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
@@ -214,7 +277,7 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
                                                     <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-semibold tabular-nums text-indigo-800">{window.startTime} – {window.endTime}</span>
                                                     <button type="button" disabled={saving} className={quietAction}
                                                         aria-label={`Quitar horario del ${day.label}, ${window.startTime} a ${window.endTime}`}
-                                                        onClick={() => remove("workingHours", window.id)}>Quitar</button>
+                                                        onClick={() => removeWeekly(window.id)}>Quitar</button>
                                                 </div>
                                             )) : <span className="inline-block pt-1 text-xs text-slate-500">Sin horario semanal</span>}
                                         </dd>
@@ -228,7 +291,7 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
                 <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h4 className="font-semibold text-slate-900">Aperturas puntuales</h4>
+                            <h4 ref={datedHeading} tabIndex={-1} className="font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Aperturas puntuales</h4>
                             <p className="mt-0.5 text-xs text-slate-600">Disponibilidad extra en una fecha específica.</p>
                         </div>
                         <button type="button" className={panelSecondary} aria-expanded={editor === "availability"} disabled={saving || !dated}
@@ -255,7 +318,7 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
                                             </span>
                                             <button type="button" disabled={saving} className={quietAction}
                                                 aria-label={`Quitar apertura del ${date}, ${window.startTime} a ${window.endTime}`}
-                                                onClick={() => remove("availability", window.id)}>Quitar</button>
+                                                onClick={() => askDatedRemoval(window)}>Quitar</button>
                                         </div>
                                     </li>
                                 );
@@ -264,7 +327,7 @@ function ServiceSchedule({ serviceId, onChange, refreshKey }: { serviceId: numbe
                     )}
                     {dated?.length === 0 && <p className="mt-3 rounded-lg border border-dashed border-indigo-200 bg-white px-3 py-4 text-sm text-slate-600">No hay aperturas puntuales.</p>}
                 </section>
-            </div>
+            </fieldset>
         </div>
     );
 }

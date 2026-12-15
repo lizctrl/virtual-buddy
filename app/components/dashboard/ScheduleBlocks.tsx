@@ -42,11 +42,21 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
     const editor = useRef<HTMLFormElement>(null);
     const newButton = useRef<HTMLButtonElement>(null);
     const errorRef = useRef<HTMLParagraphElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const loadErrorRef = useRef<HTMLDivElement>(null);
+    const retrying = useRef(false);
+    const [retryPending, setRetryPending] = useState(false);
+    const focusFrame = useRef<number | null>(null);
+    function moveFocus(target: () => HTMLElement | null) {
+        if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
+        focusFrame.current = requestAnimationFrame(() => { focusFrame.current = null; target()?.focus(); });
+    }
+    useEffect(() => () => { if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current); }, []);
     function reportError(message: string) {
         setError(message);
-        requestAnimationFrame(() => errorRef.current?.focus());
+        moveFocus(() => errorRef.current);
     }
-    function returnFocus() { requestAnimationFrame(() => newButton.current?.focus()); }
+    function returnFocus() { moveFocus(() => newButton.current); }
 
     useEffect(() => {
         let active = true;
@@ -54,6 +64,11 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
             if (!active) return;
             if (result.ok) { setBlocks(result.data.blocks); setLoadError(""); }
             else setLoadError(result.message);
+            if (retrying.current) {
+                retrying.current = false;
+                setRetryPending(false);
+                moveFocus(() => active ? result.ok ? headingRef.current : loadErrorRef.current : null);
+            }
         });
         return () => { active = false; };
     }, [endpoint, retry, refreshKey]);
@@ -64,10 +79,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
         setRange({ start: "", end: "" });
         setError("");
         setNotice("");
-        requestAnimationFrame(() => {
-            if (open) editor.current?.querySelector<HTMLElement>("input:not([type=hidden]),button,select")?.focus();
-            else newButton.current?.focus();
-        });
+        moveFocus(() => open ? editor.current?.querySelector<HTMLElement>("input:not([type=hidden]),button,select") ?? null : newButton.current);
     }
 
     async function add(event: FormEvent<HTMLFormElement>) {
@@ -100,17 +112,14 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
         setRemoval(block);
         setError("");
         setNotice("");
-        requestAnimationFrame(() => removalHeading.current?.focus());
+        moveFocus(() => removalHeading.current);
     }
 
     function cancelRemoval() {
         if (submitting.current) return;
         setRemoval(null);
         setError("");
-        requestAnimationFrame(() => {
-            if (removalTrigger.current?.isConnected) removalTrigger.current.focus();
-            else newButton.current?.focus();
-        });
+        moveFocus(() => removalTrigger.current?.isConnected ? removalTrigger.current : newButton.current);
     }
 
     async function remove() {
@@ -138,7 +147,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 id="schedule-blocks-title" className="font-bold text-slate-900">Bloqueos del negocio</h3>
+                        <h3 id="schedule-blocks-title" ref={headingRef} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">Bloqueos del negocio</h3>
                         <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Todos los servicios</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
@@ -151,9 +160,16 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
 
             <div className="space-y-3 px-4 py-4 sm:px-5">
                 {loadError && (
-                    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                    <div ref={loadErrorRef} role="alert" tabIndex={-1} aria-busy={retryPending}
+                        className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">
                         <p>No se pudieron cargar los bloqueos. {loadError}</p>
-                        <button type="button" className={panelSecondary} onClick={() => { setLoadError(""); setRetry(n => n + 1); }}>Reintentar</button>
+                        <button type="button" className={panelSecondary} aria-disabled={retryPending} onClick={() => {
+                            if (retrying.current) return;
+                            retrying.current = true;
+                            setRetryPending(true);
+                            setRetry(n => n + 1);
+                        }}>{retryPending ? "Reintentando…" : "Reintentar"}</button>
+                        {retryPending && <p role="status">Volviendo a cargar los bloqueos…</p>}
                     </div>
                 )}
                 {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}

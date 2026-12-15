@@ -46,7 +46,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
             className={`relative bg-white focus-visible:outline-2 focus-visible:outline-indigo-600 ${scrollable ? "max-h-[34rem] overflow-y-auto overscroll-contain" : ""}`}>
             <div className="relative" style={{ height: 24 * hourHeight }}>
                 {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="flex border-t border-slate-100" style={{ height: hourHeight }}>
-                    <span aria-hidden={!showHours} className={`${showHours ? "w-12" : "w-0 overflow-hidden"} shrink-0 pr-2 pt-1 text-right text-[10px] font-medium tabular-nums text-slate-500`}>{String(hour).padStart(2, "0")}:00</span>
+                    <span aria-hidden={!showHours} className={`${showHours ? "w-12 pr-2" : "w-0 overflow-hidden px-0"} shrink-0 pt-1 text-right text-[10px] font-medium tabular-nums text-slate-500`}>{String(hour).padStart(2, "0")}:00</span>
                     <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-dashed border-slate-100" />
                 </div>)}
                 <div className={`absolute inset-y-0 right-1 ${showHours ? "left-12" : "left-0"}`}>

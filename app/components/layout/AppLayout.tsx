@@ -138,10 +138,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
             </aside>
 
-            <main ref={main} id="main-content" tabIndex={-1} className="outline-none min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <header aria-label="Barra superior" className="hidden min-h-16 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-3 md:flex lg:px-8">
+                    <p className="min-w-0 truncate font-semibold text-slate-900">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                    <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
+                        {displayedUser ? <>
+                            <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                                <AppIcon name="notifications" className="size-5" />
+                            </Link>
+                            <Link href="/profile" aria-label="Abrir mi perfil" title={displayedUser.name}
+                                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-100">{displayedUser.name.trim().charAt(0).toUpperCase()}</span>
+                                <span className="hidden max-w-32 truncate lg:inline">{displayedUser.name}</span>
+                            </Link>
+                        </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                            <AppIcon name="login" className="size-4" /> Iniciar sesión
+                        </Link>}
+                    </nav>
+                </header>
+            <main ref={main} id="main-content" tabIndex={-1} className="outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
                 {sessionError && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
                 {children}
             </main>
+            </div>
         </div>
         </AccountContext.Provider>
     );
