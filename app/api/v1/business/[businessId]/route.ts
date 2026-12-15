@@ -12,7 +12,7 @@ async function handleGET(_request: Request, context: RouteContext<"/api/v1/busin
     }
 
     const business = await prisma.business.findFirst({
-        where: { id, ...publicBusinessWhere },
+        where: { id, ...publicBusinessWhere() },
         select: publicBusinessSelect
     });
     if (!business) {

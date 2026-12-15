@@ -18,7 +18,7 @@ async function handlePOST(request: NextRequest) {
         const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
         if (existing) return duplicateEmail();
         const newUser = await prisma.user.create({
-            data: { ...data, password: await hashPassword(data.password), state: true },
+            data: { ...data, password: await hashPassword(data.password), state: true, createdAt: new Date() },
             select: { id: true, name: true, last_name: true, phone: true, email: true, state: true }
         });
         const token = await generateToken(newUser.id);

@@ -95,7 +95,7 @@ async function getService(
     return prisma.service.findUnique({
         where: {
             id: serviceId, state: true,
-            catalog: { state: true, business: publicBusinessWhere },
+            catalog: { state: true, business: publicBusinessWhere() },
             ...((availability || workingHours) && ownedService(userId))
         },
         select: {

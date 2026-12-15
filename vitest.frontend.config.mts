@@ -7,6 +7,6 @@ export default defineConfig({
     test: {
         environment: "node",
         include: ["tests/**/*.test.ts"],
-        exclude: ["tests/backend-sprint.test.ts", "tests/isolation.test.ts", "tests/production-security.test.ts", "tests/api-input-fuzz.test.ts"],
+        exclude: ["tests/backend-sprint.test.ts", "tests/isolation.test.ts", "tests/production-security.test.ts", "tests/api-input-fuzz.test.ts", "tests/commercial.test.ts"],
     },
 });

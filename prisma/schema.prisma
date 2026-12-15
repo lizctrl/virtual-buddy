@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  createdAt DateTime?
   id        Int     @id @default(autoincrement())
   name      String
   email     String  @unique
@@ -55,6 +56,10 @@ model Service {
 }
 
 model Business {
+  pilotAccess Boolean @default(false)
+  createdAt DateTime?
+  authorizations OwnerAuthorization[]
+  subscriptions Subscription[]
   cantonCode  Int?
   id          Int    @id @default(autoincrement())
   name        String
@@ -70,10 +75,12 @@ model Business {
   scheduleBlocks ScheduleBlock[]
   venues Venue[]
 
+  @@unique([id, ownerId])
   @@map("businesses")
 }
 
 model Appointment {
+  origin String @default("LEGACY_UNKNOWN")
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -274,4 +281,114 @@ model RequestRateLimit {
 
   @@index([expiresAt])
   @@map("request_rate_limits")
+}
+
+model PlatformRoleGrant {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  role      String
+  state     Boolean   @default(true)
+  grantedAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@index([userId, role, state])
+  @@map("platform_role_grants")
+}
+
+model OwnerAuthorization {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  businessId Int
+  grantedBy  Int
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  state      Boolean   @default(true)
+  business   Business  @relation(fields: [businessId, userId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, businessId])
+  @@map("owner_authorizations")
+}
+
+model OwnerActivationRequest {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String
+  cantonCode  Int?
+  status      String    @default("PENDING")
+  businessId  Int?      @unique
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  Int?
+  state       Boolean   @default(true)
+
+  @@index([userId, status])
+  @@map("owner_activation_requests")
+}
+
+model Plan {
+  id             Int            @id @default(autoincrement())
+  name           String
+  amount         Decimal        @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  state          Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  subscriptions  Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id             Int      @id @default(autoincrement())
+  businessId     Int      @unique
+  planId         Int
+  amount         Decimal  @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  status         String   @default("ACTIVE")
+  periodStart    DateTime
+  periodEnd      DateTime
+  state          Boolean  @default(true)
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  plan           Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([status, periodEnd])
+  @@map("subscriptions")
+}
+
+model ManualPayment {
+  id             Int       @id @default(autoincrement())
+  requestId      Int?
+  businessId     Int?
+  amount         Decimal   @db.Decimal(14, 2)
+  currency       String
+  method         String
+  reference      String
+  status         String    @default("PENDING")
+  paidAt         DateTime
+  createdAt      DateTime  @default(now())
+  verifiedAt     DateTime?
+  verifiedBy     Int?
+  recordedBy     Int
+  appliedAt      DateTime?
+  idempotencyKey String    @unique
+  state          Boolean   @default(true)
+
+  @@unique([method, reference])
+  @@map("manual_payments")
+}
+
+model CommercialAudit {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  action     String
+  targetType String
+  targetId   Int
+  detail     Json
+  createdAt  DateTime @default(now())
+  state      Boolean  @default(true)
+
+  @@index([createdAt])
+  @@map("commercial_audit")
 }

@@ -5,6 +5,7 @@ import { prisma } from "@/app/lib/db";
 
 import { activeReservation, calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
 import { venueSummary, type BookingSlot } from "./flexible-schedule";
+import { commerceBusinessWhere, ownerAuthorizationWhere } from "./commerce";
 import { publicBusinessWhere } from "./public-business";
 
 const dayLength = 24 * 60 * 60_000;
@@ -17,7 +18,7 @@ const activeService = {
 export function ownedService(userId: number) {
     return {
         ...activeService,
-        catalog: { state: true, business: { state: true, ownerId: userId } }
+        catalog: { state: true, business: { ...ownerAuthorizationWhere(userId), AND: [commerceBusinessWhere()] } }
     };
 }
 
@@ -25,7 +26,7 @@ export function visibleAppointments(userId: number) {
     return {
         OR: [
             { userId },
-            { service: { catalog: { business: { ownerId: userId, state: true } } } }
+            { service: { catalog: { business: ownerAuthorizationWhere(userId) } } }
         ]
     } satisfies Prisma.AppointmentWhereInput;
 }
@@ -71,7 +72,7 @@ export async function lockProfessionalCalendar(db: Prisma.TransactionClient, own
 
 export async function findBookingService(db: Prisma.TransactionClient, id: number) {
     return db.service.findFirst({
-        where: { id, ...activeService, catalog: { state: true, business: publicBusinessWhere } },
+        where: { id, ...activeService, catalog: { state: true, business: publicBusinessWhere() } },
         select: {
             id: true,
             name: true,

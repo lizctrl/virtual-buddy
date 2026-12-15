@@ -1,8 +1,9 @@
+import { commerceBusinessWhere } from "./commerce";
 import type { Prisma } from "@prisma/client";
 import { businessLocation } from "./costa-rica-locations";
 
 // Listed publicly only while the business and its owner's account are active.
-export const publicBusinessWhere = { state: true, owner: { state: true } } satisfies Prisma.BusinessWhereInput;
+export function publicBusinessWhere(): Prisma.BusinessWhereInput { return { state: true, owner: { state: true }, AND: [commerceBusinessWhere()] }; }
 
 export const publicBusinessSelect = {
     id: true,

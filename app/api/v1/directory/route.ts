@@ -13,7 +13,7 @@ async function handleGET(request: NextRequest) {
 
     const { limit, skip } = pagination;
     const rows = await prisma.business.findMany({
-        where: publicBusinessWhere,
+        where: publicBusinessWhere(),
         select: publicBusinessSelect,
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: limit + 1,

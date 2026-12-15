@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
+import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
 import { getCurrentUser } from "@/app/lib/auth";
 import type { User } from "@/app/types/types";
 import * as businesses from "@/app/api/v1/business/route";
@@ -45,6 +46,7 @@ beforeAll(async () => {
     });
     [owner, other, client] = await Promise.all([make("owner"), make("other"), make("client")]);
     businessId = (await prisma.business.create({ data: { name: "Backend business", description: "Synthetic", ownerId: owner.id } })).id;
+    await authorizeFixtureBusiness(owner.id, businessId);
     catalogId = (await prisma.catalog.create({ data: { name: "Backend catalog", businessId } })).id;
     serviceId = (await prisma.service.create({ data: { name: "Backend service", catalogId, durationMinutes: 30 } })).id;
     inventoryId = (await prisma.inventory.create({ data: { businessId } })).id;
@@ -111,6 +113,7 @@ describe("backend sprint input and isolation", () => {
             const business = await prisma.business.create({ data: {
                 name: "Hidden " + level, description: "Synthetic", ownerId: account.id, state: level !== "business"
             } });
+            await authorizeFixtureBusiness(account.id, business.id);
             const catalog = await prisma.catalog.create({ data: { name: "Hidden", businessId: business.id, state: level !== "catalog" } });
             const service = await prisma.service.create({ data: { name: "Hidden", catalogId: catalog.id, state: level !== "service" } });
             const list = await services.GET(request(`/service?state=true&idFrom=${service.id}&idTo=${service.id}`));

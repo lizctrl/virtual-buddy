@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/app/types/types";
 import { prisma } from "@/app/lib/db";
+import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import * as appointments from "@/app/api/v1/appointment/route";
@@ -58,6 +59,8 @@ beforeAll(async () => {
     [ownerA, ownerB, client] = await Promise.all([user("a@test"), user("b@test"), user("client@test")]);
     bizA = (await prisma.business.create({ data: { name: "A", description: "", ownerId: ownerA.id } })).id;
     bizB = (await prisma.business.create({ data: { name: "B", description: "", ownerId: ownerB.id } })).id;
+    await authorizeFixtureBusiness(ownerA.id, bizA);
+    await authorizeFixtureBusiness(ownerB.id, bizB);
     catalogB = (await prisma.catalog.create({ data: { name: "Cat B", businessId: bizB } })).id;
     serviceB = (await prisma.service.create({ data: { name: "Uñas", catalogId: catalogB, durationMinutes: 30 } })).id;
     await prisma.workingHours.createMany({
@@ -149,9 +152,12 @@ describe("account data", () => {
         signIn(ownerA);
         const create = (name: string, description: string) =>
             call(businesses.POST, req("/business", "POST", { name, description })).then(r => r.status);
+        expect(await create("ok", "ok")).toBe(403);
+        const grant = await grantFixtureSuperAdmin(ownerA.id);
         expect(await create("x".repeat(101), "ok")).toBe(400);
         expect(await create("ok", "x".repeat(1001))).toBe(400);
         expect(await create("x".repeat(100), "x".repeat(1000))).toBe(200);
+        await prisma.platformRoleGrant.update({ where: { id: grant.id }, data: { state: false, revokedAt: new Date() } });
     });
 
     it("register returns neither the password hash nor the token, and rejects a recased duplicate", async () => {
@@ -341,6 +347,7 @@ describe("unified business schedule", () => {
 
         signIn(ownerB);
         const another = await prisma.business.create({ data: { name: "Mismo profesional", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, another.id);
         const catalog = await prisma.catalog.create({ data: { name: "Otros", businessId: another.id } });
         const service = await prisma.service.create({ data: { name: "Otra consulta", catalogId: catalog.id, durationMinutes: 30 } });
         const venue = await prisma.venue.create({ data: { name: "Puntarenas", businessId: another.id } });

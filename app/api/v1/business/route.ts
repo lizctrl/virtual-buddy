@@ -1,3 +1,4 @@
+import { requireSuperAdmin, commerceResponse, ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/business? page=1&limit=10&description=&name=&ownerId=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&catalog=true&inventory=true&owner=true
 
@@ -108,7 +109,7 @@ async function handleGET(req: NextRequest) {
 
 
     // Owner-only listing; the public directory is /api/v1/directory.
-    const where: Prisma.BusinessWhereInput = { AND: [{ ownerId: currentUser.id }] };
+    const where: Prisma.BusinessWhereInput = { AND: [ownerAuthorizationWhere(currentUser.id)] };
 
     if (name) {
         where.name = {
@@ -208,6 +209,8 @@ async function handlePOST(req: NextRequest) {
             { status: 401 }
         );
     }
+    const admin = await commerceResponse(async () => { await requireSuperAdmin(currentUser.id); return new Response(null, {status:204}); });
+    if (admin.status !== 204) return admin;
     const data = await req.json().catch(() => null);
     if (typeof data?.name !== "string" || !data.name.trim() ||
         typeof data.description !== "string" || !data.description.trim()) {
@@ -227,15 +230,19 @@ async function handlePOST(req: NextRequest) {
     if (cantonCode !== null && (typeof cantonCode !== "number" || !businessLocation(cantonCode))) {
         return Response.json(ApiResponse.invalidParameter("Selecciona un cantón válido."), { status: 400 });
     }
-    const business = await prisma.business.create({
-        data: {
-            name: data.name.trim(),
-            description: data.description.trim(),
-            ownerId: currentUser.id,
-            cantonCode
-        }
+    return commerceResponse(async () => {
+        const business = await prisma.$transaction(async tx => {
+            await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67203, 1)`;
+            await requireSuperAdmin(currentUser.id, tx);
+            const created = await tx.business.create({ data: {
+                name: data.name.trim(), description: data.description.trim(), ownerId: currentUser.id,
+                pilotAccess: false, createdAt: new Date(), cantonCode
+            } });
+            await tx.commercialAudit.create({ data: { actorId: currentUser.id, action: "CREATE_BUSINESS_DRAFT", targetType: "BUSINESS", targetId: created.id, detail: { before: null, after: { id: created.id, name: created.name, ownerId: created.ownerId, pilotAccess: false } } } });
+            return created;
+        });
+        return Response.json(ApiResponse.success("Borrador creado. Requiere autorización y suscripción para publicarse.", { business }));
     });
-    return Response.json(ApiResponse.success("Negocio creado.", { business }));
 }
 
 export const GET = apiEndpoint(handleGET, "business", "GET");

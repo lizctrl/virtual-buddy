@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere, requireCommercialBusiness } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/appointment/[appointmentId]? service=true
 
@@ -133,6 +134,9 @@ async function updateAppointment(
 
     return prisma.$transaction(async tx => {
         await lockCalendar(tx, businessId);
+        const authorizedBusiness = await tx.business.findFirst({ where: { id: businessId, AND: [ownerAuthorizationWhere(user.id)] }, select: { id: true } });
+        if (!authorizedBusiness) return Response.json(ApiResponse.notFound("Negocio no autorizado."), { status: 404 });
+        if (dueDate) await requireCommercialBusiness(user.id, businessId, tx);
         const current = await tx.appointment.findFirst({ where });
         if (!current) return Response.json(ApiResponse.notFound("Cita no encontrada."), { status: 404 });
 

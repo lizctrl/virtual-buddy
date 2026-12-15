@@ -185,3 +185,7 @@ Criterio común de coordinación: BE entrega ejemplo de request/response real, a
 ## Trazabilidad posterior a organización Jira
 
 2026-11-30: backlog aprobado y aplicado. Las claves reales HU/TECH/QA están en JIRA_MAPPING.md; responsables confirmados Lizbeth FE/PO y German Alonso (alonso montero) BE. Esta actividad no cambió reglas de negocio, endpoints ni esquema. Las propuestas técnicas/comerciales de este documento siguen requiriendo su decisión e implementación en el ticket correspondiente.
+
+## Extensión comercial local — 2026-12-15
+
+Contratos discriminados en app/lib/commerce-types.ts; guía de operaciones, restricciones y períodos en docs/COMMERCIAL_SETUP.md. GET/POST /api/v1/commerce son de la sesión; GET/POST /api/v1/admin/commerce requieren grant SuperAdmin activo revalidado en transacción. GET /api/v1/owner/overview requiere businessId autorizado, from/to en fechas Costa Rica con fin exclusivo y rango máximo366días. Conteos reales en base, no tamaño de página; próximas5/hoy10/actividad5 declaradas. Admin listas50más totales, monedas separadas, metodología de MRR/ARR/caja explícita. La configuración semanal mantiene los contratos previos de business-schedule; mint indica configuración, no cupo libre.

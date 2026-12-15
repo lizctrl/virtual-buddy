@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/moderation?user=true&page=1&limit=10&sortBy=&sortOrder=&status=&idFrom=&idTo=&excludedIds=&state=true&createTimeFrom=&createTimeTo=&sortBy=&sortOrder=
 
@@ -89,10 +90,7 @@ async function handleGET(req: NextRequest) {
 
     // Dynamic WHERE (scoped to businesses owned by the current user)
     const where: Prisma.ModerationWhereInput = {
-        business: {
-            ownerId: currentUser.id,
-            state: true
-        }
+        business: ownerAuthorizationWhere(currentUser.id)
     };
 
 

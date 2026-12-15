@@ -110,7 +110,7 @@ async function handleGET(req: NextRequest) {
     const where: Prisma.ServiceWhereInput = {
         AND: [{
             state: true,
-            catalog: { state: true, business: publicBusinessWhere }
+            catalog: { state: true, business: publicBusinessWhere() }
         }, ...(internalSchedule && session ? [ownedService(session.id)] : [])]
     };
 

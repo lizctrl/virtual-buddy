@@ -304,6 +304,7 @@ async function handlePOST(req: NextRequest) {
                 userId: currentUser.id,
                 serviceId,
                 status: "confirmed",
+                origin: "CLIENT_SELF_SERVICE",
                 dueDate,
                 endsAt: new Date(slot.endsAt),
                 flexibleSlotId: slot.id,
