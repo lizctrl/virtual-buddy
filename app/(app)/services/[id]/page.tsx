@@ -1,4 +1,5 @@
 "use client";
+import { formatServiceMoney } from "@/app/lib/service-pricing";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import { calendarDate, formatAppointment, maxAppointmentDescription } from "@/ap
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
 interface BookingOptions {
-    service: { id: number; name: string; business: string; durationMinutes: number };
+    service: { id: number; name: string; business: string; priceAmount?: string | null; currency?: string | null; durationMinutes: number };
     slots: BookingSlot[];
 }
 
@@ -149,6 +150,7 @@ function Booking({ id }: { id: string }) {
                                     <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-indigo-700 sm:text-3xl">{options.service.name}</h1>
                                     <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted"><AppIcon name="calendar" className="size-4 shrink-0" /> {options.service.durationMinutes} min de duración habitual <span aria-hidden="true">·</span> Hora de Costa Rica</p>
                                 </div>
+                                {options.service.priceAmount != null && options.service.currency && <p className="font-semibold text-brand">{formatServiceMoney(options.service.priceAmount,options.service.currency)} por persona</p>}
                                 <PublicShare kind="service" id={options.service.id} name={options.service.name} />
                             </header>
                             <ol aria-label="Progreso de reserva" className="mb-5 grid grid-cols-3 gap-2 text-xs sm:gap-4 sm:text-sm">

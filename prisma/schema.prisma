@@ -39,6 +39,8 @@ model Catalog {
 }
 
 model Service {
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
   durationMinutes Int @default(30)
   id        Int    @id @default(autoincrement())
   name      String
@@ -80,6 +82,9 @@ model Business {
 }
 
 model Appointment {
+  // Precio acordado al reservar; cambiar la tarifa del servicio no cambia el historial.
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
   origin String @default("LEGACY_UNKNOWN")
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())

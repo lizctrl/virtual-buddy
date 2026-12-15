@@ -1,5 +1,10 @@
 import type { SubscriptionView } from './commerce-types';
+export interface RevenueEstimate {
+ totals: { currency: string; amount: string }[];
+ bookings: number; missingPrices: number;
+}
 export interface OwnerOverview {
+ metrics: { clients: { today: number; week: number; month: number }; revenue: { today: RevenueEstimate; month: RevenueEstimate }; windows: Record<"today" | "week" | "month", { from: string; to: string }> };
  business: { id: number; name: string; pilotAccess: boolean };
  period: { from: string; to: string; timezone: string };
  counts: { today: number; upcoming: number; reservations: number; cancelled: number; catalogs: number; services: number; clients: number };

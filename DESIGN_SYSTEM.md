@@ -95,3 +95,7 @@ Owner abre Inicio con métricas del negocio elegido; Admin utiliza navegación a
 ## Foco en disponibilidad — VB-40
 
 El mismo error debe recibir foco en cada intento, aunque su texto no cambie. Al cerrar después de guardar, esperar la recarga antes de enfocar el botón de apertura; si no está disponible, enfocar el encabezado. Los diálogos de descarte permiten partir palabras largas, sin cortar el contenido.
+
+## Métricas Owner por período y moneda
+
+Tarjetas de clientes con cita hoy/semana/mes distinguen personas de reservas. Ingresos siempre rotulados estimados y separados por código de moneda; sin importe registrado no equivale a cero. Mostrar cobertura incompleta y metodología. Precio editable con Input/Select existentes, moneda junto al importe y visibilidad antes de reservar.

@@ -1,3 +1,4 @@
+import * as pricedService from "@/app/api/v1/service/[serviceId]/route";
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -9,7 +10,7 @@ import { getCurrentUser } from "@/app/lib/auth";
 import * as account from "@/app/api/v1/commerce/route";
 import * as administration from "@/app/api/v1/admin/commerce/route";
 import * as ownerOverview from "@/app/api/v1/owner/overview/route";
-import { calendarInstant } from "@/app/lib/calendar";
+import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import { lockCalendar } from "@/app/lib/booking";
 import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentDetail from "@/app/api/v1/appointment/[appointmentId]/route";
@@ -300,7 +301,8 @@ describe("commercial metrics", () => {
         expect(data.appointments).toHaveLength(5);
         expect(data.automation).toEqual({ autonomous: 2, measured: 3, unknown: 98, percentage: 66.7 });
         expect(data.period.timezone).toBe("America/Costa_Rica");
-        expect(data.unavailable.some((row: { label: string }) => row.label === "Ingresos estimados de servicios")).toBe(true);
+        expect(data.metrics.revenue).toHaveProperty("today");
+        expect(data.metrics.revenue).toHaveProperty("month");
         await signIn(other);
         expect((await ownerOverview.GET(req)).status).toBe(404);
     });
@@ -343,4 +345,58 @@ describe("commercial metrics", () => {
         await expect(adminCommerceOverview(new URLSearchParams({ from: "2026-02-30" }))).rejects.toMatchObject({ status: 400 });
         await expect(adminCommerceOverview(new URLSearchParams({ from: "2026-03-01", to: "2026-02-01" }))).rejects.toMatchObject({ status: 400 });
     });
+});
+
+describe('owner client and estimated income periods',()=>{
+ it('counts unique active clients, separates currencies, excludes cancellations and exposes missing historical prices',async()=>{
+  vi.useFakeTimers({toFake:['Date']}); vi.setSystemTime(new Date('2026-12-15T18:00:00Z'));
+  try {
+   const business=await prisma.business.create({data:{name:'Period metrics',description:'QA',ownerId:owner}});
+   await authorizeFixtureBusiness(owner,business.id);
+   const catalog=await prisma.catalog.create({data:{name:'Prices',businessId:business.id}});
+   const service=await prisma.service.create({data:{name:'Historical prices',catalogId:catalog.id,priceAmount:'999',currency:'USD'}});
+   const users=await Promise.all(['metric-a','metric-b','metric-c','metric-d','metric-e'].map(makeUser));
+   const rows=[
+    {userId:users[0],status:'confirmed',dueDate:calendarInstant('2026-12-15','00:00'),priceAmount:'100',currency:'CRC'},
+    {userId:users[0],status:'confirmed',dueDate:calendarInstant('2026-12-15','01:00'),priceAmount:'5.50',currency:'USD'},
+    {userId:users[0],status:'confirmed',dueDate:calendarInstant('2026-12-15','02:00'),priceAmount:'0',currency:'JPY'},
+    {userId:users[0],status:'confirmed',dueDate:calendarInstant('2026-12-15','03:00'),priceAmount:null,currency:null},
+    {userId:users[1],status:'pending',dueDate:calendarInstant('2026-12-15','04:00'),priceAmount:'900',currency:'CRC'},
+    {userId:users[2],status:'cancelled',dueDate:calendarInstant('2026-12-15','05:00'),priceAmount:'999',currency:'CRC'},
+    {userId:users[3],status:'confirmed',dueDate:calendarInstant('2026-12-14','00:00'),priceAmount:'7',currency:'USD'},
+    {userId:users[4],status:'confirmed',dueDate:calendarInstant('2026-12-01','00:00'),priceAmount:'25',currency:'CRC'},
+    {userId:users[2],status:'confirmed',dueDate:calendarInstant('2027-01-01','00:00'),priceAmount:'9999',currency:'CRC'}
+   ];
+   await prisma.appointment.createMany({data:rows.map(row=>({...row,serviceId:service.id}))});
+   await signIn(owner);
+   const query=request('GET',undefined,'?businessId='+business.id);
+   const response=await ownerOverview.GET(query); expect(response.status).toBe(200);
+   const {metrics}= (await response.json()).data;
+   expect(metrics.clients).toEqual({today:2,week:3,month:4});
+   expect(metrics.revenue.today).toEqual({totals:[{currency:'CRC',amount:'100'},{currency:'JPY',amount:'0'},{currency:'USD',amount:'5.5'}],bookings:4,missingPrices:1});
+   expect(metrics.revenue.month.totals).toEqual([{currency:'CRC',amount:'125'},{currency:'JPY',amount:'0'},{currency:'USD',amount:'12.5'}]);
+   await signIn(other); expect((await ownerOverview.GET(query)).status).toBe(404);
+  } finally {vi.useRealTimers();}
+ });
+ it('takes price from the locked service, rejects invalid edits and preserves the booking quote after a tariff change',async()=>{
+  const business=await prisma.business.create({data:{name:'Price snapshot',description:'QA',ownerId:owner}});
+  await authorizeFixtureBusiness(owner,business.id);
+  const catalog=await prisma.catalog.create({data:{name:'Prices',businessId:business.id}});
+  const service=await prisma.service.create({data:{name:'Quoted service',catalogId:catalog.id,priceAmount:'15000',currency:'CRC'}});
+  const venue=await prisma.venue.create({data:{name:'QA',businessId:business.id}});
+  const day = dayKey(new Date(+parseDay(calendarDate(new Date()))! + 47 * 86400000));
+  const dated=await prisma.flexibleAvailability.create({data:{serviceId:service.id,venueId:venue.id,date:new Date(day+'T00:00:00Z'),mode:'EXACT',hours:[],capacity:1,durationMinutes:30,slots:{create:{startsAt:calendarInstant(day,'11:00'),endsAt:calendarInstant(day,'11:30')}}},include:{slots:true}});
+  await signIn(other);
+  const booked=await appointments.POST(request('POST',{serviceId:service.id,slotId:dated.slots[0].id,dueDate:dated.slots[0].startsAt.toISOString(),priceAmount:'0',currency:'USD'}));
+  expect(booked.status).toBe(201); const appointment=(await booked.json()).data.appointment;
+  expect(appointment.priceAmount).toBe('15000'); expect(appointment.currency).toBe('CRC');
+  const context={params:Promise.resolve({serviceId:String(service.id)})};
+  expect((await pricedService.PUT(request('PUT',{durationMinutes:30,priceAmount:'10',currency:'USD'}),context)).status).toBe(404);
+  await signIn(owner);
+  expect((await pricedService.PUT(request('PUT',{durationMinutes:30,priceAmount:'-1',currency:'USD'}),context)).status).toBe(400);
+  expect((await pricedService.PUT(request('PUT',{durationMinutes:30,priceAmount:'10.001',currency:'USD'}),context)).status).toBe(400);
+  expect((await pricedService.PUT(request('PUT',{durationMinutes:30,priceAmount:'20.25',currency:'USD'}),context)).status).toBe(200);
+  const stored=await prisma.appointment.findUniqueOrThrow({where:{id:appointment.id}});
+  expect(stored.priceAmount?.toString()).toBe('15000'); expect(stored.currency).toBe('CRC');
+ });
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { parseServicePrice, serviceCurrencies, formatServiceMoney } from "@/app/lib/service-pricing";
 import Input from "@/app/components/ui/Input";
 import Select from "@/app/components/ui/Select";
 import { apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
@@ -15,6 +16,14 @@ import { catalogDurationError, catalogNameError, serviceFormFields } from "./cat
 
 function countLabel(count: number, singular: string, plural: string) {
     return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function PriceFields({ service, disabled }: { service?: Service; disabled: boolean }) {
+    return <div className="grid gap-3 sm:grid-cols-2"><Input name="priceAmount" label="Precio del servicio" inputMode="decimal" defaultValue={service?.priceAmount ?? ''} placeholder="Ej. 15000.00" disabled={disabled} /><Select name="currency" label="Moneda del precio" defaultValue={service?.currency ?? ''} disabled={disabled} options={[{ label: 'Sin precio configurado', value: '' }, ...serviceCurrencies.map(value => ({ label: value, value }))]} /><p className="text-xs text-slate-600 sm:col-span-2">Para dejar el servicio sin precio, vacía ambos campos. Los cambios se aplican a nuevas reservas; no modifican las anteriores.</p></div>;
+}
+function priceFields(form: FormData, previous?: Service) {
+    const amount = String(form.get('priceAmount') ?? '').trim(), currency = String(form.get('currency') ?? '');
+    return parseServicePrice(!amount && !currency ? previous?.priceAmount != null ? { priceAmount: null, currency: null } : {} : { priceAmount: amount, currency });
 }
 
 export default function CatalogsServices({ businessId }: { businessId: number }) {
@@ -133,7 +142,9 @@ export default function CatalogsServices({ businessId }: { businessId: number })
             focusInvalid(event.currentTarget);
             return;
         }
-        void save(() => apiPost<{ service: Service }>("/api/v1/service", data),
+        const pricing = priceFields(values);
+        if (!pricing.ok) { setError(pricing.message); return; }
+        void save(() => apiPost<{ service: Service }>("/api/v1/service", { ...data, ...pricing.data }),
             ({ service }) => {
                 setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                     ? { ...catalog, services: [...catalog.services, service] }
@@ -144,15 +155,18 @@ export default function CatalogsServices({ businessId }: { businessId: number })
 
     function saveDuration(event: FormEvent<HTMLFormElement>, serviceId: number) {
         event.preventDefault();
-        const raw = String(new FormData(event.currentTarget).get("durationMinutes") ?? "");
+        const values = new FormData(event.currentTarget);
+        const raw = String(values.get("durationMinutes") ?? "");
+        const pricing = priceFields(values, catalogs?.flatMap(catalog => catalog.services).find(service => service.id === serviceId));
+        if (!pricing.ok) { setError(pricing.message); return; }
         const failure = catalogDurationError(raw);
         setFieldErrors({ durationMinutes: failure });
         if (failure) { focusInvalid(event.currentTarget); return; }
         const durationMinutes = Number(raw);
-        void save(() => apiPut<{ service: Service }>(`/api/v1/service/${serviceId}`, { durationMinutes }),
+        void save(() => apiPut<{ service: Service }>(`/api/v1/service/${serviceId}`, { durationMinutes, ...pricing.data }),
             ({ service }) => setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                 ? { ...catalog, services: catalog.services.map(item => item.id === service.id ? service : item) }
-                : catalog) ?? []), "Duración actualizada.");
+                : catalog) ?? []), "Servicio actualizado.");
     }
 
     function focusInvalid(form: HTMLFormElement) {
@@ -251,6 +265,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                             <Input id="new-service-duration" name="durationMinutes" type="number" label="Duración (min)" min={1} max={maxDuration}
                                                 step={1} error={fieldErrors.durationMinutes} defaultValue={defaultDuration} required disabled={saving} className="w-full bg-white text-sm" />
                                         </div>
+                                        <PriceFields disabled={saving} />
                                         {message}
                                         <div className="flex flex-wrap gap-2">
                                             <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear servicio"}</button>
@@ -276,17 +291,19 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                         <div className="min-w-0">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 <p className="max-w-full font-semibold break-words text-slate-900">{service.name}</p>
+                                                                <span className="text-sm text-slate-600">{service.priceAmount != null && service.currency ? formatServiceMoney(service.priceAmount, service.currency) : "Sin precio configurado"}</span>
                                                                 <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-indigo-800">{service.durationMinutes} min</span>
                                                             </div>
                                                             <Link href={`/services/${service.id}`} aria-label={`Ver página de reserva de ${service.name}`} className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
                                                                 Ver página de reserva <span aria-hidden="true">↗</span>
                                                             </Link>
                                                         </div>
+                                                        <div className="flex flex-wrap gap-2"><button type="button" className={secondary} aria-label={`Editar precio de ${service.name}`} disabled={saving} onClick={() => navigate(editor === service.id ? null : service.id)}>Editar precio</button>
                                                         <button type="button" className={secondary} aria-expanded={editor === service.id} disabled={saving}
                                                             aria-label={`Editar duración de ${service.name}`}
                                                             onClick={() => navigate(editor === service.id ? null : service.id)}>
                                                             Editar duración
-                                                        </button>
+                                                        </button></div>
                                                     </div>
                                                     {editor === service.id && (
                                                         <form noValidate onChange={() => setDirty(true)} onSubmit={event => saveDuration(event, service.id)} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
@@ -297,6 +314,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                                 <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
                                                                 <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
                                                             </div>
+                                                            <PriceFields service={service} disabled={saving} />
                                                             {message}
                                                         </form>
                                                     )}
@@ -313,8 +331,8 @@ export default function CatalogsServices({ businessId }: { businessId: number })
             {pendingChange && <DiscardDraftDialog label="Descartar cambios de catálogos y servicios"
                 question="¿Descartar los cambios sin guardar?"
                 description={editor === "catalog" ? "El nuevo catálogo aún no se ha guardado. Si continúas, perderás su nombre."
-                    : editor === "service" ? "El nuevo servicio aún no se ha guardado. Si continúas, perderás su nombre, catálogo y duración."
-                    : "La nueva duración aún no se ha guardado. Si continúas, se conservará la duración anterior."}
+                    : editor === "service" ? "El nuevo servicio aún no se ha guardado. Si continúas, perderás su nombre, catálogo, duración y precio."
+                    : "Los cambios de duración y precio aún no se han guardado. Si continúas, se conservarán los valores anteriores."}
                 onKeep={keepDraft} onDiscard={() => {
                     const next = pendingChange;
                     setPendingChange(null);

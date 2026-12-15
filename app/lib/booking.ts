@@ -77,6 +77,7 @@ export async function findBookingService(db: Prisma.TransactionClient, id: numbe
             id: true,
             name: true,
             durationMinutes: true,
+            priceAmount: true, currency: true,
             catalog: { select: {
                 name: true,
                 business: { select: { id: true, name: true, owner: { select: { email: true } } } }
@@ -211,7 +212,7 @@ export async function listBookingStarts(serviceId: number) {
         prisma, serviceId, business.id, parseDay(calendarDate(new Date()))!, calendarDays, service.durationMinutes
     );
     return {
-        service: { id: service.id, name: service.name, durationMinutes: service.durationMinutes, business: business.name },
+        service: { id: service.id, name: service.name, durationMinutes: service.durationMinutes, business: business.name, priceAmount: service.priceAmount?.toString() ?? null, currency: service.currency },
         starts: slots.map(slot => slot.startsAt),
         slots
     };

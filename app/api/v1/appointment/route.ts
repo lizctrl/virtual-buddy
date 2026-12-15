@@ -305,6 +305,8 @@ async function handlePOST(req: NextRequest) {
                 serviceId,
                 status: "confirmed",
                 origin: "CLIENT_SELF_SERVICE",
+                // El precio viene del servicio dentro del bloqueo, nunca del cliente.
+                priceAmount: currentService.priceAmount, currency: currentService.currency,
                 dueDate,
                 endsAt: new Date(slot.endsAt),
                 flexibleSlotId: slot.id,
