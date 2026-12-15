@@ -104,6 +104,7 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
     const datedHeading = useRef<HTMLHeadingElement>(null);
     const removalErrorRef = useRef<HTMLParagraphElement>(null);
     const removalId = useId();
+    useEffect(() => { if (removal) removalHeading.current?.focus(); }, [removal]);
     useEffect(() => { if (removalError) removalErrorRef.current?.focus(); }, [removalError]);
 
     useEffect(() => {
@@ -168,7 +169,6 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
         setRemoval(window);
         setRemovalError("");
         setNotice("");
-        requestAnimationFrame(() => removalHeading.current?.focus());
     }
 
     function cancelDatedRemoval() {

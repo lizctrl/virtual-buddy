@@ -63,6 +63,18 @@ describe("VB-40 safe legacy dated opening removal", () => {
         expect(screen.getAllByRole("button", { name: /^Quitar apertura/ })).toHaveLength(2);
         expect(apiDelete).not.toHaveBeenCalled();
     });
+    it("does not leave a heading frame that can steal focus from a later error", async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frames.push(callback); return frames.length; });
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 503, data: null, code: null, message: "Fallo foco QA" });
+        const panel = await ask(await setup());
+        expect(document.activeElement).toBe(within(panel).getByRole("heading"));
+        await userEvent.click(within(panel).getByRole("button", { name: "Eliminar apertura" }));
+        const alert = await screen.findByRole("alert");
+        expect(document.activeElement).toBe(alert);
+        await act(async () => { for (const frame of frames) frame(0); });
+        expect(document.activeElement).toBe(alert);
+    });
     it("deletes only the confirmed id, retains other rows and focuses the dated section", async () => {
         const panel = await ask(await setup());
         await userEvent.click(within(panel).getByRole("button", { name: "Eliminar apertura" }));
