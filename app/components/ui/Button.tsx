@@ -13,9 +13,9 @@ export default function Button({
 }: ButtonProps) {
 
     const variants = {
-        primary: "bg-indigo-700 hover:bg-indigo-800 text-white",
-        secondary: "bg-gray-200 hover:bg-gray-300 text-gray-900",
-        danger: "bg-red-600 hover:bg-red-700 text-white"
+        primary: "border border-transparent bg-brand hover:bg-brand-strong text-white shadow-xs",
+        secondary: "border border-line bg-surface hover:border-indigo-200 hover:bg-brand-soft text-ink",
+        danger: "border border-transparent bg-rose-700 hover:bg-rose-800 text-white"
     };
 
     return (
@@ -24,9 +24,9 @@ export default function Button({
                 min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700
                 px-4
                 py-2
-                rounded-md
-                font-medium
-                transition
+                rounded-control
+                text-sm font-semibold
+                transition-colors
                 disabled:opacity-50
                 disabled:cursor-not-allowed
                 ${variants[variant]}

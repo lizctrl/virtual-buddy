@@ -75,7 +75,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return (
         <AccountContext.Provider value={{ updateAccount: setUser }}>
-        <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900 md:h-dvh md:flex-row md:overflow-hidden">
+        <div className="flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
             <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-indigo-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Saltar al contenido</a>
             <aside onKeyDown={event => {
                 if (event.key === "Escape" && menuOpen) {
@@ -83,12 +83,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     setMenuOpen(false);
                     menuButton.current?.focus();
                 }
-            }} className="flex min-w-0 flex-col border-b border-gray-200 bg-white md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
-                <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 md:p-6">
+            }} className="flex min-w-0 flex-col border-b border-line bg-surface md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
+                <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-5">
                     <Link
                         href="/dashboard"
                         onClick={closeNavigation}
-                        className="inline-flex min-h-11 items-center text-xl font-bold text-blue-600"
+                        className="inline-flex min-h-11 items-center text-xl font-bold tracking-tight text-brand"
                     >
                         Virtual Buddy
                     </Link>
@@ -107,10 +107,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             aria-current={isActive(item.href) ? "page" : undefined}
                             onClick={closeNavigation}
                             className={`
-                                flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-700
+                                flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700
                                 ${isActive(item.href)
-                                    ? "bg-indigo-50 text-indigo-800"
-                                    : "text-slate-700 hover:bg-slate-50"}
+                                    ? "bg-brand-soft font-semibold text-brand-strong"
+                                    : "text-muted hover:bg-slate-50 hover:text-ink"}
                             `}
                         >
                             <AppIcon name={item.icon} className="size-4 shrink-0" />
@@ -119,11 +119,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     ))}
                 </nav>
 
-                <div className="border-t border-gray-200 p-4">
+                <div className="border-t border-line p-4">
                     {loading ? <p role="status" className="text-sm text-slate-600">Cargando tu cuenta…</p> : displayedUser ? (
                         <>
-                            <Link href="/profile" onClick={closeNavigation} className="flex min-h-11 min-w-0 items-center rounded text-sm font-medium text-gray-900 underline decoration-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600"><span className="truncate">{displayedUser.name}</span></Link>
-                            <p className="truncate text-xs text-gray-500">{displayedUser.email}</p>
+                            <Link href="/profile" onClick={closeNavigation} className="flex min-h-11 min-w-0 items-center rounded text-sm font-medium text-ink underline decoration-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600"><span className="truncate">{displayedUser.name}</span></Link>
+                            <p className="truncate text-xs text-muted">{displayedUser.email}</p>
                             <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
                                 <AppIcon name="logout" className="size-4" /> {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                             </button>
@@ -139,8 +139,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </aside>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header aria-label="Barra superior" className="hidden min-h-16 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-6 py-3 md:flex lg:px-8">
-                    <p className="min-w-0 truncate font-semibold text-slate-900">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                <header aria-label="Barra superior" className="hidden min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-6 py-3 md:flex lg:px-8">
+                    <p className="min-w-0 truncate text-sm font-semibold text-ink">{navItems.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser ? <>
                             <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"
@@ -149,7 +149,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             </Link>
                             <Link href="/profile" aria-label="Abrir mi perfil" title={displayedUser.name}
                                 className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
-                                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-100">{displayedUser.name.trim().charAt(0).toUpperCase()}</span>
+                                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">{displayedUser.name.trim().charAt(0).toUpperCase()}</span>
                                 <span className="hidden max-w-32 truncate lg:inline">{displayedUser.name}</span>
                             </Link>
                         </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">

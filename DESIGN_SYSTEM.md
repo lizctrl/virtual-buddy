@@ -8,9 +8,9 @@ Conservar marca, tipografía, iconos `AppIcon`, índigo y lavanda existentes. Re
 
 | Elemento | Token o patrón existente |
 | --- | --- |
-| Fondo de agenda/panel | `#f5f4fb` |
-| Superficie | `bg-white`, texto explícito `text-slate-900` |
-| Acción principal | `bg-indigo-700 text-white`, hover índigo 800 |
+| Canvas general | `--app-canvas: #f7f8fc` / `bg-canvas` |
+| Superficie | `--app-surface: #ffffff` / `bg-surface`, `text-ink` |
+| Acción principal | `--app-brand: #4338ca` / `bg-brand text-white`, hover `bg-brand-strong` |
 | Selección | Fondo índigo, borde/anillo y `aria-pressed` o texto de selección |
 | Bordes | Índigo 100/200 y slate 200 según jerarquía |
 | Foco | Outline índigo 600/700; visible sobre claro y oscuro |
@@ -50,7 +50,7 @@ Los componentes visuales no consultan endpoints privados nuevos ni calculan capa
 
 ## Estados
 
-Reutilizar `tones` de `agenda-events.ts`: confirmada (índigo), pendiente (rosa), cancelada/rechazada (slate), bloqueo (ámbar). Disponibilidad usa habitual, individual, grupal y bloqueo en su leyenda. Cada estado incluye texto o nombre accesible; fecha elegida también `aria-pressed`, hoy `aria-current`, horario elegido marca textual, sesión completa texto y control deshabilitado.
+Reutilizar `tones` de `agenda-events.ts`: confirmada (menta), pendiente (rosa suave), cancelada/rechazada (slate), bloqueo (ámbar suave). Disponibilidad usa habitual, individual, grupal y bloqueo en su leyenda. Cada estado incluye texto o nombre accesible; fecha elegida también `aria-pressed`, hoy `aria-current`, horario elegido marca textual, sesión completa texto y control deshabilitado.
 
 No colorear un horario como libre por ausencia de cita. No mostrar como conocido un estado que el servidor omite. El cliente ve únicamente sus propias reservas; el owner ve participantes solo si su endpoint autoriza esos datos. No ocultar los errores bajo listas vacías.
 
@@ -63,3 +63,27 @@ No introducir drag and drop sin alternativa de teclado y sin validación/confirm
 ## Constitución de navegación
 
 Consultar [CONSTITUTION.md](CONSTITUTION.md): sidebar y navbar persistentes en tablet y PC, desde 768 px CSS, fuera del scroll del contenido. No ocultarlos durante desplazamiento ni navegación interna. Mantener variante móvil al reducir viewport y zoom. Calendarios con base blanca, líneas discretas, violeta en acciones/selección y citas pastel con estados textuales.
+
+## Refinamiento comercial — 2026-12-15
+
+Tokens en `app/globals.css`: tinta #182033, auxiliar #58677e, línea #e7eaf1,
+selección #eef2ff, radio de control .75rem, tarjeta1.25rem, sombra3% y unidad
+base .25rem. Geist es la fuente efectiva; AppIcon conserva la iconografía.
+Espaciado: múltiplos de4px; títulos de página24–30px y encabezados de sección
+18–20px. No hay tema oscuro. Button comparte marca, bordes y alturas de44px;
+Input/Select conservan etiquetas y errores conectados, sin variantes duplicadas.
+Calendario conserva sus componentes y estados pastel. Diálogos existentes
+conservan Escape, foco y confirmación destructiva contextual.
+
+Perfil público: encabezado compacto, categorías reales de catálogo, radios de
+servicio y resumen contextual; dos columnas desde lg, una columna y acceso
+superior a continuar en móvil. El acceso superior y el resumen apuntan al mismo
+servicio; no reservan ni apartan cupo. Información ausente en la API (fotos,
+precios, profesionales, horario general) se omite. Iniciales no son un logo real.
+Compartir/copia/WhatsApp/QR viven en un disclosure nativo con Escape.
+
+Reserva: Servicio → Fecha y hora → Confirmación, con aria-current y marca textual;
+los pasos se apilan dentro de cada celda estrecha para evitar overflow320px.
+Resumen desde lg y acceso móvil «Revisar mi reserva». Se conserva confirmación
+automática por servidor, nota, recuperación de conflictos y resultado de correo
+separado de la cita. No hay retención provisional ni aprobación manual nueva.

@@ -16,9 +16,9 @@ export default function HelpCenter() {
         setQuery(""); setTopic("all");
         search.current?.querySelector("input")?.focus();
     }
-    return <section aria-labelledby="help-title" className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-        <header className="border-b border-indigo-100 bg-white p-4 sm:p-6">
-            <span className="mb-3 inline-flex rounded-xl bg-indigo-100 p-3 text-indigo-700"><AppIcon name="help" /></span>
+    return <section aria-labelledby="help-title" className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+        <header className="border-b border-line bg-white p-4 sm:p-6">
+            <span className="mb-3 inline-flex rounded-xl bg-indigo-50 p-3 text-indigo-700"><AppIcon name="help" /></span>
             <h1 id="help-title" className="text-2xl font-bold text-slate-900">Centro de ayuda</h1>
             <p className="mt-2 text-sm text-slate-600">Encuentra cómo reservar, consultar tus citas y gestionar tu negocio.</p>
         </header>
@@ -35,7 +35,7 @@ export default function HelpCenter() {
                 <p className="mt-3 text-xs leading-relaxed text-slate-600">Se abrirá WhatsApp y tú decides qué enviar. No compartas contraseñas, datos de pago ni notas sensibles de tus citas.</p>
                 <p className="mt-2 text-xs leading-relaxed text-slate-600">Si necesitas cancelar o cambiar una cita, la gestión corresponde al negocio que la atiende.</p>
             </section>
-            <div ref={search} className="rounded-xl border border-indigo-100 bg-white p-4">
+            <div ref={search} className="rounded-xl border border-line bg-white p-4">
                 <Input id="help-search" type="search" label="Buscar en la ayuda" value={query} maxLength={200}
                     onChange={event => setQuery(event.target.value)} placeholder="Por ejemplo: correo, cupos o bloqueos"
                     aria-describedby="help-search-hint" className="w-full min-w-0" />
@@ -55,7 +55,7 @@ export default function HelpCenter() {
                 <button type="button" className={`${panelSecondary} mt-3`} onClick={clear}>Limpiar búsqueda y filtros</button>
             </div>}
             <div className="space-y-3">
-                {articles.map(article => <details key={article.id} id={`help-${article.id}`} className="min-w-0 rounded-xl border border-indigo-100 bg-white p-4">
+                {articles.map(article => <details key={article.id} id={`help-${article.id}`} className="min-w-0 rounded-xl border border-line bg-white p-4">
                     <summary className="min-h-11 cursor-pointer content-center break-words rounded-md font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{article.question}</summary>
                     <p className="mt-2 break-words text-sm leading-relaxed text-slate-600">{article.answer}</p>
                     <Link href={article.href} className={`${panelSecondary} mt-4 max-w-full text-center`}>{article.action}</Link>
