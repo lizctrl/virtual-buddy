@@ -8,7 +8,8 @@ import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
-import BusinessOnboarding from "@/app/components/dashboard/BusinessOnboarding";
+import BusinessActivation from "@/app/components/dashboard/BusinessActivation";
+import OwnerHome from "@/app/components/dashboard/OwnerHome";
 import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
 import Button from "@/app/components/ui/Button";
 import { apiGet } from "@/app/lib/api/client";
@@ -18,47 +19,29 @@ import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { loadOwnedBusinesses, type OwnedBusiness as Business } from "@/app/lib/owned-businesses";
 
-interface Service {
-    id: number;
-    name: string;
-    catalogId: number;
-    durationMinutes: number;
-    state: boolean;
-}
-interface Catalog {
-    id: number;
-    name: string;
-    businessId: number;
-    state: boolean;
-    services: Service[];
-}
-interface Appointment {
-    id: number;
-    userId: number;
-    user?: { name: string; last_name: string };
-    serviceId: number;
-    status: string;
-    dueDate: string;
-    state: boolean;
-    service: Service & { catalog: { businessId: number } };
-}
 type Tab =
     | "overview"
     | "catalogs"
     | "availability"
     | "appointments"
     | "moderation"
-    | "location";
+    | "location"
+    | "reservations"
+    | "statistics"
+    | "subscription";
 
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab } | { kind: "create" };
 
 const tabs: { id: Tab; label: string }[] = [
+    { id: "overview", label: "Inicio" },
     { id: "appointments", label: "Agenda" },
-    { id: "overview", label: "Resumen" },
-    { id: "catalogs", label: "Catálogos y servicios" },
+    { id: "reservations", label: "Reservas" },
+    { id: "moderation", label: "Clientes" },
+    { id: "catalogs", label: "Servicios" },
     { id: "availability", label: "Disponibilidad" },
-    { id: "location", label: "Ubicación" },
-    { id: "moderation", label: "Moderación" }
+    { id: "statistics", label: "Estadísticas" },
+    { id: "location", label: "Mi negocio" },
+    { id: "subscription", label: "Suscripción" }
 ];
 
 export default function DashboardPage() {
@@ -67,17 +50,23 @@ export default function DashboardPage() {
     const [selectedBusiness, setSelectedBusiness] = useState<number | null>(
         null
     );
-    const [tab, setTab] = useState<Tab>("appointments");
+    const [tab, setTab] = useState<Tab>("overview");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [availabilityVersion, setAvailabilityVersion] = useState(0);
-    const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => { availabilityDraft.current = state; }, []);
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
+    const [navigationAttempt, setNavigationAttempt] = useState(0);
     const switchErrorRef = useRef<HTMLParagraphElement>(null);
+    const onAvailabilityDraftChange = useCallback((state: { dirty: boolean; busy: boolean }) => {
+        const wasBusy = availabilityDraft.current.busy;
+        availabilityDraft.current = state;
+        if (wasBusy && !state.busy) setNavigationError("");
+    }, []);
+    useEffect(() => { if (navigationError) switchErrorRef.current?.focus(); }, [navigationError, navigationAttempt]);
     // Element id to focus after the next render; the button or form being left unmounts with the focus.
     const pendingFocus = useRef<string | null>(null);
 
@@ -122,10 +111,11 @@ export default function DashboardPage() {
 
     function requestAvailabilityExit(target: AvailabilityExit) {
         if (availabilityDraft.current.busy) {
+            // Otro clic en el mismo destino también debe volver a enfocar el aviso.
+            setNavigationAttempt(attempt => attempt + 1);
             setNavigationError(target.kind === "create"
                 ? "Espera a que termine la publicación de disponibilidad antes de crear otro negocio."
                 : `Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
-            requestAnimationFrame(() => switchErrorRef.current?.focus());
         } else if (availabilityDraft.current.dirty) {
             setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         } else completeAvailabilityExit(target);
@@ -143,16 +133,6 @@ export default function DashboardPage() {
         const trigger = pendingExit?.trigger;
         setPendingExit(null);
         requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
-    }
-
-    function businessCreated(created: Business) {
-        // Show the new business now; the reload then replaces the list with the server's.
-        setBusinesses(list => list.some(b => b.id === created.id) ? list : [...list, created]);
-        setSelectedBusiness(created.id);
-        if (user) rememberBusinessSelection(user.id, created.id);
-        setCreating(false);
-        setReloadCount(c => c + 1);
-        pendingFocus.current = "business-title";
     }
 
     useEffect(() => {
@@ -203,33 +183,7 @@ export default function DashboardPage() {
         {!user && <Link className="inline-flex min-h-11 items-center text-indigo-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
     </section>;
 
-    if (!businesses.length && !creating) return <>
-        <section className="mx-auto max-w-2xl rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-8">
-            <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold">Tu cuenta, a tu manera</h1>
-            <p className="mt-2 text-slate-600">Puedes reservar servicios y gestionar tus negocios con esta misma cuenta.</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-xl bg-indigo-50 p-4"><h2 className="font-bold">Quiero reservar una cita</h2><p className="mt-2 text-sm text-slate-600">Explora negocios y elige el horario que te convenga.</p><Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-indigo-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Explorar servicios</Link></div>
-                <div className="rounded-xl border border-indigo-100 p-4"><h2 className="font-bold">Quiero gestionar mi negocio</h2><p className="mt-2 text-sm text-slate-600">Publica tus servicios y configura tu disponibilidad.</p><Button id="new-business-button" type="button" className="mt-4" onClick={openCreate}>Crear mi negocio</Button></div>
-            </div>
-        </section>
-    </>;
-
-    if (businesses.length === 0) {
-        return (
-            <>
-                {error && (
-                    <p className="mb-4 text-sm text-red-600">
-                        {error}
-                    </p>
-                )}
-
-                <BusinessOnboarding
-                    onCreated={businessCreated}
-                    onCancel={cancelCreate}
-                />
-            </>
-        );
-    }
+    if (!businesses.length) return <BusinessActivation />;
 
     const business =
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
@@ -255,7 +209,7 @@ export default function DashboardPage() {
                     completeAvailabilityExit(target);
                 }} />}
 
-            {creating && <BusinessOnboarding onCreated={businessCreated} onCancel={cancelCreate} />}
+            {creating && <BusinessActivation onCancel={cancelCreate} />}
             <div hidden={creating}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 max-w-full">
@@ -276,7 +230,7 @@ export default function DashboardPage() {
                         />
                     )}
                     <Button id="new-business-button" type="button" variant="secondary" onClick={() => requestAvailabilityExit({ kind: "create" })}>
-                        Nuevo negocio
+                        Solicitar otro negocio
                     </Button>
                 </div>
             </div>
@@ -288,7 +242,7 @@ export default function DashboardPage() {
                 <p className="mb-4 text-sm text-red-600">{error}</p>
             )}
 
-            <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200">
+            <nav aria-label="Gestión de tu negocio" className="mb-6 flex flex-wrap gap-1 border-b border-line">
                 {tabs.map(t => (
                     <button
                         key={t.id}
@@ -306,25 +260,25 @@ export default function DashboardPage() {
                         {t.label}
                     </button>
                 ))}
-            </div>
+                <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand">Ajustes</Link>
+            </nav>
 
-            {tab === "overview" && (
-                <Overview
-                    key={business.id}
-                    businessId={business.id}
-                    ownerId={business.ownerId}
-                />
+            {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
+                <OwnerHome key={business.id} businessId={business.id} name={user.name}
+                    section={tab === "overview" ? "home" : tab}
+                    onAction={id => requestTabChange(id)} />
             )}
             {tab === "catalogs" && (
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={`${business.id}:${availabilityVersion}`} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} />
+                <AvailabilityPlanner key={`${business.id}:${availabilityVersion}`} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} onViewAgenda={() => requestTabChange("appointments")} />
             )}
-            {tab === "appointments" && (
+            {(tab === "appointments" || tab === "reservations") && (
                 <AppointmentCalendar
                     mode="business"
-                    key={business.id}
+                    key={`${business.id}:${tab}`}
+                    initialView={tab === "reservations" ? "list" : "day"}
                     ownerId={user.id}
                     businessId={business.id}
                     onManageAvailability={() => requestTabChange("availability")}
@@ -339,80 +293,5 @@ export default function DashboardPage() {
             )}
             </div>
         </>
-    );
-}
-
-
-function Overview({
-    businessId,
-    ownerId
-}: {
-    businessId: number;
-    ownerId: number | null;
-}) {
-    const [retry, setRetry] = useState(0);
-    const requestKey = `${businessId}:${ownerId}:${retry}`;
-    const [result, setResult] = useState<{ key: string; catalogs?: Catalog[]; appointments?: Appointment[]; error?: string } | null>(null);
-    const current = result?.key === requestKey ? result : null;
-
-    useEffect(() => {
-        let active = true;
-        if (ownerId === null) return;
-        Promise.all([
-            apiGet<{ catalogs: Catalog[] }>(`/api/v1/catalog?businessId=${businessId}&state=true&service=true&limit=100`),
-            apiGet<{ appointments: Appointment[] }>(`/api/v1/appointment?ownerId=${ownerId}&businessId=${businessId}&state=true&limit=100`)
-        ]).then(([catalogs, appointments]) => {
-            if (!active) return;
-            if (!catalogs.ok) setResult({ key: requestKey, error: catalogs.message });
-            else if (!appointments.ok) setResult({ key: requestKey, error: appointments.message });
-            else setResult({ key: requestKey, catalogs: catalogs.data.catalogs, appointments: appointments.data.appointments });
-        });
-        return () => { active = false; };
-    }, [ownerId, businessId, requestKey]);
-
-    const error =
-        ownerId === null
-            ? "Este negocio no tiene un dueño asociado para consultar la agenda. Selecciona otro negocio o contacta con soporte para revisar su configuración."
-            : current?.error;
-
-    if (error || !current?.catalogs || !current.appointments) return <RequestFeedback
-        loading="Cargando resumen del negocio…" error={error} successFocusId="business-overview-title" onRetry={ownerId === null ? undefined : () => setRetry(n => n + 1)} />;
-    const catalogs = current.catalogs;
-    const appointments = current.appointments;
-
-    const totalServices = catalogs.reduce(
-        (sum, c) => sum + c.services.length,
-        0
-    );
-    const pending = appointments.filter(a => a.status === "pending").length;
-
-    const stats = [
-        { label: "Catálogos", value: catalogs.length },
-        { label: "Servicios", value: totalServices },
-        { label: "Citas pendientes", value: pending },
-        { label: "Reservas consultadas", value: appointments.length }
-    ];
-
-    return (
-        <div className="space-y-4">
-            <h2 id="business-overview-title" tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">Resumen del negocio</h2>
-            {error && (
-                <p className="text-sm text-red-600">{error}</p>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {stats.map(s => (
-                    <div
-                        key={s.label}
-                        className="rounded-xl border border-gray-200 bg-white p-6"
-                    >
-                        <p className="text-sm text-gray-500">{s.label}</p>
-                        <p className="mt-1 text-3xl font-bold text-gray-900">
-                            {s.value}
-                        </p>
-                    </div>
-                ))}
-            </div>
-        </div>
     );
 }

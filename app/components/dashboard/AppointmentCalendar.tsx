@@ -32,9 +32,9 @@ async function loadAppointments(params: URLSearchParams) {
     }
 }
 
-type CalendarProps =
+type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void };
+    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void }) & { initialView?: "month" | "week" | "day" | "list" };
 
 const control = "inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600";
 
@@ -46,7 +46,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const Heading = personal ? "h1" : "h2";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "week" | "day" | "list">("month");
+    const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
@@ -185,7 +185,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const monthGrid = (
         <>
-            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
+            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-slate-100 bg-slate-100">
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -208,8 +208,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             aria-pressed={key === selected}
                             aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}`}
                             className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
-                                ? "border-indigo-200 bg-indigo-50 ring-1 ring-inset ring-indigo-300"
-                                : currentMonth ? "border-white bg-white hover:bg-indigo-50/70" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
+                                ? "border-indigo-100 bg-indigo-50/40 ring-1 ring-inset ring-indigo-200"
+                                : currentMonth ? "border-white bg-white hover:bg-indigo-50/70" : "border-transparent bg-slate-50/50 text-slate-500 hover:border-indigo-200"}`}>
                             <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${view === "month" ? "sm:self-end" : ""} ${key === today ? "bg-indigo-700 text-white" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
@@ -218,7 +218,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             </span>
                             <span className={view === "month" ? "hidden min-w-0 space-y-1 sm:block" : "hidden"} aria-hidden="true">
                                 {entries.slice(0, 2).map(entry => (
-                                    <span key={entry.key} className={`block truncate rounded px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).chip}`}>
+                                    <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
                                         {entry.subtitle ? (
                                             <><span className="block truncate">{entry.text}</span><span className="block truncate opacity-90">{entry.subtitle}</span></>
                                         ) : entry.text}
@@ -235,10 +235,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     return (
         <section lang="es" aria-label={title}
-            className="rounded-2xl border border-indigo-100 bg-[#fafafd] shadow-sm">
-            <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
+            className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-white px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700">
+                    <span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700">
                         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                             <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2" />
                         </svg>
@@ -250,7 +250,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 </div>
                 {props.mode === "business" ? (
                     <button type="button" onClick={props.onManageAvailability}
-                        className="rounded-lg bg-indigo-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+                        className="min-h-11 rounded-lg bg-indigo-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
                         Gestionar horarios
                     </button>
                 ) : (
@@ -267,10 +267,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 }} />}
                 <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <div aria-label="Vista del calendario" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
+                    <div aria-label="Vista del calendario" className="flex max-w-full flex-wrap rounded-xl border border-slate-100 bg-slate-50 p-1">
                         {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
                             <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
-                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
+                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-white aria-pressed:bg-indigo-700 aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
                     </div>
                 </CalendarToolbar>
                 <CalendarDateNavigation selected={selected} onSelect={day => {

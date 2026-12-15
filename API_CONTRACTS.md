@@ -185,3 +185,15 @@ Criterio común de coordinación: BE entrega ejemplo de request/response real, a
 ## Trazabilidad posterior a organización Jira
 
 2026-11-30: backlog aprobado y aplicado. Las claves reales HU/TECH/QA están en JIRA_MAPPING.md; responsables confirmados Lizbeth FE/PO y German Alonso (alonso montero) BE. Esta actividad no cambió reglas de negocio, endpoints ni esquema. Las propuestas técnicas/comerciales de este documento siguen requiriendo su decisión e implementación en el ticket correspondiente.
+
+## Extensión comercial local — 2026-12-15
+
+Contratos discriminados en app/lib/commerce-types.ts; guía de operaciones, restricciones y períodos en docs/COMMERCIAL_SETUP.md. GET/POST /api/v1/commerce son de la sesión; GET/POST /api/v1/admin/commerce requieren grant SuperAdmin activo revalidado en transacción. GET /api/v1/owner/overview requiere businessId autorizado, from/to en fechas Costa Rica con fin exclusivo y rango máximo366días. Conteos reales en base, no tamaño de página; próximas5/hoy10/actividad5 declaradas. Admin listas50más totales, monedas separadas, metodología de MRR/ARR/caja explícita. La configuración semanal mantiene los contratos previos de business-schedule; mint indica configuración, no cupo libre.
+
+## Clientes y estimaciones por moneda — VB-71, 2026-12-15
+
+Extensión local autorizada por PO (estimación de confirmadas, varias monedas); revisar con German antes de publicar. `GET /owner/overview` añade `metrics.clients.{today,week,month}`, `metrics.windows` con fechasCostaRica y finexclusivo, y `metrics.revenue.{today,month}` con `{totals:[{currency,amount:string}],bookings,missingPrices}`. Clientes: usuarios distintos de confirmadas/pending; dinero: solo confirmadas, snapshot de precio por fecha de cita, no creación. Totales sin conversión; mesescompletos/semanaslunes–domingo independientes del filtro anterior.
+
+Service añade `priceAmount:string|null`, `currency:string|null`. POSTservice acepta pareja opcional; PUTservice/id conserva `durationMinutes` obligatorio y permite pareja opcional (omitir conserva, ambosnullborra,0gratuito). Validación en service-pricing.ts. BookingPOST ignora precio enviado y guarda tarifa del servicio dentro del bloqueo de calendario. No backfill; ni cancelar ni cambiar tarifa reescribe el importe guardado. Rescheduling conserva precio y mueve su período. Slots públicos devuelven también la tarifa actual del servicio para mostrarla antes de reservar. No supone cobro ni marca atención.
+
+SQL aditivo: prisma/proposals/0003_service-pricing.sql; db:generate tras esquema y reinicio del servidor. Ensayado solo en base localQA; entornos compartidos pendientes de revisión/autorización. Contratos y evidencia: docs/frontend/VB-71_CLIENTES_INGRESOS_2026-12-15.md.

@@ -7,7 +7,7 @@ export async function generateMetadata({ params }: LayoutProps<"/businesses/[id]
     let business: { name: string; description: string } | null = null;
     try {
         business = Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647
-            ? await prisma.business.findFirst({ where: { id, ...publicBusinessWhere }, select: { name: true, description: true } })
+            ? await prisma.business.findFirst({ where: { id, ...publicBusinessWhere() }, select: { name: true, description: true } })
             : null;
     } catch {
         // A database blip must not replace the page with an error or de-index it.

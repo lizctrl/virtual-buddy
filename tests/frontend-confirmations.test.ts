@@ -42,7 +42,7 @@ beforeEach(() => {
         throw new Error(`Unexpected frontend request: ${url}`);
     });
 });
-afterEach(() => { cleanup(); document.body.innerHTML = ""; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function openRemoval() {
     render(createElement(AvailabilityPlanner, { businessId: 7 }));
@@ -63,6 +63,18 @@ describe("PR 11 availability removal interaction", () => {
         expect(apiDelete).not.toHaveBeenCalled();
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
+    it("does not leave a heading frame that can steal focus from a later error", async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frames.push(callback); return frames.length; });
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 503, data: null, code: null, message: "Fallo foco QA" });
+        const { panel } = await openRemoval();
+        expect(document.activeElement).toBe(within(panel).getByRole("heading"));
+        await userEvent.click(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
+        const alert = await screen.findByRole("alert");
+        expect(document.activeElement).toBe(alert);
+        await act(async () => { for (const frame of frames) frame(0); });
+        expect(document.activeElement).toBe(alert);
+    });
     it.each(["confirmed", "pending"])("disables removal when a %s participant exists", async status => {
         entries = [{ ...entry, slots: [{ ...entry.slots[0], appointments: [{ status }] }] }];
         render(createElement(AvailabilityPlanner, { businessId: 7 }));
@@ -75,10 +87,13 @@ describe("PR 11 availability removal interaction", () => {
         const message = status === 409 ? "Hay reservas activas." : "Disponibilidad no encontrada.";
         vi.mocked(apiDelete).mockResolvedValueOnce(fail(status, message));
         const { panel } = await openRemoval();
+        // Simulate the frame arriving before React commits the async error.
+        const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(performance.now()); return 0; });
         await userEvent.click(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
         const alert = await within(panel).findByRole("alert");
         expect(alert.textContent).toBe(message);
         await waitFor(() => expect(document.activeElement).toBe(alert));
+        frame.mockRestore();
         expect(apiDelete).toHaveBeenCalledWith("/api/v1/business-schedule?businessId=7&id=8");
         expect(screen.getByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBe(panel);
         let finish!: (result: ApiResult<unknown>) => void;
@@ -94,6 +109,7 @@ describe("PR 11 availability removal interaction", () => {
     it("keeps a block draft mounted through a failed calendar refresh and retry", async () => {
         const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
         render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        await userEvent.click(screen.getByRole("button", { name: "Mes" }));
         const create = await screen.findByRole("button", { name: "Nuevo bloqueo" });
         await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(create);

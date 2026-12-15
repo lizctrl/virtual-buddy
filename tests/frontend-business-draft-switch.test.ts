@@ -6,6 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import Dashboard from "@/app/(app)/dashboard/page";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 
+vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
+
 // Actual dashboard, selector, availability editor and dialog; only transport is simulated.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
@@ -21,6 +23,7 @@ beforeEach(() => {
     vi.mocked(apiGet).mockImplementation(async url => {
         const id = new URL(url, "http://localhost").searchParams.get("businessId") ?? "7";
         const service = { id: 2, name: `Consulta QA ${id}`, catalogId: 3, durationMinutes: 30, state: true };
+        if (url === "/api/v1/commerce") return { ok: true, data: { capabilities: { owner: true, superAdmin: false, authorizedBusinessIds: [7, 8] }, requests: [] }, message: "" };
         if (url === "/api/v1/auth/me") return ok({ id: 1, name: "Owner QA", email: "owner@virtualbuddy.test" });
         if (url.startsWith("/api/v1/business?")) return ok({ businesses, pagination });
         if (url.startsWith("/api/v1/appointment?")) return ok({ appointments: [], pagination });
@@ -125,6 +128,7 @@ describe("VB-40 business switch with an availability draft", () => {
         expect(screen.queryByRole("alertdialog")).toBeNull();
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         await screen.findByRole("heading", { name: "Segundo QA" });
         expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -158,10 +162,10 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
         expectNoWrites();
     });
-    it.each(["Resumen", "Catálogos y servicios", "Ubicación", "Moderación"])("does not enter %s or load its data before discarding", async label => {
+    it.each(["Inicio", "Servicios", "Mi negocio", "Clientes"])("does not enter %s or load its data before discarding", async label => {
         await setup();
         const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
-        const reads = vi.mocked(apiGet).mock.calls.length;
+        const reads = vi.mocked(apiGet).mock.calls.filter(([url]) => url !== "/api/v1/commerce").length;
         await userEvent.click(screen.getByRole("button", { name: label }));
         expect(screen.getByRole("alertdialog").textContent).toContain(label);
         expect(vi.mocked(apiGet).mock.calls).toHaveLength(reads);
@@ -227,6 +231,8 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         expect(alert.textContent).toContain("antes de cambiar de sección");
         await waitFor(() => expect(document.activeElement).toBe(alert));
         await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
+        expect(screen.getByRole("alert").textContent).toBe(`Fallo QA ${status}`);
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.getByRole("alertdialog")).toBeTruthy();
@@ -246,6 +252,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
         expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -260,10 +267,10 @@ describe("VB-40 availability draft before creating another business", () => {
     it("requires a decision before showing onboarding and preserves the editor when declined", async () => {
         await setup();
         const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
-        const create = screen.getByRole("button", { name: "Nuevo negocio" });
+        const create = screen.getByRole("button", { name: "Solicitar otro negocio" });
         await userEvent.click(create);
         const dialog = screen.getByRole("alertdialog", { name: "Crear negocio con disponibilidad sin guardar" });
-        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Solicita activar tu negocio" })).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
         await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
         await waitFor(() => expect(document.activeElement).toBe(create));
@@ -279,16 +286,16 @@ describe("VB-40 availability draft before creating another business", () => {
         const before = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(before);
         expect(before.defaultPrevented).toBe(true);
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
-        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        await screen.findByRole("heading", { name: "Solicita activar tu negocio" });
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Nombre del negocio" })));
         const after = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(after);
         expect(after.defaultPrevented).toBe(false);
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
         await screen.findByRole("heading", { name: "Estudio QA" });
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Nuevo negocio" })));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Solicitar otro negocio" })));
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Agregar fechas" }));
         expect(screen.queryByRole("checkbox", { name: "5 ene 2099" })).toBeNull();
@@ -297,13 +304,13 @@ describe("VB-40 availability draft before creating another business", () => {
     it("opens and cancels onboarding directly without remounting a pristine availability editor", async () => {
         await setup(false);
         const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
-        const reads = vi.mocked(apiGet).mock.calls.length;
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        const reads = vi.mocked(apiGet).mock.calls.filter(([url]) => url !== "/api/v1/commerce").length;
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
-        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        await screen.findByRole("heading", { name: "Solicita activar tu negocio" });
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
-        expect(apiGet).toHaveBeenCalledTimes(reads);
+        expect(vi.mocked(apiGet).mock.calls.filter(([url]) => url !== "/api/v1/commerce")).toHaveLength(reads);
         expectNoWrites();
     });
     it("also preserves a group draft when the owner declines creating another business", async () => {
@@ -312,7 +319,7 @@ describe("VB-40 availability draft before creating another business", () => {
         const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
         await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole("combobox", { name: "Servicio" })));
         fireEvent.change(screen.getByRole("spinbutton", { name: /Capacidad máxima/ }), { target: { value: "8" } });
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
         expect((screen.getByRole("spinbutton", { name: /Capacidad máxima/ }) as HTMLInputElement).value).toBe("8");
@@ -324,14 +331,16 @@ describe("VB-40 availability draft before creating another business", () => {
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
-        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
+        expect(screen.queryByRole("heading", { name: "Solicita activar tu negocio" })).toBeNull();
         expect(screen.queryByRole("alertdialog")).toBeNull();
         const alert = screen.getByRole("alert");
         expect(alert.textContent).toContain("antes de crear otro negocio");
         await waitFor(() => expect(document.activeElement).toBe(alert));
         await act(async () => finish({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` }));
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
+        expect(screen.getByRole("alert").textContent).toBe(`Fallo QA ${status}`);
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         expect(screen.getByRole("alertdialog", { name: "Crear negocio con disponibilidad sin guardar" })).toBeTruthy();
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
@@ -341,15 +350,34 @@ describe("VB-40 availability draft before creating another business", () => {
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
-        expect(screen.queryByRole("heading", { name: "Nuevo negocio" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Nuevo negocio" }));
+        expect(screen.queryByText(/Espera a que termine la publicación/)).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Solicita activar tu negocio" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Solicitar otro negocio" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(screen.queryByRole("alert")).toBeNull();
-        await screen.findByRole("heading", { name: "Nuevo negocio" });
+        await screen.findByRole("heading", { name: "Solicita activar tu negocio" });
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
 
+});
+
+it("VB-40 returns focus to the publication warning when the same section is clicked again", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+    let finish!: (result: ApiResult<unknown>) => void;
+    vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+    const agenda = screen.getByRole("button", { name: "Agenda" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await userEvent.click(agenda);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+        expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
+    }
+    await act(async () => finish({ ok: false, data: null, code: null, status: 409, message: "Conflicto QA" }));
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
+    expect(destinationReads()).toHaveLength(0);
 });

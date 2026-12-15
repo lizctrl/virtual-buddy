@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const publicListings = unstable_cache(
     // shortcut: one sitemap caps at 50,000 URLs; switch to generateSitemaps past that.
     () => prisma.business.findMany({
-        where: publicBusinessWhere,
+        where: publicBusinessWhere(),
         select: {
             id: true,
             catalogs: {

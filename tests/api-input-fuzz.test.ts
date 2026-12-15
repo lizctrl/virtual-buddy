@@ -8,6 +8,7 @@ import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import type { User } from "@/app/types/types";
+import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 
 // TECH-003: bad input must get a controlled 4xx from the handler itself, never a 5xx or leaked Prisma text.
 // Each probe starts from a valid request built on real fixtures and breaks one value at a time, so it
@@ -63,6 +64,7 @@ async function freshFixtures() {
     }) as Promise<User>;
     [owner, client] = await Promise.all([person("owner"), person("client")]);
     const business = await prisma.business.create({ data: { name: "Fuzz", description: "Fuzz", ownerId: owner.id } });
+    await authorizeFixtureBusiness(owner.id, business.id);
     const catalog = await prisma.catalog.create({ data: { name: "Fuzz", businessId: business.id } });
     const service = await prisma.service.create({ data: { name: "Fuzz", catalogId: catalog.id, durationMinutes: 30 } });
     const inventory = await prisma.inventory.create({ data: { businessId: business.id } });
@@ -125,6 +127,18 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
     const scope = `?businessId=${fx.businessId}`;
     const body = (value: Record<string, unknown>) => ({ query: "", body: value });
     switch (c.key) {
+        case "GET /v1/commerce": return { query: "", body: undefined };
+        case "POST /v1/commerce": return body({ name: "Fuzz request", description: "Fuzz", cantonCode: null });
+        case "GET /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return { query: "", body: undefined };
+        case "POST /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
+        case "GET /v1/owner/overview": return { query: scope, body: undefined };
+        case "POST /v1/business":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ name: "Fuzz", description: "Fuzz", ownerId: owner.id });
         case "GET /v1/business-schedule": return { query: `${scope}&from=${day(0)}&to=${day(30)}`, body: undefined };
         case "POST /v1/business-schedule": return { query: scope, body: {
             serviceId: fx.serviceId, venueId: fx.venueId, dates: [day(50)], mode: "INTERVALS", hours: [{ start: "09:00", end: "10:00" }] } };
@@ -254,6 +268,7 @@ describe("API input validation", () => {
                 select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
             }) as User;
             const other = await prisma.business.create({ data: { name: "Fuzz other", description: "Fuzz", ownerId: intruder.id } });
+            await authorizeFixtureBusiness(intruder.id, other.id);
             vi.mocked(getCurrentUser).mockResolvedValue(intruder);
             // The first owner's valid request, sent by an owner of another business.
             const foreign = await probe(c, base);

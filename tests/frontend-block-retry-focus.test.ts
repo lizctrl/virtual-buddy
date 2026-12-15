@@ -25,7 +25,7 @@ describe("VB-63 retry focus in business blocks", () => {
         await userEvent.click(await screen.findByRole("button", { name: /^Quitar bloqueo,/ }));
         await userEvent.click(screen.getByRole("button", { name: "Confirmar quitar bloqueo" }));
         const alert = await screen.findByRole("alert");
-        expect(frames.size).toBe(1);
+        expect(frames.size).toBe(0);
         await act(async () => { for (const callback of frames.values()) callback(0); frames.clear(); });
         expect(document.activeElement).toBe(alert);
     });
@@ -90,4 +90,19 @@ describe("VB-63 retry focus in business blocks", () => {
         expect(document.activeElement).toBe(target);
         target.remove();
     });
+});
+
+it("VB-40 focuses the same validation error on every block submission without sending a request", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(ok);
+    render(createElement(ScheduleBlocks, { businessId: 7, onChange: vi.fn() }));
+    await userEvent.click(await screen.findByRole("button", { name: "Nuevo bloqueo" }));
+    const form = screen.getByRole("form", { name: "Crear bloqueo" });
+    const submit = within(form).getByRole("button", { name: "Bloquear" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        submit.focus();
+        fireEvent.submit(form);
+        await waitFor(() => expect(document.activeElement).toBe(within(form).getByRole("alert")));
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiDelete).not.toHaveBeenCalled();
 });

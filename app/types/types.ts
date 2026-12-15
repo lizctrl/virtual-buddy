@@ -1,4 +1,7 @@
+import type { CommerceCapabilities } from "@/app/lib/commerce-types";
+
 export type User = {
+    capabilities?: CommerceCapabilities,
     id: number,
     name: string,
     email: string,

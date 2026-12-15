@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
+import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
 import { getCurrentUser } from "@/app/lib/auth";
 import type { User } from "@/app/types/types";
 import { toTimeOfDay } from "@/app/lib/api/times";
@@ -36,6 +37,7 @@ beforeAll(async () => {
         const business = await prisma.business.create({
             data: { name: "Security fixture", description: "Synthetic", ownerId: owner.id, state: active }
         });
+        await authorizeFixtureBusiness(owner.id, business.id);
         const catalog = await prisma.catalog.create({ data: { name: "Security", businessId: business.id, state: active } });
         const service = await prisma.service.create({ data: { name: "Security service", catalogId: catalog.id } });
         if (active) serviceId = service.id;

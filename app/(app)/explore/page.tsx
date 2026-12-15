@@ -10,7 +10,7 @@ import { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 import type { PublicBusiness } from "@/app/lib/public-business";
 
 const pageSize = 12;
-const card = "group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm transition hover:border-indigo-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700";
+const card = "group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-xs transition hover:border-indigo-300 hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700";
 const control = calendarControl;
 
 export default function ExplorePage() {
@@ -68,20 +68,17 @@ export default function ExplorePage() {
     return (
         <>
             <div lang="es" className="mx-auto max-w-[90rem]">
-                <header className="relative isolate overflow-hidden rounded-2xl bg-indigo-950 px-5 py-8 text-white sm:px-8 sm:py-10 lg:px-10">
-                    <svg aria-hidden="true" viewBox="0 0 420 240" fill="none" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-auto text-indigo-300 opacity-45 sm:block" stroke="currentColor" strokeWidth="1.6">
-                        <path d="M119 239v-97a86 86 0 0 1 172 0v97m-151 0v-97a65 65 0 0 1 130 0v97m-109 0v-97a44 44 0 0 1 88 0v97m-67 0v-97a23 23 0 0 1 46 0v97M329 0v48a57 57 0 0 0 57 57h34m-70-105v48a36 36 0 0 0 36 36h34m-49-84v48a15 15 0 0 0 15 15h34" />
-                        <path d="M67 72h24M79 60v24m249 90h28m-14-14v28" strokeLinecap="round" /><circle cx="72" cy="155" r="13" />
-                    </svg>
-                    <p className="mb-2 text-xs font-bold tracking-[0.18em] text-indigo-200 uppercase">Directorio de negocios</p>
-                    <h1 className="max-w-xl text-3xl leading-tight font-bold tracking-tight sm:text-4xl">Descubre emprendimientos</h1>
-                    <p className="mt-3 max-w-md text-sm leading-relaxed text-indigo-100 sm:text-base">
-                        Encuentra un negocio que te guste, explora sus servicios y elige un horario para tu próxima cita.
-                    </p>
+                <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                    <div className="max-w-2xl">
+                        <p className="mb-2 text-xs font-semibold tracking-widest text-indigo-700 uppercase">Encuentra tu próxima cita</p>
+                        <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Descubre emprendimientos</h1>
+                        <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">Explora sus servicios, encuentra un horario y reserva directamente.</p>
+                    </div>
+                    <p className="text-xs text-muted">Servicios y horarios publicados por cada negocio</p>
                 </header>
 
-                <section aria-label="Directorio" className="mt-4 rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white p-4 sm:px-5">
+                <section aria-label="Directorio" className="rounded-2xl border border-line bg-white shadow-card">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-line bg-white p-4 sm:px-5">
                         <div aria-label="Explorar por" className="inline-flex rounded-lg bg-indigo-50 p-1">
                             {(["businesses", "services"] as const).map(mode => (
                                 <button type="button" key={mode} aria-pressed={tab === mode}
@@ -102,7 +99,7 @@ export default function ExplorePage() {
                         </div>
                     </div>
 
-                    <div className="grid gap-3 border-b border-indigo-100 bg-white px-4 py-3 sm:grid-cols-2 sm:px-5">
+                    <div className="grid gap-3 border-b border-line bg-white px-4 py-3 sm:grid-cols-2 sm:px-5">
                         <Select id="directory-province" label="Provincia" value={provinceCode}
                             options={[{ label: "Todas las provincias", value: 0 }, ...provinces.map(item => ({ label: item.name, value: item.code }))]}
                             onChange={event => { setProvinceCode(Number(event.target.value)); setCantonCode(0); setLimit(pageSize); }}
@@ -143,7 +140,7 @@ export default function ExplorePage() {
                                         return (
                                             <li key={business.id} className="min-w-0">
                                                 <Link href={`/businesses/${business.id}`} className={card}>
-                                                    <BusinessIdentity id={business.id} name={business.name} cover />
+                                                    <div className="px-4 pt-4 sm:px-5"><BusinessIdentity id={business.id} name={business.name} /></div>
                                                     <div className="flex flex-1 flex-col p-4 sm:p-5">
                                                         <h2 className="text-lg font-bold break-words text-slate-900">{business.name}</h2>
                                                         {business.location && <p className="mt-1 text-xs font-semibold text-indigo-800">{business.location.canton} · {business.location.province}</p>}

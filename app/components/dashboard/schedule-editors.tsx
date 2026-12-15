@@ -8,6 +8,7 @@ import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from ".
 import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError } from "./weekly-schedule-form";
 import { datedRangeSelection, datedSchedulePreview, rangeWeekdays } from "./dated-schedule-form";
+import WeeklyHoursGrid, { weeklyColumns } from "./WeeklyHoursGrid";
 import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -30,7 +31,7 @@ export function weeklyDays(rows: WeeklyRow[]) {
     return result;
 }
 
-export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows }: EditorProps & { rows: WeeklyRow[] }) {
+export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows, onDraftStateChange }: EditorProps & { rows: WeeklyRow[]; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void }) {
     const initial = weeklyDays(rows);
     const reference = Object.values(initial)[0] ?? firstHours;
     const [days, setDays] = useState(Object.keys(initial).length ? Object.keys(initial) : daysOfWeek.slice(0, 5).map(([day]) => day));
@@ -39,11 +40,23 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const [personal, setPersonal] = useState(Object.values(initial).some(hours => JSON.stringify(hours) !== JSON.stringify(reference)));
     const [venueId, setVenueId] = useState(rows[0]?.venueId ?? venues.find(venue => venue.state)?.id ?? 0);
     const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
+    const [presetConfirmation, setPresetConfirmation] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<{ message: string; source: "hours" | "general" } | null>(null);
     const errorId = useId();
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
+    // Comparamos con el estado inicial para avisar antes de perder cambios sin guardar.
+    const weeklyDraft = JSON.stringify({ days, common, byDay, personal, venueId, serviceIds });
+    const [initialWeeklyDraft] = useState(weeklyDraft);
+    const weeklyDirty = weeklyDraft !== initialWeeklyDraft;
+    useEffect(() => { onDraftStateChange?.({ dirty: weeklyDirty, busy }); }, [weeklyDirty, busy, onDraftStateChange]);
+    useEffect(() => {
+        if (!weeklyDirty && !busy) return;
+        const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [weeklyDirty, busy]);
     const selectedServices = services.filter(service => serviceIds.includes(service.id));
     const serviceDuration = Math.max(0, ...selectedServices.map(service => service.durationMinutes));
     const invalidHours = (hours: Hours[]) => error?.source === "hours" && selectedServices.length > 0 &&
@@ -51,6 +64,12 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     function reportError(message: string, source: "hours" | "general" = "general") {
         setError({ message, source });
         requestAnimationFrame(() => errorRef.current?.focus());
+    }
+
+    // El atajo solo prepara el borrador. El lugar y los servicios se conservan; publicar requiere Guardar.
+    function applyWeekPreset() {
+        setDays(daysOfWeek.slice(0, 5).map(([day]) => day));
+        setCommon([{ start: "08:00", end: "17:00" }]); setByDay({}); setPersonal(false); setPresetConfirmation(false);
     }
 
     async function save(event: FormEvent) {
@@ -77,9 +96,15 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     }
 
     return (
-        <form onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
+        <form method="post" onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3"><p className="text-sm text-slate-700">Empieza con una semana habitual y ajusta los días, descansos y minutos que necesites. El atajo prepara un borrador; no publica horarios.</p><button type="button" className={`${panelSecondary} mt-2 min-h-11`} onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 08:00–17:00</button>{presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="mt-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm text-amber-950">Esto reemplazará los días y horas del borrador por lunes a viernes de 08:00 a 17:00, sin descansos. Los servicios y el lugar se conservan. Aún tendrás que guardar para publicarlo.</p><div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={applyWeekPreset}>Reemplazar horas del borrador</button><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button></div></div>}</div>
+                <WeeklyHoursGrid columns={weeklyColumns(Object.fromEntries(days.map(day => [day, personal ? byDay[day] ?? common : common])))} onChange={(day, hours) => {
+                    const current = Object.fromEntries(days.map(key => [key, personal ? byDay[key] ?? common : common]));
+                    setByDay({ ...current, [day]: hours }); setPersonal(true);
+                    setDays(hours.length ? [...new Set([...days, day])] : days.filter(value => value !== day));
+                }} disabled={busy} />
                 <div>
                     <p className="mb-2 text-sm font-semibold">Días de atención</p>
                     <div className="flex flex-wrap gap-1.5">

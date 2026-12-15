@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/item? id=&state=true&inventory=true&page=1&limit=10&sortBy=&sortOrder=&name=&description=
 
@@ -78,7 +79,7 @@ async function handleGET(req: NextRequest) {
 
 
     // Dynamic WHERE
-    const where: Prisma.ItemWhereInput = { inventory: { state: true, business: { ownerId: currentUser.id, state: true } } };
+    const where: Prisma.ItemWhereInput = { inventory: { state: true, business: ownerAuthorizationWhere(currentUser.id) } };
 
 
     if (idFrom !== null || idTo !== null || excludedIds.length > 0) {
@@ -158,7 +159,7 @@ async function handlePOST(req: NextRequest) {
         );
     }
     const inventory = await prisma.inventory.findFirst({
-        where: { id: data.inventoryId, state: true, business: { ownerId: currentUser.id, state: true } },
+        where: { id: data.inventoryId, state: true, business: ownerAuthorizationWhere(currentUser.id) },
         select: { id: true }
     });
     if (!inventory) {

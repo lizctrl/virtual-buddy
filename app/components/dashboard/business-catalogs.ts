@@ -5,6 +5,8 @@ export interface Service {
     name: string;
     catalogId: number;
     durationMinutes: number;
+    priceAmount?: string | null;
+    currency?: string | null;
     state: boolean;
 }
 

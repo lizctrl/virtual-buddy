@@ -37,7 +37,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 
     return (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-slate-100 bg-white">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
                     <h3 className="font-bold text-slate-900 first-letter:uppercase">{title}</h3>
                     <span className="text-xs text-slate-500">UTC−06:00</span>
@@ -48,7 +48,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 
             <aside aria-label="Calendario y citas del día" className="min-w-0 space-y-3">
                 {calendar}
-                <section className="rounded-xl border border-slate-200 bg-white p-3">
+                <section className="rounded-xl border border-slate-100 bg-white p-3">
                     <h4 className="text-sm font-bold text-slate-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-slate-500">· {appointments.length}</span></h4>
                     {loading && <p role="status" className="mt-2 text-xs text-slate-600">Cargando agenda…</p>}
                     {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
