@@ -18,12 +18,15 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
  const to = query.get('to') ?? dayKey(new Date(+parseDay(today)!+86400000));
  const startDay=parseDay(from), endDay=parseDay(to);
  if (!startDay || !endDay || +endDay <= +startDay || +endDay-+startDay>366*86400000) return Response.json(ApiResponse.invalidParameter('Usa un rango válido de hasta 366 días; Hasta es exclusivo.'),{status:400});
+ // El negocio debe pertenecer a la cuenta de la sesión; no confiamos solo en el ID enviado.
  const business=await prisma.business.findFirst({where:{id:businessId,ownerId:user.id,state:true,AND:[ownerAuthorizationWhere(user.id)]},select:{id:true,name:true,pilotAccess:true}});
  if(!business)return Response.json(ApiResponse.notFound('Negocio no autorizado.'),{status:404});
  const scope={state:true,service:{catalog:{businessId}}};
+ // Convertimos los días de Costa Rica a instantes. "Hasta" no se incluye para no contar dos veces el límite.
  const period={gte:calendarInstant(from,'00:00'),lt:calendarInstant(to,'00:00')};
  const now=new Date(); const tomorrow=dayKey(new Date(+parseDay(today)!+86400000));
  const active={...scope,status:{in:['confirmed','pending']}};
+ // Los totales se cuentan en la base. Las listas cortas de abajo son solo una vista previa del calendario.
  const [todayCount,upcoming,reservations,cancelled,catalogs,services,clients,appointments,activity,subscription,eligible,autonomous,measured,unknown,todayAppointments]=await Promise.all([
   prisma.appointment.count({where:{...active,dueDate:{gte:calendarInstant(today,'00:00'),lt:calendarInstant(tomorrow,'00:00')}}}),
   prisma.appointment.count({where:{...active,dueDate:{gte:now}}}),
@@ -41,6 +44,8 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
   prisma.appointment.count({where:{...scope,createdAt:period,origin:'LEGACY_UNKNOWN'}}),
   prisma.appointment.findMany({where:{...active,dueDate:{gte:calendarInstant(today,'00:00'),lt:calendarInstant(tomorrow,'00:00')}},orderBy:[{dueDate:'asc'},{id:'asc'}],take:10,select:{id:true,dueDate:true,endsAt:true,status:true,service:{select:{name:true}},user:{select:{name:true,last_name:true}}}})
  ]);
+ // Las citas antiguas sin origen conocido quedan fuera del porcentaje de automatización.
+ // Si no hay datos medidos, devolvemos null en vez de inventar un porcentaje.
  const data:OwnerOverview={business,period:{from,to,timezone:'America/Costa_Rica'},counts:{today:todayCount,upcoming,reservations,cancelled,catalogs,services,clients:clients.length},
  todayAppointments:todayAppointments.map(row=>({id:row.id,service:row.service.name,client:row.user.name+" "+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status})),
  appointments:appointments.map(row=>({id:row.id,service:row.service.name,client:row.user.name+' '+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status})),

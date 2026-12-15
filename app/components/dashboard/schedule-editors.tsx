@@ -46,6 +46,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const errorId = useId();
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
+    // Comparamos con el estado inicial para avisar antes de perder cambios sin guardar.
     const weeklyDraft = JSON.stringify({ days, common, byDay, personal, venueId, serviceIds });
     const [initialWeeklyDraft] = useState(weeklyDraft);
     const weeklyDirty = weeklyDraft !== initialWeeklyDraft;
@@ -65,6 +66,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
+    // El atajo solo prepara el borrador. El lugar y los servicios se conservan; publicar requiere Guardar.
     function applyWeekPreset() {
         setDays(daysOfWeek.slice(0, 5).map(([day]) => day));
         setCommon([{ start: "08:00", end: "17:00" }]); setByDay({}); setPersonal(false); setPresetConfirmation(false);

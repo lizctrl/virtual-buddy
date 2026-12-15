@@ -12,11 +12,16 @@ export async function commerceResponse(work: () => Promise<Response>) {
         throw error;
     }
 }
+// Un negocio puede recibir reservas si sigue en el piloto o tiene permiso y un período pagado vigente.
+// El fin es exclusivo: al llegar a esa hora, ya no se permiten nuevas reservas.
 export function commerceBusinessWhere(now = new Date()): Prisma.BusinessWhereInput {
     return { OR: [{ pilotAccess: true }, { authorizations: { some: { state: true, revokedAt: null } }, subscriptions: { some: { state: true, status: "ACTIVE", periodStart: { lte: now }, periodEnd: { gt: now } } } }] };
 }
 export function authorizationGrantWhere(userId?: number): Prisma.OwnerAuthorizationWhereInput { return { state: true, revokedAt: null, ...(userId === undefined ? {} : { userId }) }; }
+// Consultar el historial y aceptar reservas son permisos distintos.
+// Este filtro permite al dueño autorizado ver sus datos aunque su suscripción haya vencido.
 export function ownerAuthorizationWhere(userId?: number): Prisma.BusinessWhereInput { return { state: true, ...(userId === undefined ? {} : { ownerId: userId }), OR: [{ pilotAccess: true }, { authorizations: { some: authorizationGrantWhere(userId) } }] }; }
+// Leemos el permiso de la base en cada consulta; no basta con mostrar u ocultar el menú.
 export async function requireSuperAdmin(userId: number, db: DB = prisma) {
     const grant = await db.platformRoleGrant.findFirst({ where: { userId, role: "SUPER_ADMIN", state: true, revokedAt: null } });
     if (!grant || !await db.user.findFirst({ where: { id: userId, state: true }, select: { id: true } })) throw new CommerceError("Acceso exclusivo de administración.", 403);
@@ -44,11 +49,13 @@ function instant(value: unknown) {
     if (day.toISOString().slice(0, 10) !== value.slice(0, 10)) throw new CommerceError("Fecha inválida.");
     return new Date(value);
 }
+// Decimal evita los errores de redondeo que puede tener un número normal al manejar dinero.
 function money(value: unknown) { if (typeof value !== "string" || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(value) || new Prisma.Decimal(value).lte(0)) throw new CommerceError("El importe debe ser positivo con hasta dos decimales."); return new Prisma.Decimal(value); }
 function currency(value: unknown) { if (typeof value !== "string" || !/^[A-Z]{3}$/.test(value)) throw new CommerceError("Usa una moneda ISO de tres letras."); return value; }
 export function serializeCommerce<T>(value: T): unknown { return JSON.parse(JSON.stringify(value)); }
 export async function applyCommerceAction(actorId: number, input: AdminCommerceAction) {
-    // A global admin lock serializes payment application and role revocation; owner lock also serializes booking.
+    // La base procesa estos cambios de uno en uno para evitar aplicar un pago dos veces.
+    // Al cambiar un negocio, también usamos el bloqueo de sus reservas para evitar cruces entre ambas acciones.
     return prisma.$transaction(async db => {
         await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67203, 1)`;
         await requireSuperAdmin(actorId, db);
@@ -62,6 +69,7 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
             const data = { requestId: input.requestId === undefined ? null : id(input.requestId), businessId: input.businessId === undefined ? null : id(input.businessId), amount: money(input.amount), currency: currency(input.currency), method: text(input.method, "método", 50), reference: text(input.reference, "referencia", 150), paidAt: instant(input.paidAt), idempotencyKey: text(input.idempotencyKey, "clave de operación", 100) };
             if (data.paidAt > new Date()) throw new CommerceError("El pago no puede tener fecha futura.");
             const existing = await db.manualPayment.findUnique({ where: { idempotencyKey: data.idempotencyKey } });
+            // Si se reenvía el mismo pago, devolvemos el anterior. Una clave repetida con otros datos se rechaza.
             if (existing) {
                 if (existing.requestId !== data.requestId || existing.businessId !== data.businessId || !existing.amount.eq(data.amount) || existing.currency !== data.currency || existing.method !== data.method || existing.reference !== data.reference || +existing.paidAt !== +data.paidAt) throw new CommerceError("La clave ya corresponde a otro pago.", 409);
                 return serializeCommerce(existing);
@@ -69,6 +77,7 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
             if (data.requestId && !await db.ownerActivationRequest.findFirst({ where: { id: data.requestId, state: true, status: "PENDING" } })) throw new CommerceError("Solicitud no disponible.", 404);
             if (data.businessId && !await db.business.findFirst({ where: { id: data.businessId, state: true } })) throw new CommerceError("Negocio no disponible.", 404);
             const payment = await db.manualPayment.create({ data: { ...data, recordedBy: actorId } }); result = payment; targetId = payment.id;
+        // Registrar un pago no significa comprobarlo: TI debe verificarlo en una acción separada.
         } else if (action === "verifyPayment") {
             const payment = await db.manualPayment.findFirst({ where: { id: id(input.paymentId), state: true } });
             if (!payment) throw new CommerceError("Pago no encontrado.", 404);
@@ -81,6 +90,7 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
             const payment = await db.manualPayment.findFirst({ where: { id: id(input.paymentId), state: true, status: "VERIFIED", appliedAt: null } });
             const plan = await db.plan.findFirst({ where: { id: id(input.planId), state: true } });
             const start = instant(input.periodStart), end = instant(input.periodEnd);
+            // Sumamos meses de calendario, no bloques de 30 días. Si el mes es más corto, usamos su último día.
             const expectedEnd = new Date(start);
             const day = start.getUTCDate(); expectedEnd.setUTCDate(1);
             expectedEnd.setUTCMonth(expectedEnd.getUTCMonth() + (plan?.intervalMonths ?? 0));
@@ -106,12 +116,14 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
                 if (old && old.periodEnd > start) throw new CommerceError("El período no puede superponerse con el anterior.", 409);
                 if (old && old.status === "ACTIVE" && old.periodEnd > new Date()) {
                     if (+old.periodEnd !== +start || old.planId !== plan.id || !old.amount.eq(plan.amount) || old.currency !== plan.currency) throw new CommerceError("Una renovación anticipada debe continuar el mismo plan sin interrupciones.", 409);
+                    // Una renovación anticipada alarga el período actual sin quitar los días que ya estaban pagados.
                     effectiveStart = old.periodStart;
                 }
             }
             await db.business.update({ where: { id: businessId }, data: { pilotAccess: false } });
             await db.ownerAuthorization.upsert({ where: { userId_businessId: { userId: ownerId, businessId } }, create: { userId: ownerId, businessId, grantedBy: actorId }, update: { state: true, revokedAt: null, grantedAt: new Date(), grantedBy: actorId } });
             result = await db.subscription.upsert({ where: { businessId }, create: { businessId, planId: plan.id, amount: plan.amount, currency: plan.currency, intervalMonths: plan.intervalMonths, periodStart: effectiveStart, periodEnd: end }, update: { state: true, status: "ACTIVE", planId: plan.id, amount: plan.amount, currency: plan.currency, intervalMonths: plan.intervalMonths, periodStart: effectiveStart, periodEnd: end } });
+            // El pago queda usado dentro de la misma operación: no puede activar dos negocios.
             await db.manualPayment.update({ where: { id: payment.id }, data: { appliedAt: new Date() } }); targetId = businessId;
         } else if (action === "suspend" || action === "cancel" || action === "revokeOwner" || action === "resume") {
             const reason = text(input.reason, "motivo", 500);
@@ -120,6 +132,7 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
             await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(67202, ${business.ownerId}::int)`;
             before = { pilotAccess: business.pilotAccess, subscription: await db.subscription.findUnique({ where: { businessId: business.id } }), authorizations: await db.ownerAuthorization.findMany({ where: { businessId: business.id } }) };
             await db.business.update({ where: { id: business.id }, data: { pilotAccess: false } });
+            // Reanudar no regala tiempo ni devuelve un permiso revocado; solo reactiva un período pagado válido.
             if (action === "resume") {
                 if (!await db.ownerAuthorization.findFirst({ where: { businessId: business.id, userId: business.ownerId, state: true, revokedAt: null } })) throw new CommerceError("La autorización del owner debe estar vigente.", 409);
                 if (!(await db.subscription.updateMany({ where: { businessId: business.id, state: true, status: "SUSPENDED", periodStart: { lte: new Date() }, periodEnd: { gt: new Date() } }, data: { status: "ACTIVE" } })).count) throw new CommerceError("Solo se puede reanudar una suscripción suspendida cuyo período pagado siga vigente.", 409);
@@ -128,12 +141,13 @@ export async function applyCommerceAction(actorId: number, input: AdminCommerceA
             else if (!(await db.subscription.updateMany({ where: { businessId: business.id, state: true }, data: { status: action === "suspend" ? "SUSPENDED" : "CANCELLED" } })).count) throw new CommerceError("Suscripción no encontrada.", 404);
             targetId = business.id; result = { businessId: business.id, action, reason };
         } else throw new CommerceError("Acción comercial inválida.");
+        // Guardamos quién hizo el cambio y los datos anteriores. Si algo falla, se deshace toda la operación.
         await db.commercialAudit.create({ data: { actorId, action, targetType: action === "plan" ? "PLAN" : action === "payment" || action === "verifyPayment" ? "PAYMENT" : "BUSINESS", targetId, detail: serializeCommerce({ before, after: result, ...(action === "activate" ? { paymentId: input.paymentId, planId: input.planId } : {}) }) as Prisma.InputJsonValue } });
         return serializeCommerce(result);
     }, { maxWait: 10000, timeout: 15000 });
 }
 
-/** Current recurring revenue is a point-in-time snapshot; cash and reservation counts use the optional UTC date window [from,to). */
+/** MRR/ARR muestran el valor actual. Los filtros de fecha solo cambian los cobros y el conteo de reservas. */
 export async function adminCommerceOverview(params = new URLSearchParams(), now = new Date()) {
     const parseDay = (key: string) => {
         const value = params.get(key);
@@ -173,6 +187,7 @@ export async function adminCommerceOverview(params = new URLSearchParams(), now 
         prisma.manualPayment.groupBy({ by: ["currency"], where: { state: true, status: "VERIFIED", ...(from || to ? { paidAt: range } : {}) }, _sum: { amount: true } })
     ]);
     const trendStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+    // Enviamos fechas UTC como texto para que la zona horaria del servidor no cambie los límites.
     const cashTrend = await prisma.$queryRaw<{ month: string; currency: string; collected: string }[]>`
         SELECT to_char(date_trunc('month', "paidAt"), 'YYYY-MM') AS month,
                currency, sum(amount)::text AS collected
@@ -181,6 +196,7 @@ export async function adminCommerceOverview(params = new URLSearchParams(), now 
         GROUP BY date_trunc('month', "paidAt"), currency
         ORDER BY date_trunc('month', "paidAt"), currency
     `;
+    // Nunca sumamos colones con dólares. MRR es el importe mensual; ARR es ese importe multiplicado por 12.
     const currencies = new Map<string, { mrr: Prisma.Decimal; collected: Prisma.Decimal }>();
     for (const row of recurringRows) {
         const entry = currencies.get(row.currency) ?? { mrr: new Prisma.Decimal(0), collected: new Prisma.Decimal(0) };

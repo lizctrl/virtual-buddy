@@ -13,8 +13,10 @@ export async function guardCommercialRequest(request: Request, resource: string,
  if(method==='GET'&&((root==='business'&&resource==='business/[businessId]')||(root==='service'&&!['true'].includes(query.get('availability')??'')&&!['true'].includes(query.get('workingHours')??''))))return;
  if(root==='appointment'&&(method==='POST'||(method==='GET'&&query.get('mine')==='true')))return;
  const user=await getCurrentUser();if(!user)return;
+ // Leemos una copia para que el endpoint todavía pueda leer el cuerpo original de la petición.
  const body=method==='GET'||method==='DELETE'?{}:await request.clone().json().catch(()=>({}));
  const params=await (context as {params?:Promise<Record<string,string>>}|undefined)?.params??{};
+ // Una petición puede mover un recurso entre negocios: reunimos tanto el origen como el destino.
  const targets=new Set<number>();
  const ids=new Map<string,Set<number>>();
  const add=(key:string,value:unknown)=>{const id=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;if(positiveId(id)){const list=ids.get(key)??new Set();list.add(id);ids.set(key,list);}};
@@ -39,6 +41,7 @@ export async function guardCommercialRequest(request: Request, resource: string,
   }
   if(businessId)targets.add(businessId);
  }
+ // Esta revisión añade permisos comerciales; el endpoint conserva sus propias comprobaciones de dueño.
  for(const id of targets){
   const owned=await prisma.business.findFirst({where:{id,ownerId:user.id},select:{id:true}});
   if(!owned)continue; // The original handler returns its established 403/404.

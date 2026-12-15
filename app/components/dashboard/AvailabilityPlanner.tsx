@@ -289,6 +289,8 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const selectedDay = parseDay(selected)!;
     const weekStart = new Date(+selectedDay - ((selectedDay.getUTCDay() + 6) % 7) * dayLength);
     const visibleDates = calendarView === "day" ? [selectedDay] : Array.from({ length: 7 }, (_, index) => new Date(+weekStart + index * dayLength));
+    // Esta cuadrícula muestra horas configuradas y bloqueos, no cupos libres.
+    // Las reservas reales se consultan en Agenda y el servidor calcula qué turnos aún se pueden reservar.
     const hourColumns: ScheduleColumn[] = visibleDates.map(date => {
         const day = dayKey(date);
         const items = itemsFor(day);

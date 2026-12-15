@@ -11,11 +11,14 @@ import PublicShare from '@/app/components/directory/PublicShare';
 
 export default function OwnerHome({businessId,name,onAction,section='home'}:{businessId:number;name:string;onAction:(section:'appointments'|'availability'|'catalogs')=>void;section?:'home'|'statistics'|'subscription'}) {
  const today=calendarDate(new Date());const [from,setFrom]=useState(today.slice(0,7)+'-01'),[to,setTo]=useState(()=>calendarDate(new Date(Date.now()+86400000))),[retry,setRetry]=useState(0);
+ // Identificamos cada consulta por negocio y fechas para no mostrar resultados del negocio anterior.
  const key=`${businessId}:${from}:${to}:${retry}`;
  const [result,setResult]=useState<{key:string;data?:OwnerOverview;error?:string}|null>(null);const current=result?.key===key?result:null;
+ // Al salir o cambiar filtros, ignoramos la respuesta anterior si llega tarde.
  useEffect(()=>{let active=true;apiGet<OwnerOverview>(`/api/v1/owner/overview?${new URLSearchParams({businessId:String(businessId),from,to})}`).then(r=>{if(active)setResult(r.ok?{key,data:r.data}:{key,error:r.message});});return()=>{active=false;};},[businessId,from,to,key]);
  if(!current?.data)return <div className="space-y-4"><div className="flex flex-wrap gap-3"><Input label="Desde" type="date" value={from} onChange={e=>setFrom(e.target.value)}/><Input label="Hasta (exclusivo)" type="date" value={to} onChange={e=>setTo(e.target.value)}/></div><RequestFeedback loading="Consultando tu negocio…" error={current?.error} onRetry={()=>setRetry(n=>n+1)}/></div>;
  const data=current.data;
+ // ACTIVE no basta: el período podría no haber empezado o ya haber vencido.
  const subscriptionStatus=data.business.pilotAccess?'Piloto acompañado':!data.subscription?'Sin suscripción':data.subscription.status==='ACTIVE'&&!data.canAcceptBookings?(+new Date(data.subscription.periodStart)>+new Date()?'Aún no vigente':+new Date(data.subscription.periodEnd)<=+new Date()?'Vencida':'No disponible'):({ACTIVE:'Activa',SUSPENDED:'Suspendida',CANCELLED:'Cancelada'}[data.subscription.status]??data.subscription.status);
  return <div className="space-y-6">
  <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted">{section==='home'?`Hola, ${name}`:'Tu negocio, con claridad'}</p><h2 id="business-overview-title" tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight">{section==='home'?'Así va tu negocio':section==='statistics'?'Estadísticas del negocio':'Tu suscripción'}</h2><p className="mt-2 text-sm text-muted">Hora de Costa Rica · {data.business.name}</p></div><span className={`rounded-full px-3 py-2 text-xs font-semibold ${data.canAcceptBookings?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-900'}`}>{subscriptionStatus}</span></header>

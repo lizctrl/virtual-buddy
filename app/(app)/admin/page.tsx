@@ -39,7 +39,9 @@ export default function AdminPage() {
     const [version, setVersion] = useState(0);
     const [section, setSection] = useState("inicio");
     const [busy, setBusy] = useState(false);
+    // La referencia bloquea un segundo clic de inmediato; busy también actualiza los botones en pantalla.
     const mutating = useRef(false);
+    // Conservamos la clave del mismo intento de pago para poder reintentarlo sin duplicarlo en el servidor.
     const paymentAttempt = useRef<{ payload: string; key: string } | null>(null);
     const [period, setPeriod] = useState({ from: "", to: "" });
     const [notice, setNotice] = useState("");
@@ -47,6 +49,7 @@ export default function AdminPage() {
     const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
     const noticeRef = useRef<HTMLParagraphElement>(null);
     useEffect(() => {
+        // Si cambian los filtros o salimos de la pantalla, no aplicamos una respuesta que llegue tarde.
         let current = true;
         apiGet<AdminCommerceOverview>(endpoint + (period.from || period.to ? `?${new URLSearchParams(Object.entries(period).filter(([, value]) => value))}` : "")).then(result => {
             if (!current) return;
@@ -80,6 +83,7 @@ export default function AdminPage() {
         const [kind, id] = text(form, "target").split(":");
         const fields = { action: "payment" as const, ...(kind === "request" ? { requestId: Number(id) } : { businessId: Number(id) }), amount: text(form, "amount"), currency: text(form, "currency").toUpperCase(), method: text(form, "method"), reference: text(form, "reference"), paidAt: instant(form, "paidAt") };
         const payload = JSON.stringify(fields);
+        // Solo generamos otra clave cuando cambian los datos del pago, no por cada clic en Enviar.
         if (paymentAttempt.current?.payload !== payload) paymentAttempt.current = { payload, key: crypto.randomUUID() };
         void mutate({ ...fields, idempotencyKey: paymentAttempt.current.key });
     }

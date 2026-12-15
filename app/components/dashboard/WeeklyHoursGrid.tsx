@@ -8,19 +8,22 @@ export type ScheduleColumn = { key: string; label: string; hours: Hours[]; block
 const minute = (time: string) => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
 const clock = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
-/** Whole-hour edits preserve the existing model and never round minute-based schedules. */
+/** Agrega o quita horas completas sin redondear horarios que ya tengan minutos. */
 export function toggleWholeHour(hours: Hours[], hour: number): Hours[] | null {
     if (hour < 0 || hour >= 23) return null;
     if (hours.some(row => !Number.isFinite(minute(row.start)) || !Number.isFinite(minute(row.end ?? "")) || minute(row.start) % 60 || minute(row.end ?? "") % 60)) return null;
+    // Pasamos los intervalos a horas sueltas para agregar o quitar la celda pulsada.
     const selected = new Set<number>();
     for (const range of hours) for (let value = minute(range.start) / 60; value < minute(range.end ?? "") / 60; value++) selected.add(value);
     if (selected.has(hour)) selected.delete(hour); else selected.add(hour);
     const sorted = [...selected].sort((a, b) => a - b);
     const result: Hours[] = [];
+    // Volvemos a unir horas seguidas: 8, 9 y 10 se guardan como un solo intervalo 08:00–11:00.
     for (const value of sorted) {
         if (result.at(-1)?.end === clock(value)) result[result.length - 1].end = clock(value + 1);
         else result.push({ start: clock(value), end: clock(value + 1) });
     }
+    // El formulario admite hasta dos intervalos al día; no borramos descansos para forzar que encaje.
     return result.length <= 2 ? result : null;
 }
 
@@ -31,11 +34,14 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     const [message, setMessage] = useState("");
     const [fullDay, setFullDay] = useState(false);
     const table = useRef<HTMLTableElement>(null);
+    // Mostramos las horas habituales y ampliamos la tabla si hay horarios fuera de ese rango.
     const bounds = columns.flatMap(column => [...column.hours, ...(column.blocks ?? [])].flatMap(row => [minute(row.start) / 60, minute(row.end ?? "") / 60])).filter(Number.isFinite);
     const start = fullDay ? 0 : Math.max(0, Math.floor(Math.min(8, ...bounds)));
     const end = fullDay ? 24 : Math.min(24, Math.ceil(Math.max(18, ...bounds)));
     const hours = Array.from({ length: end - start }, (_, index) => start + index);
+    // Si hay minutos, la edición se hace con los campos de hora para no redondear ni perder información.
     const nonHourly = columns.filter(column => column.hours.some(row => minute(row.start) % 60 || minute(row.end ?? "") % 60));
+    // La tabla puede desplazarse dentro de su caja en móvil, sin ensanchar toda la página.
     return <section className="w-full min-w-0 max-w-full space-y-3 overflow-hidden" style={{ contain: "inline-size layout paint" }}>
         <div className="flex flex-wrap items-center justify-between gap-2"><p id={hint} className="max-w-2xl text-sm text-slate-600">{onChange ? "Toca o pulsa una celda para agregar o quitar una hora completa. Las flechas mueven el foco. Para minutos o el final del día usa los campos Desde y Hasta. Revisa y guarda al terminar." : "Menta: horario configurado. Ámbar: bloqueo configurado. Esta vista no indica cupos libres; revisa la ocupación en Agenda."}</p><button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)} className="min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-brand">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button></div>
         {onChange && nonHourly.length > 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{nonHourly.map(column => column.label).join(", ")}: contiene horarios con minutos. Se conservan exactamente; edítalos en los campos Desde y Hasta.</p>}

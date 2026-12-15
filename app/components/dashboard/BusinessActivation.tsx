@@ -7,6 +7,7 @@ import BusinessOnboarding from './BusinessOnboarding';
 
 export default function BusinessActivation({onCancel}:{onCancel?:()=>void}) {
  const [account,setAccount]=useState<CommerceAccount|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[retry,setRetry]=useState(0);
+ // Solo consultamos las solicitudes de la cuenta actual; enviarlas no activa el negocio automáticamente.
  useEffect(()=>{let active=true;apiGet<CommerceAccount>('/api/v1/commerce').then(r=>{if(active){if(r.ok)setAccount(r.data);else setError(r.message);}});return()=>{active=false;};},[retry]);
  return <section className="mx-auto max-w-3xl space-y-5">
  {account && account.requests.length>0 && <div className="rounded-card border border-line bg-white p-5"><h2 className="font-semibold">Tus solicitudes</h2><ul className="mt-2 space-y-2 text-sm">{account.requests.map(r=><li key={r.id} className="break-words">{r.name} · {r.status==='PENDING'?'Pendiente de revisión':r.status==='APPROVED'?'Aprobada':r.status==='REJECTED'?'No aprobada':r.status}</li>)}</ul></div>}
