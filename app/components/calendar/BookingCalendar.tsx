@@ -58,9 +58,9 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
             <legend className="sr-only">Elige fecha y horario</legend>
             <div className="border-b border-slate-200 px-3 pb-2 sm:px-5">
                 <CalendarToolbar label={title} unit={view === "month" || view === "list" ? "Mes" : view === "week" ? "Semana" : "Día"} onMove={move} onToday={() => onDayChange(today)}>
-                    <div aria-label="Vista de disponibilidad" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
+                    <div aria-label="Vista de disponibilidad" className="flex max-w-full flex-wrap rounded-xl border border-slate-100 bg-slate-50 p-1">
                         {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
-                            className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors aria-pressed:bg-white aria-pressed:text-indigo-800 aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600"
+                            className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors aria-pressed:bg-indigo-700 aria-pressed:text-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600"
                             onClick={() => setView(key)}>{label}</button>)}
                     </div>
                 </CalendarToolbar>

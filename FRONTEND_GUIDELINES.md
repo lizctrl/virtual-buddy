@@ -49,3 +49,7 @@ Decisión de la propietaria del 2026-12-02: una sola rama de trabajo frontend po
 Inventario y evidencia: `docs/frontend/ARQUITECTURA_CALENDARIOS_2026-12-01.md`. VB-42 cubre agendas, VB-53 reserva visual, VB-62 shell/responsive, VB-63 accesibilidad; VB-40/41 disponibilidad y bloqueos; VB-20/125 grupos. Reutilizar estos tickets antes de duplicarlos.
 
 Documentación compartida: comunicar a German por el ticket de coordinación VB-25 que las rutas frontend pasan al grupo `(app)`, URLs/API no cambian y las referencias nuevas deben usar las rutas físicas actuales. No reescribir retrospectivamente auditorías históricas. Un comentario de coordinación no equivale a aprobación del Backend Lead ni autoriza modificar su trabajo. Nuevas historias transversales requieren planificación explícita; no añadirlas silenciosamente al sprint ni cambiar responsables/prioridades.
+
+## Regla permanente de navegación — 2026-12-15
+
+La [Constitución de frontend](CONSTITUTION.md) exige menú lateral y navbar siempre presentes en tablet y PC (desde 768 px CSS), durante scroll y cambios de ruta. La barra superior queda fuera del main desplazable; sidebar compacto en tablet, completo en escritorio. La decisión amplía explícitamente a tablet la regla previa de escritorio. Móvil y reflow por zoom conservan navegación adaptable equivalente.

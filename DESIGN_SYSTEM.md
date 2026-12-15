@@ -59,3 +59,7 @@ No colorear un horario como libre por ausencia de cita. No mostrar como conocido
 Flechas/Home/End mueven foco entre días; Enter/Espacio seleccionan. Cambio de vista conserva fecha; retorno al mes restaura foco. Detalle por control del evento o lista; Escape cierra y restaura foco. Controles manuales mantienen labels únicos y son alternativa a la elección visual. Toda confirmación usa la respuesta real de la API; el resumen previo explica que el cupo aún no está apartado.
 
 No introducir drag and drop sin alternativa de teclado y sin validación/confirmación del servidor para cambios de reservas. Las verificaciones de lector de pantalla, zoom y contraste completo deben registrarse por recorrido; este documento no certifica su cumplimiento automático.
+
+## Constitución de navegación
+
+Consultar [CONSTITUTION.md](CONSTITUTION.md): sidebar y navbar persistentes en tablet y PC, desde 768 px CSS, fuera del scroll del contenido. No ocultarlos durante desplazamiento ni navegación interna. Mantener variante móvil al reducir viewport y zoom. Calendarios con base blanca, líneas discretas, violeta en acciones/selección y citas pastel con estados textuales.
