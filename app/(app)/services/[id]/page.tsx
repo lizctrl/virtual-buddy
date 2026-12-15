@@ -51,15 +51,17 @@ function Booking({ id }: { id: string }) {
     useEffect(() => { if (bookingError) errorRef.current?.focus(); }, [bookingError]);
     useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
     useEffect(() => {
+        if (!loading && options && focusAfterRetry.current) {
+            focusAfterRetry.current = false;
+            titleRef.current?.focus();
+        }
+    }, [loading, options]);
+    useEffect(() => {
         let active = true;
         apiGet<BookingOptions>(endpoint).then(result => {
             if (!active) return;
             if (result.ok) {
                 setOptions(result.data);
-                if (focusAfterRetry.current) {
-                    focusAfterRetry.current = false;
-                    requestAnimationFrame(() => { if (active) titleRef.current?.focus(); });
-                }
             }
             else setLoadError({ message: result.message, status: result.status });
             refreshingRef.current = false;
