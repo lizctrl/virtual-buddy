@@ -31,6 +31,31 @@ y eso solo se puede comprobar si el archivo se sube a un almacenamiento nuestro.
    de nuestro almacén **y** bajo `businesses/<businessId>/` del mismo negocio, así que
    una URL de otro negocio o de internet se rechaza aunque el dueño la conozca.
 
+### 2.1 Otras opciones de almacenamiento
+
+Todas siguen el mismo flujo de la sección 2: la API da un permiso de subida firmado solo
+al dueño, el navegador sube directo y luego se guarda la URL con 4.3. Lo único que cambia
+es el proveedor y quién hace cumplir el tipo y el tamaño. Los datos de cada proveedor hay
+que confirmarlos en su documentación antes de elegir. Los precios no se comparan aquí
+porque cambian.
+
+| Opción | Cómo limita tipo y tamaño | A favor | En contra |
+|---|---|---|---|
+| **A. Vercel Blob** (recomendada) | El token de subida lleva los tipos permitidos y el tamaño máximo | Ya desplegamos en Vercel; una variable de entorno; librería oficial para Next.js | Nos ata más a Vercel; hay que crear el almacén en el proyecto |
+| **B. Cloudflare R2** (compatible con S3) | URL de subida firmada con `Content-Type` y `Content-Length` incluidos en la firma | Sin cobro por tráfico de salida; no depende de Vercel | Otra cuenta y otro proveedor; usa el SDK de AWS; hay que configurar CORS y el dominio público |
+| **C. Amazon S3** | Formulario POST firmado con condiciones `content-length-range` y `Content-Type` | El estándar; el límite de tamaño lo aplica S3 | Configuración de IAM, CORS y bucket más larga; el tráfico de salida se cobra |
+| **D. Supabase Storage** | El bucket fija tipos MIME y tamaño máximo; URL de subida firmada | Límites configurados en el bucket, sin depender del token | Agrega un segundo servicio de datos además de Neon |
+| **E. Cloudinary o UploadThing** | Reglas del servicio (formatos permitidos, tamaño máximo) | Redimensionan y optimizan las imágenes solos | Servicio externo con su propio plan; las imágenes quedan en su dominio |
+
+Notas para decidir:
+- En B, C y D el servidor genera la firma con una clave secreta. Esa clave va en una
+  variable de entorno de Vercel y nunca llega al navegador, igual que en A.
+- En todas, la sección 4.3 sigue validando que la URL sea de nuestro almacén y esté bajo
+  `businesses/<businessId>/`. Solo cambia el host permitido.
+- Si se elige B, C, D o E, cambian la ruta 4.2 (qué devuelve el permiso de subida) y la
+  dependencia que se instala. El resto del contrato (4.1, 4.3, límites y pruebas) queda
+  igual.
+
 Alternativas descartadas:
 - **URL libre** (como la foto de perfil): no cumple el criterio de tipo/tamaño.
 - **Guardar la imagen en PostgreSQL**: hace crecer Neon, obliga a abrir una excepción al
@@ -156,7 +181,7 @@ Nunca toca la base de datos.
 
 ## 7. Decisiones que necesito antes de programar
 
-1. **Dueño del proyecto:** ¿aprobamos Vercel Blob? Implica:
+1. **Dueño del proyecto:** elegir el almacenamiento (sección 2.1). Si es Vercel Blob, implica:
    - crear un almacén Blob en el proyecto de Vercel y la variable `BLOB_READ_WRITE_TOKEN`;
    - agregar la dependencia `@vercel/blob`;
    - en local, usar un almacén aparte para no mezclar imágenes de prueba con producción.
