@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { createElement, type ReactNode } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import SectionNavigation from "@/app/components/ui/SectionNavigation";
+import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
 import AppLayout from "@/app/components/layout/AppLayout";
 import { apiGet } from "@/app/lib/api/client";
 
@@ -95,5 +97,45 @@ describe("global back navigation", () => {
             expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/explore");
             expect(navigation.back).not.toHaveBeenCalled();
         } finally { length.mockRestore(); }
+    });
+});
+
+
+describe("business navigation in the persistent shell", () => {
+    it("keeps one set of management actions and its state when moved to the sidebar", async () => {
+        function Management() {
+            const [section, setSection] = useState("agenda");
+            const managementProps = { label: "Gestión QA", activeKey: section,
+                children: createElement("button", { onClick: () => setSection("services"), "aria-pressed": section === "services" }, "Servicios QA") };
+            return createElement("div", null,
+                createElement(SidebarBusinessIdentity, { name: "Negocio QA" }),
+                createElement(SectionNavigation, managementProps),
+                createElement("h1", null, section === "agenda" ? "Agenda QA" : "Servicios abiertos"));
+        }
+        render(shell(createElement(Management)));
+        const sidebar = screen.getByRole("complementary");
+        const management = await within(sidebar).findByRole("navigation", { name: "Gestión QA" });
+        expect(screen.getAllByRole("button", { name: "Servicios QA" })).toHaveLength(1);
+        expect(within(sidebar).getByText("Negocio QA")).toBeTruthy();
+        const menu = screen.getByRole("button", { name: "Menú" });
+        await userEvent.click(menu);
+        await userEvent.click(within(management).getByRole("button", { name: "Servicios QA" }));
+        expect(menu.getAttribute("aria-expanded")).toBe("false");
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+        expect(within(screen.getByRole("main")).getByRole("heading", { name: "Servicios abiertos" })).toBeTruthy();
+        expect(within(management).getByRole("button", { name: "Servicios QA" }).getAttribute("aria-pressed")).toBe("true");
+        expect(apiGet).toHaveBeenCalledTimes(1);
+    });
+    it("removes portalled actions when their screen is hidden for activation", async () => {
+        const content = (creating: boolean) => {
+            const navigationProps = { label: "Gestión QA", activeKey: "agenda", sidebar: !creating, children: createElement("button", null, "Agenda QA") };
+            return createElement("div", { hidden: creating }, createElement(SectionNavigation, navigationProps));
+        };
+        const { rerender } = render(shell(content(false)));
+        const sidebar = screen.getByRole("complementary");
+        await within(sidebar).findByRole("button", { name: "Agenda QA" });
+        rerender(shell(content(true)));
+        expect(within(sidebar).queryByRole("button", { name: "Agenda QA" })).toBeNull();
+        expect(screen.queryByRole("navigation", { name: "Gestión QA" })).toBeNull();
     });
 });

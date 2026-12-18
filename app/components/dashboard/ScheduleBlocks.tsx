@@ -149,18 +149,18 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
         } finally { submitting.current = false; setBusy(false); }
     }
 
-    const errorMessage = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error}</p>;
+    const errorMessage = error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>;
     const locked = busy || removal !== null;
 
     return (
-        <section aria-labelledby="schedule-blocks-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
-            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+        <section aria-labelledby="schedule-blocks-title" className="min-w-0 rounded-xl border border-brand-100 bg-white">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-4 py-4 sm:px-5">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 id="schedule-blocks-title" ref={headingRef} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">Bloqueos del negocio</h3>
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Todos los servicios</span>
+                        <h3 id="schedule-blocks-title" ref={headingRef} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700">Bloqueos del negocio</h3>
+                        <span className="rounded-full bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">Todos los servicios</span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
+                    <p className="mt-1 text-sm text-neutral-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
                 </div>
                 <button ref={newButton} type="button" className={panelSecondary} disabled={locked || !blocks} aria-expanded={editing}
                     onClick={() => toggleEditor(!editing)}>
@@ -171,7 +171,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
             <div className="space-y-3 px-4 py-4 sm:px-5">
                 {loadError && (
                     <div ref={loadErrorRef} role="alert" tabIndex={-1} aria-busy={retryPending}
-                        className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                        className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">
                         <p>No se pudieron cargar los bloqueos. {loadError}</p>
                         <button type="button" className={panelSecondary} aria-disabled={retryPending} onClick={() => {
                             if (retrying.current) return;
@@ -182,24 +182,24 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                         {retryPending && <p role="status">Volviendo a cargar los bloqueos…</p>}
                     </div>
                 )}
-                {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
+                {notice && <p role="status" className="rounded-lg bg-success-50 px-3 py-2 text-sm text-success-800">{notice}</p>}
                 {!editing && !removal && errorMessage}
                 {removal && <section aria-labelledby={removalHeadingId} aria-busy={busy}
                     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelRemoval(); } }}
-                    className="min-w-0 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4">
-                    <h4 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Quitar este bloqueo?</h4>
-                    <p className="break-words text-sm text-slate-800">{blockLabel(removal).kind} · {blockLabel(removal).range} · Hora de Costa Rica</p>
-                    <p className="text-sm text-slate-700">Afecta a todos los servicios de este negocio. Los horarios configurados podrían volver a estar disponibles si no hay otros bloqueos o reservas. Las citas existentes se conservan.</p>
+                    className="min-w-0 space-y-3 rounded-xl border border-warning-200 bg-warning-50 p-3 sm:p-4">
+                    <h4 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">¿Quitar este bloqueo?</h4>
+                    <p className="break-words text-sm text-neutral-800">{blockLabel(removal).kind} · {blockLabel(removal).range} · Hora de Costa Rica</p>
+                    <p className="text-sm text-neutral-700">Afecta a todos los servicios de este negocio. Los horarios configurados podrían volver a estar disponibles si no hay otros bloqueos o reservas. Las citas existentes se conservan.</p>
                     {errorMessage}
                     <div className="flex flex-wrap gap-2">
                         <button type="button" className={panelSecondary} disabled={busy} onClick={cancelRemoval}>Conservar bloqueo</button>
-                        <button type="button" className={`${panelSecondary} text-rose-800`} disabled={busy} onClick={() => void remove()}>{busy ? "Quitando bloqueo…" : "Confirmar quitar bloqueo"}</button>
+                        <button type="button" className={`${panelSecondary} text-danger-800`} disabled={busy} onClick={() => void remove()}>{busy ? "Quitando bloqueo…" : "Confirmar quitar bloqueo"}</button>
                     </div>
                 </section>}
                 {editing && (
-                    <form ref={editor} onSubmit={add} aria-label="Crear bloqueo" aria-busy={busy} className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 sm:p-4">
+                    <form ref={editor} onSubmit={add} aria-label="Crear bloqueo" aria-busy={busy} className="space-y-3 rounded-xl border border-brand-100 bg-brand-50/60 p-3 sm:p-4">
                         <fieldset disabled={locked}>
-                            <legend className="mb-2 text-sm font-semibold text-slate-900">Tipo de bloqueo</legend>
+                            <legend className="mb-2 text-sm font-semibold text-neutral-900">Tipo de bloqueo</legend>
                             <div className="flex flex-wrap gap-2">
                                 {[
                                     { value: true, label: "Días completos" },
@@ -208,7 +208,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                                     <label key={option.label} className="cursor-pointer">
                                         <input type="radio" name="block-kind" className="peer sr-only" checked={wholeDays === option.value}
                                             onChange={() => { setWholeDays(option.value); setError(""); }} />
-                                        <span className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 peer-checked:border-indigo-300 peer-checked:bg-indigo-100 peer-checked:text-indigo-900 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-700">
+                                        <span className="inline-flex min-h-11 items-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 peer-checked:border-brand-300 peer-checked:bg-brand-100 peer-checked:text-brand-900 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-700">
                                             {option.label}
                                         </span>
                                     </label>
@@ -227,21 +227,21 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                         </div>
                     </form>
                 )}
-                {!blocks && !loadError && <p role="status" className="text-sm text-slate-600">Cargando bloqueos…</p>}
-                {blocks?.length === 0 && <p className="rounded-lg border border-dashed border-indigo-200 bg-slate-50 px-3 py-4 text-sm text-slate-600">No hay bloqueos vigentes.</p>}
+                {!blocks && !loadError && <p role="status" className="text-sm text-neutral-600">Cargando bloqueos…</p>}
+                {blocks?.length === 0 && <p className="rounded-lg border border-dashed border-brand-200 bg-neutral-50 px-3 py-4 text-sm text-neutral-600">No hay bloqueos vigentes.</p>}
                 {!!blocks?.length && (
                     <ul className="space-y-2">
                         {blocks.map(block => {
                             const { kind, range } = blockLabel(block);
                             return (
-                                <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2">
+                                <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-100 bg-warning-50/60 px-3 py-2">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">{kind}</span>
-                                        <span className="text-sm text-slate-800">{range}</span>
+                                        <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs font-semibold text-warning-950">{kind}</span>
+                                        <span className="text-sm text-neutral-800">{range}</span>
                                     </div>
                                     <button type="button" disabled={locked} onClick={() => askRemoval(block)}
                                         aria-label={`Quitar bloqueo, ${range}`}
-                                        className="min-h-11 rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50">
+                                        className="min-h-11 rounded-md px-2 py-1.5 text-xs font-semibold text-danger-700 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-600 disabled:opacity-50">
                                         Quitar bloqueo
                                     </button>
                                 </li>

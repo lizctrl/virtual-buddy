@@ -37,31 +37,31 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 
     return (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-slate-100 bg-white">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
-                    <h3 className="font-bold text-slate-900 first-letter:uppercase">{title}</h3>
-                    <span className="text-xs text-slate-500">UTC−06:00</span>
+            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-neutral-100 bg-white">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-100 px-4 py-3">
+                    <h3 className="font-bold text-neutral-900 first-letter:uppercase">{title}</h3>
+                    <span className="text-xs text-neutral-500">UTC−06:00</span>
                 </div>
-                {wholeDay && <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">Bloqueado todo el día</p>}
+                {wholeDay && <p className="border-b border-warning-200 bg-warning-50 px-4 py-2 text-xs font-semibold text-warning-900">Bloqueado todo el día</p>}
                 <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
             </section>
 
             <aside aria-label="Calendario y citas del día" className="min-w-0 space-y-3">
                 {calendar}
-                <section className="rounded-xl border border-slate-100 bg-white p-3">
-                    <h4 className="text-sm font-bold text-slate-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-slate-500">· {appointments.length}</span></h4>
-                    {loading && <p role="status" className="mt-2 text-xs text-slate-600">Cargando agenda…</p>}
-                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
-                    <ul className="mt-2 divide-y divide-slate-100">
+                <section className="rounded-xl border border-neutral-100 bg-white p-3">
+                    <h4 className="text-sm font-bold text-neutral-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-neutral-500">· {appointments.length}</span></h4>
+                    {loading && <p role="status" className="mt-2 text-xs text-neutral-600">Cargando agenda…</p>}
+                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-neutral-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
+                    <ul className="mt-2 divide-y divide-neutral-100">
                         {appointments.map(appointment => (
                             <li key={appointment.id}>
                                 <button type="button" onClick={event => showDetail(appointment, event.currentTarget)}
-                                    className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-2 text-left hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                                    className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600">
                                     <span className={`mt-1.5 size-2 shrink-0 rounded-full ${toneFor(appointment.status).dot}`} />
                                     <span className="min-w-0 break-words">
-                                        <span className="block text-xs font-semibold text-slate-900">{serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</span>
-                                        <span className="block text-xs text-slate-600">{appointmentHours(appointment)} · {relatedName(appointment)}</span>
-                                        <span className="block text-xs font-medium text-slate-700">{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : toneFor(appointment.status).label}</span>
+                                        <span className="block text-xs font-semibold text-neutral-900">{serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</span>
+                                        <span className="block text-xs text-neutral-600">{appointmentHours(appointment)} · {relatedName(appointment)}</span>
+                                        <span className="block text-xs font-medium text-neutral-700">{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : toneFor(appointment.status).label}</span>
                                     </span>
                                 </button>
                             </li>
@@ -159,23 +159,23 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             onKeyDown={trapDialogFocus}
             onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
-            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/25 sm:inset-auto sm:top-[clamp(12px,var(--panel-y),calc(100dvh-29rem-12px))] sm:left-[clamp(12px,var(--panel-x),calc(100%-22rem-12px))] sm:max-h-[min(29rem,calc(100dvh-24px))] sm:w-[22rem] sm:backdrop:bg-slate-950/10">
+            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-card border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-brand-deep/20 sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-48px)] sm:w-96">
             <div className="p-4 sm:p-5">
                 <header className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <p className="text-xs font-medium text-slate-500">{appointment.group ? `Sesión grupal · Turno #${appointment.group.slotId}` : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}Reserva #${appointment.id}`}</p>
-                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-xl font-bold focus-visible:outline-2 focus-visible:outline-indigo-600">{serviceName(appointment)}</h4>
+                        <p className="text-xs font-medium text-neutral-500">{appointment.group ? `Sesión grupal · Turno #${appointment.group.slotId}` : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}Reserva #${appointment.id}`}</p>
+                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
                     </div>
                     <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label="Cerrar detalle"
-                        className="min-h-11 min-w-11 shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-lg leading-tight text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-indigo-600">×</button>
+                        className="min-h-11 min-w-11 shrink-0 rounded-lg bg-neutral-100 px-2.5 py-1 text-lg leading-tight text-neutral-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-brand-600">×</button>
                 </header>
-                <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                <div className="mt-3 rounded-xl bg-neutral-50 p-3">
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : tone.label}</span>
                     <p className="mt-2 text-sm font-semibold">{formatAppointment(appointment.dueDate)}</p>
-                    <p className="text-xs text-slate-600">{appointmentHours(appointment)} · {duration} min{!appointment.endsAt && !appointment.session?.endsAt && " aprox."} · Hora de Costa Rica</p>
+                    <p className="text-xs text-neutral-600">{appointmentHours(appointment)} · {duration} min{!appointment.endsAt && !appointment.session?.endsAt && " aprox."} · Hora de Costa Rica</p>
                 </div>
                 {capacity && <SessionCapacity appointment={appointment} />}
-                {!personal && appointment.group && <section aria-label="Participantes" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">
+                {!personal && appointment.group && <section aria-label="Participantes" className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-950">
                     <h5 className="mt-3 font-bold">Participantes</h5>
                     {!appointment.group.participants.length && <p className="mt-1">Todavía no hay reservas para esta sesión.</p>}
                     <ul className="mt-2 space-y-2">
@@ -186,32 +186,32 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
-                                <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
+                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
+                                <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
                             </div>}
                         </li>)}
                     </ul>
                 </section>}
                 <dl className="mt-3 space-y-2 text-sm">
-                    {(personal || !appointment.group) && <div className="rounded-xl bg-slate-50 p-3">
-                        <dt className="text-xs font-semibold text-slate-600">{personal ? "Negocio" : "Cliente"}</dt>
+                    {(personal || !appointment.group) && <div className="rounded-xl bg-neutral-50 p-3">
+                        <dt className="text-xs font-semibold text-neutral-600">{personal ? "Negocio" : "Cliente"}</dt>
                         <dd className="mt-0.5 break-words font-semibold">{personal ? businessName(appointment) : clientName(appointment)}</dd>
-                        {!personal && appointment.user?.email && <dd className="break-all text-xs text-slate-600">{appointment.user.email}</dd>}
-                        {!personal && appointment.user?.phone && <dd className="break-words text-xs text-slate-600">{appointment.user.phone}</dd>}
+                        {!personal && appointment.user?.email && <dd className="break-all text-xs text-neutral-600">{appointment.user.email}</dd>}
+                        {!personal && appointment.user?.phone && <dd className="break-words text-xs text-neutral-600">{appointment.user.phone}</dd>}
                     </div>}
-                    {appointment.venue && <div className="rounded-xl bg-slate-50 p-3">
-                        <dt className="text-xs font-semibold text-slate-600">Lugar de atención</dt>
+                    {appointment.venue && <div className="rounded-xl bg-neutral-50 p-3">
+                        <dt className="text-xs font-semibold text-neutral-600">Lugar de atención</dt>
                         <dd className="break-words font-semibold">{appointment.venue.name}</dd>
                         {appointment.venue.address && <dd className="break-words">{appointment.venue.address}</dd>}
                         {appointment.venue.information && <dd className="break-words">{appointment.venue.information}</dd>}
                     </div>}
-                    {(personal || !appointment.group) && <div className="rounded-xl bg-slate-50 p-3">
-                        <dt className="text-xs font-semibold text-slate-600">Descripción de la cita</dt>
+                    {(personal || !appointment.group) && <div className="rounded-xl bg-neutral-50 p-3">
+                        <dt className="text-xs font-semibold text-neutral-600">Descripción de la cita</dt>
                         <dd className="mt-0.5 break-words whitespace-pre-wrap">{appointment.description || "Sin descripción."}</dd>
                     </div>}
                 </dl>
                 {personal && (
-                    <Link href={`/services/${appointment.serviceId}`} className="mt-3 inline-flex rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50">
+                    <Link href={`/services/${appointment.serviceId}`} className="mt-3 inline-flex rounded-lg border border-brand-200 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
                         Ver servicio
                     </Link>
                 )}
@@ -219,33 +219,33 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
-                {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
-                {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-rose-700">{actionError}</p>}
+                {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-sm text-success-900">{notice}</p>}
+                {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">
                         <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "confirmed")}
-                            className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
+                            className="rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
                         <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "rejected")}
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
+                            className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
                     </div>
                 )}
                 {!personal && !appointment.group && updateStatus && appointment.status === "confirmed" && new Date(appointment.dueDate) > new Date() && (
                     <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className="mt-3 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
+                        className="mt-3 rounded-lg border border-danger-200 px-3 py-2 text-sm font-semibold text-danger-800 hover:bg-danger-50 disabled:opacity-50">Cancelar cita</button>
                 )}
                 {!personal && cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
-                    className="mt-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                    <h5 id={cancellationId} className="font-bold text-rose-950">¿Cancelar esta reserva?</h5>
-                    <p className="break-words text-sm text-rose-950">{clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
-                    <p className="text-sm text-rose-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
-                    <p className="text-sm text-rose-900">{appointment.group
+                    className="mt-4 space-y-3 rounded-xl border border-danger-200 bg-danger-50 p-3">
+                    <h5 id={cancellationId} className="font-bold text-danger-950">¿Cancelar esta reserva?</h5>
+                    <p className="break-words text-sm text-danger-950">{clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
+                    <p className="text-sm text-danger-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
+                    <p className="text-sm text-danger-900">{appointment.group
                         ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
                         : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
                     <div className="flex flex-wrap gap-2">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
-                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Conservar reserva</button>
+                            className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Conservar reserva</button>
                         <button type="button" disabled={saving !== null} onClick={confirmCancellation}
-                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : "Sí, cancelar reserva"}</button>
+                            className="min-h-11 rounded-lg bg-danger-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : "Sí, cancelar reserva"}</button>
                     </div>
                 </section>}
             </div>
@@ -257,7 +257,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
 export function SessionCapacity({ appointment }: { appointment: Appointment }) {
     const capacity = groupCapacity(appointment);
     if (!capacity) return null;
-    return <section aria-label="Capacidad y ocupación" className="mt-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">
+    return <section aria-label="Capacidad y ocupación" className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-950">
         <h5 className="font-bold">Capacidad y ocupación</h5>
         <p>{capacity.occupied} {capacity.occupied === 1 ? "plaza ocupada" : "plazas ocupadas"} · {capacity.capacity === null ? "Capacidad histórica no disponible" : `${capacity.capacity} ${capacity.capacity === 1 ? "persona" : "personas"} como máximo`}</p>
         {capacity.remaining !== null && <p>{capacity.remaining} {capacity.remaining === 1 ? "cupo libre" : "cupos libres"}{appointment.group?.blocked && " · No reservables durante el bloqueo"}</p>}

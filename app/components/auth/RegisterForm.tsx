@@ -116,13 +116,13 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
         >
             <BookingReturnNotice service={navigation.service} registration />
             {!navigation.service &&
-                <fieldset disabled={loading} className="grid gap-2 rounded-xl border border-indigo-100 p-3">
+                <fieldset disabled={loading} className="grid gap-2 rounded-xl border border-brand-100 p-3">
                     <legend className="px-1 text-sm font-semibold">¿Qué quieres hacer primero?</legend>
                     {([ ["booking", "Reservar una cita"], ["business", "Crear mi negocio"] ] as const).map(([value, label]) =>
-                        <label key={value} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm focus-within:ring-2 focus-within:ring-indigo-600">
+                        <label key={value} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm focus-within:ring-2 focus-within:ring-brand-600">
                             <input type="radio" name="intent" value={value} checked={intent === value} onChange={() => setIntent(value)} />{label}
                         </label>)}
-                    <p className="text-xs text-slate-600">Puedes hacer ambas cosas con la misma cuenta.</p>
+                    <p className="text-xs text-neutral-600">Puedes hacer ambas cosas con la misma cuenta.</p>
                 </fieldset>}
             <fieldset disabled={loading} className="contents">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -193,10 +193,10 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
                     id="register-error" role="alert" tabIndex={-1} ref={errorRef}
                     className="
                         rounded-md
-                        bg-red-50
+                        bg-danger-50
                         p-3
                         text-sm
-                        text-red-600
+                        text-danger-600
                     "
                 >
                     {error}
@@ -219,7 +219,7 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
 
                 <Link
                     href={`/login?${currentNavigation.query}`}
-                    className="font-medium text-blue-600"
+                    className="font-medium text-brand-600"
                 >
                     Iniciar sesión
                 </Link>

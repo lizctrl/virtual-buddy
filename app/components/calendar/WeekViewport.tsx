@@ -34,11 +34,11 @@ export default function WeekViewport({ label, selected, start, children }: {
     }, [selected, start]);
 
     return <div ref={scroll} role="region" tabIndex={0} aria-label={label}
-        className="max-h-[36rem] overflow-auto rounded-xl border border-indigo-200 bg-white focus-visible:outline-2 focus-visible:outline-indigo-600">
+        className="max-h-[36rem] overflow-auto rounded-xl border border-brand-200 bg-white focus-visible:outline-2 focus-visible:outline-brand-600">
         <div className="relative flex min-w-[59rem]">
-            <div aria-hidden="true" className="sticky left-0 z-30 w-12 shrink-0 border-r border-slate-200 bg-white">
-                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-slate-200 bg-white text-[10px] font-semibold text-slate-600">Hora CR</div>
-                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-slate-100 pr-1 pt-1 text-right text-[10px] font-semibold tabular-nums text-slate-500" style={{ height: hourHeight }}>
+            <div aria-hidden="true" className="sticky left-0 z-30 w-12 shrink-0 border-r border-neutral-200 bg-white">
+                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-neutral-200 bg-white text-[10px] font-semibold text-neutral-600">Hora CR</div>
+                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-neutral-100 pr-1 pt-1 text-right text-[10px] font-semibold tabular-nums text-neutral-500" style={{ height: hourHeight }}>
                     {String(hour).padStart(2, "0")}:00
                 </div>)}
             </div>

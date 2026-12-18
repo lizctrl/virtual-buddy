@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #182033;
-  --app-canvas: #f7f8fc;
-  --app-surface: #ffffff;
-  --app-ink: #182033;
-  --app-muted: #58677e;
-  --app-line: #e7eaf1;
-  --app-brand: #4338ca;
-  --app-brand-strong: #3730a3;
-  --app-brand-soft: #eef2ff;
-  --app-success-soft: #edf7f2;
-  --app-warning-soft: #fdf4e7;
-  --app-danger-soft: #fbefed;
-  --app-radius-control: 0.75rem;
-  --app-radius-card: 1.25rem;
-  --app-shadow-card: 0 2px 8px rgb(24 32 51 / 3%);
+  color-scheme: light;
+  --background: #F5F9F8;
+  --foreground: #183238;
+  --app-canvas: #F5F9F8;
+  --app-surface: #FFFFFF;
+  --app-ink: #183238;
+  --app-muted: #53696D;
+  --app-line: #DCE7E6;
+  --app-brand: #08777C;
+  --app-brand-strong: #065B60;
+  --app-brand-deep: #13474C;
+  --app-brand-soft: #E1F2F1;
+  --app-success: #187A64;
+  --app-warning: #95600B;
+  --app-danger: #B33D56;
+  --app-success-soft: #E7F5EE;
+  --app-warning-soft: #FFF6E5;
+  --app-danger-soft: #FBEFF2;
+  --app-radius-control: 0.625rem;
+  --app-radius-card: 1.125rem;
+  --app-shadow-card: 0 2px 6px rgb(19 71 76 / 3%), 0 8px 28px rgb(19 71 76 / 3%);
   --app-space-unit: 0.25rem;
 }
 
@@ -30,31 +35,138 @@
   --color-line: var(--app-line);
   --color-brand: var(--app-brand);
   --color-brand-strong: var(--app-brand-strong);
+  --color-brand-deep: var(--app-brand-deep);
   --color-brand-soft: var(--app-brand-soft);
+  --color-success: var(--app-success);
+  --color-warning: var(--app-warning);
+  --color-danger: var(--app-danger);
+  --color-brand-50: #F0F9F8;
+  --color-brand-100: #E1F2F1;
+  --color-brand-200: #B9DAD7;
+  --color-brand-300: #8DBDB9;
+  --color-brand-400: #559D9D;
+  --color-brand-500: #08777C;
+  --color-brand-600: #08777C;
+  --color-brand-700: #065B60;
+  --color-brand-800: #13474C;
+  --color-brand-900: #183238;
+  --color-brand-950: #10282D;
+  --color-neutral-50: #F5F9F8;
+  --color-neutral-100: #EDF3F2;
+  --color-neutral-200: #DCE7E6;
+  --color-neutral-300: #BDCFCD;
+  --color-neutral-400: #53696D;
+  --color-neutral-500: #53696D;
+  --color-neutral-600: #53696D;
+  --color-neutral-700: #38545A;
+  --color-neutral-800: #254248;
+  --color-neutral-900: #183238;
+  --color-neutral-950: #10282D;
+  --color-success-50: #EFF9F4;
+  --color-success-100: #E7F5EE;
+  --color-success-200: #B8DBCD;
+  --color-success-300: #86BDA6;
+  --color-success-400: #4C987C;
+  --color-success-500: #187A64;
+  --color-success-600: #187A64;
+  --color-success-700: #126551;
+  --color-success-800: #145240;
+  --color-success-900: #123F33;
+  --color-success-950: #102F28;
+  --color-warning-50: #FFFAEF;
+  --color-warning-100: #FFF6E5;
+  --color-warning-200: #EAD7B2;
+  --color-warning-300: #D6BB8E;
+  --color-warning-400: #B78B47;
+  --color-warning-500: #95600B;
+  --color-warning-600: #95600B;
+  --color-warning-700: #80520B;
+  --color-warning-800: #6B430C;
+  --color-warning-900: #51340D;
+  --color-warning-950: #39260D;
+  --color-danger-50: #FFF5F7;
+  --color-danger-100: #FBEFF2;
+  --color-danger-200: #EBC9D2;
+  --color-danger-300: #DFA5B5;
+  --color-danger-400: #C66C84;
+  --color-danger-500: #B33D56;
+  --color-danger-600: #B33D56;
+  --color-danger-700: #9C324B;
+  --color-danger-800: #822B40;
+  --color-danger-900: #662333;
+  --color-danger-950: #481B26;
   --radius-control: var(--app-radius-control);
   --radius-card: var(--app-radius-card);
   --shadow-card: var(--app-shadow-card);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Inter Variable", Inter, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+@layer base {
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
+  h1 { font-weight: 700; }
+  button, input, select, textarea { font: inherit; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  input, select, textarea { accent-color: var(--app-brand); }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { border-radius: var(--app-radius-control); }
+  input::placeholder, textarea::placeholder { color: var(--app-muted); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--app-brand); outline-offset: 3px; }
+  ::selection { background: var(--app-brand-soft); color: var(--app-brand-deep); }
+  dialog, [role="dialog"] { border-color: var(--app-line); }
+  table { font-variant-numeric: tabular-nums; }
+  th { color: var(--app-muted); font-weight: 600; }
 }
 
-/* Reveal short events for interaction without changing their resting time scale. */
-.calendar-timeline-event:is(:hover, :focus-within) {
-  min-height: 3.25rem;
-  overflow: visible;
-  z-index: 30;
+/* These are shared shell styles, not page-specific layout overrides. */
+.app-brand-mark { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: var(--app-brand); color: white; font-size: 18px; letter-spacing: -2px; font-weight: 800; box-shadow: 0 3px 8px rgb(8 119 124 / 12%); }
+.app-navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--app-brand); }
+.app-main { scrollbar-gutter: stable; }
+.dashboard-tabs { border: 1px solid var(--app-line); border-radius: 14px; background: white; padding: 6px; gap: 4px; }
+.dashboard-tabs button { border: 0; border-radius: 10px; }
+.dashboard-tabs button[aria-pressed="true"] { background: var(--app-brand-soft); color: var(--app-brand-strong); }
+.owner-welcome { position: relative; overflow: hidden; border-radius: 18px; background: var(--app-brand-deep); color: white; padding: clamp(20px, 3vw, 32px); }
+.owner-welcome::after { content: ""; position: absolute; width: 240px; height: 240px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 50%; right: -90px; top: -90px; pointer-events: none; }
+.auth-surface { box-shadow: 0 12px 48px rgb(19 71 76 / 7%); }
+.calendar-timeline-event { border-left-width: 3px; }
+.calendar-timeline-event:is(:hover, :focus-within) { min-height: 3.25rem; overflow: visible; z-index: 30; }
+.calendar-timeline-event:is(:hover, :focus-within) > span { height: auto; min-height: 100%; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+@media (forced-colors: active) { button, input, select, textarea, [role="dialog"], .calendar-timeline-event { border: 1px solid ButtonText; } }
+
+/* Keep management reachable without using five rows at small widths. */
+@media (max-width: 767px) {
+  .dashboard-tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: thin; scrollbar-color: var(--app-line) transparent; }
+  .dashboard-tabs > * { flex: 0 0 auto; white-space: nowrap; }
 }
 
-.calendar-timeline-event:is(:hover, :focus-within) > span {
-  height: auto;
-  min-height: 100%;
-  overflow: visible;
-}
+/* Navegación petróleo: el fondo oscuro pertenece al shell, no a los formularios. */
+:root { --app-sidebar: #182F3B; --app-sidebar-text: #E1EEEF; --app-sidebar-muted: #B6CDCE; --app-sidebar-active: #91D9CF; }
+.app-sidebar { background: var(--app-sidebar); color: var(--app-sidebar-text); border-color: #304B57; }
+.app-sidebar > div:first-child { border-color: #304B57; }
+.app-sidebar > div:first-child a { color: #FFFFFF; }
+.app-sidebar .app-brand-mark { background: var(--app-sidebar-active); color: #13474C; box-shadow: none; }
+.app-sidebar button[aria-controls="application-navigation"] { color: var(--app-sidebar-text); border-color: #587480; }
+.sidebar-group-label { color: var(--app-sidebar-muted); }
+.app-sidebar .app-navigation a { color: var(--app-sidebar-text); }
+.app-sidebar .app-navigation a:hover, .sidebar-section-navigation > :hover { background: #294957; color: white; }
+.app-sidebar .app-navigation a[aria-current="page"], .sidebar-section-navigation > button[aria-pressed="true"] { background: var(--app-sidebar-active); color: #13474C; box-shadow: inset 3px 0 #C9F4EA; font-weight: 650; }
+.sidebar-business-card { margin: 16px 16px 8px; padding: 14px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #48636D; background: #264652; border-radius: 14px; font-size: 14px; }
+.sidebar-business-card p:last-child { color: var(--app-sidebar-muted); }
+.sidebar-business-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: #D1F0E6; color: #13474C; font-weight: 700; }
+.sidebar-management { padding: 16px 16px 0; }
+.sidebar-section-navigation { display: flex; flex-direction: column; gap: 4px; }
+.sidebar-section-navigation > button, .sidebar-section-navigation > a { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px; color: var(--app-sidebar-text); font-size: 14px; text-align: left; white-space: normal; }
+.app-sidebar:has(.sidebar-management) .app-navigation a[href="/dashboard"] { display: none; }
+.sidebar-account { border-color: #304B57; }
+.sidebar-account a, .sidebar-account p, .sidebar-account button { color: var(--app-sidebar-text); }
+.sidebar-account button { color: #FFD1DB; }
+.app-sidebar :focus-visible { outline-color: #C9F4EA; }
+.owner-welcome { display: grid; gap: 24px; background: linear-gradient(110deg, #183E4D, #29656A); }
+.owner-welcome::after { display: none; }
+.owner-attention { align-self: center; border-radius: 14px; background: #FFF3DC; color: #51340D; padding: 20px; }
+.owner-metric { border-top: 4px solid #559D9D; background: #E1F2F1; }
+.owner-metric:nth-child(2) { border-top-color: #187A64; background: #E7F5EE; }
+.owner-metric:nth-child(3) { border-top-color: #38545A; background: #EDF3F2; }
+.owner-income { border-top: 4px solid #95600B; background: #FFF6E5; }
+@media (min-width: 1024px) { .owner-welcome { grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr); } }

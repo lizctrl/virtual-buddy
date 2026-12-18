@@ -15,7 +15,7 @@ export default function CurrentTimeLine({ day, minuteHeight }: { day: string; mi
     const time = clock.format(now);
     const [hours, minutes] = time.split(":").map(Number);
     return <div aria-label={`Hora actual ${time}, Costa Rica`} style={{ top: (hours * 60 + minutes) * minuteHeight }}
-        className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-rose-600">
-        <span className="absolute right-1 rounded bg-rose-700 px-1 text-[10px] font-semibold text-white">{time}</span>
+        className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger-600">
+        <span className="absolute right-1 rounded bg-danger-700 px-1 text-[10px] font-semibold text-white">{time}</span>
     </div>;
 }

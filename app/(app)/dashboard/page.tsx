@@ -11,6 +11,9 @@ import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
 import BusinessActivation from "@/app/components/dashboard/BusinessActivation";
 import OwnerHome from "@/app/components/dashboard/OwnerHome";
 import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
+import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
+import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
+import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import Button from "@/app/components/ui/Button";
 import { apiGet } from "@/app/lib/api/client";
 import { User } from "@/app/types/types";
@@ -32,16 +35,16 @@ type Tab =
 
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab } | { kind: "create" };
 
-const tabs: { id: Tab; label: string }[] = [
-    { id: "overview", label: "Inicio" },
-    { id: "appointments", label: "Agenda" },
-    { id: "reservations", label: "Reservas" },
-    { id: "moderation", label: "Clientes" },
-    { id: "catalogs", label: "Servicios" },
-    { id: "availability", label: "Disponibilidad" },
-    { id: "statistics", label: "Estadísticas" },
-    { id: "location", label: "Mi negocio" },
-    { id: "subscription", label: "Suscripción" }
+const tabs: { id: Tab; label: string; icon: AppIconName }[] = [
+    { id: "overview", label: "Inicio", icon: "panel" },
+    { id: "appointments", label: "Agenda", icon: "calendar" },
+    { id: "reservations", label: "Reservas", icon: "reservations" },
+    { id: "moderation", label: "Clientes", icon: "clients" },
+    { id: "catalogs", label: "Servicios", icon: "services" },
+    { id: "availability", label: "Disponibilidad", icon: "hours" },
+    { id: "statistics", label: "Estadísticas", icon: "statistics" },
+    { id: "location", label: "Mi negocio", icon: "business" },
+    { id: "subscription", label: "Suscripción", icon: "subscription" }
 ];
 
 export default function DashboardPage() {
@@ -170,7 +173,7 @@ export default function DashboardPage() {
     if (loading) {
         return (
             <>
-                <p role="status" className="text-gray-500">Cargando tu panel…</p>
+                <p role="status" className="text-neutral-500">Cargando tu panel…</p>
             </>
         );
     }
@@ -180,7 +183,7 @@ export default function DashboardPage() {
         <RequestFeedback loading="Cargando tu panel…" error={error || "No se pudo cargar tu cuenta."}
             successFocusId="business-title"
             onRetry={() => { pendingFocus.current = "business-title"; setError(null); setLoading(true); setReloadCount(n => n + 1); }} />
-        {!user && <Link className="inline-flex min-h-11 items-center text-indigo-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
+        {!user && <Link className="inline-flex min-h-11 items-center text-brand-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
     </section>;
 
     if (!businesses.length) return <BusinessActivation />;
@@ -211,12 +214,13 @@ export default function DashboardPage() {
 
             {creating && <BusinessActivation onCancel={cancelCreate} />}
             <div hidden={creating}>
+            {!creating && <SidebarBusinessIdentity name={business.name} />}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 max-w-full">
-                    <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-gray-900 outline-none">
+                    <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
                         {business.name}
                     </h1>
-                    <p className="text-sm break-words text-gray-500">
+                    <p className="text-sm break-words text-neutral-500">
                         {business.description}
                     </p>
                 </div>
@@ -236,13 +240,13 @@ export default function DashboardPage() {
             </div>
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
-                className="mb-4 rounded-xl border border-rose-200 bg-white p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-700">{navigationError}</p>}
+                className="mb-4 rounded-xl border border-danger-200 bg-white p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
 
             {error && (
-                <p className="mb-4 text-sm text-red-600">{error}</p>
+                <p className="mb-4 text-sm text-danger-600">{error}</p>
             )}
 
-            <nav aria-label="Gestión de tu negocio" className="mb-6 flex flex-wrap gap-1 border-b border-line">
+            <SectionNavigation label="Gestión de tu negocio" activeKey={tab} sidebar={!creating} className="mb-6">
                 {tabs.map(t => (
                     <button
                         key={t.id}
@@ -251,17 +255,17 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => requestTabChange(t.id)}
                         className={`
-                            min-h-11 rounded-t-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-700
+                            inline-flex items-center gap-3 min-h-11 rounded-t-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-700
                             ${tab === t.id
-                                ? "border-b-2 border-blue-600 text-blue-600"
-                                : "text-gray-500 hover:text-gray-700"}
+                                ? "border-b-2 border-brand-600 text-brand-600"
+                                : "text-neutral-500 hover:text-neutral-700"}
                         `}
                     >
-                        {t.label}
+                        <AppIcon name={t.icon} className="size-4 shrink-0" />{t.label}
                     </button>
                 ))}
-                <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand">Ajustes</Link>
-            </nav>
+                <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand"><AppIcon name="settings" className="mr-3 size-4 shrink-0" />Ajustes</Link>
+            </SectionNavigation>
 
             {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
                 <OwnerHome key={business.id} businessId={business.id} name={user.name}

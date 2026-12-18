@@ -1,17 +1,18 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const calendarControl = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-indigo-800 transition-colors hover:border-indigo-200 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-40";
+export const calendarControl = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-brand-800 transition-colors hover:border-brand-200 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-40";
 
 export default function CalendarToolbar({ label, unit = "mes", onMove, onToday, children }: {
     label: string; unit?: string; onMove: (offset: number) => void; onToday: () => void; children?: ReactNode;
 }) {
-    return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-1 py-4 text-slate-900 sm:px-2">
+    return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-1 py-4 text-neutral-900 sm:px-2">
         <p aria-live="polite" className="min-w-0 text-xl font-semibold tracking-tight first-letter:uppercase sm:text-2xl">{label}</p>
         {children}
         <div className="flex gap-1">
-            <button type="button" className={calendarControl} aria-label={`${unit} anterior`} onClick={() => onMove(-1)}>‹</button>
+            <button type="button" className={calendarControl} aria-label={`${unit} anterior`} onClick={() => onMove(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
             <button type="button" className={calendarControl} onClick={onToday}>Hoy</button>
-            <button type="button" className={calendarControl} aria-label={`${unit} siguiente`} onClick={() => onMove(1)}>›</button>
+            <button type="button" className={calendarControl} aria-label={`${unit} siguiente`} onClick={() => onMove(1)}><ChevronRight aria-hidden="true" className="size-4" /></button>
         </div>
     </div>;
 }

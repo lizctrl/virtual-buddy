@@ -14,9 +14,9 @@ export default function RequestFeedback({ loading, error, onRetry, successFocusI
         if (retried.current && successFocusId) requestAnimationFrame(() => document.getElementById(successFocusId)?.focus());
     }, [successFocusId]);
     if (error) return <div ref={alert} role="alert" tabIndex={-1}
-        className="rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-900 focus-visible:outline-2 focus-visible:outline-indigo-600">
+        className="rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-900 focus-visible:outline-2 focus-visible:outline-brand-600">
         <p className="break-words">{error}</p>
         {onRetry && <Button type="button" variant="secondary" className="mt-3" onClick={() => { retried.current = true; onRetry(); }}>Reintentar</Button>}
     </div>;
-    return <p role="status" className="rounded-xl border border-indigo-100 bg-white p-4 text-sm text-slate-600">{loading}</p>;
+    return <p role="status" className="rounded-xl border border-brand-100 bg-white p-4 text-sm text-neutral-600">{loading}</p>;
 }

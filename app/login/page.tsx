@@ -1,3 +1,5 @@
+import Brand from "@/app/components/ui/Brand";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { authNavigation } from "@/app/lib/auth-navigation";
 import LoginForm from "@/app/components/auth/LoginForm";
@@ -14,27 +16,28 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                 flex
                 items-center
                 justify-center
-                bg-[#f5f4fb]
-                text-slate-900
+                bg-[#F5F9F8]
+                text-neutral-900
                 p-4
             "
         >
             <div
                 className="
                     w-full
-                    max-w-md
+                    max-w-md auth-surface
                     rounded-xl
                     bg-white
                     p-5 sm:p-8
-                    border border-indigo-100 shadow-sm
+                    border border-brand-100 shadow-sm
                 "
             >
                 <div className="mb-6">
+                    <Link href="/" className="mb-6 inline-flex items-center gap-2 text-lg font-bold text-brand-deep"><Brand /></Link>
                     <h1 className="text-2xl font-bold">
                         Te damos la bienvenida
                     </h1>
 
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-neutral-500">
                         Inicia sesión para reservar o gestionar tus negocios.
                     </p>
                 </div>

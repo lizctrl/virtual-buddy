@@ -664,3 +664,15 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 - Evidencia docs/frontend/CALENDARIO_UX_2026-12-04.md:106tests14archivos(incl72FE), build/tipos y lint1previa. DBdestructiva nueva distinta deDBnavegador, reserva sintética35real con1notificación;grupo15dic2/2únicoeventoowner;dobleclickdetalle/Escape/foco yresponsive verificados. Servidor manual3000 continúa; ninguna escritura Jira/backend o despliegue.
 - Commit del calendario autorizado expresamente por la propietaria en la misma rama; agrupar implementación, pruebas y evidencia de VB-42/VB-53. No incluye push, merge o despliegue.
 - Posteriormente la propietaria autorizó el push de codex/frontend-sprint-1 a origin para revisión de German, incluidos los cambios de calendario ccdeed3. Esta autorización puntual no permite force push, merge, despliegue ni futuras publicaciones automáticas.
+
+## Rediseño petróleo — 17/12/2026
+
+Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout aislado. Paleta #08777C/#065B60/#13474C, fondo #F5F9F8; Inter local y Lucide. Esta solicitud sustituye las referencias históricas violeta/lavanda y la rama única para este rediseño. Conservar contratos, permisos y navegación persistente. No publicar ni modificar PR #15. Los módulos inexistentes no se simulan como funciones reales.
+
+- 17/12/2026: corrección local autorizada de esquema en 127.0.0.1:5432/virtual_buddy, backup privado pg_dump y transacción aditiva 0002/0003 con preservación de 16 tablas. 3 usuarios/2 negocios/7 citas intactos; pilotos anteriores true/default nuevos false, sin grants ni precios retroactivos. db push sin diferencias y Prisma regenerado; login Owner real y lecturas de directorio/slots/Mis citas verificadas en localhost:3167. Sin Neon/PR15/seed/roles nuevos. Ver docs/frontend/ESQUEMA_LOCAL_REDIsENO_2026-12-17.md.
+
+- 17/12/2026: recorrido individual real completo en localhost:3167 documentado en docs/frontend/PRUEBAS_REALES_OWNER_CLIENTE_2026-12-17.md. Servicio QA 9304, catálogo 9204, lugar/configuración 1, slots 1/2; reserva 9408 confirmada por cliente y cancelada por Owner, avisos para ambos y métricas CRC 1000 → sin confirmadas. Filas originales comparadas con respaldo sin cambios. Correo sin configurar; .ics no acreditado por herramienta. Sin fuente/Neon/PR15/push/merge.
+
+- 17/12/2026: ajuste al prototipo en codex/uxui-teal-redesign: shell petróleo oscuro, identidad real, Gestión lateral por portal sin duplicar acciones y dashboard reorganizado. Mantener sidebar/navbar presentes desde 768px; móvil colapsable con foco y diálogos conservados. 444 pruebas frontend, build/tipos y lint0errores. Evidencia docs/frontend/SIDEBAR_PROTO_2026-12-17.md. Sin datos/API/Neon/PR15/push.
+
+- Commit local autorizado del rediseño y sus dependencias visuales, incluido el menú oscuro y distribución del prototipo. Mantener codex/uxui-teal-redesign sin push y PR #15 intacto; validación vigente: 444 pruebas frontend, build/TypeScript correctos y lint sin errores (una advertencia previa).

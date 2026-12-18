@@ -40,11 +40,11 @@ export const compactTime = new Intl.DateTimeFormat("es-CR", {
 });
 
 export const tones = {
-    confirmed: { label: "Confirmada", chip: "bg-[#edf7f2] text-[#245441]", frame: "border-[#c5dfd2]", dot: "bg-emerald-600" },
-    pending: { label: "Pendiente", chip: "bg-[#fbefed] text-[#7b3e45]", frame: "border-[#e7c9c7]", dot: "bg-rose-500" },
-    cancelled: { label: "Cancelada", chip: "bg-[#f4f4f6] text-slate-700", frame: "border-slate-200", dot: "bg-slate-500" },
-    rejected: { label: "Rechazada", chip: "bg-[#f4f4f6] text-slate-700", frame: "border-slate-200", dot: "bg-slate-500" },
-    block: { label: "Bloqueo", chip: "bg-[#fdf4e7] text-amber-950", frame: "border-[#e9d6b8]", dot: "bg-amber-500" }
+    confirmed: { label: "Confirmada", chip: "bg-[#E7F5EE] text-[#187A64]", frame: "border-[#A9D4C4]", dot: "bg-success-600" },
+    pending: { label: "Pendiente", chip: "bg-[#FBEFF2] text-[#B33D56]", frame: "border-[#EBC9D2]", dot: "bg-danger-500" },
+    cancelled: { label: "Cancelada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
+    rejected: { label: "Rechazada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
+    block: { label: "Bloqueo", chip: "bg-[#FFF6E5] text-warning-950", frame: "border-[#E3CDA6]", dot: "bg-warning-500" }
 };
 
 export function toneFor(status: string) {

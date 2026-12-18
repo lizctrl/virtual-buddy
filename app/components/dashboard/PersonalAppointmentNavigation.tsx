@@ -43,8 +43,8 @@ export default function PersonalAppointmentNavigation({ onSelect }: { onSelect: 
         }
     }
 
-    return <section aria-label="Buscar mis citas por fecha" aria-busy={busy !== null} className="mb-3 space-y-2 rounded-xl border border-indigo-100 bg-white p-3 text-sm text-slate-900">
-        <p className="text-xs text-slate-600">Ve directamente al día de tu próxima cita o de la anterior más reciente. Hora de Costa Rica.</p>
+    return <section aria-label="Buscar mis citas por fecha" aria-busy={busy !== null} className="mb-3 space-y-2 rounded-xl border border-brand-100 bg-white p-3 text-sm text-neutral-900">
+        <p className="text-xs text-neutral-600">Ve directamente al día de tu próxima cita o de la anterior más reciente. Hora de Costa Rica.</p>
         <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy !== null} className={calendarControl} onClick={event => void find("next", event.currentTarget)}>
                 {busy === "next" ? "Buscando próxima cita…" : "Próxima cita"}
@@ -53,8 +53,8 @@ export default function PersonalAppointmentNavigation({ onSelect }: { onSelect: 
                 {busy === "previous" ? "Buscando cita anterior…" : "Cita anterior"}
             </button>
         </div>
-        <p role="status" className="text-xs text-indigo-900">{notice}</p>
-        {error && <div ref={alert} role="alert" tabIndex={-1} className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">
+        <p role="status" className="text-xs text-brand-900">{notice}</p>
+        {error && <div ref={alert} role="alert" tabIndex={-1} className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">
             <p>No se pudo buscar tu cita. {error.message}</p>
             {error.status === 401 && <Link href="/login" className="mt-1 inline-flex min-h-11 items-center font-semibold underline">Iniciar sesión</Link>}
         </div>}

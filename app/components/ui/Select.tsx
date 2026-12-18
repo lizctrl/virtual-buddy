@@ -41,17 +41,17 @@ export default function Select({
             <select
                 id={fieldId}
                 className={`
-                    min-h-11 min-w-0 max-w-full bg-white text-slate-900
+                    min-h-11 min-w-0 max-w-full bg-white text-neutral-900
                     border
-                    rounded-md
+                    rounded-control
                     px-3
                     py-2
                     outline-none
                     focus:ring-2
-                    focus:ring-indigo-600
+                    focus:ring-brand-600
                     ${error
-                        ? "border-red-500"
-                        : "border-slate-500"
+                        ? "border-danger-500"
+                        : "border-neutral-400"
                     }
                     ${className}
                 `}
@@ -70,7 +70,7 @@ export default function Select({
             </select>
 
             {error && (
-                <span id={errorId} className="text-sm text-rose-800">
+                <span id={errorId} className="text-sm text-danger-800">
                     {error}
                 </span>
             )}

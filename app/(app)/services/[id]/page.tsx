@@ -134,20 +134,20 @@ function Booking({ id }: { id: string }) {
     return (
         <div lang="es" className="min-w-0 pb-4">
             <div className="mx-auto max-w-[90rem]">
-                <Link href="/explore" className="inline-flex min-h-11 items-center text-sm font-medium text-indigo-800 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-700">
+                <Link href="/explore" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
                     ← Explorar servicios
                 </Link>
-                <section className="mt-4 min-w-0 text-slate-900">
+                <section className="mt-4 min-w-0 text-neutral-900">
                     {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
                     {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
-                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
-                    {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
+                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-lg p-2 text-sm text-danger-700 focus-visible:outline-2 focus-visible:outline-danger-700">{bookingError}</p>}
+                    {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
                             <header className="mb-5 flex min-w-0 flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
-                                <div className="min-w-0 flex-1 break-words">
+                                <div className="min-w-0 basis-full break-words sm:flex-1 sm:basis-auto">
                                     <p className="text-sm font-medium text-muted">{options.service.business}</p>
-                                    <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-indigo-700 sm:text-3xl">{options.service.name}</h1>
+                                    <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-brand-700 sm:text-3xl">{options.service.name}</h1>
                                     <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted"><AppIcon name="calendar" className="size-4 shrink-0" /> {options.service.durationMinutes} min de duración habitual <span aria-hidden="true">·</span> Hora de Costa Rica</p>
                                 </div>
                                 {options.service.priceAmount != null && options.service.currency && <p className="font-semibold text-brand">{formatServiceMoney(options.service.priceAmount,options.service.currency)} por persona</p>}
@@ -159,14 +159,14 @@ function Booking({ id }: { id: string }) {
                                     { label: "Fecha y hora", complete: !!selectedSlot || !!confirmation, current: !selectedSlot && !confirmation },
                                     { label: "Confirmación", complete: !!confirmation, current: !!selectedSlot && !confirmation }
                                 ].map((step, index) => <li key={step.label} aria-current={step.current ? "step" : undefined}
-                                    className={`flex min-w-0 flex-col items-start gap-2 rounded-lg px-2 py-3 sm:flex-row sm:items-center ${step.current ? "bg-brand-soft font-semibold text-indigo-900" : "text-muted"}`}>
-                                    <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${step.complete ? "bg-indigo-700 text-white" : step.current ? "border border-indigo-300 text-indigo-800" : "border border-slate-200"}`}>{step.complete ? "✓" : index + 1}</span>
+                                    className={`flex min-w-0 flex-col items-start gap-2 rounded-lg px-2 py-3 sm:flex-row sm:items-center ${step.current ? "bg-brand-soft font-semibold text-brand-900" : "text-muted"}`}>
+                                    <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${step.complete ? "bg-brand-700 text-white" : step.current ? "border border-brand-300 text-brand-800" : "border border-neutral-200"}`}>{step.complete ? "✓" : index + 1}</span>
                                     <span className="min-w-0 max-w-full break-words">{step.label}</span>
                                 </li>)}
                             </ol>
                             {confirmation ? (
-                                <div role="status" className="mt-6 min-w-0 rounded-xl bg-emerald-50 p-5 break-words text-emerald-950">
-                                    <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
+                                <div role="status" className="mt-6 min-w-0 rounded-xl bg-success-50 p-5 break-words text-success-950">
+                                    <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-success-700">Cita confirmada</h2>
                                     <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
                                     {confirmation.appointment.venue && <p className="mt-1 text-sm font-medium">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
                                     <p className="mt-2 text-sm">
@@ -180,7 +180,7 @@ function Booking({ id }: { id: string }) {
                                 </div>
                             ) : days.length === 0 ? (
                                 <div className="mt-6 space-y-3">
-                                    <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
+                                    <p role="status" className="rounded-lg bg-neutral-100 p-4 text-sm text-neutral-700">
                                         No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
                                 </div>
@@ -192,16 +192,16 @@ function Booking({ id }: { id: string }) {
                                         onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
                                     <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
                                         <p>Los horarios se verifican de nuevo al confirmar.</p>
-                                        <button type="button" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700" disabled={submitting} onClick={reloadSlots}
+                                        <button type="button" className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
                                             title="Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.">Actualizar horarios</button>
                                     </div>
-                                    {selectedSlot && <a href="#booking-summary" className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-indigo-50 px-4 text-sm font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-700 lg:hidden"
+                                    {selectedSlot && <a href="#booking-summary" className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-50 px-4 text-sm font-semibold text-brand-900 focus-visible:outline-2 focus-visible:outline-brand-700 lg:hidden"
                                         onClick={() => requestAnimationFrame(() => document.getElementById("booking-summary")?.focus())}>Revisar mi reserva <span aria-hidden="true" className="ml-2">↓</span></a>}
                                     </div>
-                                    <aside id="booking-summary" tabIndex={-1} aria-label="Tu reserva" className="min-w-0 space-y-4 rounded-2xl border border-line bg-white p-4 shadow-card focus-visible:outline-2 focus-visible:outline-indigo-700 sm:p-5 lg:sticky lg:top-4">
-                                    <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700"><AppIcon name="calendar" /></span><div><h2 className="text-sm font-semibold">Tu reserva</h2><p className="text-xs text-slate-500">Revisa los detalles antes de confirmar</p></div></div>
-                                    {!selectedSlot && <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><p className="font-semibold break-words text-slate-900">{options.service.name}</p><p className="break-words">{options.service.business} · {options.service.durationMinutes} min habituales</p><p className="border-t border-slate-200 pt-2">Elige fecha y hora para completar tu reserva.</p></div>}
-                                    {selectedSlot && <section aria-label="Resumen de reserva" className="rounded-xl bg-indigo-50/70 p-4 text-sm break-words text-indigo-950">
+                                    <aside id="booking-summary" tabIndex={-1} aria-label="Tu reserva" className="min-w-0 space-y-4 rounded-2xl border border-line bg-white p-4 shadow-card focus-visible:outline-2 focus-visible:outline-brand-700 sm:p-5 lg:sticky lg:top-4">
+                                    <div className="flex items-center gap-3 border-b border-neutral-100 pb-4"><span className="rounded-xl bg-brand-50 p-2.5 text-brand-700"><AppIcon name="calendar" /></span><div><h2 className="text-sm font-semibold">Tu reserva</h2><p className="text-xs text-neutral-500">Revisa los detalles antes de confirmar</p></div></div>
+                                    {!selectedSlot && <div className="space-y-2 rounded-xl bg-neutral-50 p-4 text-sm text-neutral-600"><p className="font-semibold break-words text-neutral-900">{options.service.name}</p><p className="break-words">{options.service.business} · {options.service.durationMinutes} min habituales</p><p className="border-t border-neutral-200 pt-2">Elige fecha y hora para completar tu reserva.</p></div>}
+                                    {selectedSlot && <section aria-label="Resumen de reserva" className="rounded-xl bg-brand-50/70 p-4 text-sm break-words text-brand-950">
                                         <h3 className="mb-2 font-semibold">Resumen de tu reserva</h3>
                                         <p>{options.service.name} · {options.service.business}</p>
                                         <p>{formatAppointment(selected)} · Hora de Costa Rica</p>
@@ -212,16 +212,16 @@ function Booking({ id }: { id: string }) {
                                         <p className="mt-1 text-xs">El servidor comprueba el cupo al confirmar. Elegir un horario no lo aparta.</p>
                                     </section>}
                                     <div className="space-y-1.5">
-                                        <label htmlFor="booking-description" className="block text-sm font-semibold text-slate-900">Nota para el negocio <span className="font-normal text-slate-500">(opcional)</span></label>
+                                        <label htmlFor="booking-description" className="block text-sm font-semibold text-neutral-900">Nota para el negocio <span className="font-normal text-neutral-500">(opcional)</span></label>
                                         <textarea id="booking-description" rows={2} maxLength={maxAppointmentDescription}
                                             value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
                                             placeholder="Agrega un detalle que debamos saber sobre tu cita"
-                                            className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700" />
+                                            className="w-full rounded-lg border border-neutral-300 bg-white p-3 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700" />
                                     </div>
                                     <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
                                         {submitting ? "Confirmando…" : "Confirmar cita"}
                                     </Button>
-                                    <p className="text-center text-xs text-slate-500">La cita se confirma automáticamente si el horario sigue disponible.</p>
+                                    <p className="text-center text-xs text-neutral-500">La cita se confirma automáticamente si el horario sigue disponible.</p>
                                     </aside>
                                 </form>
                             )}

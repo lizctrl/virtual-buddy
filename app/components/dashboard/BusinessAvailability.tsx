@@ -22,7 +22,7 @@ const weekdays = [
 }));
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: "UTC" });
-const quietAction = "rounded-md px-2 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-600 disabled:opacity-50";
+const quietAction = "rounded-md px-2 py-1.5 text-xs font-semibold text-danger-700 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-600 disabled:opacity-50";
 
 type ScheduleResource = "workingHours" | "availability";
 
@@ -50,13 +50,13 @@ export default function BusinessAvailability({ businessId, onChange, refreshKey 
     return (
         <div className="space-y-3">
             <ScheduleBlocks businessId={businessId} onChange={onChange} refreshKey={refreshKey} />
-            <details className="rounded-xl border border-indigo-100 bg-white p-3">
-                <summary className="cursor-pointer px-1 py-2 font-semibold text-slate-900">Horarios anteriores y aperturas puntuales</summary>
-                <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white">
-                    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+            <details className="rounded-xl border border-brand-100 bg-white p-3">
+                <summary className="cursor-pointer px-1 py-2 font-semibold text-neutral-900">Horarios anteriores y aperturas puntuales</summary>
+                <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-brand-100 bg-white">
+                    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-neutral-100 px-4 py-4 sm:px-5">
                         <div>
-                            <h3 id="service-schedule-title" className="font-bold text-slate-900">Horarios por servicio</h3>
-                            <p className="mt-1 text-sm text-slate-600">Elige un servicio para ver y ajustar su disponibilidad.</p>
+                            <h3 id="service-schedule-title" className="font-bold text-neutral-900">Horarios por servicio</h3>
+                            <p className="mt-1 text-sm text-neutral-600">Elige un servicio para ver y ajustar su disponibilidad.</p>
                         </div>
                         {selected && (
                             <div className="w-full min-w-0 sm:w-56">
@@ -68,16 +68,16 @@ export default function BusinessAvailability({ businessId, onChange, refreshKey 
                     </header>
 
                     {error ? (
-                        <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm text-rose-800">
+                        <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm text-danger-800">
                             <p>No se pudieron cargar los servicios. {error}</p>
                             <button type="button" className={panelSecondary} onClick={() => { setError(""); setRetry(n => n + 1); }}>Reintentar</button>
                         </div>
                     ) : !catalogs ? (
-                        <p role="status" className="p-4 text-sm text-slate-600">Cargando servicios…</p>
+                        <p role="status" className="p-4 text-sm text-neutral-600">Cargando servicios…</p>
                     ) : selected ? (
                         <ServiceSchedule key={selected.value} serviceId={selected.value} serviceName={selected.label} onChange={onChange} refreshKey={refreshKey} />
                     ) : (
-                        <p className="m-4 rounded-xl border border-dashed border-indigo-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+                        <p className="m-4 rounded-xl border border-dashed border-brand-200 bg-neutral-50 px-4 py-6 text-center text-sm text-neutral-600">
                             Agrega un servicio en Catálogos y servicios para configurar su horario.
                         </p>
                     )}
@@ -217,7 +217,7 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
         setSaving(false);
     }
 
-    const errorMessage = error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>;
+    const errorMessage = error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-800">{error}</p>;
     const extraDays = [...new Set((weekly ?? []).map(window => window.weekDay.toLowerCase()))]
         .filter(day => !weekdays.some(weekday => weekday.value.toLowerCase() === day))
         .map(day => ({ value: day, label: day || "Día sin especificar" }));
@@ -231,29 +231,29 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
                     setWeekly(null); setDated(null); setLoadError(null); setRetry(n => n + 1);
                 }} />}
             {loadError?.status === 401 && <Link href="/login?intent=business" className={`${panelSecondary} inline-flex min-h-11 items-center`}>Iniciar sesión para gestionar horarios</Link>}
-            {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
+            {notice && <p role="status" className="rounded-lg bg-success-50 px-3 py-2 text-sm text-success-800">{notice}</p>}
             {!editor && errorMessage}
 
             {removal && <section aria-labelledby={removalId} aria-busy={saving}
                 onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelDatedRemoval(); } }}
-                className="space-y-3 rounded-xl border border-rose-200 bg-white p-3 sm:p-4">
-                <h4 id={removalId} ref={removalHeading} tabIndex={-1} className="font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">¿Eliminar esta apertura puntual?</h4>
+                className="space-y-3 rounded-xl border border-danger-200 bg-white p-3 sm:p-4">
+                <h4 id={removalId} ref={removalHeading} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">¿Eliminar esta apertura puntual?</h4>
                 <p className="min-w-0 break-words text-sm font-semibold">{serviceName}</p>
                 <p className="text-sm">{dateLabel.format(new Date(removal.date))} · {removal.startTime} – {removal.endTime} · Hora de Costa Rica</p>
-                <p className="text-sm text-slate-600">Se quitará solo esta apertura del servicio seleccionado. Las reservas y los demás horarios se conservan. El servidor comprobará si puede eliminarla.</p>
-                {removalError && <p ref={removalErrorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{removalError}</p>}
+                <p className="text-sm text-neutral-600">Se quitará solo esta apertura del servicio seleccionado. Las reservas y los demás horarios se conservan. El servidor comprobará si puede eliminarla.</p>
+                {removalError && <p ref={removalErrorRef} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{removalError}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={saving} className={`${panelSecondary} min-h-11`} onClick={cancelDatedRemoval}>Conservar apertura</button>
-                    <button type="button" disabled={saving} className={`${panelSecondary} min-h-11 text-rose-800`} onClick={() => void removeDated()}>{saving ? "Eliminando…" : "Eliminar apertura"}</button>
+                    <button type="button" disabled={saving} className={`${panelSecondary} min-h-11 text-danger-800`} onClick={() => void removeDated()}>{saving ? "Eliminando…" : "Eliminar apertura"}</button>
                 </div>
             </section>}
 
             <fieldset disabled={!!removal} className="grid min-w-0 items-start gap-3 xl:grid-cols-2">
-                <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
+                <section className="min-w-0 rounded-xl border border-brand-100 bg-neutral-50/70 p-3 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h4 id={`legacy-schedule-${serviceId}`} tabIndex={-1} className="font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Horario semanal</h4>
-                            <p className="mt-0.5 text-xs text-slate-600">Se repite cada semana.</p>
+                            <h4 id={`legacy-schedule-${serviceId}`} tabIndex={-1} className="font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Horario semanal</h4>
+                            <p className="mt-0.5 text-xs text-neutral-600">Se repite cada semana.</p>
                         </div>
                         <button type="button" className={panelSecondary} aria-expanded={editor === "workingHours"} disabled={saving || !weekly}
                             onClick={() => open(editor === "workingHours" ? null : "workingHours")}>
@@ -264,22 +264,22 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
                         <WindowForm resource="workingHours" saving={saving} onSubmit={add} onClose={() => open(null)}>{errorMessage}</WindowForm>
                     )}
                     {weekly ? (
-                        <dl className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                        <dl className="mt-3 divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
                             {[...weekdays, ...extraDays].map(day => {
                                 const windows = weekly.filter(window => window.weekDay.toLowerCase() === day.value.toLowerCase())
                                     .sort((a, b) => a.startTime.localeCompare(b.startTime));
                                 return (
                                     <div key={day.value} className="grid min-h-11 grid-cols-[5.1rem_minmax(0,1fr)] items-start gap-1 px-2.5 py-2 text-sm sm:px-3">
-                                        <dt className="pt-1 font-medium text-slate-800">{day.label}</dt>
+                                        <dt className="pt-1 font-medium text-neutral-800">{day.label}</dt>
                                         <dd className="space-y-1">
                                             {windows.length ? windows.map(window => (
                                                 <div key={window.id} className="flex flex-wrap items-center justify-between gap-x-1">
-                                                    <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-semibold tabular-nums text-indigo-800">{window.startTime} – {window.endTime}</span>
+                                                    <span className="rounded-md bg-brand-50 px-2 py-1 text-xs font-semibold tabular-nums text-brand-800">{window.startTime} – {window.endTime}</span>
                                                     <button type="button" disabled={saving} className={quietAction}
                                                         aria-label={`Quitar horario del ${day.label}, ${window.startTime} a ${window.endTime}`}
                                                         onClick={() => removeWeekly(window.id)}>Quitar</button>
                                                 </div>
-                                            )) : <span className="inline-block pt-1 text-xs text-slate-500">Sin horario semanal</span>}
+                                            )) : <span className="inline-block pt-1 text-xs text-neutral-500">Sin horario semanal</span>}
                                         </dd>
                                     </div>
                                 );
@@ -288,11 +288,11 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
                     ) : null}
                 </section>
 
-                <section className="min-w-0 rounded-xl border border-indigo-100 bg-slate-50/70 p-3 sm:p-4">
+                <section className="min-w-0 rounded-xl border border-brand-100 bg-neutral-50/70 p-3 sm:p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h4 ref={datedHeading} tabIndex={-1} className="font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Aperturas puntuales</h4>
-                            <p className="mt-0.5 text-xs text-slate-600">Disponibilidad extra en una fecha específica.</p>
+                            <h4 ref={datedHeading} tabIndex={-1} className="font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Aperturas puntuales</h4>
+                            <p className="mt-0.5 text-xs text-neutral-600">Disponibilidad extra en una fecha específica.</p>
                         </div>
                         <button type="button" className={panelSecondary} aria-expanded={editor === "availability"} disabled={saving || !dated}
                             onClick={() => open(editor === "availability" ? null : "availability")}>
@@ -307,13 +307,13 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
                             {datedSorted.map(window => {
                                 const date = dateLabel.format(new Date(window.date));
                                 return (
-                                    <li key={window.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                    <li key={window.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2">
                                         <div>
-                                            <p className="text-sm font-semibold text-slate-900">{date}</p>
-                                            <p className="mt-0.5 text-xs tabular-nums text-slate-600">{window.startTime} – {window.endTime}</p>
+                                            <p className="text-sm font-semibold text-neutral-900">{date}</p>
+                                            <p className="mt-0.5 text-xs tabular-nums text-neutral-600">{window.startTime} – {window.endTime}</p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-1">
-                                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${window.status === "available" ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+                                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${window.status === "available" ? "bg-success-50 text-success-800" : "bg-neutral-100 text-neutral-700"}`}>
                                                 {window.status === "available" ? "Disponible" : window.status === "blocked" ? "Bloqueada" : window.status}
                                             </span>
                                             <button type="button" disabled={saving} className={quietAction}
@@ -325,7 +325,7 @@ function ServiceSchedule({ serviceId, serviceName, onChange, refreshKey }: { ser
                             })}
                         </ul>
                     )}
-                    {dated?.length === 0 && <p className="mt-3 rounded-lg border border-dashed border-indigo-200 bg-white px-3 py-4 text-sm text-slate-600">No hay aperturas puntuales.</p>}
+                    {dated?.length === 0 && <p className="mt-3 rounded-lg border border-dashed border-brand-200 bg-white px-3 py-4 text-sm text-neutral-600">No hay aperturas puntuales.</p>}
                 </section>
             </fieldset>
         </div>
@@ -343,7 +343,7 @@ function WindowForm({ resource, saving, onSubmit, onClose, children }: {
     const [start, setStart] = useState("09:00");
     const [end, setEnd] = useState("17:00");
     return (
-        <form onSubmit={event => onSubmit(event, resource)} className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+        <form onSubmit={event => onSubmit(event, resource)} className="mt-3 space-y-3 rounded-xl border border-brand-100 bg-brand-50/60 p-3">
             {resource === "workingHours" ? (
                 <Select id="schedule-weekday" name="weekDay" label="Día de la semana" options={weekdays} autoFocus disabled={saving} className="w-full bg-white text-sm" />
             ) : (

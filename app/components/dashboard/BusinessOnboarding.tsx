@@ -75,11 +75,11 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
     }
 
     return <div className="mx-auto max-w-lg">
-        <h1 className="mb-2 text-2xl font-bold text-gray-900">{activationRequest ? "Solicita activar tu negocio" : onCancel ? "Nuevo negocio" : "Crea tu negocio"}</h1>
-        <p className="mb-6 text-sm text-gray-500">{activationRequest ? "TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito." : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}</p>
+        <h1 className="mb-2 text-2xl font-bold text-neutral-900">{activationRequest ? "Solicita activar tu negocio" : onCancel ? "Nuevo negocio" : "Crea tu negocio"}</h1>
+        <p className="mb-6 text-sm text-neutral-500">{activationRequest ? "TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito." : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}</p>
         <form ref={form} onSubmit={handleSubmit} aria-busy={loading}
             onChange={() => { setDirty(true); setDiscarding(false); }}
-            className="rounded-xl border border-gray-200 bg-white p-6">
+            className="rounded-xl border border-neutral-200 bg-white p-6">
             <fieldset disabled={loading || discarding} className="flex min-w-0 flex-col gap-4">
                 <Input id="name" name="name" label="Nombre del negocio" maxLength={100} autoFocus={!!onCancel}
                     value={name} onChange={event => { setName(event.target.value); setErrors(previous => ({ ...previous, name: undefined })); }}
@@ -87,15 +87,15 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
                 <Input id="description" name="description" label="Descripción" maxLength={1000}
                     value={description} onChange={event => { setDescription(event.target.value); setErrors(previous => ({ ...previous, description: undefined })); }}
                     error={errors.description} required className="w-full min-w-0" />
-                <p className="text-xs text-slate-600">El nombre, la descripción y la ubicación se muestran públicamente. Evita incluir datos privados.</p>
+                <p className="text-xs text-neutral-600">El nombre, la descripción y la ubicación se muestran públicamente. Evita incluir datos privados.</p>
                 <LocationFields />
-                {errors.cantonCode && <p role="alert" className="text-sm text-rose-800">{errors.cantonCode}</p>}
+                {errors.cantonCode && <p role="alert" className="text-sm text-danger-800">{errors.cantonCode}</p>}
                 <Button type="submit" disabled={discarding}>{loading ? (activationRequest ? "Enviando…" : "Creando…") : activationRequest ? "Enviar solicitud" : "Crear negocio"}</Button>
                 {onCancel ? <button ref={cancel} type="button" className={panelSecondary}
                     onClick={() => { if (dirty) setDiscarding(true); else onCancel(); }}>Cancelar</button>
-                    : <p className="text-center text-sm text-gray-500">¿Solo quieres reservar servicios? <Link href="/explore" className="font-medium text-blue-600 hover:underline">Explora como cliente</Link></p>}
+                    : <p className="text-center text-sm text-neutral-500">¿Solo quieres reservar servicios? <Link href="/explore" className="font-medium text-brand-600 hover:underline">Explora como cliente</Link></p>}
             </fieldset>
-            {error && <p ref={alert} role="alert" tabIndex={-1} className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{error}</p>}
+            {error && <p ref={alert} role="alert" tabIndex={-1} className="mt-4 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error}</p>}
             {discarding && <DiscardDraftDialog label="Descartar nuevo negocio"
                 question="¿Descartar los datos del nuevo negocio?"
                 description="Aún no se han guardado. Si sales, tendrás que escribirlos de nuevo."
