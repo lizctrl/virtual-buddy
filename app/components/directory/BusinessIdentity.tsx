@@ -1,8 +1,8 @@
 const palettes = [
-    { cover: "bg-indigo-100 text-indigo-800", badge: "bg-indigo-700 text-white" },
+    { cover: "bg-brand-100 text-brand-800", badge: "bg-brand-700 text-white" },
     { cover: "bg-teal-100 text-teal-900", badge: "bg-teal-800 text-white" },
-    { cover: "bg-fuchsia-100 text-fuchsia-900", badge: "bg-fuchsia-800 text-white" },
-    { cover: "bg-amber-100 text-amber-950", badge: "bg-amber-800 text-white" }
+    { cover: "bg-brand-100 text-brand-900", badge: "bg-brand-800 text-white" },
+    { cover: "bg-warning-100 text-warning-950", badge: "bg-warning-800 text-white" }
 ];
 
 export default function BusinessIdentity({ id, name, cover = false }: { id: number; name: string; cover?: boolean }) {

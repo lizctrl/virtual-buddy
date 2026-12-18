@@ -113,10 +113,10 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                     role="alert" tabIndex={-1} ref={errorRef}
                     className="
                         rounded-md
-                        bg-red-50
+                        bg-danger-50
                         p-3
                         text-sm
-                        text-red-600
+                        text-danger-600
                     "
                 >
                     {error}
@@ -134,14 +134,14 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
             </Button>
 
             </fieldset>
-            {!navigation.service && <p className="text-center text-sm"><Link className="font-semibold text-indigo-800 underline" href={`/login?intent=${navigation.intent === "business" ? "booking" : "business"}`}>{navigation.intent === "business" ? "Quiero reservar una cita" : "Quiero entrar a gestionar mi negocio"}</Link></p>}
-            {navigation.intent === "business" && <p className="text-center text-xs text-slate-600">Al ingresar irás al panel de tus negocios.</p>}
+            {!navigation.service && <p className="text-center text-sm"><Link className="font-semibold text-brand-800 underline" href={`/login?intent=${navigation.intent === "business" ? "booking" : "business"}`}>{navigation.intent === "business" ? "Quiero reservar una cita" : "Quiero entrar a gestionar mi negocio"}</Link></p>}
+            {navigation.intent === "business" && <p className="text-center text-xs text-neutral-600">Al ingresar irás al panel de tus negocios.</p>}
             <p className="text-center text-sm">
                 ¿Todavía no tienes cuenta?{" "}
 
                 <Link
                     href={`/register?${navigation.query}`}
-                    className="font-medium text-blue-600"
+                    className="font-medium text-brand-600"
                 >
                     Crear cuenta
                 </Link>

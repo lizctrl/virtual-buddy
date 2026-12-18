@@ -20,10 +20,10 @@ export default function DiscardDraftDialog({ label, question, description, onKee
     }, []);
 
     return <dialog ref={dialog} role="alertdialog" aria-label={label} aria-describedby={descriptionId}
-        className="fixed inset-3 m-auto h-fit max-h-[calc(100dvh-24px)] w-auto min-w-0 max-w-lg space-y-3 overflow-y-auto rounded-xl border border-amber-200 bg-amber-50 p-4 text-slate-900 shadow-xl [overflow-wrap:anywhere] backdrop:bg-slate-950/25"
+        className="fixed inset-3 m-auto h-fit max-h-[calc(100dvh-24px)] w-auto min-w-0 max-w-lg space-y-3 overflow-y-auto rounded-xl border border-warning-200 bg-warning-50 p-4 text-neutral-900 shadow-xl [overflow-wrap:anywhere] backdrop:bg-neutral-950/25"
         onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); onKeep(); }}>
-        <p className="font-semibold text-slate-900">{question}</p>
-        <p id={descriptionId} className="text-sm text-slate-700">{description}</p>
+        <p className="font-semibold text-neutral-900">{question}</p>
+        <p id={descriptionId} className="text-sm text-neutral-700">{description}</p>
         <div className="flex flex-wrap gap-2">
             <button ref={keep} type="button" className={panelSecondary} onClick={onKeep}>Seguir editando</button>
             <button type="button" className={panelPrimary} onClick={onDiscard}>Descartar y salir</button>

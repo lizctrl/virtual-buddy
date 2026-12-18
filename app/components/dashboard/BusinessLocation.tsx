@@ -21,7 +21,7 @@ export function LocationFields({ initialCode = null }: { initialCode?: number | 
             <Select id="business-canton" name="cantonCode" label="Cantón" value={cantonCode || ""}
                 disabled={!province} required={!!province} onChange={event => setCantonCode(Number(event.target.value))}
                 options={[{ label: "Selecciona un cantón", value: "" }, ...(province?.cantons ?? []).map(([value, label]) => ({ value, label }))]}
-                className="min-w-0 w-full bg-white text-sm disabled:bg-slate-100" />
+                className="min-w-0 w-full bg-white text-sm disabled:bg-neutral-100" />
         </div>
     );
 }
@@ -66,16 +66,16 @@ function LocationForm({ businessId, cantonCode, onSave }: {
     }
 
     return (
-        <section className="rounded-2xl border border-indigo-100 bg-[#f5f4fb] p-4 sm:p-5">
-            <form onSubmit={save} aria-busy={saving} className="min-w-0 max-w-2xl space-y-4 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5">
+        <section className="rounded-2xl border border-brand-100 bg-[#F5F9F8] p-4 sm:p-5">
+            <form onSubmit={save} aria-busy={saving} className="min-w-0 max-w-2xl space-y-4 rounded-xl border border-brand-100 bg-white p-4 sm:p-5">
                 <div>
-                    <h2 className="font-bold text-slate-900">Ubicación del negocio</h2>
-                    <p className="mt-1 text-sm text-slate-600">Publica la provincia y el cantón donde atiendes para que te encuentren en Explorar.</p>
+                    <h2 className="font-bold text-neutral-900">Ubicación del negocio</h2>
+                    <p className="mt-1 text-sm text-neutral-600">Publica la provincia y el cantón donde atiendes para que te encuentren en Explorar.</p>
                 </div>
                 <fieldset disabled={saving} className="min-w-0"><LocationFields initialCode={cantonCode} /></fieldset>
                 <button ref={saveButton} type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar ubicación"}</button>
-                {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm break-words text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{error}</p>}
+                {notice && <p role="status" className="text-sm text-success-800">{notice}</p>}
+                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error}</p>}
             </form>
         </section>
     );

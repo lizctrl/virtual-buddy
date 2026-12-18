@@ -96,10 +96,10 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
     const visible = clients?.filter(client => `${client.name} ${client.last_name} ${client.email}`.toLocaleLowerCase("es-CR").includes(query)) ?? [];
 
     return (
-        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving || (!clients && !loadError)} className="min-w-0 rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-            <header className="rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
-                <h2 id="moderation-title" tabIndex={-1} className="font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Moderación · {businessName}</h2>
-                <p className="mt-1 text-sm text-slate-600">Bloquea futuras reservas de clientes de este negocio. Las citas existentes siguen en la agenda.</p>
+        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving || (!clients && !loadError)} className="min-w-0 rounded-2xl border border-brand-100 bg-[#F5F9F8] shadow-sm">
+            <header className="rounded-t-2xl border-b border-brand-100 bg-white px-4 py-4 sm:px-6">
+                <h2 id="moderation-title" tabIndex={-1} className="font-bold break-words text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Moderación · {businessName}</h2>
+                <p className="mt-1 text-sm text-neutral-600">Bloquea futuras reservas de clientes de este negocio. Las citas existentes siguen en la agenda.</p>
             </header>
             <div className="space-y-3 p-4 sm:p-5">
                 {!!clients?.length && (
@@ -110,30 +110,30 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                     </div>
                 )}
                 {error && (
-                    <div id="moderation-action-error" ref={errorRef} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm break-words text-rose-800 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                    <div id="moderation-action-error" ref={errorRef} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 p-3 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">
                         <p>{error}</p>
                     </div>
                 )}
-                {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+                {notice && <p role="status" className="rounded-lg bg-success-50 p-3 text-sm text-success-800">{notice}</p>}
                 {!clients && <RequestFeedback key={retry} loading="Cargando clientes…" error={loadError?.message} successFocusId="moderation-title"
                     onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
-                {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-indigo-800 underline">Iniciar sesión para gestionar el negocio</Link>}
+                {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
                 {clients && visible.length === 0 && (
-                    <p className="rounded-xl bg-white p-4 text-sm text-slate-600">
+                    <p className="rounded-xl bg-white p-4 text-sm text-neutral-600">
                         {query ? "No encontramos clientes con esa búsqueda." : "Los clientes aparecerán cuando tengan una reserva en este negocio."}
                     </p>
                 )}
                 <ul className="space-y-2">
                     {visible.map(client => (
-                        <li key={client.id} data-moderation-client={client.id} className="min-w-0 rounded-xl border border-indigo-100 bg-white p-3 sm:p-4">
+                        <li key={client.id} data-moderation-client={client.id} className="min-w-0 rounded-xl border border-brand-100 bg-white p-3 sm:p-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="font-semibold break-words text-slate-900">{client.name} {client.last_name}</p>
-                                        {client.block && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-900">Bloqueado</span>}
+                                        <p className="font-semibold break-words text-neutral-900">{client.name} {client.last_name}</p>
+                                        {client.block && <span className="rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>}
                                     </div>
-                                    <p className="text-sm break-all text-slate-600">{client.email}</p>
-                                    {client.block && <p className="mt-2 text-sm break-words whitespace-pre-wrap text-slate-700">Motivo interno · {client.block.reason || "Sin motivo registrado"}</p>}
+                                    <p className="text-sm break-all text-neutral-600">{client.email}</p>
+                                    {client.block && <p className="mt-2 text-sm break-words whitespace-pre-wrap text-neutral-700">Motivo interno · {client.block.reason || "Sin motivo registrado"}</p>}
                                 </div>
                                 {client.block ? (
                                     <button type="button" className={panelSecondary} disabled={saving}
@@ -146,13 +146,13 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                                 )}
                             </div>
                             {selected === client.id && !client.block && (
-                                <form onSubmit={event => block(event, client.id)} aria-busy={saving} aria-describedby={error ? "moderation-action-error" : undefined} className="mt-3 space-y-2 rounded-lg border border-rose-100 bg-rose-50/60 p-3">
-                                    <label htmlFor={`block-reason-${client.id}`} className="block text-sm font-semibold text-slate-900">Motivo del bloqueo</label>
+                                <form onSubmit={event => block(event, client.id)} aria-busy={saving} aria-describedby={error ? "moderation-action-error" : undefined} className="mt-3 space-y-2 rounded-lg border border-danger-100 bg-danger-50/60 p-3">
+                                    <label htmlFor={`block-reason-${client.id}`} className="block text-sm font-semibold text-neutral-900">Motivo del bloqueo</label>
                                     <textarea id={`block-reason-${client.id}`} name="reason" rows={2} maxLength={500} required autoFocus disabled={saving}
                                         aria-invalid={invalidReason || undefined} aria-describedby={`block-reason-help-${client.id}${invalidReason ? " moderation-action-error" : ""}`}
                                         onChange={() => { if (invalidReason) { setInvalidReason(false); setError(""); } }}
-                                        placeholder="Ej. Inasistencias repetidas" className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm" />
-                                    <p id={`block-reason-help-${client.id}`} className="text-xs text-slate-600">El motivo solo se muestra en el panel del negocio.</p>
+                                        placeholder="Ej. Inasistencias repetidas" className="w-full rounded-md border border-neutral-300 bg-white p-2 text-sm" />
+                                    <p id={`block-reason-help-${client.id}`} className="text-xs text-neutral-600">El motivo solo se muestra en el panel del negocio.</p>
                                     <div className="flex flex-wrap gap-2">
                                         <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Confirmar bloqueo"}</button>
                                         <button type="button" className={panelSecondary} disabled={saving} onClick={closeBlock}>Cancelar</button>

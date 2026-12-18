@@ -1,3 +1,32 @@
+# Identidad vigente — 17/12/2026
+
+Esta actualización sustituye las decisiones cromáticas anteriores. Referencia: https://virtual-buddy-diseno-uxui.auroracord1.chatgpt.site/?v=4
+
+| Token | Valor |
+|---|---|
+| Primario | #08777C |
+| Primario oscuro | #065B60 |
+| Petróleo | #13474C |
+| Turquesa suave | #E1F2F1 |
+| Fondo | #F5F9F8 |
+| Superficie | #FFFFFF |
+| Texto principal | #183238 |
+| Texto secundario | #53696D |
+| Bordes | #DCE7E6 |
+| Éxito | #187A64 |
+| Advertencia | #95600B |
+| Error | #B33D56 |
+
+Inter variable se sirve localmente desde @fontsource-variable/inter. No hay descarga de fuentes durante build ni solicitudes a Google del cliente. AppIcon y NotificationIcon utilizan Lucide. Tokens y escalas semánticas viven en app/globals.css; no reintroducir clases indigo/violet/purple/fuchsia. Texto pequeño sobre fondos suaves usa tonos contrastados; los colores de estado acompañan etiquetas.
+
+Controles de 44px como referencia, radio de control 10px, tarjetas 16–18px, espaciado base 4px, sombras petróleo suaves. Brand y SectionNavigation se comparten; Button/Input/Select/Badge/RequestFeedback y componentes de calendario existentes conservan sus responsabilidades. La navegación de gestión se desplaza horizontalmente en móvil y mantiene visible la selección al redimensionar; sidebar y navbar permanecen presentes desde 768px. Las imágenes de marca se generan desde design/brand/teal-*.svg mediante render-teal.mjs; los JSON anteriores quedan como historia del diseño previo.
+
+## Reglas funcionales conservadas
+
+Sin cambios de API, autenticación, roles, schema ni cálculo de disponibilidad/ingresos. Confirmación automática, estados históricos, agrupación por sesión, notas privadas, permisos de cancelación y contratos existentes se mantienen. No rellenar fotos, métricas ni listas con datos del prototipo.
+
+## Documentación histórica contextual
+
 # Sistema de diseño — Virtual Buddy
 
 Estándar obligatorio desde 2026-12-01, aprobado por la propietaria. Se aplica junto con `FRONTEND_GUIDELINES.md`.
@@ -62,13 +91,13 @@ No introducir drag and drop sin alternativa de teclado y sin validación/confirm
 
 ## Constitución de navegación
 
-Consultar [CONSTITUTION.md](CONSTITUTION.md): sidebar y navbar persistentes en tablet y PC, desde 768 px CSS, fuera del scroll del contenido. No ocultarlos durante desplazamiento ni navegación interna. Mantener variante móvil al reducir viewport y zoom. Calendarios con base blanca, líneas discretas, violeta en acciones/selección y citas pastel con estados textuales.
+Consultar [CONSTITUTION.md](CONSTITUTION.md): sidebar y navbar persistentes en tablet y PC, desde 768 px CSS, fuera del scroll del contenido. No ocultarlos durante desplazamiento ni navegación interna. Mantener variante móvil al reducir viewport y zoom. Calendarios con base blanca, líneas discretas, verde petróleo en acciones/selección y citas pastel con estados textuales.
 
 ## Refinamiento comercial — 2026-12-15
 
 Tokens en `app/globals.css`: tinta #182033, auxiliar #58677e, línea #e7eaf1,
 selección #eef2ff, radio de control .75rem, tarjeta1.25rem, sombra3% y unidad
-base .25rem. Geist es la fuente efectiva; AppIcon conserva la iconografía.
+base .25rem. Inter es la fuente efectiva; AppIcon centraliza los iconos Lucide.
 Espaciado: múltiplos de4px; títulos de página24–30px y encabezados de sección
 18–20px. No hay tema oscuro. Button comparte marca, bordes y alturas de44px;
 Input/Select conservan etiquetas y errores conectados, sin variantes duplicadas.
@@ -90,7 +119,7 @@ separado de la cita. No hay retención provisional ni aprobación manual nueva.
 
 ## Dashboards y disponibilidad comercial — 2026-12-15
 
-Owner abre Inicio con métricas del negocio elegido; Admin utiliza navegación agrupada y cifras por moneda, con período/metodología visibles. Mostrar no disponible cuando no existe fuente. Reutilizar Button/Input/Select y confirmaciones con motivo para acciones comerciales. Horario habitual: cuadrícula blanca, menta para horas configuradas, violeta para selección/acciones, no confundir configuración con cupos libres. Día/Semana/Mes/Lista; atajo lunes–viernes08–17 prepara borrador y requiere guardar. En móvil la semana tiene scroll local contenido, sin ampliar el documento; controles de44px y alternativa manual para intervalos con minutos.
+Owner abre Inicio con métricas del negocio elegido; Admin utiliza navegación agrupada y cifras por moneda, con período/metodología visibles. Mostrar no disponible cuando no existe fuente. Reutilizar Button/Input/Select y confirmaciones con motivo para acciones comerciales. Horario habitual: cuadrícula blanca, menta para horas configuradas, verde petróleo para selección/acciones, no confundir configuración con cupos libres. Día/Semana/Mes/Lista; atajo lunes–viernes08–17 prepara borrador y requiere guardar. En móvil la semana tiene scroll local contenido, sin ampliar el documento; controles de44px y alternativa manual para intervalos con minutos.
 
 ## Foco en disponibilidad — VB-40
 
@@ -102,4 +131,8 @@ Tarjetas de clientes con cita hoy/semana/mes distinguen personas de reservas. In
 
 ## Dashboard — composición aprobada, 2026-12-15
 
-Usar un lienzo gris frío tenue, tarjetas blancas con borde y sombra suaves, esquinas amplias y acentos violeta, menta, azul y melocotón. Cinco indicadores encabezan el resumen; después, paneles de anchuras distintas para agenda, automatización y actividad. Mantener etiquetas legibles, foco y navegación existentes. Adaptar a una columna en móvil. Gráficos e indicadores solo representan datos de API; explicar cobertura desconocida y no mezclar monedas. No imitar mapas o porcentajes ficticios de las referencias.
+Usar un lienzo gris frío tenue, tarjetas blancas con borde y sombra suaves, esquinas amplias y acentos verde petróleo, menta, azul y melocotón. Cinco indicadores encabezan el resumen; después, paneles de anchuras distintas para agenda, automatización y actividad. Mantener etiquetas legibles, foco y navegación existentes. Adaptar a una columna en móvil. Gráficos e indicadores solo representan datos de API; explicar cobertura desconocida y no mezclar monedas. No imitar mapas o porcentajes ficticios de las referencias.
+
+## Shell de navegación del prototipo
+
+El lateral usa #182F3B, texto #E1EEEF, secundarios #B6CDCE y selección menta #91D9CF con texto #13474C. Mantener tarjetas/formularios claros y el primario #08777C. Gestión se renderiza una vez en el lateral; Cuenta conserva Explorar, Mis citas, avisos, perfil y ayuda. En tablet/escritorio el lateral y navbar permanecen visibles; en móvil se usa Menú. Conservar las acciones, IDs, permisos, borradores y foco; no copiar cifras del prototipo.

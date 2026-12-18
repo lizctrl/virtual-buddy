@@ -1,5 +1,7 @@
 "use client";
 
+import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
+import Brand from "@/app/components/ui/Brand";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -22,6 +24,8 @@ const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ 
 export const useAppAccount = () => useContext(AccountContext);
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+    const [sidebarNavigation, setSidebarNavigation] = useState<HTMLDivElement | null>(null);
+    const [sidebarIdentity, setSidebarIdentity] = useState<HTMLDivElement | null>(null);
     const router = useRouter();
     const pathname = usePathname();
 
@@ -30,7 +34,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const menuButton = useRef<HTMLButtonElement>(null);
     function closeNavigation() {
         setMenuOpen(false);
-        if (menuOpen) requestAnimationFrame(() => main.current?.focus({ preventScroll: true }));
+        if (menuOpen) requestAnimationFrame(() => {
+            // Si hay un aviso de borrador, su botón conserva el foco.
+            if (!document.querySelector('dialog[open], [role="alertdialog"], [role="dialog"]')) main.current?.focus({ preventScroll: true });
+        });
     }
     const previousPath = useRef(pathname);
     useEffect(() => {
@@ -81,31 +88,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return (
         <AccountContext.Provider value={{ updateAccount: setUser }}>
-        <div className="flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
-            <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-indigo-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">Saltar al contenido</a>
+        <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, collapseMenu: closeNavigation }}>
+        <div className="app-shell flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
+            <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Saltar al contenido</a>
             <aside onKeyDown={event => {
                 if (event.key === "Escape" && menuOpen) {
                     event.preventDefault();
                     setMenuOpen(false);
                     menuButton.current?.focus();
                 }
-            }} className="flex min-w-0 flex-col border-b border-line bg-surface md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
+            }} className="app-sidebar flex min-w-0 flex-col border-b md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
                 <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-5">
                     <Link
                         href="/dashboard"
                         onClick={closeNavigation}
-                        className="inline-flex min-h-11 items-center text-xl font-bold tracking-tight text-brand"
+                        className="inline-flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight text-brand-deep"
                     >
-                        Virtual Buddy
+                        <Brand />
                     </Link>
                     <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="application-navigation" onClick={() => setMenuOpen(!menuOpen)}
-                        className="min-h-11 rounded-lg border border-indigo-200 px-3 text-sm font-semibold text-indigo-800 focus-visible:outline-2 focus-visible:outline-indigo-600 md:hidden">
+                        className="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600 md:hidden">
                         {menuOpen ? "Cerrar menú" : "Menú"}
                     </button>
                 </div>
                 <div id="application-navigation" className={`${menuOpen ? "flex" : "hidden"} min-h-0 flex-1 flex-col md:flex`}>
 
-                <nav aria-label="Menú principal" className="flex flex-1 flex-wrap gap-1 p-3 md:block md:space-y-1 md:p-4">
+                <div ref={setSidebarIdentity} />
+                <div ref={setSidebarNavigation} />
+                <p className="sidebar-group-label px-7 pt-5 text-[10px] font-semibold uppercase tracking-[0.14em]">Tu cuenta</p>
+                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 p-3 md:space-y-1 md:px-4">
                     {items.map(item => (
                         <Link
                             key={item.href}
@@ -113,10 +124,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             aria-current={isActive(item.href) ? "page" : undefined}
                             onClick={closeNavigation}
                             className={`
-                                flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700
+                                flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700
                                 ${isActive(item.href)
                                     ? "bg-brand-soft font-semibold text-brand-strong"
-                                    : "text-muted hover:bg-slate-50 hover:text-ink"}
+                                    : "text-muted hover:bg-neutral-50 hover:text-ink"}
                             `}
                         >
                             <AppIcon name={item.icon} className="size-4 shrink-0" />
@@ -125,18 +136,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     ))}
                 </nav>
 
-                <div className="border-t border-line p-4">
-                    {loading ? <p role="status" className="text-sm text-slate-600">Cargando tu cuenta…</p> : displayedUser ? (
+                <div className="sidebar-account mt-auto border-t p-4">
+                    {loading ? <p role="status" className="text-sm text-neutral-600">Cargando tu cuenta…</p> : displayedUser ? (
                         <>
-                            <Link href="/profile" onClick={closeNavigation} className="flex min-h-11 min-w-0 items-center rounded text-sm font-medium text-ink underline decoration-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600"><span className="truncate">{displayedUser.name}</span></Link>
+                            <Link href="/profile" onClick={closeNavigation} className="flex min-h-11 min-w-0 items-center rounded text-sm font-medium text-ink underline decoration-brand-200 focus-visible:outline-2 focus-visible:outline-brand-600"><span className="truncate">{displayedUser.name}</span></Link>
                             <p className="truncate text-xs text-muted">{displayedUser.email}</p>
-                            <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-rose-700 hover:underline focus-visible:outline-2">
+                            <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-danger-700 hover:underline focus-visible:outline-2">
                                 <AppIcon name="logout" className="size-4" /> {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                             </button>
-                            {logoutError && <p role="alert" className="mt-2 text-sm text-rose-800">{logoutError}</p>}
+                            {logoutError && <p role="alert" className="mt-2 text-sm text-danger-800">{logoutError}</p>}
                         </>
                     ) : (
-                        <Link href={loginHrefForPath(pathname)} onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline-2">
+                        <Link href={loginHrefForPath(pathname)} onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-2">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>
                     )}
@@ -148,33 +159,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <header aria-label="Barra superior" className="sticky top-0 z-40 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6 md:static md:py-3 lg:px-8">
                     <div className="flex min-w-0 items-center gap-3">
                         <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
-                            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+                            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
                             <AppIcon name="back" className="size-5" /> Volver
                         </button>
                         <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{items.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
                     </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
+                        {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-semibold text-brand-deep hover:bg-brand-soft sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-4" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
                         {displayedUser ? <>
                             <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"
-                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                                 <AppIcon name="notifications" className="size-5" />
                             </Link>
                             <Link href="/profile" aria-label="Abrir mi perfil" title={displayedUser.name}
-                                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                                 <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">{displayedUser.name.trim().charAt(0).toUpperCase()}</span>
                                 <span className="hidden max-w-32 truncate lg:inline">{displayedUser.name}</span>
                             </Link>
-                        </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-700">
+                        </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>}
                     </nav>
                 </header>
-            <main ref={main} id="main-content" tabIndex={-1} className="outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
-                {sessionError && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
+            <main ref={main} id="main-content" tabIndex={-1} className="app-main outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
+                {sessionError && <div role="alert" className="mb-4 rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
                 {children}
             </main>
             </div>
         </div>
+        </SidebarSlotsContext.Provider>
         </AccountContext.Provider>
     );
 }

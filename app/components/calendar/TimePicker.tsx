@@ -20,9 +20,9 @@ export default function TimePicker({ value, onChange, label, name, disabled, inv
     const minute = /^\d{2}:\d{2}$/.test(value) ? value.slice(3) : "00";
     const helpId = `${id}-end-of-day`;
     const inputDescription = [describedBy, allowEndOfDay ? helpId : null].filter(Boolean).join(" ") || undefined;
-    const choice = "min-h-11 min-w-0 whitespace-nowrap rounded-lg border border-indigo-100 px-1 text-xs font-semibold tabular-nums text-indigo-900 aria-pressed:bg-indigo-700 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-indigo-600";
+    const choice = "min-h-11 min-w-0 whitespace-nowrap rounded-lg border border-brand-100 px-1 text-xs font-semibold tabular-nums text-brand-900 aria-pressed:bg-brand-700 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-brand-600";
     const choices = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.5rem),1fr))] gap-1";
-    return <fieldset disabled={disabled} aria-describedby={describedBy} className="min-w-[min(100%,16rem)] flex-1 space-y-2 rounded-xl border border-indigo-100 bg-white p-2 text-slate-900">
+    return <fieldset disabled={disabled} aria-describedby={describedBy} className="min-w-[min(100%,16rem)] flex-1 space-y-2 rounded-xl border border-brand-100 bg-white p-2 text-neutral-900">
         <legend className="px-1 text-xs font-semibold">{label} · {value || "Sin elegir"}</legend>
         <div className={choices} aria-label={`${label}: tramo del día`}>
             {["00–05", "06–11", "12–17", "18–23"].map((text, index) => <button key={text} type="button" className={choice} aria-pressed={period === index} onClick={() => setPeriod(index)}>{text}</button>)}
@@ -37,10 +37,10 @@ export default function TimePicker({ value, onChange, label, name, disabled, inv
         </div>
         {allowEndOfDay && <>
             <button type="button" className={`${choice} w-full`} aria-pressed={endOfDay} onClick={() => onChange("24:00")}>24:00 · Fin del día</button>
-            <p id={helpId} className="text-xs text-slate-600">24:00 cierra la fecha elegida a medianoche. Para cambiar el cierre, elige otra hora.</p>
+            <p id={helpId} className="text-xs text-neutral-600">24:00 cierra la fecha elegida a medianoche. Para cambiar el cierre, elige otra hora.</p>
         </>}
-        <label htmlFor={id} className="block text-xs text-slate-600">Hora exacta (Costa Rica)</label>
+        <label htmlFor={id} className="block text-xs text-neutral-600">Hora exacta (Costa Rica)</label>
         <input id={id} name={name} type={endOfDay ? "text" : "time"} readOnly={endOfDay} value={value} required={required} aria-invalid={invalid || undefined} aria-describedby={inputDescription}
-            onChange={event => onChange(event.target.value)} className="min-h-11 w-full min-w-0 rounded-lg border border-slate-500 bg-white px-2 text-sm text-slate-900" />
+            onChange={event => onChange(event.target.value)} className="min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-white px-2 text-sm text-neutral-900" />
     </fieldset>;
 }

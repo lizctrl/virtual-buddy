@@ -31,8 +31,8 @@ export default function MonthGrid({ children, className = "", label = "Calendari
         const target = monthFocusTarget(event.key, index, buttons.map(day => day.matches(":disabled")));
         if (target !== null) buttons[target].focus();
     }
-    return <div role="group" aria-label={label} aria-describedby={helpId} className="min-w-0 text-slate-900">
-        <div className="grid grid-cols-7 py-2 text-center text-[10px] font-semibold text-slate-600 sm:text-xs" aria-hidden="true">
+    return <div role="group" aria-label={label} aria-describedby={helpId} className="min-w-0 text-neutral-900">
+        <div className="grid grid-cols-7 py-2 text-center text-[10px] font-semibold text-neutral-600 sm:text-xs" aria-hidden="true">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(day => <span key={day}>{day}</span>)}
         </div>
         <div onKeyDown={navigate} onFocusCapture={event => {
@@ -48,8 +48,8 @@ export default function MonthGrid({ children, className = "", label = "Calendari
 }
 
 export function CalendarKeyboardHelp({ id }: { id: string }) {
-    return <details className="px-1 py-2 text-xs text-slate-600">
-        <summary className="min-h-11 cursor-pointer rounded py-3 font-semibold focus-visible:outline-2 focus-visible:outline-indigo-600">Ayuda de teclado del calendario</summary>
+    return <details className="px-1 py-2 text-xs text-neutral-600">
+        <summary className="min-h-11 cursor-pointer rounded py-3 font-semibold focus-visible:outline-2 focus-visible:outline-brand-600">Ayuda de teclado del calendario</summary>
         <p id={id} className="pb-2">Usa las flechas para recorrer fechas, Inicio y Fin para ir a los extremos de la semana y Enter o Espacio para elegir. Tab sale del calendario. Para cambiar de mes, usa los botones anterior y siguiente.</p>
     </details>;
 }

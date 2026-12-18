@@ -5,9 +5,9 @@ import type { Hours, Venue } from "@/app/lib/flexible-schedule";
 import { panelSecondary } from "./panel-styles";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
-export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600";
-export const card = "min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5";
-export const action = "rounded px-1.5 py-1 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50";
+export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
+export const card = "min-w-0 rounded-xl border border-brand-100 bg-white p-4 sm:p-5";
+export const action = "rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
 export const daysOfWeek = [
     ["Monday", "Lunes"], ["Tuesday", "Martes"], ["Wednesday", "Miércoles"], ["Thursday", "Jueves"],
     ["Friday", "Viernes"], ["Saturday", "Sábado"], ["Sunday", "Domingo"]
@@ -86,18 +86,18 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
                     event.stopPropagation();
                     void save();
                 }
-            }} className="min-w-0 space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
+            }} className="min-w-0 space-y-3 rounded-lg border border-brand-100 bg-brand-50/50 p-3">
             <legend className="px-1 text-sm font-semibold">{initial ? "Editar lugar" : "Nuevo lugar"}</legend>
-            <p id={helpId} className="text-xs text-slate-600">Estos datos pueden mostrarse a los clientes. No incluyas contraseñas ni enlaces privados.</p>
+            <p id={helpId} className="text-xs text-neutral-600">Estos datos pueden mostrarse a los clientes. No incluyas contraseñas ni enlaces privados.</p>
             <label className="block text-sm">Nombre<input ref={nameRef} className={field} maxLength={100} value={name}
                 aria-invalid={error?.field === "name" || undefined} aria-describedby={error?.field === "name" ? errorId : undefined}
                 onChange={event => setName(event.target.value)} /></label>
-            <label className="block text-sm">Dirección <span className="text-slate-500">(opcional)</span>
+            <label className="block text-sm">Dirección <span className="text-neutral-500">(opcional)</span>
                 <input className={field} maxLength={500} value={address}
                     aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? errorId : undefined}
                     onChange={event => setAddress(event.target.value)} />
             </label>
-            <label className="block text-sm">Información adicional <span className="text-slate-500">(opcional)</span>
+            <label className="block text-sm">Información adicional <span className="text-neutral-500">(opcional)</span>
                 <textarea className={field} rows={2} maxLength={500} value={information}
                     aria-invalid={error?.field === "information" || undefined} aria-describedby={error?.field === "information" ? errorId : undefined}
                     onChange={event => setInformation(event.target.value)} />
@@ -105,7 +105,7 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
             {initial && <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} /> Lugar activo
             </label>}
-            {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-rose-800 focus-visible:outline-2 focus-visible:outline-rose-700">{error.message}</p>}
+            {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error.message}</p>}
             <div className="flex flex-wrap gap-2">
                 <button type="button" className={panelSecondary} onClick={save}>{busy ? "Guardando…" : "Guardar lugar"}</button>
                 <button type="button" className={action} onClick={onClose}>Cerrar</button>
