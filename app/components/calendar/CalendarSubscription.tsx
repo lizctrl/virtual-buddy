@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
+
+/** A private link that calendar apps read by themselves, so bookings appear and change there. */
+export default function CalendarSubscription() {
+    const [active, setActive] = useState<boolean | null>(null);
+    const [url, setUrl] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [notice, setNotice] = useState("");
+    const [error, setError] = useState("");
+    const working = useRef(false);
+    const input = useRef<HTMLInputElement>(null);
+    const heading = useRef<HTMLParagraphElement>(null);
+
+    useEffect(() => { if (url) input.current?.focus(); }, [url]);
+
+    async function run(task: () => Promise<void>) {
+        if (working.current) return;
+        working.current = true;
+        setBusy(true); setNotice(""); setError("");
+        try { await task(); } finally { working.current = false; setBusy(false); }
+    }
+    const load = () => run(async () => {
+        const result = await apiGet<{ active: boolean }>("/api/v1/calendar-feed");
+        if (result.ok) setActive(result.data.active); else setError(result.message);
+    });
+    const create = () => run(async () => {
+        const result = await apiPost<{ path: string }>("/api/v1/calendar-feed", {});
+        if (!result.ok) { setError(result.message); return; }
+        setActive(true);
+        setUrl(window.location.origin + result.data.path);
+    });
+    const remove = () => run(async () => {
+        const result = await apiDelete("/api/v1/calendar-feed");
+        if (!result.ok) { setError(result.message); return; }
+        setActive(false); setUrl("");
+        setNotice("Enlace desactivado. Quita también la suscripción en tu calendario.");
+        heading.current?.focus();
+    });
+    async function copy() {
+        try { await navigator.clipboard.writeText(url); setNotice("Enlace copiado."); }
+        catch { input.current?.focus(); input.current?.select(); setNotice("Copia el enlace seleccionado."); }
+    }
+
+    return <details className="mt-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700"
+        onToggle={event => { if (event.currentTarget.open && active === null) void load(); }}>
+        <summary className="cursor-pointer py-3 font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Ver mis citas en mi calendario</summary>
+        <div className="mt-2 space-y-3" aria-busy={busy}>
+            <p ref={heading} tabIndex={-1} className="leading-relaxed focus:outline-none">Conecta el Calendario de tu Mac o iPhone una sola vez. Tus reservas aparecerán y se actualizarán solas; una cita nueva o cancelada puede tardar en verse.</p>
+            {active === null && !error && <p role="status">Consultando…</p>}
+            {active === false && <button type="button" className={panelPrimary} disabled={busy} onClick={() => void create()}>Crear mi enlace</button>}
+            {url && <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+                <label className="block text-xs font-semibold">Tu enlace privado
+                    <input ref={input} type="url" readOnly value={url} onFocus={event => event.currentTarget.select()}
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-slate-500 bg-white p-2 text-sm font-normal text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600" />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" className={panelPrimary} onClick={() => void copy()}>Copiar enlace</button>
+                    {/* webcal: makes the first request over plain HTTP, so only offer it where the site already is. */}
+                    {url.startsWith("http:") && <a className={panelSecondary} href={url.replace(/^http:/, "webcal:")}>Abrir en Calendario</a>}
+                </div>
+                <ol className="list-decimal space-y-1 pl-5">
+                    <li>En tu Mac, abre Calendario.</li>
+                    <li>Elige Archivo y luego Nueva suscripción a calendario.</li>
+                    <li>Pega el enlace, pulsa Suscribirse y elige cada cuánto actualizar.</li>
+                </ol>
+                <p className="text-xs leading-relaxed">Cópialo ahora: por seguridad no se vuelve a mostrar. Quien tenga el enlace puede ver el servicio, el negocio y la hora de tus citas. No lo compartas.</p>
+            </div>}
+            {active && !url && <p>Ya creaste un enlace. Si lo perdiste o lo compartiste por error, crea otro: el anterior dejará de funcionar.</p>}
+            {active && <div className="flex flex-wrap gap-2">
+                {!url && <button type="button" className={panelSecondary} disabled={busy} onClick={() => void create()}>Crear otro enlace</button>}
+                <button type="button" className={panelSecondary} disabled={busy} onClick={() => void remove()}>Desactivar enlace</button>
+            </div>}
+            {error && <div role="alert" className="text-rose-800"><p>{error}</p>
+                {active === null && <button type="button" className={`${panelSecondary} mt-2`} disabled={busy} onClick={() => void load()}>Reintentar</button>}</div>}
+            <p role="status" className={notice ? "text-indigo-900" : "sr-only"}>{notice}</p>
+        </div>
+    </details>;
+}

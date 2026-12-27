@@ -22,6 +22,7 @@ model User {
   moderations  Moderation[]
   profiles     Profile[]
   legalAcceptances LegalAcceptance[]
+  calendarFeed CalendarFeed?
 
   @@map("users")
 }
@@ -39,6 +40,19 @@ model LegalAcceptance {
 
   @@unique([userId, document, version])
   @@map("legal_acceptances")
+}
+
+/// Private calendar link of an account. Only the hash of the link is stored.
+model CalendarFeed {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+  state     Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("calendar_feeds")
 }
 
 model Catalog {

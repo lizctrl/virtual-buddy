@@ -1,3 +1,6 @@
+import ICAL from "ical.js";
+import * as calendarFeed from "@/app/api/v1/calendar-feed/route";
+import * as calendarFeedFile from "@/app/api/v1/calendar-feed/[token]/route";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -401,6 +404,60 @@ describe("group booking participant contract", () => {
             expect(await cancel(failing.id)).toMatchObject({ status: 200, data: { email: "failed", appointment: { status: "cancelled" } } });
             expect(Object.values(status)).toEqual(["cancelled", "cancelled", "cancelled", "cancelled"]);
         } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); log.mockRestore(); }
+    });
+
+    it("serves only the owner of a private calendar link and stops at once when it is replaced or removed", async () => {
+        const make = (userId: number, status: string, days: number, endsAt = true) => {
+            const dueDate = new Date(Date.now() + days * 86_400_000);
+            return prisma.appointment.create({ data: { userId, serviceId, status, dueDate, endsAt: endsAt ? new Date(+dueDate + 1_800_000) : null, description: "Nota privada" } });
+        };
+        const mine = await make(client.id, "confirmed", 40), open = await make(client.id, "pending", 41, false);
+        const hidden = [await make(client.id, "cancelled", 42), await make(client.id, "confirmed", -200), await make(other.id, "confirmed", 43)];
+        const read = async (path: string) => {
+            const token = path.split("/").pop()!;
+            const response = await calendarFeedFile.GET(request(path.replace("/api/v1", "")), { params: Promise.resolve({ token }) });
+            return { response, text: await response.text() };
+        };
+        const link = async () => (await (await calendarFeed.POST()).json()).data.path as string;
+        const active = async () => (await (await calendarFeed.GET()).json()).data.active;
+
+        signIn(client);
+        const first = await link();
+        expect(await active()).toBe(true);
+        const token = first.split("/").pop()!;
+        const stored = await prisma.calendarFeed.findUniqueOrThrow({ where: { userId: client.id } });
+        expect(JSON.stringify(stored)).not.toContain(token);
+
+        // A calendar app has no session.
+        signIn(null);
+        const { response, text } = await read(first);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        const events = new ICAL.Component(ICAL.parse(text)).getAllSubcomponents("vevent");
+        const byId = (id: number) => events.find(event => String(event.getFirstPropertyValue("uid")).startsWith(`appointment-${id}-`));
+        expect(byId(mine.id)?.getFirstPropertyValue("dtend")?.toString()).toBeTruthy();
+        expect(byId(open.id)?.getFirstProperty("dtend")).toBeNull();
+        for (const row of hidden) expect(byId(row.id)).toBeUndefined();
+        expect(text).not.toMatch(/Nota privada|@test|ATTENDEE|DESCRIPTION/);
+
+        await prisma.appointment.update({ where: { id: mine.id }, data: { status: "cancelled" } });
+        expect((await read(first)).text).not.toContain(`appointment-${mine.id}-`);
+        for (const bad of ["x", "a".repeat(43)]) expect((await read(`/api/v1/calendar-feed/${bad}`)).response.status).toBe(404);
+        for (const call of [calendarFeed.GET(), calendarFeed.POST(), calendarFeed.DELETE()])
+            expect((await call).status).toBe(401);
+
+        signIn(client);
+        const second = await link();
+        expect((await read(first)).response.status).toBe(404);
+        expect((await read(second)).response.status).toBe(200);
+        signIn(other);
+        await calendarFeed.DELETE();
+        expect((await read(second)).response.status).toBe(200);
+        signIn(client);
+        await calendarFeed.DELETE();
+        expect((await read(second)).response.status).toBe(404);
+        expect(await active()).toBe(false);
     });
 
     it("rejects client cancellation once the appointment starts or is closed", async () => {

@@ -1,3 +1,4 @@
+import { feedTokenHash, newFeedToken } from "@/app/lib/calendar-feed";
 import { acceptedLegal } from "./helpers/legal";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -25,7 +26,9 @@ const missingId = "2147483647";
 const publicHandlers = new Set([
     "GET /health", "POST /v1/auth/login", "POST /v1/auth/register", "POST /v1/auth/logout",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
-    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots"
+    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
+    // The unguessable link is the credential: calendar apps cannot sign in.
+    "GET /v1/calendar-feed/[token]"
 ]);
 
 const badIds = ["abc", "-1", "0", "1.5", "99999999999", missingId];
@@ -47,7 +50,7 @@ const cases = Object.entries(routes).flatMap(([file, module]) => {
 });
 
 let owner: User, client: User;
-const ids: Record<string, number> = {};
+const ids: Record<string, number | string> = {};
 let baseBody: Record<string, unknown>;
 const fx: Record<string, number> = {};
 const password = "password123";
@@ -93,7 +96,10 @@ async function freshFixtures() {
         businessId: business.id, startsAt: calendarInstant(day(80), "09:00"), endsAt: calendarInstant(day(80), "10:00")
     } });
     Object.assign(fx, { businessId: business.id, serviceId: service.id, venueId: venue.id, flexibleId: flexible.id, blockId: block.id });
+    const token = newFeedToken();
+    await prisma.calendarFeed.create({ data: { userId: client.id, tokenHash: feedTokenHash(token) } });
     Object.assign(ids, {
+        token,
         appointmentId: appointment.id, availabilityId: dated.id, businessId: business.id, catalogId: catalog.id,
         inventoryId: inventory.id, itemId: item.id, moderationId: moderation.id, notificationId: notification.id,
         profileId: profile.id, serviceId: service.id, userId: owner.id, workingHoursId: hours.id
