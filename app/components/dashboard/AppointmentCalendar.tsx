@@ -7,7 +7,7 @@ import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
+import { apiDelete, apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import AgendaDay from "./AgendaDay";
@@ -162,12 +162,17 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     async function updateStatus(appointment: Appointment, status: string) {
-        if (personal || mutating.current || appointment.id <= 0) return false;
+        // The client can only cancel; every other status belongs to the business.
+        if ((personal && status !== "cancelled") || mutating.current || appointment.id <= 0) return false;
         mutating.current = true;
         setActionError(null);
         setSaving(appointment.id);
-        const result = await apiPut<{ appointment: { status: string } }>(`/api/v1/appointment/${appointment.id}`, { status });
+        const url = `/api/v1/appointment/${appointment.id}`;
+        const result = personal ? await apiDelete<{ appointment: { status: string } }>(url)
+            : await apiPut<{ appointment: { status: string } }>(url, { status });
         if (result.ok) {
+            // A status filter would remove the cancelled appointment and close its detail without the result.
+            if (personal && statusFilter !== "all" && statusFilter !== "cancelled") setStatusFilter("all");
             setSnapshot(previous => previous && ({
                 ...previous,
                 appointments: previous.appointments.map(item =>
@@ -290,13 +295,13 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
                     <p className="text-sm text-slate-600">Citas y sesiones del mes seleccionado. Abre una fila para ver sus detalles.{!personal && " También se muestran los bloqueos del negocio."}</p>
                     <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
-                        saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} />
+                        saving={saving} actionError={actionError} updateStatus={updateStatus} />
                 </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
-                    saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
+                    saving={saving} actionError={actionError} updateStatus={updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
-                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={personal ? undefined : updateStatus}
+                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-slate-200 bg-white p-3">
                                 <div className="mb-2 flex items-center justify-between gap-1">

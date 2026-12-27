@@ -299,11 +299,78 @@ describe("group booking participant contract", () => {
         signIn(client);
         const personal = await appointments.GET(request(url + "&mine=true"));
         expect((await personal.json()).data.appointments).toHaveLength(1);
+        signIn(other);
         expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", appointmentId))).status).toBe(404);
         signIn(owner);
         expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", appointmentId))).status).toBe(200);
         const free = await slots.GET(request("/slots"), context("serviceId", serviceId));
         expect((await free.json()).data.slots.find((row: { id: number }) => row.id === slot.id).remaining).toBe(1);
+    });
+
+    it("lets clients cancel only their own future booking, once, and frees the seat", async () => {
+        const day = dayKey(new Date(+parseDay(calendarDate(new Date()))! + 27 * 86_400_000));
+        expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {
+            serviceId, venueId, dates: [day], mode: "GROUP", hours: [{ start: "18:00" }], durationMinutes: 60, capacity: 1
+        }))).status).toBe(201);
+        const startsAt = calendarInstant(day, "18:00").toISOString();
+        const offered = async () => (await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json()).data.slots
+            .find((row: { startsAt: string }) => row.startsAt === startsAt);
+        const slot = await offered();
+        const book = () => appointments.POST(request("/appointment", "POST", { serviceId, dueDate: startsAt, slotId: slot.id }));
+        const cancel = (id: number) => appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+        const notices = (id: number) => prisma.notification.count({ where: { appointmentId: id, title: "Cita cancelada" } });
+
+        signIn(client);
+        const id = (await (await book()).json()).data.appointment.id as number;
+        expect(await offered()).toBeUndefined();
+        // Clients never gain the owner's changes, and other accounts learn nothing.
+        for (const body of [{ status: "cancelled" }, { status: "rejected" }, { dueDate: startsAt }]) {
+            expect((await appointmentDetail.PUT(request("/appointment", "PUT", body), context("appointmentId", id))).status).toBe(404);
+        }
+        signIn(other);
+        expect((await cancel(id)).status).toBe(404);
+        signIn(null);
+        expect((await cancel(id)).status).toBe(401);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id } })).status).toBe("confirmed");
+
+        // Even while the business is hidden, a client can free the seat. Simultaneous requests notify once.
+        await prisma.business.update({ where: { id: businessId }, data: { state: false } });
+        signIn(client);
+        try {
+            const results = await Promise.all([cancel(id), cancel(id), cancel(id)]);
+            expect(results.map(row => row.status)).toEqual([200, 200, 200]);
+            expect((await results[0].json()).data.appointment).toEqual({ id, status: "cancelled", dueDate: startsAt });
+        } finally { await prisma.business.update({ where: { id: businessId }, data: { state: true } }); }
+        expect(await notices(id)).toBe(1);
+        const notice = await prisma.notification.findFirstOrThrow({ where: { appointmentId: id, title: "Cita cancelada" } });
+        expect(notice.content).toContain(`#${id}.\nBackend client · Backend service · Backend business\n`);
+        expect((await offered()).remaining).toBe(1);
+        signIn(other);
+        expect((await book()).status).toBe(201);
+        // Repeating an old cancellation cannot touch whoever booked the seat afterwards.
+        signIn(client);
+        expect((await cancel(id)).status).toBe(200);
+        expect(await notices(id)).toBe(1);
+        expect(await offered()).toBeUndefined();
+    });
+
+    it("rejects client cancellation once the appointment starts or is closed", async () => {
+        const make = (status: string, minutes: number) => prisma.appointment.create({
+            data: { userId: client.id, serviceId, status, dueDate: new Date(Date.now() + minutes * 60_000) }
+        });
+        const cancel = (id: number) => appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+        const [started, rejected, pending, soon, old] = await Promise.all([make("confirmed", -1), make("rejected", 60), make("pending", 60), make("confirmed", 1), make("cancelled", -60)]);
+        signIn(client);
+        const late = await cancel(started.id);
+        expect(late.status).toBe(409);
+        expect((await late.json()).message).toBe("La cita ya empezó y no se puede cancelar. Comunícate con el negocio.");
+        expect((await cancel(rejected.id)).status).toBe(409);
+        for (const row of [pending, soon, old]) expect((await cancel(row.id)).status).toBe(200);
+        const rows = await prisma.appointment.findMany({ where: { id: { in: [started.id, rejected.id, pending.id, soon.id] } }, orderBy: { id: "asc" } });
+        const status = (id: number) => rows.find(row => row.id === id)?.status;
+        expect([started, rejected, pending, soon].map(row => status(row.id))).toEqual(["confirmed", "rejected", "cancelled", "cancelled"]);
+        expect(await prisma.notification.count({ where: { appointmentId: { in: [started.id, rejected.id, old.id] } } })).toBe(0);
+        await prisma.appointment.deleteMany({ where: { id: { in: [started.id, rejected.id, old.id] } } });
     });
 
     it("adds session metadata to authorized appointment reads only", async () => {

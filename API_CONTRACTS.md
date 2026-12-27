@@ -87,7 +87,7 @@ POST /appointment
 
 Personal: `GET /appointment?mine=true&business=true&state=true`. Siempre restringido al cliente de la sesión, aunque sea dueño. Agenda empresarial: `GET /appointment?ownerId=<session.id>&businessId=<id>&business=true&state=true&dueDateFrom=<ISO>&dueDateTo=<ISO>`. El fin del rango es exclusivo. La agenda del dueño incluye descripción y contacto del cliente; mine incluye las notas propias. Los demás permisos no dan acceso al contacto de otros clientes.
 
-Citas incluyen dueDate, endsAt, status, venue y ahora flexibleSlotId (null si heredada). `GET /appointment/{id}` incorpora endsAt, flexibleSlotId y venue. Estados existentes: confirmed/pending/cancelled/rejected; pending es histórico y consume cupo junto con confirmed. Las nuevas reservas se confirman automáticamente. `DELETE /appointment/{id}` cancela como dueño; `PUT` mantiene el cambio de estado/horario del dueño. La cancelación autónoma del cliente **no está implementada** (404). No mostrar esa acción como disponible.
+Citas incluyen dueDate, endsAt, status, venue y ahora flexibleSlotId (null si heredada). `GET /appointment/{id}` incorpora endsAt, flexibleSlotId y venue. Estados existentes: confirmed/pending/cancelled/rejected; pending es histórico y consume cupo junto con confirmed. Las nuevas reservas se confirman automáticamente. `DELETE /appointment/{id}` cancela como dueño o como cliente de la propia cita. El cliente puede hacerlo antes de la hora de inicio (409 después o si fue rechazada, 404 si es ajena); repetirlo responde 200 sin otro aviso, y recibe solo id, status y dueDate. `PUT` mantiene el cambio de estado/horario exclusivo del dueño (404 para el cliente).
 
 Fechas y horas: calendario en America/Costa_Rica. Horarios semanales y fechas se expresan en hora local (`YYYY-MM-DD`, `HH:mm`); dueDate, startsAt/endsAt y bloqueos son instantes ISO con Z u offset explícito. Usar `app/lib/calendar.ts`; no aplicar la zona del navegador a horarios locales.
 
@@ -179,7 +179,7 @@ Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Ver
 | HU-019 | POST appointment reserva para sesión actual | Creación manual para otro cliente requiere permiso owner específico y cliente verificable; no aceptar userId libre |
 | HU-025/026 | Configuración con reservas rechaza edición/baja; DELETE cita es individual owner | Cambio de capacidad con reservas y cancelación de grupo necesitan reglas y transacción acordadas |
 | HU-003/004 | Login/register/me/logout | Recuperación/verificación ausentes. Definir solicitudes neutrales, token de un solo uso, caducidad, límites y envío; no inventar endpoints efectivos |
-| HU-034/035 | Cancelación y reprogramación del dueño | Permiso cliente, política y respuestas idempotentes aún por acordar. UI no debe activarse antes del backend |
+| HU-034/035 | Cancelación y reprogramación del dueño | Cancelación del cliente implementada con DELETE hasta la hora de inicio. Reprogramación del cliente pendiente |
 | HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; mail de cambios ausente. Separar enviado/aceptado/entregado/confirmado |
 | HU-040 | GET notification paginado y lectura por participación | No readAt ni escritura para marcar leído. Diseñar permiso propio y contador sin conceder creación arbitraria |
 | HU-052/TECH-015 | Colecciones paginadas y resumen limitado | Endpoint/agregado por rango completo para métricas, sin usar primeras cien filas como total |

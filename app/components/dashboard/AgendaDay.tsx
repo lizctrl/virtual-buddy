@@ -119,12 +119,12 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
         });
     }
     async function confirmCancellation() {
-        if (!cancelling || !updateStatus || personal || submitting.current || saving !== null) return;
+        if (!cancelling || !updateStatus || submitting.current || saving !== null) return;
         submitting.current = true;
         try {
             const success = await updateStatus(cancelling, "cancelled");
             if (success) {
-                setNotice(`Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`);
+                setNotice(personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`);
                 setCancelling(null);
                 requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
             }
@@ -198,7 +198,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         <dt className="text-xs font-semibold text-slate-600">{personal ? "Negocio" : "Cliente"}</dt>
                         <dd className="mt-0.5 break-words font-semibold">{personal ? businessName(appointment) : clientName(appointment)}</dd>
                         {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-2">
-                            <p className="mb-2 text-xs text-slate-600">¿Necesitas cancelar o cambiar algo? Escríbele al negocio.</p>
+                            <p className="mb-2 text-xs text-slate-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
                             <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
                         </dd>}
                         {!personal && appointment.user?.email && <dd className="break-all text-xs text-slate-600">{appointment.user.email}</dd>}
@@ -234,23 +234,25 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
                     </div>
                 )}
-                {!personal && !appointment.group && updateStatus && appointment.status === "confirmed" && new Date(appointment.dueDate) > new Date() && (
+                {!appointment.group && updateStatus && (appointment.status === "confirmed" || (personal && appointment.status === "pending")) && new Date(appointment.dueDate) > new Date() && (
                     <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className="mt-3 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
+                        className="mt-3 min-h-11 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
                 )}
-                {!personal && cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
+                {cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
                     className="mt-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                    <h5 id={cancellationId} className="font-bold text-rose-950">¿Cancelar esta reserva?</h5>
-                    <p className="break-words text-sm text-rose-950">{clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
+                    <h5 id={cancellationId} className="font-bold text-rose-950">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
+                    <p className="break-words text-sm text-rose-950">{personal ? businessName(cancelling) : clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
                     <p className="text-sm text-rose-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
-                    <p className="text-sm text-rose-900">{appointment.group
+                    <p className="text-sm text-rose-900">{personal
+                        ? "Tu lugar quedará libre para otra persona y el negocio verá el aviso. Si cambias de idea, tendrás que reservar de nuevo."
+                        : appointment.group
                         ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
                         : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
                     <div className="flex flex-wrap gap-2">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
-                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Conservar reserva</button>
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
                         <button type="button" disabled={saving !== null} onClick={confirmCancellation}
-                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : "Sí, cancelar reserva"}</button>
+                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar reserva"}</button>
                     </div>
                 </section>}
             </div>

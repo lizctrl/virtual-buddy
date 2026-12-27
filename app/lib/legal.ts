@@ -1,5 +1,5 @@
 /** Versión que la persona ve y acepta al registrarse. Cámbiala cada vez que cambie el texto. */
-export const legalVersions = { privacy: "borrador-2026-12-27.2", terms: "borrador-2026-12-27" } as const;
+export const legalVersions = { privacy: "borrador-2026-12-27.2", terms: "borrador-2026-12-27.2" } as const;
 
 export type LegalDocumentKey = keyof typeof legalVersions;
 
@@ -103,7 +103,7 @@ export const legalTexts: Record<LegalDocumentKey, LegalText> = {
                 ] }
             ] },
             { title: "4. Cancelaciones y cambios", blocks: [
-                "Por ahora, el negocio gestiona las cancelaciones desde su agenda. Si necesitas cancelar, comunícate con el negocio o con nuestro soporte. Si el negocio cancela, verás el cambio en Mis citas.",
+                "Puedes cancelar tu cita desde Mis citas hasta su hora de inicio. Después de esa hora, o si necesitas otro horario, comunícate con el negocio o con nuestro soporte. Si el negocio cancela, verás el cambio en Mis citas.",
                 "Cada negocio debe informar sus reglas de cancelación antes de la reserva. Esas reglas no pueden quitarte derechos que la ley te da."
             ] },
             { title: "5. Precios y pagos de los servicios", blocks: [

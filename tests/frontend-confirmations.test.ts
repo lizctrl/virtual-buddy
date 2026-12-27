@@ -180,7 +180,7 @@ describe("PR 11 reservation cancellation interaction", () => {
         expect(screen.getByText("Reserva #31 de Ana QA cancelada.")).toBeTruthy();
         expect(screen.getByText("Beto QA")).toBeTruthy();
     });
-    it("retains a failed confirmation and focuses its error; personal mode exposes no cancellation", async () => {
+    it("retains a failed confirmation and focuses its error", async () => {
         const props = detailProps(); const update = vi.fn().mockResolvedValue(false);
         const view = render(createElement(AppointmentDetail, { ...props, updateStatus: update }));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
@@ -189,11 +189,28 @@ describe("PR 11 reservation cancellation interaction", () => {
         const alert = screen.getByRole("alert");
         await waitFor(() => expect(document.activeElement).toBe(alert));
         expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" })).toBeTruthy();
-        view.unmount();
-        render(createElement(AppointmentDetail, { ...detailProps(appointment, true), updateStatus: update }));
-        expect(screen.queryByRole("button", { name: "Cancelar cita" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Sí, cancelar reserva" })).toBeNull();
     });
+    it.each(["confirmed", "pending"])("lets the client cancel a future %s appointment once", async status => {
+        let finish!: (value: boolean) => void;
+        const update = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+        const own = { ...appointment, status };
+        render(createElement(AppointmentDetail, { ...detailProps(own, true), updateStatus: update }));
+        expect(screen.queryByRole("button", { name: /Confirmar|Rechazar/ })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+        expect(document.activeElement?.textContent).toBe("Conservar mi cita");
+        expect(screen.getByRole("region", { name: "¿Cancelar tu cita?" }).textContent).not.toContain("Ana QA");
+        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar mi cita" }));
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledWith(own, "cancelled");
+        await act(async () => finish(true));
+        await waitFor(() => expect(document.activeElement?.tagName).toBe("H4"));
+        expect(screen.getByText("Cancelaste tu cita de Consulta QA.")).toBeTruthy();
+    });
+    it.each([["past", { dueDate: "2020-01-15T15:00:00Z", endsAt: "2020-01-15T15:30:00Z" }], ["cancelled", { status: "cancelled" }], ["rejected", { status: "rejected" }]])(
+        "does not offer the client to cancel a %s appointment", (_label, change) => {
+            render(createElement(AppointmentDetail, { ...detailProps({ ...appointment, ...change }, true), updateStatus: vi.fn() }));
+            expect(screen.queryByRole("button", { name: "Cancelar cita" })).toBeNull();
+        });
 });
 
 describe("PR 11 business draft discard interaction", () => {

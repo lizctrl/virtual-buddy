@@ -10,7 +10,7 @@ de rol global ni se añadió un rol administrativo en este bloque.
 | Directorio y oferta publicada | Sí | Sí | Sí | Sí |
 | Reservar un turno disponible | Requiere ingreso | Sí, salvo bloqueo | Sí como cliente | Sí como cliente |
 | Consultar citas | No | Solo propias | Las de sus negocios y sus propias citas | Solo propias |
-| Cancelar o reprogramar | No | Pendiente para citas propias | Sí en sus negocios | No |
+| Cancelar o reprogramar | No | Cancela citas propias hasta su inicio; reprogramar pendiente | Sí en sus negocios | No |
 | Configurar servicios, horarios y lugares | No | Solo si además es dueño | Solo propios | No |
 | Consultar horarios internos | No | Solo si es dueño | Solo propios | No |
 | Ver contactos del cliente | No | Sus datos | Clientes de sus citas bajo la consulta autorizada | No |
