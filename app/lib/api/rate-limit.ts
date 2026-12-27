@@ -16,6 +16,9 @@ export const ratePolicies = {
     /** Failed logins for one email from every network: high, so one stranger cannot lock the owner out. */
     loginAccount: { scope: "login-account", limit: 100, windowMs: 15 * 60_000 },
     register: { scope: "register-network", limit: 10, windowMs: 60 * 60_000 },
+    recovery: { scope: "recovery-network", limit: 30, windowMs: 15 * 60_000 },
+    /** Counts any address, existing or not, so the answer reveals nothing. */
+    recoveryAccount: { scope: "recovery-account", limit: 5, windowMs: 60 * 60_000 },
     slots: { scope: "public-slots", limit: 60, windowMs: 60_000 },
     booking: { scope: "booking-account", limit: 60, windowMs: 60 * 60_000 },
     write: { scope: "api-write", limit: 120, windowMs: 5 * 60_000 },
@@ -146,6 +149,7 @@ export async function limitApiRequest(request: Request, resource: string, method
     const network = trustedRateAddress(request);
     if (resource === "auth/login") return consumeRateLimit(ratePolicies.login, network);
     if (resource === "auth/register") return consumeRateLimit(ratePolicies.register, network);
+    if (["auth/forgot-password", "auth/reset-password"].includes(resource)) return consumeRateLimit(ratePolicies.recovery, network);
     const user = request.headers.get("cookie")?.includes("token=") ? await getCurrentUser() : null;
     const identity = user ? "account:" + user.id : network;
     if (resource.endsWith("/slots")) return consumeRateLimit(ratePolicies.slots, identity);

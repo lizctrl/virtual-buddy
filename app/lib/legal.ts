@@ -1,5 +1,5 @@
 /** Versión que la persona ve y acepta al registrarse. Cámbiala cada vez que cambie el texto. */
-export const legalVersions = { privacy: "borrador-2026-12-27.3", terms: "borrador-2026-12-27.2" } as const;
+export const legalVersions = { privacy: "borrador-2026-12-27.4", terms: "borrador-2026-12-27.2" } as const;
 
 export type LegalDocumentKey = keyof typeof legalVersions;
 
@@ -49,7 +49,7 @@ export const legalTexts: Record<LegalDocumentKey, LegalText> = {
             { title: "5. Proveedores que nos ayudan", blocks: [
                 { head: ["Proveedor", "Qué hace"], rows: [
                     ["Vercel", "Aloja la aplicación"], ["Neon", "Aloja la base de datos"],
-                    ["Resend", "Envía los correos de las citas"], ["WhatsApp", "Canal de soporte, solo si decides escribirnos"]
+                    ["Resend", "Envía los correos de las citas y de tu cuenta"], ["WhatsApp", "Canal de soporte, solo si decides escribirnos"]
                 ] },
                 "Algunos proveedores guardan datos fuera de Costa Rica: [países o regiones por confirmar]. Solo pueden usarlos para prestarnos el servicio. Si tu foto está alojada en otro sitio web, ese sitio puede recibir datos técnicos de quien la vea."
             ] },

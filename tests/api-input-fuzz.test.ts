@@ -6,7 +6,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/app/lib/db";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import type { User } from "@/app/types/types";
@@ -25,6 +25,7 @@ const missingId = "2147483647";
 // Anonymous callers may get a 2xx/4xx other than 401/403 here; every other handler must refuse them.
 const publicHandlers = new Set([
     "GET /health", "POST /v1/auth/login", "POST /v1/auth/register", "POST /v1/auth/logout",
+    "POST /v1/auth/forgot-password", "POST /v1/auth/reset-password",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
     "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
     // The unguessable link is the credential: calendar apps cannot sign in.
@@ -166,6 +167,9 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });
         case "POST /v1/profile": return body({ ...baseBody, userId: owner.id });
         case "POST /v1/auth/login": return body({ email: owner.email, password });
+        case "POST /v1/auth/forgot-password": return body({ email: owner.email });
+        case "POST /v1/auth/reset-password":
+            return body({ password: "password456", token: passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: owner.id }, select: { id: true, password: true } })) });
         case "POST /v1/auth/legal": return body({ ...acceptedLegal });
         case "POST /v1/auth/register": return body({ ...acceptedLegal, name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
         default: return { query: "", body: c.method === "GET" || c.method === "DELETE" ? undefined : baseBody };

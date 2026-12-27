@@ -146,7 +146,9 @@ session: null | {
 
 INTERVALS usa hours [{start,end}], EXACT usa [{start}]. ReplacesWeekly sustituye recurrencia del negocio ese día; otras aperturas y configuraciones siguen aplicando según el motor. No editar configuraciones reservadas para alterar capacidad: responder al 409 y resolver las reservas explícitamente.
 
-Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en POST /profile (vacío restaura iniciales). No se implementan cambio verificado de email/password ni recuperación de cuenta.
+Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en POST /profile (vacío restaura iniciales). No se implementa el cambio verificado de email.
+
+Recuperación (VB-28): `POST /auth/forgot-password` `{email}` responde 200 con `data.email`: `unconfigured` si falta el servicio de correo o `requested` en cualquier otro caso, exista o no la cuenta; límite de 5 por correo y hora (429). El correo lleva `/reset-password#<token>`, válido 30 minutos y una sola vez. `POST /auth/reset-password` `{token, password}` responde 200 o 400 y no inicia sesión. Las sesiones ya abiertas siguen hasta vencer (máximo 1 hora).
 
 ## Límites y coordinación con frontend
 
@@ -180,7 +182,7 @@ Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Ver
 | HU-009 | Venue con name/address/information y protección de reservas | Modalidad virtual y enlace privado requieren visibilidad y persistencia acordadas |
 | HU-019 | POST appointment reserva para sesión actual | Creación manual para otro cliente requiere permiso owner específico y cliente verificable; no aceptar userId libre |
 | HU-025/026 | Configuración con reservas rechaza edición/baja; DELETE cita es individual owner | Cambio de capacidad con reservas y cancelación de grupo necesitan reglas y transacción acordadas |
-| HU-003/004 | Login/register/me/logout | Recuperación/verificación ausentes. Definir solicitudes neutrales, token de un solo uso, caducidad, límites y envío; no inventar endpoints efectivos |
+| HU-003/004 | Login/register/me/logout | Recuperación implementada sin envío real comprobado; verificación de correo ausente |
 | HU-034/035 | Cancelación y reprogramación del dueño | Cancelación del cliente implementada con DELETE hasta la hora de inicio. Reprogramación del cliente pendiente |
 | HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; correo de cancelación con un intento inmediato y un reintento, sin cola durable; correo de reprogramación ausente. Separar enviado/aceptado/entregado/confirmado |
 | HU-040 | GET notification paginado y lectura por participación | No readAt ni escritura para marcar leído. Diseñar permiso propio y contador sin conceder creación arbitraria |

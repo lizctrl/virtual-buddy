@@ -108,6 +108,8 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 required
             />
 
+            <p className="-mt-2 text-right text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-indigo-800 underline" href={`/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
+
             {error && (
                 <div
                     role="alert" tabIndex={-1} ref={errorRef}

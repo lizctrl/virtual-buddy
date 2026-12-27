@@ -7,7 +7,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
 import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { comparePassword, generateToken, getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
+import * as forgotPassword from "@/app/api/v1/auth/forgot-password/route";
+import * as resetPassword from "@/app/api/v1/auth/reset-password/route";
 import * as login from "@/app/api/v1/auth/login/route";
 import type { User } from "@/app/types/types";
 import * as businesses from "@/app/api/v1/business/route";
@@ -32,6 +34,9 @@ import * as rateLimits from "@/app/lib/api/rate-limit";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { consumeRateLimit, rateDenied, trustedRateAddress } from "@/app/lib/api/rate-limit";
 
+// after() needs a running Next request; here its work is awaited by the test.
+const deferred: Promise<unknown>[] = [];
+vi.mock("next/server", async original => ({ ...await original<object>(), after: (task: () => Promise<unknown>) => { deferred.push(task()); } }));
 vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getCurrentUser: vi.fn() }));
 const signIn = (user: User | null) => vi.mocked(getCurrentUser).mockResolvedValue(user);
 const request = (path: string, method = "GET", body?: unknown) => new NextRequest("http://test" + path, {
@@ -505,6 +510,74 @@ describe("group booking participant contract", () => {
             expect(revoked.titles(`session-${slotId}`)).toEqual([]);
             expect(revoked.titles(`appointment-${own.id}`)).toEqual(["Backend service · Backend business"]);
         } finally { await prisma.ownerAuthorization.update({ ...access, data: { revokedAt: null } }); }
+    });
+
+    it("recovers a password with a private, expiring, single-use link and never reveals which emails exist", async () => {
+        const email = `recover-${run}@test`;
+        const user = await prisma.user.create({ data: { name: "Backend", last_name: "recover", email, phone: "1", password: await hashPassword("old-password"), state: true } });
+        const ask = async (value: unknown) => {
+            const response = await forgotPassword.POST(request("/auth/forgot-password", "POST", { email: value }));
+            const text = await response.text();
+            await Promise.all(deferred.splice(0));
+            return { status: response.status, text };
+        };
+        const reset = async (token: unknown, password: unknown = "new-password") => {
+            const response = await resetPassword.POST(request("/auth/reset-password", "POST", { token, password }));
+            await Promise.all(deferred.splice(0));
+            return response.status;
+        };
+        const works = async (password: string) => comparePassword(password, (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).password);
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => { void args; return new Response(null, { status: 200 }); });
+        const sent = () => mail.mock.calls.map(call => ({ key: new Headers(call[1]?.headers).get("Idempotency-Key")!, body: JSON.parse(String(call[1]?.body)) as { to: string[]; text: string }[] }));
+        vi.stubGlobal("fetch", mail);
+        try {
+            expect(JSON.parse((await ask(email)).text).data).toEqual({ email: "unconfigured" });
+            expect(mail).not.toHaveBeenCalled();
+            vi.stubEnv("RESEND_API_KEY", "test-key");
+            vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+            const unknown = await ask(`nobody-${run}@test`);
+            expect(mail).not.toHaveBeenCalled();
+            const known = await ask(`  ${email.toUpperCase()} `);
+            expect(known).toEqual(unknown);
+            expect(known.status).toBe(200);
+            expect(sent()[0].body.map(row => row.to)).toEqual([[email]]);
+            const link = new URL(sent()[0].body[0].text.match(/https?:\S+/)![0]);
+            const token = link.hash.slice(1);
+            expect(link.pathname + link.search).toBe("/reset-password");
+            expect(sent()[0].key).not.toContain(token);
+            expect((await ask("not-an-email")).status).toBe(400);
+
+            // Forged, expired, foreign and session tokens change nothing.
+            const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+            const [head, , signature] = token.split(".");
+            const forged = [head, Buffer.from(JSON.stringify({ userId: other.id, aud: "password-reset", exp: 9_999_999_999 })).toString("base64url"), signature].join(".");
+            vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 31 * 60_000 });
+            const expired = passwordResetToken(row);
+            vi.useRealTimers();
+            for (const bad of [forged, expired, await generateToken(user.id), passwordResetToken({ id: user.id, password: "other-hash" }), "x", "", null, 1])
+                expect(await reset(bad)).toBe(400);
+            for (const bad of ["short", "x".repeat(101), null]) expect(await reset(token, bad)).toBe(400);
+            expect(await works("old-password")).toBe(true);
+
+            // Two simultaneous uses: only one wins, and the link is dead afterwards.
+            expect((await Promise.all([reset(token, "first-password"), reset(token, "second-password")])).sort()).toEqual([200, 400]);
+            expect([await works("first-password"), await works("second-password")].filter(Boolean)).toHaveLength(1);
+            expect(await works("old-password")).toBe(false);
+            expect(await reset(token)).toBe(400);
+            expect(sent().filter(row => row.key.startsWith("password-changed/"))).toHaveLength(1);
+
+            const late = passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: user.id } }));
+            await prisma.user.update({ where: { id: user.id }, data: { state: false } });
+            expect(await reset(late)).toBe(400);
+
+            // The same hourly budget applies to an address with or without an account.
+            vi.stubEnv("RATE_LIMIT_TEST_BYPASS", "");
+            for (const address of [email, `ghost-${run}@test`]) {
+                const statuses: number[] = [];
+                for (let i = 0; i < 6; i++) statuses.push((await ask(address)).status);
+                expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+            }
+        } finally { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
     });
 
     it("rejects client cancellation once the appointment starts or is closed", async () => {

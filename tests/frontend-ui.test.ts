@@ -71,7 +71,7 @@ describe("group calendar display projection", () => {
 
 describe("auth forms", () => {
     it("submit with POST so a pre-hydration submit never puts the password in the URL", () => {
-        for (const file of ["app/components/auth/RegisterForm.tsx", "app/components/auth/LoginForm.tsx"]) {
+        for (const file of ["app/components/auth/RegisterForm.tsx", "app/components/auth/LoginForm.tsx", "app/components/auth/ForgotPasswordForm.tsx", "app/components/auth/ResetPasswordForm.tsx"]) {
             const form = readFileSync(file, "utf8").match(/<form\b[^>]*>/)?.[0] ?? "";
             expect(form, file).toMatch(/method="post"/);
         }

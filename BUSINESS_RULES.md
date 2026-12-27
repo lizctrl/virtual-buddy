@@ -36,7 +36,7 @@ El estado de implementación y pruebas pertenece al backlog y al plan de pruebas
 | BR-P02 | Precios informativos, moneda, impuestos y valor fijo o desde | Sin precio de servicio persistido |
 | BR-P03 | Estados de asistencia y quién los modifica | Sin asistencia separada de estado de reserva |
 | BR-P04 | Antelación mínima, buffers de traslado y horizonte configurable | Sin reglas nuevas |
-| BR-P05 | Recuperación, verificación y cambio de credenciales | Requieren diseño de tokens, avisos y permisos |
+| BR-P05 | Verificación de correo y cambio de credenciales con sesión (la recuperación ya existe) | Requieren diseño de tokens, avisos y permisos |
 | BR-P06 | Tarifas, cuotas y suscripciones | Fuera de la primera oferta propuesta |
 | BR-P07 | Retención, anonimización y contenido admisible en notas | Requiere política y revisión aplicable |
 | BR-P08 | Política cuando se retira un servicio del horario habitual nuevo | Confirmar si se deben reactivar horarios heredados |

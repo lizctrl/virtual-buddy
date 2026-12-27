@@ -33,7 +33,7 @@ export const helpArticles = [
         answer: "En Panel, selecciona tu negocio y abre Disponibilidad. Puedes configurar el horario habitual, agregar fechas específicas o sesiones grupales y bloquear períodos. Un bloqueo impide nuevas reservas en ese período; las citas que ya existen no se cancelan automáticamente.",
         href: "/dashboard", action: "Gestionar mi negocio" },
     { id: "perfil", topic: "business", question: "¿Dónde cambio mis datos o mi foto de perfil?",
-        answer: "En Mi perfil puedes editar nombre, apellidos y teléfono. Para cambiar la foto, pega el enlace HTTP o HTTPS de una imagen y guarda. El correo de inicio de sesión y la contraseña no se cambian desde este formulario.",
+        answer: "En Mi perfil puedes editar nombre, apellidos y teléfono. Para cambiar la foto, pega el enlace HTTP o HTTPS de una imagen y guarda. El correo de inicio de sesión y la contraseña no se cambian desde este formulario. Para cambiar la contraseña, usa ¿Olvidaste tu contraseña? en la pantalla de ingreso.",
         href: "/profile", action: "Abrir mi perfil" }
 ] as const;
 
