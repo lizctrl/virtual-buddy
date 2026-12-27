@@ -147,14 +147,15 @@ Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en
 | Política | Límite | Identidad |
 | --- | --- | --- |
 | Login | 30 / 15 min | Red confiable o presupuesto anónimo compartido |
-| Login por correo | 10 / 15 min | Correo normalizado, además del límite de red |
+| Login por correo y red | 10 fallos / 15 min | Correo normalizado + red confiable; un ingreso correcto devuelve su intento |
+| Login por correo, todas las redes | 100 fallos / 15 min | Correo normalizado; freno a intentos repartidos |
 | Registro | 10 / hora | Red |
 | Slots públicos | 60 / min | Cuenta autenticada o red |
 | POST de reserva | 60 / hora | Cuenta autenticada o red |
 | Otras escrituras | 120 / 5 min | Cuenta o red |
 | Otras lecturas | 300 / 5 min | Cuenta o red |
 
-Ventana fija; se cuentan intentos, incluidos errores. `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` describen el presupuesto evaluado; Reset es segundos restantes, no Unix time. En login un rechazo por correo devuelve ese presupuesto. 429 incluye Retry-After y data.retryAfterSeconds. El helper frontend actual muestra message/status; una cuenta regresiva visual que use cabeceras requiere coordinación futura, no es parte de este sprint.
+Ventana fija; se cuentan intentos, incluidos errores (los dos límites de login por correo solo conservan los fallidos). Las direcciones IPv6 se agrupan por /64. `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` describen el presupuesto evaluado; Reset es segundos restantes, no Unix time. En login un rechazo por correo devuelve ese presupuesto. 429 incluye Retry-After y data.retryAfterSeconds. El helper frontend actual muestra message/status; una cuenta regresiva visual que use cabeceras requiere coordinación futura, no es parte de este sprint.
 
 PostgreSQL compartido garantiza coherencia entre instancias; no hay contador local de proceso. Si falla el almacenamiento, se devuelve 503 y se detiene el handler. Sin proxy configurado los anónimos comparten presupuesto conservador: configurar el proxy antes de un piloto real. El comportamiento no constituye protección DDoS ni sustituye límites del proveedor.
 

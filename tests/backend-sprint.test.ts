@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
 import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
-import { getCurrentUser } from "@/app/lib/auth";
+import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import * as login from "@/app/api/v1/auth/login/route";
 import type { User } from "@/app/types/types";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessDetail from "@/app/api/v1/business/[businessId]/route";
@@ -197,6 +198,67 @@ describe("distributed rate limiting", () => {
             const b = trustedRateAddress(new Request("http://test", { headers: { "x-forwarded-for": "4.3.2.1" } }));
             expect(a).toBe(b);
         } finally { vi.unstubAllEnvs(); }
+    });
+
+    it("groups IPv6 addresses by /64 and keeps IPv4 clients apart", () => {
+        vi.stubEnv("RATE_LIMIT_TRUST_PROXY", "vercel");
+        vi.stubEnv("VERCEL", "1");
+        const address = (value: string) => trustedRateAddress(new Request("http://test", { headers: { "x-vercel-forwarded-for": value } }));
+        try {
+            expect(address("2001:db8:1:2:aaaa::1")).toBe(address("2001:0DB8:0001:0002::ffff"));
+            expect(address("2001:db8::1")).toBe(address("2001:db8:0:0:9::"));
+            expect(address("2001:db8:1:2::1")).not.toBe(address("2001:db8:1:3::1"));
+            expect(address("::ffff:1.2.3.4")).toBe(address("1.2.3.4"));
+            expect(address("1.2.3.4")).not.toBe(address("1.2.3.5"));
+        } finally { vi.unstubAllEnvs(); }
+    });
+
+    describe("login attempts", () => {
+        const password = "correct-password";
+        let email: string;
+        const attempt = (network: string, secret: string, address = email) => login.POST(new NextRequest("http://test/login", {
+            method: "POST", headers: { "Content-Type": "application/json", "x-vercel-forwarded-for": network },
+            body: JSON.stringify({ email: address, password: secret })
+        }));
+        // Fresh documentation addresses per run: buckets survive between runs.
+        const network = () => "2001:db8:" + randomUUID().slice(0, 4) + ":" + randomUUID().slice(0, 4) + "::1";
+
+        beforeEach(async () => {
+            vi.stubEnv("RATE_LIMIT_TEST_BYPASS", "");
+            vi.stubEnv("RATE_LIMIT_TRUST_PROXY", "vercel");
+            vi.stubEnv("VERCEL", "1");
+            email = "login-" + randomUUID() + "@test.example";
+            await prisma.user.create({ data: { name: "Login", last_name: "Test", email, phone: "1", password: await hashPassword(password), state: true } });
+        });
+        afterEach(() => { vi.unstubAllEnvs(); });
+
+        it("blocks the guessing network without locking the owner out", async () => {
+            const attacker = network();
+            for (let index = 0; index < 10; index++) expect((await attempt(attacker, "wrong-password")).status).toBe(401);
+            // Changing the capitals of the email does not open a new budget.
+            expect((await attempt(attacker, "wrong-password", email.toUpperCase())).status).toBe(429);
+            expect((await attempt(attacker, password)).status).toBe(429);
+            expect((await attempt(network(), password)).status).toBe(200);
+        });
+
+        it("does not spend the budget on correct passwords", async () => {
+            const home = network();
+            for (let index = 0; index < 12; index++) expect((await attempt(home, password)).status).toBe(200);
+        });
+
+        it("never lets parallel guesses exceed the budget", async () => {
+            const attacker = network();
+            const statuses = (await Promise.all(Array.from({ length: 20 }, () => attempt(attacker, "wrong-password")))).map(response => response.status);
+            expect(statuses.filter(status => status === 401)).toHaveLength(10);
+            expect(statuses.filter(status => status === 429)).toHaveLength(10);
+        });
+
+        it("still stops guesses spread over many networks", async () => {
+            for (let index = 0; index < rateLimits.ratePolicies.loginAccount.limit; index++) {
+                await consumeRateLimit(rateLimits.ratePolicies.loginAccount, email);
+            }
+            expect((await attempt(network(), password)).status).toBe(429);
+        });
     });
 
     it("fails closed if the shared store is unavailable", async () => {
