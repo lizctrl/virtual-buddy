@@ -14,6 +14,7 @@ import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
 
+import LegalAcceptanceFields, { legalPayload, noLegalChoice } from "@/app/components/legal/LegalAcceptanceFields";
 import { authNavigation, type AccountIntent } from "@/app/lib/auth-navigation";
 
 interface RegisterForm {
@@ -42,6 +43,8 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
 
     const [form, setForm] =
         useState<RegisterForm>(initialForm);
+
+    const [accepted, setAccepted] = useState(noLegalChoice);
 
     const [error, setError] =
         useState<string | null>(null);
@@ -84,7 +87,8 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
                 last_name: form.last_name,
                 email: form.email,
                 phone: form.phone,
-                password: form.password
+                password: form.password,
+                ...legalPayload(accepted)
             });
 
             if (!result.ok) {
@@ -187,6 +191,8 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
                 onChange={handleChange}
                 required
             />
+
+            <LegalAcceptanceFields value={accepted} onChange={setAccepted} />
 
             {error && (
                 <div

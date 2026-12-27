@@ -1,4 +1,10 @@
+import type { CommerceCapabilities } from "@/app/lib/commerce-types";
+import type { LegalDocumentKey } from "@/app/lib/legal";
+
 export type User = {
+    capabilities?: CommerceCapabilities,
+    /** Only in /auth/me: current legal texts still to accept. */
+    legalPending?: LegalDocumentKey[],
     id: number,
     name: string,
     email: string,

@@ -14,7 +14,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { blocks: [block] }, message: "" });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function setup(withDraft = false) {
     render(createElement(ScheduleBlocks, { businessId: 7, onChange: changed }));
     const remove = await screen.findByRole("button", { name: /^Quitar bloqueo,/ });
@@ -46,10 +46,13 @@ describe("VB-23 block removal confirmation", () => {
     it.each([404, 409, 503])("preserves target, list and draft after %s, and permits retry", async status => {
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, data: null, code: null, status, message: `Error QA ${status}` });
         const { panel } = await setup(true);
+        // Simulate the frame arriving before React commits the async error.
+        const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(performance.now()); return 0; });
         await userEvent.click(within(panel).getByRole("button", { name: "Confirmar quitar bloqueo" }));
         const alert = await within(panel).findByRole("alert");
         expect(alert.textContent).toBe(`Error QA ${status}`);
         await waitFor(() => expect(document.activeElement).toBe(alert));
+        frame.mockRestore();
         expect(screen.getByRole("button", { name: /^Quitar bloqueo,/ })).toBeTruthy();
         expect(changed).not.toHaveBeenCalled();
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: true, data: null, message: "" });

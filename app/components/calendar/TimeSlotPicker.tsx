@@ -28,7 +28,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
         return <>
             <input className="peer sr-only" type="radio" name={timeline ? "booking-time-timeline" : "booking-time"} value={slot.startsAt}
                 checked={selected} disabled={slot.remaining <= 0} onChange={() => onChange(slot)} />
-            <span className={`block h-full min-w-0 rounded-lg border border-indigo-200 bg-indigo-50/60 text-slate-800 transition-colors peer-checked:border-indigo-600 peer-checked:bg-indigo-100 peer-checked:ring-1 peer-checked:ring-indigo-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 ${compact ? "overflow-hidden border-l-[3px] px-2 py-1 text-xs" : "min-h-11 px-3 py-3 text-sm"}`}>
+            <span className={`block h-full min-w-0 rounded-lg border border-[#d8d0ed] bg-[#f3effb] text-slate-800 transition-colors peer-checked:border-indigo-600 peer-checked:bg-indigo-50 peer-checked:ring-1 peer-checked:ring-indigo-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 ${compact ? "overflow-hidden px-2 py-1 text-xs" : "min-h-11 px-3 py-3 text-sm"}`}>
                 <span className="block font-semibold tabular-nums">{timeLabel.format(new Date(slot.startsAt))} – {timeLabel.format(new Date(slot.endsAt))}</span>
                 <span className="block text-xs">{slot.durationMinutes} min · {slot.mode === "GROUP" ? "Sesión grupal" : "Cita individual"}</span>
                 {!compact && slot.venue && <span className="block break-words">{slot.venue.name}</span>}
@@ -47,7 +47,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
             <div className="relative" style={{ height: 24 * hourHeight }}>
                 {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="flex border-t border-slate-100" style={{ height: hourHeight }}>
                     <span aria-hidden={!showHours} className={`${showHours ? "w-12 pr-2" : "w-0 overflow-hidden px-0"} shrink-0 pt-1 text-right text-[10px] font-medium tabular-nums text-slate-500`}>{String(hour).padStart(2, "0")}:00</span>
-                    <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-dashed border-slate-100" />
+                    <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-slate-100/60" />
                 </div>)}
                 <div className={`absolute inset-y-0 right-1 ${showHours ? "left-12" : "left-0"}`}>
                     {events.map(({ slot, start, end, lane, lanes }) => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="calendar-timeline-event absolute min-w-0 cursor-pointer"

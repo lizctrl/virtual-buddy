@@ -205,7 +205,7 @@ async function handleGET(req: NextRequest) {
                 state: true,
                 notifications: true,
                 service: business ? {
-                    include: { catalog: { select: { business: { select: { id: true, name: true } } } } }
+                    include: { catalog: { select: { business: { select: { id: true, name: true, whatsapp: true } } } } }
                 } : true,
                 user: { select: { name: true, last_name: true, email: ownerAgenda, phone: ownerAgenda } }
             },
@@ -304,6 +304,9 @@ async function handlePOST(req: NextRequest) {
                 userId: currentUser.id,
                 serviceId,
                 status: "confirmed",
+                origin: "CLIENT_SELF_SERVICE",
+                // El precio viene del servicio dentro del bloqueo, nunca del cliente.
+                priceAmount: currentService.priceAmount, currency: currentService.currency,
                 dueDate,
                 endsAt: new Date(slot.endsAt),
                 flexibleSlotId: slot.id,

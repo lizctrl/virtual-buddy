@@ -5,6 +5,7 @@ export interface OwnedBusiness {
     name: string;
     description: string;
     cantonCode: number | null;
+    whatsapp?: string | null;
     ownerId: number | null;
     state: boolean;
 }

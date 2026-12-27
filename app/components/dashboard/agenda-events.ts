@@ -1,3 +1,4 @@
+import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
 import type { AvailabilityEntry, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
@@ -12,6 +13,9 @@ export interface AppointmentSession {
     endsAt: string;
 }
 
+/** false: not saved. true: saved. An email outcome also means saved. */
+export type StatusUpdate = boolean | BookingEmailOutcome;
+
 export interface Appointment {
     id: number;
     flexibleSlotId?: number | null;
@@ -20,7 +24,7 @@ export interface Appointment {
     userId: number;
     user?: { name: string; last_name: string; email?: string; phone?: string };
     serviceId: number;
-    service?: { name: string; catalog?: { business: { id: number; name: string } } };
+    service?: { name: string; catalog?: { business: { id: number; name: string; whatsapp?: string | null } } };
     status: string;
     dueDate: string;
     endsAt: string | null;
@@ -40,11 +44,11 @@ export const compactTime = new Intl.DateTimeFormat("es-CR", {
 });
 
 export const tones = {
-    confirmed: { label: "Confirmada", chip: "bg-indigo-100 text-indigo-900", dot: "bg-indigo-500" },
-    pending: { label: "Pendiente", chip: "bg-rose-100 text-rose-900", dot: "bg-rose-500" },
-    cancelled: { label: "Cancelada", chip: "bg-slate-100 text-slate-700", dot: "bg-slate-500" },
-    rejected: { label: "Rechazada", chip: "bg-slate-100 text-slate-700", dot: "bg-slate-500" },
-    block: { label: "Bloqueo", chip: "bg-amber-100 text-amber-950", dot: "bg-amber-500" }
+    confirmed: { label: "Confirmada", chip: "bg-[#edf7f2] text-[#245441]", frame: "border-[#c5dfd2]", dot: "bg-emerald-600" },
+    pending: { label: "Pendiente", chip: "bg-[#fbefed] text-[#7b3e45]", frame: "border-[#e7c9c7]", dot: "bg-rose-500" },
+    cancelled: { label: "Cancelada", chip: "bg-[#f4f4f6] text-slate-700", frame: "border-slate-200", dot: "bg-slate-500" },
+    rejected: { label: "Rechazada", chip: "bg-[#f4f4f6] text-slate-700", frame: "border-slate-200", dot: "bg-slate-500" },
+    block: { label: "Bloqueo", chip: "bg-[#fdf4e7] text-amber-950", frame: "border-[#e9d6b8]", dot: "bg-amber-500" }
 };
 
 export function toneFor(status: string) {

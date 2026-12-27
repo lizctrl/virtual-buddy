@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  createdAt DateTime?
   id        Int     @id @default(autoincrement())
   name      String
   email     String  @unique
@@ -20,8 +21,38 @@ model User {
   appointments Appointment[]
   moderations  Moderation[]
   profiles     Profile[]
+  legalAcceptances LegalAcceptance[]
+  calendarFeed CalendarFeed?
 
   @@map("users")
+}
+
+/// Evidence of the legal text version accepted at registration. Append-only.
+model LegalAcceptance {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  document   String
+  version    String
+  acceptedAt DateTime @default(now())
+  state      Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, document, version])
+  @@map("legal_acceptances")
+}
+
+/// Private calendar link of an account. Only the hash of the link is stored.
+model CalendarFeed {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+  state     Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("calendar_feeds")
 }
 
 model Catalog {
@@ -38,6 +69,8 @@ model Catalog {
 }
 
 model Service {
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
   durationMinutes Int @default(30)
   id        Int    @id @default(autoincrement())
   name      String
@@ -55,7 +88,13 @@ model Service {
 }
 
 model Business {
+  pilotAccess Boolean @default(false)
+  createdAt DateTime?
+  authorizations OwnerAuthorization[]
+  subscriptions Subscription[]
   cantonCode  Int?
+  /// Optional public contact chosen by the owner: international digits without "+".
+  whatsapp    String? @db.VarChar(15)
   id          Int    @id @default(autoincrement())
   name        String
   description String
@@ -70,10 +109,15 @@ model Business {
   scheduleBlocks ScheduleBlock[]
   venues Venue[]
 
+  @@unique([id, ownerId])
   @@map("businesses")
 }
 
 model Appointment {
+  // Precio acordado al reservar; cambiar la tarifa del servicio no cambia el historial.
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
+  origin String @default("LEGACY_UNKNOWN")
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -274,4 +318,114 @@ model RequestRateLimit {
 
   @@index([expiresAt])
   @@map("request_rate_limits")
+}
+
+model PlatformRoleGrant {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  role      String
+  state     Boolean   @default(true)
+  grantedAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@index([userId, role, state])
+  @@map("platform_role_grants")
+}
+
+model OwnerAuthorization {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  businessId Int
+  grantedBy  Int
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  state      Boolean   @default(true)
+  business   Business  @relation(fields: [businessId, userId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, businessId])
+  @@map("owner_authorizations")
+}
+
+model OwnerActivationRequest {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String
+  cantonCode  Int?
+  status      String    @default("PENDING")
+  businessId  Int?      @unique
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  Int?
+  state       Boolean   @default(true)
+
+  @@index([userId, status])
+  @@map("owner_activation_requests")
+}
+
+model Plan {
+  id             Int            @id @default(autoincrement())
+  name           String
+  amount         Decimal        @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  state          Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  subscriptions  Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id             Int      @id @default(autoincrement())
+  businessId     Int      @unique
+  planId         Int
+  amount         Decimal  @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  status         String   @default("ACTIVE")
+  periodStart    DateTime
+  periodEnd      DateTime
+  state          Boolean  @default(true)
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  plan           Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([status, periodEnd])
+  @@map("subscriptions")
+}
+
+model ManualPayment {
+  id             Int       @id @default(autoincrement())
+  requestId      Int?
+  businessId     Int?
+  amount         Decimal   @db.Decimal(14, 2)
+  currency       String
+  method         String
+  reference      String
+  status         String    @default("PENDING")
+  paidAt         DateTime
+  createdAt      DateTime  @default(now())
+  verifiedAt     DateTime?
+  verifiedBy     Int?
+  recordedBy     Int
+  appliedAt      DateTime?
+  idempotencyKey String    @unique
+  state          Boolean   @default(true)
+
+  @@unique([method, reference])
+  @@map("manual_payments")
+}
+
+model CommercialAudit {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  action     String
+  targetType String
+  targetId   Int
+  detail     Json
+  createdAt  DateTime @default(now())
+  state      Boolean  @default(true)
+
+  @@index([createdAt])
+  @@map("commercial_audit")
 }

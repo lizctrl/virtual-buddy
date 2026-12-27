@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere, requireCommercialBusiness } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { NextRequest } from "next/server";
 import { parseDateRanges } from "@/app/lib/api/ranges";
@@ -22,13 +23,13 @@ async function calendarAccess(request: NextRequest) {
         return { response: Response.json(ApiResponse.invalidParameter("Negocio inválido."), { status: 400 }) };
     }
     const business = await prisma.business.findFirst({
-        where: { id: businessId, ownerId: user.id, state: true },
+        where: { id: businessId, ...ownerAuthorizationWhere(user.id) },
         select: { id: true }
     });
     if (!business) {
         return { response: Response.json(ApiResponse.notFound("Negocio no encontrado."), { status: 404 }) };
     }
-    return { businessId };
+    return { businessId, ownerId: user.id };
 }
 
 async function handleGET(request: NextRequest) {
@@ -72,6 +73,7 @@ async function handlePOST(request: NextRequest) {
 
     const block = await prisma.$transaction(async tx => {
         await lockCalendar(tx, access.businessId);
+        await requireCommercialBusiness(access.ownerId, access.businessId, tx);
         const existing = await tx.scheduleBlock.findFirst({
             where: { businessId: access.businessId, startsAt, endsAt, state: true }
         });
@@ -90,9 +92,12 @@ async function handleDELETE(request: NextRequest) {
         return Response.json(ApiResponse.invalidParameter("Bloqueo inválido."), { status: 400 });
     }
 
-    const { count } = await prisma.scheduleBlock.updateMany({
-        where: { id, businessId: access.businessId, state: true },
-        data: { state: false }
+    const { count } = await prisma.$transaction(async tx => {
+        await lockCalendar(tx, access.businessId);
+        await requireCommercialBusiness(access.ownerId, access.businessId, tx);
+        return tx.scheduleBlock.updateMany({
+            where: { id, businessId: access.businessId, state: true }, data: { state: false }
+        });
     });
     if (!count) return Response.json(ApiResponse.notFound("Bloqueo no encontrado."), { status: 404 });
     return Response.json(ApiResponse.success("Bloqueo eliminado.", null));

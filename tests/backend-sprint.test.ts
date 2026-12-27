@@ -1,10 +1,17 @@
+import ICAL from "ical.js";
+import * as calendarFeed from "@/app/api/v1/calendar-feed/route";
+import * as calendarFeedFile from "@/app/api/v1/calendar-feed/[token]/route";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
-import { getCurrentUser } from "@/app/lib/auth";
+import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
+import { comparePassword, generateToken, getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
+import * as forgotPassword from "@/app/api/v1/auth/forgot-password/route";
+import * as resetPassword from "@/app/api/v1/auth/reset-password/route";
+import * as login from "@/app/api/v1/auth/login/route";
 import type { User } from "@/app/types/types";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessDetail from "@/app/api/v1/business/[businessId]/route";
@@ -28,6 +35,9 @@ import * as rateLimits from "@/app/lib/api/rate-limit";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { consumeRateLimit, rateDenied, trustedRateAddress } from "@/app/lib/api/rate-limit";
 
+// after() needs a running Next request; here its work is awaited by the test.
+const deferred: Promise<unknown>[] = [];
+vi.mock("next/server", async original => ({ ...await original<object>(), after: (task: () => Promise<unknown>) => { deferred.push(task()); } }));
 vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getCurrentUser: vi.fn() }));
 const signIn = (user: User | null) => vi.mocked(getCurrentUser).mockResolvedValue(user);
 const request = (path: string, method = "GET", body?: unknown) => new NextRequest("http://test" + path, {
@@ -46,6 +56,7 @@ beforeAll(async () => {
     });
     [owner, other, client] = await Promise.all([make("owner"), make("other"), make("client")]);
     businessId = (await prisma.business.create({ data: { name: "Backend business", description: "Synthetic", ownerId: owner.id } })).id;
+    await authorizeFixtureBusiness(owner.id, businessId);
     catalogId = (await prisma.catalog.create({ data: { name: "Backend catalog", businessId } })).id;
     serviceId = (await prisma.service.create({ data: { name: "Backend service", catalogId, durationMinutes: 30 } })).id;
     inventoryId = (await prisma.inventory.create({ data: { businessId } })).id;
@@ -112,6 +123,7 @@ describe("backend sprint input and isolation", () => {
             const business = await prisma.business.create({ data: {
                 name: "Hidden " + level, description: "Synthetic", ownerId: account.id, state: level !== "business"
             } });
+            await authorizeFixtureBusiness(account.id, business.id);
             const catalog = await prisma.catalog.create({ data: { name: "Hidden", businessId: business.id, state: level !== "catalog" } });
             const service = await prisma.service.create({ data: { name: "Hidden", catalogId: catalog.id, state: level !== "service" } });
             const list = await services.GET(request(`/service?state=true&idFrom=${service.id}&idTo=${service.id}`));
@@ -197,6 +209,67 @@ describe("distributed rate limiting", () => {
         } finally { vi.unstubAllEnvs(); }
     });
 
+    it("groups IPv6 addresses by /64 and keeps IPv4 clients apart", () => {
+        vi.stubEnv("RATE_LIMIT_TRUST_PROXY", "vercel");
+        vi.stubEnv("VERCEL", "1");
+        const address = (value: string) => trustedRateAddress(new Request("http://test", { headers: { "x-vercel-forwarded-for": value } }));
+        try {
+            expect(address("2001:db8:1:2:aaaa::1")).toBe(address("2001:0DB8:0001:0002::ffff"));
+            expect(address("2001:db8::1")).toBe(address("2001:db8:0:0:9::"));
+            expect(address("2001:db8:1:2::1")).not.toBe(address("2001:db8:1:3::1"));
+            expect(address("::ffff:1.2.3.4")).toBe(address("1.2.3.4"));
+            expect(address("1.2.3.4")).not.toBe(address("1.2.3.5"));
+        } finally { vi.unstubAllEnvs(); }
+    });
+
+    describe("login attempts", () => {
+        const password = "correct-password";
+        let email: string;
+        const attempt = (network: string, secret: string, address = email) => login.POST(new NextRequest("http://test/login", {
+            method: "POST", headers: { "Content-Type": "application/json", "x-vercel-forwarded-for": network },
+            body: JSON.stringify({ email: address, password: secret })
+        }));
+        // Fresh documentation addresses per run: buckets survive between runs.
+        const network = () => "2001:db8:" + randomUUID().slice(0, 4) + ":" + randomUUID().slice(0, 4) + "::1";
+
+        beforeEach(async () => {
+            vi.stubEnv("RATE_LIMIT_TEST_BYPASS", "");
+            vi.stubEnv("RATE_LIMIT_TRUST_PROXY", "vercel");
+            vi.stubEnv("VERCEL", "1");
+            email = "login-" + randomUUID() + "@test.example";
+            await prisma.user.create({ data: { name: "Login", last_name: "Test", email, phone: "1", password: await hashPassword(password), state: true } });
+        });
+        afterEach(() => { vi.unstubAllEnvs(); });
+
+        it("blocks the guessing network without locking the owner out", async () => {
+            const attacker = network();
+            for (let index = 0; index < 10; index++) expect((await attempt(attacker, "wrong-password")).status).toBe(401);
+            // Changing the capitals of the email does not open a new budget.
+            expect((await attempt(attacker, "wrong-password", email.toUpperCase())).status).toBe(429);
+            expect((await attempt(attacker, password)).status).toBe(429);
+            expect((await attempt(network(), password)).status).toBe(200);
+        });
+
+        it("does not spend the budget on correct passwords", async () => {
+            const home = network();
+            for (let index = 0; index < 12; index++) expect((await attempt(home, password)).status).toBe(200);
+        });
+
+        it("never lets parallel guesses exceed the budget", async () => {
+            const attacker = network();
+            const statuses = (await Promise.all(Array.from({ length: 20 }, () => attempt(attacker, "wrong-password")))).map(response => response.status);
+            expect(statuses.filter(status => status === 401)).toHaveLength(10);
+            expect(statuses.filter(status => status === 429)).toHaveLength(10);
+        });
+
+        it("still stops guesses spread over many networks", async () => {
+            for (let index = 0; index < rateLimits.ratePolicies.loginAccount.limit; index++) {
+                await consumeRateLimit(rateLimits.ratePolicies.loginAccount, email);
+            }
+            expect((await attempt(network(), password)).status).toBe(429);
+        });
+    });
+
     it("fails closed if the shared store is unavailable", async () => {
         const unavailable = new PrismaClient({ datasourceUrl: "postgresql://unused:unused@127.0.0.1:1/unavailable_test?connect_timeout=1" });
         try {
@@ -235,11 +308,296 @@ describe("group booking participant contract", () => {
         signIn(client);
         const personal = await appointments.GET(request(url + "&mine=true"));
         expect((await personal.json()).data.appointments).toHaveLength(1);
+        signIn(other);
         expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", appointmentId))).status).toBe(404);
         signIn(owner);
         expect((await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", appointmentId))).status).toBe(200);
         const free = await slots.GET(request("/slots"), context("serviceId", serviceId));
         expect((await free.json()).data.slots.find((row: { id: number }) => row.id === slot.id).remaining).toBe(1);
+    });
+
+    it("lets clients cancel only their own future booking, once, and frees the seat", async () => {
+        const day = dayKey(new Date(+parseDay(calendarDate(new Date()))! + 27 * 86_400_000));
+        expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {
+            serviceId, venueId, dates: [day], mode: "GROUP", hours: [{ start: "18:00" }], durationMinutes: 60, capacity: 1
+        }))).status).toBe(201);
+        const startsAt = calendarInstant(day, "18:00").toISOString();
+        const offered = async () => (await (await slots.GET(request("/slots"), context("serviceId", serviceId))).json()).data.slots
+            .find((row: { startsAt: string }) => row.startsAt === startsAt);
+        const slot = await offered();
+        const book = () => appointments.POST(request("/appointment", "POST", { serviceId, dueDate: startsAt, slotId: slot.id }));
+        const cancel = (id: number) => appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+        const notices = (id: number) => prisma.notification.count({ where: { appointmentId: id, title: "Cita cancelada" } });
+
+        signIn(client);
+        const id = (await (await book()).json()).data.appointment.id as number;
+        expect(await offered()).toBeUndefined();
+        // Clients never gain the owner's changes, and other accounts learn nothing.
+        for (const body of [{ status: "cancelled" }, { status: "rejected" }, { dueDate: startsAt }]) {
+            expect((await appointmentDetail.PUT(request("/appointment", "PUT", body), context("appointmentId", id))).status).toBe(404);
+        }
+        signIn(other);
+        expect((await cancel(id)).status).toBe(404);
+        signIn(null);
+        expect((await cancel(id)).status).toBe(401);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id } })).status).toBe("confirmed");
+
+        // Even while the business is hidden, a client can free the seat. Simultaneous requests notify once.
+        await prisma.business.update({ where: { id: businessId }, data: { state: false } });
+        signIn(client);
+        try {
+            const results = await Promise.all([cancel(id), cancel(id), cancel(id)]);
+            expect(results.map(row => row.status)).toEqual([200, 200, 200]);
+            expect((await results[0].json()).data.appointment).toEqual({ id, status: "cancelled", dueDate: startsAt });
+        } finally { await prisma.business.update({ where: { id: businessId }, data: { state: true } }); }
+        expect(await notices(id)).toBe(1);
+        const notice = await prisma.notification.findFirstOrThrow({ where: { appointmentId: id, title: "Cita cancelada" } });
+        expect(notice.content).toContain(`#${id}.\nBackend client · Backend service · Backend business\n`);
+        expect((await offered()).remaining).toBe(1);
+        signIn(other);
+        expect((await book()).status).toBe(201);
+        // Repeating an old cancellation cannot touch whoever booked the seat afterwards.
+        signIn(client);
+        expect((await cancel(id)).status).toBe(200);
+        expect(await notices(id)).toBe(1);
+        expect(await offered()).toBeUndefined();
+    });
+
+    it("emails both parties once after a saved cancellation and never undoes it", async () => {
+        const make = (userId = client.id) => prisma.appointment.create({
+            data: { userId, serviceId, status: "confirmed", dueDate: new Date(Date.now() + 86_400_000), description: "Nota privada" }
+        });
+        const cancel = async (id: number) => {
+            const response = await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+            return { status: response.status, data: (await response.json()).data };
+        };
+        const byClient = await make(), byOwner = await make(), own = await make(owner.id), failing = await make();
+        const status: Record<number, string | undefined> = {};
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => {
+            // The cancellation must already be committed when the provider is called.
+            const id = Number(new Headers(args[1]?.headers).get("Idempotency-Key")?.split("/")[1]);
+            status[id] = (await prisma.appointment.findUnique({ where: { id } }))?.status;
+            return new Response(null, { status: id === failing.id ? 500 : 200 });
+        });
+        vi.stubEnv("RESEND_API_KEY", "test-key");
+        vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+        vi.stubGlobal("fetch", mail);
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            const sent = () => mail.mock.calls.map(call => ({ key: new Headers(call[1]?.headers).get("Idempotency-Key"), body: JSON.parse(String(call[1]?.body)) as { to: string[]; subject: string; text: string }[] }));
+            signIn(client);
+            expect(await cancel(byClient.id)).toMatchObject({ status: 200, data: { email: "accepted" } });
+            const [first] = sent();
+            expect(first.key).toBe(`booking-cancellation/${byClient.id}`);
+            expect(first.body.map(row => row.to[0]).sort()).toEqual([client.email, owner.email].sort());
+            expect(first.body[0].subject).toBe(`Cita cancelada · Reserva #${byClient.id}`);
+            expect(first.body[0].text).toContain("El cliente canceló la cita.");
+            expect(first.body[0].text).not.toMatch(/Nota privada|@test/);
+            // Repeated, foreign and late requests send nothing.
+            const repeated = await cancel(byClient.id);
+            expect(repeated.status).toBe(200);
+            expect(repeated.data).not.toHaveProperty("email");
+            signIn(other);
+            expect((await cancel(byOwner.id)).status).toBe(404);
+            expect(mail).toHaveBeenCalledTimes(1);
+
+            signIn(owner);
+            expect(await cancel(byOwner.id)).toMatchObject({ status: 200, data: { email: "accepted" } });
+            expect(sent()[1].body[0].text).toContain("El negocio canceló la cita.");
+            await cancel(own.id);
+            expect(sent()[2].body).toHaveLength(1);
+            signIn(client);
+            expect(await cancel(failing.id)).toMatchObject({ status: 200, data: { email: "failed", appointment: { status: "cancelled" } } });
+            expect(Object.values(status)).toEqual(["cancelled", "cancelled", "cancelled", "cancelled"]);
+        } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); log.mockRestore(); }
+    });
+
+    it("serves only the owner of a private calendar link and stops at once when it is replaced or removed", async () => {
+        const make = (userId: number, status: string, days: number, endsAt = true) => {
+            const dueDate = new Date(Date.now() + days * 86_400_000);
+            return prisma.appointment.create({ data: { userId, serviceId, status, dueDate, endsAt: endsAt ? new Date(+dueDate + 1_800_000) : null, description: "Nota privada" } });
+        };
+        const mine = await make(client.id, "confirmed", 40), open = await make(client.id, "pending", 41, false);
+        const hidden = [await make(client.id, "cancelled", 42), await make(client.id, "confirmed", -200), await make(other.id, "confirmed", 43)];
+        const read = async (path: string) => {
+            const token = path.split("/").pop()!;
+            const response = await calendarFeedFile.GET(request(path.replace("/api/v1", "")), { params: Promise.resolve({ token }) });
+            return { response, text: await response.text() };
+        };
+        const link = async () => (await (await calendarFeed.POST()).json()).data.path as string;
+        const active = async () => (await (await calendarFeed.GET()).json()).data.active;
+
+        signIn(client);
+        const first = await link();
+        expect(await active()).toBe(true);
+        const token = first.split("/").pop()!;
+        const stored = await prisma.calendarFeed.findUniqueOrThrow({ where: { userId: client.id } });
+        expect(JSON.stringify(stored)).not.toContain(token);
+
+        // A calendar app has no session.
+        signIn(null);
+        const { response, text } = await read(first);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+        const events = new ICAL.Component(ICAL.parse(text)).getAllSubcomponents("vevent");
+        const byId = (id: number) => events.find(event => String(event.getFirstPropertyValue("uid")).startsWith(`appointment-${id}-`));
+        expect(byId(mine.id)?.getFirstPropertyValue("dtend")?.toString()).toBeTruthy();
+        expect(byId(open.id)?.getFirstProperty("dtend")).toBeNull();
+        for (const row of hidden) expect(byId(row.id)).toBeUndefined();
+        expect(text).not.toMatch(/Nota privada|@test|ATTENDEE|DESCRIPTION/);
+
+        await prisma.appointment.update({ where: { id: mine.id }, data: { status: "cancelled" } });
+        expect((await read(first)).text).not.toContain(`appointment-${mine.id}-`);
+        for (const bad of ["x", "a".repeat(43)]) expect((await read(`/api/v1/calendar-feed/${bad}`)).response.status).toBe(404);
+        for (const call of [calendarFeed.GET(), calendarFeed.POST(), calendarFeed.DELETE()])
+            expect((await call).status).toBe(401);
+
+        signIn(client);
+        const second = await link();
+        expect((await read(first)).response.status).toBe(404);
+        expect((await read(second)).response.status).toBe(200);
+        signIn(other);
+        await calendarFeed.DELETE();
+        expect((await read(second)).response.status).toBe(200);
+        signIn(client);
+        await calendarFeed.DELETE();
+        expect((await read(second)).response.status).toBe(404);
+        expect(await active()).toBe(false);
+    });
+
+    it("adds the managed business agenda to the owner calendar, without names in group sessions", async () => {
+        const at = (days: number) => new Date(Date.now() + days * 86_400_000);
+        const row = (userId: number, days: number, extra: object = {}) => prisma.appointment.create({ data: { userId, serviceId, status: "confirmed", dueDate: at(days), endsAt: new Date(+at(days) + 1_800_000), description: "Nota privada", ...extra } });
+        const single = await row(client.id, 50), cancelled = await row(client.id, 51, { status: "cancelled" }), own = await row(owner.id, 52);
+        const group = await prisma.flexibleAvailability.create({ data: {
+            serviceId, venueId, date: parseDay(calendarDate(at(53)))!, mode: "GROUP", hours: [], durationMinutes: 30, capacity: 5,
+            slots: { create: [{ startsAt: at(53), endsAt: new Date(+at(53) + 1_800_000) }] }
+        }, include: { slots: true } });
+        const slotId = group.slots[0].id;
+        const seats = [await row(client.id, 53, { flexibleSlotId: slotId }), await row(other.id, 53, { flexibleSlotId: slotId })];
+        await row(client.id, 53, { flexibleSlotId: slotId, status: "cancelled" });
+        const feedOf = async (user: User) => {
+            signIn(user);
+            const token = ((await (await calendarFeed.POST()).json()).data.path as string).split("/").pop()!;
+            signIn(null);
+            return async () => {
+                const text = await (await calendarFeedFile.GET(request("/calendar-feed"), { params: Promise.resolve({ token }) })).text();
+                const events = new ICAL.Component(ICAL.parse(text)).getAllSubcomponents("vevent");
+                return { text, titles: (key: string) => events.filter(event => String(event.getFirstPropertyValue("uid")).startsWith(`${key}-http`)).map(event => event.getFirstPropertyValue("summary")) };
+            };
+        };
+        const readOwner = await feedOf(owner), agenda = await readOwner();
+        expect(agenda.titles(`appointment-${single.id}`)).toEqual(["Backend client · Backend service · Backend business"]);
+        expect(agenda.titles(`appointment-${own.id}`)).toHaveLength(1);
+        expect(agenda.titles(`appointment-${cancelled.id}`)).toEqual([]);
+        expect(agenda.titles(`session-${slotId}`)).toEqual(["2 reservas · Backend service · Backend business"]);
+        for (const seat of seats) expect(agenda.titles(`appointment-${seat.id}`)).toEqual([]);
+        expect(agenda.text).not.toMatch(/Nota privada|@test/);
+
+        // A client still sees only their own seat and never other people's names.
+        const mine = await (await feedOf(client))();
+        expect(mine.titles(`appointment-${seats[0].id}`)).toEqual(["Backend service · Backend business"]);
+        expect(mine.titles(`appointment-${seats[1].id}`)).toEqual([]);
+        expect(mine.titles(`session-${slotId}`)).toEqual([]);
+        expect(mine.text).not.toMatch(/Backend (owner|other|client)/);
+
+        // The same link loses the agenda as soon as the owner loses access to the business.
+        const access = { where: { userId_businessId: { userId: owner.id, businessId } } };
+        await prisma.ownerAuthorization.update({ ...access, data: { revokedAt: new Date() } });
+        try {
+            const revoked = await readOwner();
+            expect(revoked.titles(`appointment-${single.id}`)).toEqual([]);
+            expect(revoked.titles(`session-${slotId}`)).toEqual([]);
+            expect(revoked.titles(`appointment-${own.id}`)).toEqual(["Backend service · Backend business"]);
+        } finally { await prisma.ownerAuthorization.update({ ...access, data: { revokedAt: null } }); }
+    });
+
+    it("recovers a password with a private, expiring, single-use link and never reveals which emails exist", async () => {
+        const email = `recover-${run}@test`;
+        const user = await prisma.user.create({ data: { name: "Backend", last_name: "recover", email, phone: "1", password: await hashPassword("old-password"), state: true } });
+        const ask = async (value: unknown) => {
+            const response = await forgotPassword.POST(request("/auth/forgot-password", "POST", { email: value }));
+            const text = await response.text();
+            await Promise.all(deferred.splice(0));
+            return { status: response.status, text };
+        };
+        const reset = async (token: unknown, password: unknown = "new-password") => {
+            const response = await resetPassword.POST(request("/auth/reset-password", "POST", { token, password }));
+            await Promise.all(deferred.splice(0));
+            return response.status;
+        };
+        const works = async (password: string) => comparePassword(password, (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).password);
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => { void args; return new Response(null, { status: 200 }); });
+        const sent = () => mail.mock.calls.map(call => ({ key: new Headers(call[1]?.headers).get("Idempotency-Key")!, body: JSON.parse(String(call[1]?.body)) as { to: string[]; text: string }[] }));
+        vi.stubGlobal("fetch", mail);
+        try {
+            expect(JSON.parse((await ask(email)).text).data).toEqual({ email: "unconfigured" });
+            expect(mail).not.toHaveBeenCalled();
+            vi.stubEnv("RESEND_API_KEY", "test-key");
+            vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+            const unknown = await ask(`nobody-${run}@test`);
+            expect(mail).not.toHaveBeenCalled();
+            const known = await ask(`  ${email.toUpperCase()} `);
+            expect(known).toEqual(unknown);
+            expect(known.status).toBe(200);
+            expect(sent()[0].body.map(row => row.to)).toEqual([[email]]);
+            const link = new URL(sent()[0].body[0].text.match(/https?:\S+/)![0]);
+            const token = link.hash.slice(1);
+            expect(link.pathname + link.search).toBe("/reset-password");
+            expect(sent()[0].key).not.toContain(token);
+            expect((await ask("not-an-email")).status).toBe(400);
+
+            // Forged, expired, foreign and session tokens change nothing.
+            const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+            const [head, , signature] = token.split(".");
+            const forged = [head, Buffer.from(JSON.stringify({ userId: other.id, aud: "password-reset", exp: 9_999_999_999 })).toString("base64url"), signature].join(".");
+            vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 31 * 60_000 });
+            const expired = passwordResetToken(row);
+            vi.useRealTimers();
+            for (const bad of [forged, expired, await generateToken(user.id), passwordResetToken({ id: user.id, password: "other-hash" }), "x", "", null, 1])
+                expect(await reset(bad)).toBe(400);
+            for (const bad of ["short", "x".repeat(101), null]) expect(await reset(token, bad)).toBe(400);
+            expect(await works("old-password")).toBe(true);
+
+            // Two simultaneous uses: only one wins, and the link is dead afterwards.
+            expect((await Promise.all([reset(token, "first-password"), reset(token, "second-password")])).sort()).toEqual([200, 400]);
+            expect([await works("first-password"), await works("second-password")].filter(Boolean)).toHaveLength(1);
+            expect(await works("old-password")).toBe(false);
+            expect(await reset(token)).toBe(400);
+            expect(sent().filter(row => row.key.startsWith("password-changed/"))).toHaveLength(1);
+
+            const late = passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: user.id } }));
+            await prisma.user.update({ where: { id: user.id }, data: { state: false } });
+            expect(await reset(late)).toBe(400);
+
+            // The same hourly budget applies to an address with or without an account.
+            vi.stubEnv("RATE_LIMIT_TEST_BYPASS", "");
+            for (const address of [email, `ghost-${run}@test`]) {
+                const statuses: number[] = [];
+                for (let i = 0; i < 6; i++) statuses.push((await ask(address)).status);
+                expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+            }
+        } finally { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+    });
+
+    it("rejects client cancellation once the appointment starts or is closed", async () => {
+        const make = (status: string, minutes: number) => prisma.appointment.create({
+            data: { userId: client.id, serviceId, status, dueDate: new Date(Date.now() + minutes * 60_000) }
+        });
+        const cancel = (id: number) => appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+        const [started, rejected, pending, soon, old] = await Promise.all([make("confirmed", -1), make("rejected", 60), make("pending", 60), make("confirmed", 1), make("cancelled", -60)]);
+        signIn(client);
+        const late = await cancel(started.id);
+        expect(late.status).toBe(409);
+        expect((await late.json()).message).toBe("La cita ya empezó y no se puede cancelar. Comunícate con el negocio.");
+        expect((await cancel(rejected.id)).status).toBe(409);
+        for (const row of [pending, soon, old]) expect((await cancel(row.id)).status).toBe(200);
+        const rows = await prisma.appointment.findMany({ where: { id: { in: [started.id, rejected.id, pending.id, soon.id] } }, orderBy: { id: "asc" } });
+        const status = (id: number) => rows.find(row => row.id === id)?.status;
+        expect([started, rejected, pending, soon].map(row => status(row.id))).toEqual(["confirmed", "rejected", "cancelled", "cancelled"]);
+        expect(await prisma.notification.count({ where: { appointmentId: { in: [started.id, rejected.id, old.id] } } })).toBe(0);
+        await prisma.appointment.deleteMany({ where: { id: { in: [started.id, rejected.id, old.id] } } });
     });
 
     it("accepts two of three simultaneous bookings for two seats and frees one on cancellation (VB-45)", async () => {

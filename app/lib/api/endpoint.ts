@@ -1,8 +1,10 @@
+import { guardCommercialRequest } from "./commercial-access";
+import { CommerceError } from "../commerce";
 import { Prisma } from "@prisma/client";
 import { ApiResponse, ApiResponseCode } from "./responses";
 import { ApiInputError, readJsonObject, validateRouteParameters, validateWriteBody } from "./input";
 
-import { consumeRateLimit, limitApiRequest, rateDenied, rateHeaders, ratePolicies, rateTestBypass, RateLimitUnavailable } from "./rate-limit";
+import { limitApiRequest, limitLoginAccount, rateDenied, rateHeaders, rateTestBypass, RateLimitUnavailable, refundLoginAccount } from "./rate-limit";
 export function apiEndpoint<T extends unknown[]>(
     handler: (...args: T) => Promise<Response>, resource: string, method: string
 ) {
@@ -16,13 +18,15 @@ export function apiEndpoint<T extends unknown[]>(
                 denied.headers.set("x-request-id", requestId);
                 return denied;
             }
+            let loginEmail: string | null = null;
             if (request) {
                 await validateRouteParameters(request, args[1]);
                 if (["POST", "PUT", "PATCH"].includes(method) && resource !== "auth/logout") {
                     const body = validateWriteBody(await readJsonObject(request), resource, method);
                     if (resource === "auth/login" && typeof body.email === "string" && !rateTestBypass()) {
-                        const accountRate = await consumeRateLimit(ratePolicies.loginAccount, body.email.toLowerCase().trim());
-                        if (!accountRate.allowed) {
+                        loginEmail = body.email;
+                        const accountRate = await limitLoginAccount(request, loginEmail);
+                        if (accountRate) {
                             const denied = rateDenied(accountRate);
                             denied.headers.set("x-request-id", requestId);
                             return denied;
@@ -30,14 +34,17 @@ export function apiEndpoint<T extends unknown[]>(
                     }
                 }
             }
+            if (request) await guardCommercialRequest(request, resource, method, args[1]);
             const response = await handler(...args);
+            if (request && loginEmail !== null && response.ok) await refundLoginAccount(request, loginEmail);
             if (rate) for (const [key, value] of Object.entries(rateHeaders(rate))) response.headers.set(key, value);
             response.headers.set("x-request-id", requestId);
             return response;
         } catch (error) {
             let status = 500;
             let message = "No se pudo completar la operación.";
-            if (error instanceof RateLimitUnavailable) { status = 503; message = error.message; }
+            if (error instanceof CommerceError) { status = error.status; message = error.message; }
+            else if (error instanceof RateLimitUnavailable) { status = 503; message = error.message; }
             else if (error instanceof Prisma.PrismaClientInitializationError) { status = 503; message = "Servicio temporalmente no disponible."; }
             else if (error instanceof ApiInputError) { status = error.status; message = error.message; }
             else if (error instanceof Prisma.PrismaClientValidationError) { status = 400; message = "Revisa los datos enviados."; }

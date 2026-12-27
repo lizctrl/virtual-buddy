@@ -1,3 +1,5 @@
+import { parseServicePrice } from "@/app/lib/service-pricing";
+import { requireCommercialBusiness } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/service/[serviceId]? catalog=true&availability=true&workingHours=true&appointments=true
 
@@ -95,7 +97,7 @@ async function getService(
     return prisma.service.findUnique({
         where: {
             id: serviceId, state: true,
-            catalog: { state: true, business: publicBusinessWhere },
+            catalog: { state: true, business: publicBusinessWhere() },
             ...((availability || workingHours) && ownedService(userId))
         },
         select: {
@@ -104,6 +106,7 @@ async function getService(
             catalogId: true,
             state: true,
             durationMinutes: true,
+            priceAmount: true, currency: true,
             appointments: appointments ? { where: {
                 state: true,
                 ...visibleAppointments(userId)
@@ -119,9 +122,12 @@ async function handlePUT(req: Request, context: RouteContext<"/api/v1/service/[s
     const user = await getCurrentUser();
     if (!user) return Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 });
     const id = Number((await context.params).serviceId);
-    const { durationMinutes } = await req.json().catch(() => ({})) ?? {};
+    const data = await req.json().catch(() => ({})) ?? {};
+    const { durationMinutes } = data;
+    const pricing = parseServicePrice(data);
+    if (!pricing.ok) return Response.json(ApiResponse.invalidParameter(pricing.message), { status: 400 });
     if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647 ||
-        !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > maxDuration) {
+        (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > maxDuration)) {
         return Response.json(ApiResponse.invalidParameter("Servicio o duración inválidos."), { status: 400 });
     }
 
@@ -133,9 +139,10 @@ async function handlePUT(req: Request, context: RouteContext<"/api/v1/service/[s
     if (!service) return Response.json(ApiResponse.notFound("Servicio no encontrado."), { status: 404 });
     const updated = await prisma.$transaction(async tx => {
         await lockCalendar(tx, service.catalog.businessId);
-        return tx.service.update({ where, data: { durationMinutes } });
+        await requireCommercialBusiness(user.id, service.catalog.businessId, tx);
+        return tx.service.update({ where, data: { durationMinutes, ...pricing.data } });
     });
-    return Response.json(ApiResponse.success("Duración actualizada.", { service: updated }));
+    return Response.json(ApiResponse.success("Servicio actualizado.", { service: updated }));
 }
 
 export const GET = apiEndpoint(handleGET, "service/[serviceId]", "GET");

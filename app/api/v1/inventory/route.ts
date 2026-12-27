@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/inventory? id=&state=true&business=true&items=true&page=1&limit=10&sortBy=&sortOrder=
 
@@ -78,7 +79,7 @@ async function handleGET(req: NextRequest) {
 
 
     // Dynamic WHERE
-    const where: Prisma.InventoryWhereInput = { business: { ownerId: currentUser.id, state: true } };
+    const where: Prisma.InventoryWhereInput = { business: ownerAuthorizationWhere(currentUser.id) };
 
 
     if (idParam !== null) {

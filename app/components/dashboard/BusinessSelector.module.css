@@ -1,0 +1,31 @@
+.bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    width: 28rem;
+    max-width: 100%;
+    min-width: 0;
+    border: 1px solid #e0e7ff;
+    border-radius: 999px;
+    background: white;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+}
+.search { position: relative; min-width: 0; }
+.search > div, .selection > div { min-width: 0; }
+.search input, .selection select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    font-size: 0.875rem;
+}
+.search input { padding-left: 2.25rem; padding-right: 2.75rem; border-radius: 999px 0 0 999px; }
+.search input::-webkit-search-cancel-button { display: none; }
+.selection { min-width: 0; border-left: 1px solid #e0e7ff; }
+.selection select { border-radius: 0 999px 999px 0; text-overflow: ellipsis; }
+.icon { pointer-events: none; position: absolute; top: 14px; left: 12px; width: 16px; height: 16px; color: #64748b; }
+.clear { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #64748b; border-radius: 999px; }
+.clear svg { width: 16px; height: 16px; }
+.clear:hover { color: #4338ca; background: #eef2ff; }
+.clear:focus-visible { outline: 2px solid #4338ca; outline-offset: -3px; }

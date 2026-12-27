@@ -4,9 +4,10 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "@/app/components/layout/AppLayout";
-import { apiGet } from "@/app/lib/api/client";
+import { apiGet, apiPost } from "@/app/lib/api/client";
+import { acceptedLegal } from "./helpers/legal";
 
-const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn() }));
+const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.path, useRouter: () => navigation }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const owner = { id: 1, name: "Lizbeth", last_name: "Montero", email: "qa@virtualbuddy.test", phone: "", state: true };
@@ -73,5 +74,61 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         await userEvent.keyboard("{Escape}");
         expect(menu.getAttribute("aria-expanded")).toBe("false");
         expect(document.activeElement).toBe(menu);
+    });
+});
+
+
+describe("global back navigation", () => {
+    it("uses actual browser history instead of a fixed parent route", async () => {
+        const length = vi.spyOn(window.history, "length", "get").mockReturnValue(3);
+        try {
+            render(shell("Contenido"));
+            await userEvent.click(within(screen.getByRole("banner", { name: "Barra superior" })).getByRole("button", { name: "Volver a la página anterior" }));
+            expect(navigation.back).toHaveBeenCalledExactlyOnceWith();
+            expect(navigation.replace).not.toHaveBeenCalled();
+        } finally { length.mockRestore(); }
+    });
+    it("offers the directory when a directly opened tab has no previous entry", async () => {
+        const length = vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+        try {
+            render(shell("Contenido"));
+            await userEvent.click(screen.getByRole("button", { name: "Volver a la página anterior" }));
+            expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/explore");
+            expect(navigation.back).not.toHaveBeenCalled();
+        } finally { length.mockRestore(); }
+    });
+});
+
+describe("VB-67 legal acceptance for earlier accounts", () => {
+    beforeEach(() => vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { ...owner, legalPending: ["privacy", "terms"] }, message: "" }));
+
+    it("asks before showing the page, keeps the choice after a failure and then opens it", async () => {
+        vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, status: 503, data: null, code: null, message: "Fallo QA" })
+            .mockResolvedValueOnce({ ok: true, data: { legalPending: [] }, message: "" });
+        render(shell(createElement("h1", null, "Agenda QA")));
+        const heading = await screen.findByRole("heading", { name: "Antes de continuar" });
+        expect(document.activeElement).toBe(heading);
+        expect(screen.queryByText("Agenda QA")).toBeNull();
+        expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeTruthy();
+        const accept = screen.getByRole("button", { name: "Aceptar y continuar" });
+        await userEvent.click(accept);
+        expect(apiPost).not.toHaveBeenCalled();
+        const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+        for (const box of boxes) { expect(box.checked).toBe(false); await userEvent.click(box); }
+        await userEvent.click(accept);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Fallo QA")));
+        expect(boxes.every(box => box.checked)).toBe(true);
+        await userEvent.click(accept);
+        expect(await screen.findByRole("heading", { name: "Agenda QA" })).toBeTruthy();
+        expect(document.activeElement).toBe(screen.getByRole("main"));
+        expect(vi.mocked(apiPost).mock.calls).toEqual([["/api/v1/auth/legal", acceptedLegal], ["/api/v1/auth/legal", acceptedLegal]]);
+    });
+
+    it.each(["/privacy", "/terms", "/help"])("keeps %s readable before accepting", async path => {
+        navigation.path = path;
+        render(shell(createElement("h1", null, "Texto QA")));
+        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        expect(screen.getByRole("heading", { name: "Texto QA" })).toBeTruthy();
+        expect(screen.queryByText("Antes de continuar")).toBeNull();
     });
 });

@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
+import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
 import { getCurrentUser } from "@/app/lib/auth";
 import type { User } from "@/app/types/types";
 import { toTimeOfDay } from "@/app/lib/api/times";
+import { acceptedLegal } from "./helpers/legal";
 import * as register from "@/app/api/v1/auth/register/route";
 import * as login from "@/app/api/v1/auth/login/route";
 import * as services from "@/app/api/v1/service/route";
@@ -36,6 +38,7 @@ beforeAll(async () => {
         const business = await prisma.business.create({
             data: { name: "Security fixture", description: "Synthetic", ownerId: owner.id, state: active }
         });
+        await authorizeFixtureBusiness(owner.id, business.id);
         const catalog = await prisma.catalog.create({ data: { name: "Security", businessId: business.id, state: active } });
         const service = await prisma.service.create({ data: { name: "Security service", catalogId: catalog.id } });
         if (active) serviceId = service.id;
@@ -61,7 +64,7 @@ describe("production security regressions", () => {
     });
 
     it("preserves the duplicate-email contract under concurrent registration", async () => {
-        const body = { email: "security-duplicate-" + run + "@test", password: "password123", name: "N", last_name: "L", phone: "1" };
+        const body = { ...acceptedLegal, email: "security-duplicate-" + run + "@test", password: "password123", name: "N", last_name: "L", phone: "1" };
         const responses = await Promise.all([1, 2].map(() => register.POST(request("/register", "POST", body))));
         expect(responses.map(response => response.status).sort()).toEqual([201, 400]);
         const rejected = responses.find(response => response.status === 400)!;

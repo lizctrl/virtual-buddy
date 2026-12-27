@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ICAL from "ical.js";
-import { calendarCopyError, createAppointmentIcs, type PersonalCalendarCopy } from "@/app/lib/appointment-ics";
+import { calendarCopyError, createAppointmentIcs, googleCalendarUrl, type PersonalCalendarCopy } from "@/app/lib/appointment-ics";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 
@@ -80,11 +80,19 @@ describe("approved personal .ics download", () => {
     });
     it("offers an explicit copy action and explains missing duration without inventing one", () => {
         const html = renderToStaticMarkup(createElement(AppointmentDownload, { event: appointment }));
-        expect(html).toContain("Descargar cita (.ics)");
+        expect(html).toContain("Apple u Outlook (.ics)");
         expect(html).toContain("No se sincroniza");
+        expect(html).toContain('href="https://calendar.google.com/calendar/render?');
+        for (const patch of [{ status: "cancelled" }, { status: "rejected" }, { endsAt: null }])
+            expect(renderToStaticMarkup(createElement(AppointmentDownload, { event: { ...appointment, ...patch } }))).not.toContain("calendar.google.com");
         const unknown = renderToStaticMarkup(createElement(AppointmentDownload, { event: { ...appointment, endsAt: null } }));
         expect(unknown).toContain('disabled=""');
         expect(unknown).toContain("hora de inicio y finalización válidas");
+    });
+    it("fills Google Calendar with exact instants and only the service and business", () => {
+        const url = new URL(googleCalendarUrl({ ...appointment, serviceName: "Uñas & más", description: "PRIVATE" } as PersonalCalendarCopy)!);
+        expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");
+        expect(Object.fromEntries(url.searchParams)).toEqual({ action: "TEMPLATE", text: "Uñas & más · Estudio San José", dates: "20261216T210000Z/20261216T223000Z" });
     });
     it("integrates download only in personal details, never in the owner participant view", () => {
         vi.stubGlobal("document", { documentElement: { clientWidth: 1440 } });
@@ -93,7 +101,7 @@ describe("approved personal .ics download", () => {
             personal, anchor: { left: 100, right: 200, top: 100 } as DOMRect,
             trigger: {} as HTMLElement, close() {}, saving: null, actionError: "", updateStatus: undefined
         }));
-        expect(render(true)).toContain("Descargar cita (.ics)");
-        expect(render(false)).not.toContain("Descargar cita (.ics)");
+        expect(render(true)).toContain("Apple u Outlook (.ics)");
+        expect(render(false)).not.toContain("Apple u Outlook (.ics)");
     });
 });

@@ -9,7 +9,7 @@ export const helpSupport = {
 /** Public product guidance only: no account information or support messages. */
 export const helpArticles = [
     { id: "descargar-calendario", topic: "booking", question: "¿Cómo llevo una cita a mi calendario personal?",
-        answer: "Abre Mis citas, elige el día y abre el detalle de la cita. Usa Descargar cita (.ics) e importa el archivo en tu calendario. La copia incluye servicio, negocio y horario; no incluye notas ni contactos y no se actualiza automáticamente. Si la cita cambia, actualiza también la copia. Las citas sin una hora final registrada no se pueden exportar.",
+        answer: "En Mis citas, abre Ver mis citas en mi calendario y crea tu enlace privado: tu calendario mostrará tus reservas y las de tu negocio, si tienes uno, y las actualizará solo. No compartas ese enlace. Si prefieres guardar una sola cita, elige Google o Apple al confirmar la reserva o en el detalle de la cita. La copia incluye servicio, negocio y horario; no incluye notas ni contactos y no se actualiza automáticamente. Si la cita cambia, actualiza también la copia. Las citas sin una hora final registrada no se pueden exportar.",
         href: "/my-appointments", action: "Abrir mis citas" },
     { id: "reservar", topic: "booking", question: "¿Cómo reservo una cita?",
         answer: "Busca un emprendimiento en Explorar, abre un servicio y elige un día y horario disponibles. Revisa el resumen y confirma. Si necesitas iniciar sesión o registrarte, conservarás el servicio que elegiste. La cita se confirma automáticamente si el horario sigue disponible.",
@@ -18,7 +18,7 @@ export const helpArticles = [
         answer: "Revisa el resultado de la reserva y consulta su estado en Mis citas. El envío del correo y la confirmación de la cita son procesos separados: si el correo no llega, comprueba Mis citas antes de reservar otra vez.",
         href: "/my-appointments", action: "Ver mis citas" },
     { id: "cancelaciones", topic: "booking", question: "¿Puedo cancelar una cita?",
-        answer: "Por ahora, las cancelaciones las gestiona el negocio desde su agenda. Mis citas te permite consultar el estado de tus reservas; todavía no incluye cancelación ni reprogramación por parte del cliente.",
+        answer: "Sí, hasta la hora de inicio. En Mis citas, abre la cita y elige Cancelar cita. Todavía no puedes cambiarla de horario: cancélala y reserva otro, o consulta con el negocio. Si publicó su WhatsApp, lo verás en el detalle de la cita.",
         href: "/my-appointments", action: "Consultar mi reserva" },
     { id: "horas", topic: "booking", question: "¿En qué zona horaria se muestran las citas?",
         answer: "Los calendarios, horarios y resúmenes de reserva usan la hora de Costa Rica, aunque consultes la aplicación desde otra zona horaria. Revisa la fecha y la hora del resumen antes de confirmar.",
@@ -33,7 +33,7 @@ export const helpArticles = [
         answer: "En Panel, selecciona tu negocio y abre Disponibilidad. Puedes configurar el horario habitual, agregar fechas específicas o sesiones grupales y bloquear períodos. Un bloqueo impide nuevas reservas en ese período; las citas que ya existen no se cancelan automáticamente.",
         href: "/dashboard", action: "Gestionar mi negocio" },
     { id: "perfil", topic: "business", question: "¿Dónde cambio mis datos o mi foto de perfil?",
-        answer: "En Mi perfil puedes editar nombre, apellidos y teléfono. Para cambiar la foto, pega el enlace HTTP o HTTPS de una imagen y guarda. El correo de inicio de sesión y la contraseña no se cambian desde este formulario.",
+        answer: "En Mi perfil puedes editar nombre, apellidos y teléfono. Para cambiar la foto, pega el enlace HTTP o HTTPS de una imagen y guarda. El correo de inicio de sesión y la contraseña no se cambian desde este formulario. Para cambiar la contraseña, usa ¿Olvidaste tu contraseña? en la pantalla de ingreso.",
         href: "/profile", action: "Abrir mi perfil" }
 ] as const;
 

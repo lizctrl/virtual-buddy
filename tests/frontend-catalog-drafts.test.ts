@@ -80,7 +80,7 @@ describe("VB-63 catalog and service draft protection", () => {
         fireEvent.change(screen.getByLabelText("Duración (min)"), { target: { value: "75" } });
         await userEvent.click(screen.getByRole("button", { name: /Nuevo catálogo/ }));
         const dialog = screen.getByRole("alertdialog");
-        expect(dialog.textContent).toContain("nombre, catálogo y duración");
+        expect(dialog.textContent).toContain("nombre, catálogo, duración y precio");
         await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
         expect((screen.getByLabelText("Nombre del servicio") as HTMLInputElement).value).toBe("Taller QA");
         expect((screen.getByLabelText("Catálogo", { exact: true }) as HTMLSelectElement).value).toBe("3");
@@ -93,7 +93,7 @@ describe("VB-63 catalog and service draft protection", () => {
         fireEvent.change(screen.getByLabelText("Duración (min)"), { target: { value: "45" } });
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
         const dialog = screen.getByRole("alertdialog");
-        expect(dialog.textContent).toContain("se conservará la duración anterior");
+        expect(dialog.textContent).toContain("se conservarán los valores anteriores");
         await userEvent.click(within(dialog).getByRole("button", { name: "Descartar y salir" }));
         expect(apiPut).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: "Editar duración de Consulta QA" }));
@@ -131,4 +131,15 @@ describe("VB-63 catalog and service draft protection", () => {
         window.dispatchEvent(cleanEvent);
         expect(cleanEvent.defaultPrevented).toBe(false);
     });
+});
+
+it("edits service price and currency through the existing protected form", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Editar precio de Consulta QA" }));
+    await userEvent.type(screen.getByLabelText("Precio del servicio"), "12500.50");
+    await userEvent.selectOptions(screen.getByLabelText("Moneda del precio"), "CRC");
+    vi.mocked(apiPut).mockResolvedValueOnce(ok({ service: { ...service, priceAmount: "12500.50", currency: "CRC" } }));
+    await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/v1/service/10', {durationMinutes:30,priceAmount:'12500.50',currency:'CRC'}));
+    expect(screen.getByText(/^CRC /)).toBeTruthy();
 });

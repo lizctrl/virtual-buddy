@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: LayoutProps<"/services/[id]">
         service = Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647
             ? await prisma.service.findFirst({
                 // Same rule as the booking page: an inactive owner's services are not bookable.
-                where: { id, state: true, catalog: { state: true, business: publicBusinessWhere } },
+                where: { id, state: true, catalog: { state: true, business: publicBusinessWhere() } },
                 select: { name: true, durationMinutes: true, catalog: { select: { business: { select: { name: true } } } } }
             })
             : null;

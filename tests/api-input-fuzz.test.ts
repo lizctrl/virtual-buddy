@@ -1,13 +1,16 @@
+import { feedTokenHash, newFeedToken } from "@/app/lib/calendar-feed";
+import { acceptedLegal } from "./helpers/legal";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/app/lib/db";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import type { User } from "@/app/types/types";
+import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 
 // TECH-003: bad input must get a controlled 4xx from the handler itself, never a 5xx or leaked Prisma text.
 // Each probe starts from a valid request built on real fixtures and breaks one value at a time, so it
@@ -22,8 +25,11 @@ const missingId = "2147483647";
 // Anonymous callers may get a 2xx/4xx other than 401/403 here; every other handler must refuse them.
 const publicHandlers = new Set([
     "GET /health", "POST /v1/auth/login", "POST /v1/auth/register", "POST /v1/auth/logout",
+    "POST /v1/auth/forgot-password", "POST /v1/auth/reset-password",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
-    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots"
+    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
+    // The unguessable link is the credential: calendar apps cannot sign in.
+    "GET /v1/calendar-feed/[token]"
 ]);
 
 const badIds = ["abc", "-1", "0", "1.5", "99999999999", missingId];
@@ -45,7 +51,7 @@ const cases = Object.entries(routes).flatMap(([file, module]) => {
 });
 
 let owner: User, client: User;
-const ids: Record<string, number> = {};
+const ids: Record<string, number | string> = {};
 let baseBody: Record<string, unknown>;
 const fx: Record<string, number> = {};
 const password = "password123";
@@ -63,6 +69,7 @@ async function freshFixtures() {
     }) as Promise<User>;
     [owner, client] = await Promise.all([person("owner"), person("client")]);
     const business = await prisma.business.create({ data: { name: "Fuzz", description: "Fuzz", ownerId: owner.id } });
+    await authorizeFixtureBusiness(owner.id, business.id);
     const catalog = await prisma.catalog.create({ data: { name: "Fuzz", businessId: business.id } });
     const service = await prisma.service.create({ data: { name: "Fuzz", catalogId: catalog.id, durationMinutes: 30 } });
     const inventory = await prisma.inventory.create({ data: { businessId: business.id } });
@@ -90,7 +97,10 @@ async function freshFixtures() {
         businessId: business.id, startsAt: calendarInstant(day(80), "09:00"), endsAt: calendarInstant(day(80), "10:00")
     } });
     Object.assign(fx, { businessId: business.id, serviceId: service.id, venueId: venue.id, flexibleId: flexible.id, blockId: block.id });
+    const token = newFeedToken();
+    await prisma.calendarFeed.create({ data: { userId: client.id, tokenHash: feedTokenHash(token) } });
     Object.assign(ids, {
+        token,
         appointmentId: appointment.id, availabilityId: dated.id, businessId: business.id, catalogId: catalog.id,
         inventoryId: inventory.id, itemId: item.id, moderationId: moderation.id, notificationId: notification.id,
         profileId: profile.id, serviceId: service.id, userId: owner.id, workingHoursId: hours.id
@@ -102,7 +112,7 @@ async function freshFixtures() {
         venueId: venue.id, userId: client.id, id: venue.id, durationMinutes: 30, capacity: 2, cost: 1, quantity: 1,
         date: day(30), weekDay: "Monday", startTime: "09:00", endTime: "10:00", state: true,
         dueDate: new Date(Date.now() + 40 * 864e5).toISOString(), reason: "Fuzz",
-        picture: "https://example.test/p.png", cantonCode: null, replacesWeekly: false, mode: "INTERVALS",
+        picture: "https://example.test/p.png", cantonCode: null, whatsapp: "88887777", replacesWeekly: false, mode: "INTERVALS",
         hours: [{ startTime: "09:00", endTime: "10:00" }], services: [service.id], startsAt: `${day(30)}T15:00:00Z`,
         endsAt: `${day(30)}T16:00:00Z`
     };
@@ -125,6 +135,18 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
     const scope = `?businessId=${fx.businessId}`;
     const body = (value: Record<string, unknown>) => ({ query: "", body: value });
     switch (c.key) {
+        case "GET /v1/commerce": return { query: "", body: undefined };
+        case "POST /v1/commerce": return body({ name: "Fuzz request", description: "Fuzz", cantonCode: null });
+        case "GET /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return { query: "", body: undefined };
+        case "POST /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
+        case "GET /v1/owner/overview": return { query: scope, body: undefined };
+        case "POST /v1/business":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ name: "Fuzz", description: "Fuzz", ownerId: owner.id });
         case "GET /v1/business-schedule": return { query: `${scope}&from=${day(0)}&to=${day(30)}`, body: undefined };
         case "POST /v1/business-schedule": return { query: scope, body: {
             serviceId: fx.serviceId, venueId: fx.venueId, dates: [day(50)], mode: "INTERVALS", hours: [{ start: "09:00", end: "10:00" }] } };
@@ -145,7 +167,11 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });
         case "POST /v1/profile": return body({ ...baseBody, userId: owner.id });
         case "POST /v1/auth/login": return body({ email: owner.email, password });
-        case "POST /v1/auth/register": return body({ name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
+        case "POST /v1/auth/forgot-password": return body({ email: owner.email });
+        case "POST /v1/auth/reset-password":
+            return body({ password: "password456", token: passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: owner.id }, select: { id: true, password: true } })) });
+        case "POST /v1/auth/legal": return body({ ...acceptedLegal });
+        case "POST /v1/auth/register": return body({ ...acceptedLegal, name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
         default: return { query: "", body: c.method === "GET" || c.method === "DELETE" ? undefined : baseBody };
     }
 }
@@ -254,6 +280,7 @@ describe("API input validation", () => {
                 select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
             }) as User;
             const other = await prisma.business.create({ data: { name: "Fuzz other", description: "Fuzz", ownerId: intruder.id } });
+            await authorizeFixtureBusiness(intruder.id, other.id);
             vi.mocked(getCurrentUser).mockResolvedValue(intruder);
             // The first owner's valid request, sent by an owner of another business.
             const foreign = await probe(c, base);

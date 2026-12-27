@@ -32,6 +32,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
     const [busy, setBusy] = useState(false);
     const [loadError, setLoadError] = useState("");
     const [error, setError] = useState("");
+    const [errorAttempt, setErrorAttempt] = useState(0);
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const [removal, setRemoval] = useState<Block | null>(null);
@@ -52,9 +53,18 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
         focusFrame.current = requestAnimationFrame(() => { focusFrame.current = null; target()?.focus(); });
     }
     useEffect(() => () => { if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current); }, []);
+    useEffect(() => {
+        if (!error) return;
+        if (focusFrame.current !== null) {
+            cancelAnimationFrame(focusFrame.current);
+            focusFrame.current = null;
+        }
+        errorRef.current?.focus();
+    }, [error, errorAttempt]);
     function reportError(message: string) {
         setError(message);
-        moveFocus(() => errorRef.current);
+        // El texto puede ser el mismo. Cada intento debe volver a llevar el foco al error.
+        setErrorAttempt(attempt => attempt + 1);
     }
     function returnFocus() { moveFocus(() => newButton.current); }
 

@@ -1,0 +1,36 @@
+import { legalDraft, legalTexts, legalVersions, type LegalBlock, type LegalDocumentKey } from "@/app/lib/legal";
+
+function Block({ block, title }: { block: LegalBlock; title: string }) {
+    if (typeof block === "string") return <p>{block}</p>;
+    if ("list" in block) return <ul className="list-disc space-y-1 pl-5">{block.list.map(item => <li key={item}>{item}</li>)}</ul>;
+    return (
+        <div role="region" aria-label={`Tabla: ${title}`} tabIndex={0} className="overflow-x-auto rounded-xl border border-line focus-visible:outline-2 focus-visible:outline-indigo-700">
+            <table className="w-full min-w-[30rem] text-left text-sm">
+                <thead className="bg-indigo-50"><tr>{block.head.map(cell => <th key={cell} scope="col" className="p-3 font-semibold">{cell}</th>)}</tr></thead>
+                <tbody>{block.rows.map(row => <tr key={row[0]} className="border-t border-line align-top">{row.map((cell, index) => <td key={index} className="p-3">{cell}</td>)}</tr>)}</tbody>
+            </table>
+        </div>
+    );
+}
+
+export default function LegalDocument({ document }: { document: LegalDocumentKey }) {
+    const text = legalTexts[document];
+    return (
+        <article className="mx-auto max-w-3xl space-y-8 break-words rounded-2xl border border-line bg-white p-5 leading-7 text-slate-700 sm:p-8">
+            <header className="space-y-3">
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{text.title}</h1>
+                <p className="text-sm text-slate-600">Versión: {legalVersions[document]}</p>
+                {legalDraft && <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                    Este texto es un borrador en revisión legal. Los datos entre corchetes están pendientes.
+                </p>}
+                <p>{text.intro}</p>
+            </header>
+            {text.sections.map(section => (
+                <section key={section.title} className="space-y-3">
+                    <h2 className="text-lg font-semibold text-slate-900">{section.title}</h2>
+                    {section.blocks.map((block, index) => <Block key={index} block={block} title={section.title} />)}
+                </section>
+            ))}
+        </article>
+    );
+}

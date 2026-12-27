@@ -50,7 +50,7 @@ function NoticeCard({ notice }: { notice: Notice }) {
     const timestamp = new Date(notice.createTime);
 
     return (
-        <li className="flex min-w-0 items-start gap-3 rounded-xl border border-indigo-100 bg-white p-3.5 shadow-sm sm:gap-4 sm:p-4">
+        <li className="flex min-w-0 items-start gap-3 rounded-xl border border-line bg-white p-3.5 sm:gap-4 sm:p-4">
             <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${styles[kind]}`}>
                 <NotificationIcon kind={kind} />
             </span>
@@ -122,10 +122,10 @@ export default function NotificationsPage() {
 
     return (
         <>
-            <section lang="es" aria-labelledby="notifications-title" className="mx-auto max-w-5xl rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-                <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
+            <section lang="es" aria-labelledby="notifications-title" className="mx-auto max-w-5xl rounded-2xl border border-line bg-white shadow-card">
+                <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-line bg-white px-4 py-4 sm:px-6">
                     <div className="flex items-center gap-3">
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700"><NotificationIcon /></span>
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><NotificationIcon /></span>
                         <div>
                             <h1 id="notifications-title" tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Notificaciones</h1>
                             <p className="mt-0.5 text-xs text-slate-600">Actualizaciones de tus citas y de tu negocio.</p>

@@ -1,8 +1,9 @@
+import { commerceBusinessWhere } from "./commerce";
 import type { Prisma } from "@prisma/client";
 import { businessLocation } from "./costa-rica-locations";
 
 // Listed publicly only while the business and its owner's account are active.
-export const publicBusinessWhere = { state: true, owner: { state: true } } satisfies Prisma.BusinessWhereInput;
+export function publicBusinessWhere(): Prisma.BusinessWhereInput { return { state: true, owner: { state: true }, AND: [commerceBusinessWhere()] }; }
 
 export const publicBusinessSelect = {
     id: true,
@@ -29,4 +30,5 @@ export function publicBusiness({ owner, cantonCode, ...business }: Prisma.Busine
     return { ...business, location: businessLocation(cantonCode), acceptsBookings: owner?.state === true && business.catalogs.some(catalog => catalog.services.length > 0) };
 }
 
-export type PublicBusiness = ReturnType<typeof publicBusiness>;
+/** The contact comes only from the business detail, never from the directory list. */
+export type PublicBusiness = ReturnType<typeof publicBusiness> & { whatsapp?: string | null };

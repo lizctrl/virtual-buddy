@@ -17,6 +17,7 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
     const publicData = publicShareData({ kind, id, name }, origin);
     const submitting = useRef(false);
     const input = useRef<HTMLInputElement>(null);
+    const disclosure = useRef<HTMLDetailsElement>(null);
     const labelId = useId();
 
     async function share(native: boolean, trigger: HTMLButtonElement) {
@@ -38,6 +39,7 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
             if (outcome === "manual") {
                 manualCopy = true;
                 setManual(data.url);
+                if (disclosure.current) disclosure.current.open = true;
                 requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
             }
         } finally {
@@ -47,7 +49,17 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
         }
     }
 
-    return <section aria-label={`Compartir ${name}`} className="mt-4 space-y-2 text-sm text-slate-900" aria-busy={busy}>
+    return <section aria-label={`Compartir ${name}`} className="relative min-w-0 text-sm text-slate-900" aria-busy={busy}>
+        <details ref={disclosure} className="group" onKeyDown={event => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                const disclosure = event.currentTarget;
+                disclosure.open = false;
+                disclosure.querySelector("summary")?.focus();
+            }
+        }}>
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden"><AppIcon name="share" className="size-4" /> Compartir</summary>
+            <div className="mt-2 w-full min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:max-w-sm">
         <div className="flex flex-wrap gap-2">
             <button type="button" className={shareControl} disabled={busy} onClick={event => void share(true, event.currentTarget)}>
                 <AppIcon name="share" className="size-4 shrink-0" /> {busy ? "Preparando enlace…" : "Compartir"}
@@ -60,11 +72,13 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
             </a>}
         </div>
         <BookingQr key={`${kind}:${id}:${origin}`} target={{ kind, id, name }} origin={origin} />
-        <p role="status" className="text-xs text-indigo-900">{notice}</p>
         {manual && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
             <label htmlFor={labelId} className="mb-1 block text-xs font-semibold">Enlace público para compartir</label>
             <input ref={input} id={labelId} type="url" readOnly value={manual} onFocus={event => event.currentTarget.select()}
                 className="min-h-11 w-full min-w-0 rounded-lg border border-slate-500 bg-white p-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600" />
         </div>}
+            </div>
+        </details>
+        <p role="status" className={notice ? "mt-2 text-xs text-indigo-900" : "sr-only"}>{notice}</p>
     </section>;
 }

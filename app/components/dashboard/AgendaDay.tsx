@@ -2,12 +2,13 @@
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
+import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
-import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type Block } from "./agenda-events";
+import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -20,7 +21,7 @@ interface Props {
     saving: number | null;
     personal: boolean;
     filtered?: boolean;
-    updateStatus?: (appointment: Appointment, status: string) => Promise<boolean>;
+    updateStatus?: (appointment: Appointment, status: string) => Promise<StatusUpdate>;
     calendar: ReactNode;
 }
 
@@ -37,7 +38,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 
     return (
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-slate-100 bg-white">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
                     <h3 className="font-bold text-slate-900 first-letter:uppercase">{title}</h3>
                     <span className="text-xs text-slate-500">UTC−06:00</span>
@@ -48,7 +49,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 
             <aside aria-label="Calendario y citas del día" className="min-w-0 space-y-3">
                 {calendar}
-                <section className="rounded-xl border border-slate-200 bg-white p-3">
+                <section className="rounded-xl border border-slate-100 bg-white p-3">
                     <h4 className="text-sm font-bold text-slate-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-slate-500">· {appointments.length}</span></h4>
                     {loading && <p role="status" className="mt-2 text-xs text-slate-600">Cargando agenda…</p>}
                     {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-slate-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
@@ -118,12 +119,13 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
         });
     }
     async function confirmCancellation() {
-        if (!cancelling || !updateStatus || personal || submitting.current || saving !== null) return;
+        if (!cancelling || !updateStatus || submitting.current || saving !== null) return;
         submitting.current = true;
         try {
             const success = await updateStatus(cancelling, "cancelled");
             if (success) {
-                setNotice(`Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`);
+                setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`)
+                    + cancellationEmailNotice(success, personal));
                 setCancelling(null);
                 requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
             }
@@ -196,6 +198,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     {(personal || !appointment.group) && <div className="rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs font-semibold text-slate-600">{personal ? "Negocio" : "Cliente"}</dt>
                         <dd className="mt-0.5 break-words font-semibold">{personal ? businessName(appointment) : clientName(appointment)}</dd>
+                        {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-2">
+                            <p className="mb-2 text-xs text-slate-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
+                            <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
+                        </dd>}
                         {!personal && appointment.user?.email && <dd className="break-all text-xs text-slate-600">{appointment.user.email}</dd>}
                         {!personal && appointment.user?.phone && <dd className="break-words text-xs text-slate-600">{appointment.user.phone}</dd>}
                     </div>}
@@ -229,28 +235,38 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
                     </div>
                 )}
-                {!personal && !appointment.group && updateStatus && appointment.status === "confirmed" && new Date(appointment.dueDate) > new Date() && (
+                {!appointment.group && updateStatus && (appointment.status === "confirmed" || (personal && appointment.status === "pending")) && new Date(appointment.dueDate) > new Date() && (
                     <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className="mt-3 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
+                        className="mt-3 min-h-11 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50">Cancelar cita</button>
                 )}
-                {!personal && cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
+                {cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
                     className="mt-4 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                    <h5 id={cancellationId} className="font-bold text-rose-950">¿Cancelar esta reserva?</h5>
-                    <p className="break-words text-sm text-rose-950">{clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
+                    <h5 id={cancellationId} className="font-bold text-rose-950">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
+                    <p className="break-words text-sm text-rose-950">{personal ? businessName(cancelling) : clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
                     <p className="text-sm text-rose-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
-                    <p className="text-sm text-rose-900">{appointment.group
+                    <p className="text-sm text-rose-900">{personal
+                        ? "Tu lugar quedará libre para otra persona y el negocio verá el aviso. Si cambias de idea, tendrás que reservar de nuevo."
+                        : appointment.group
                         ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
                         : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
                     <div className="flex flex-wrap gap-2">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
-                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">Conservar reserva</button>
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-700 disabled:opacity-50">{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
                         <button type="button" disabled={saving !== null} onClick={confirmCancellation}
-                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : "Sí, cancelar reserva"}</button>
+                            className="min-h-11 rounded-lg bg-rose-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-rose-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar reserva"}</button>
                     </div>
                 </section>}
             </div>
         </dialog>
     );
+}
+
+/** The cancellation is already saved; only say what the person should do about the notice. */
+function cancellationEmailNotice(result: StatusUpdate, personal: boolean) {
+    if (typeof result === "boolean") return "";
+    if (result === "accepted") return " El aviso por correo está en camino para ti y para " + (personal ? "el negocio." : "el cliente.");
+    return personal ? " No pudimos enviar el correo, pero el negocio verá el aviso en Virtual Buddy."
+        : " No pudimos enviar el correo. Avísale al cliente por otro medio.";
 }
 
 /** Aggregate counts only; participant identities belong exclusively to the owner detail. */

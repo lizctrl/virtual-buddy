@@ -76,7 +76,7 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
     }
 
     return (
-        <section aria-labelledby="account-details-title" className="min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5">
+        <section aria-labelledby="account-details-title" className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="account-details-title" className="font-bold text-slate-900">Datos de la cuenta</h3>
                 {!editing && (
@@ -215,9 +215,9 @@ export default function ProfilePage() {
 
     return (
         <>
-            <section lang="es" aria-labelledby="profile-title" className="mx-auto max-w-5xl rounded-2xl border border-indigo-100 bg-[#f5f4fb] shadow-sm">
-                <header className="flex items-center gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
-                    <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700"><AppIcon name="profile" /></span>
+            <section lang="es" aria-labelledby="profile-title" className="mx-auto max-w-5xl rounded-2xl border border-line bg-white shadow-card">
+                <header className="flex items-center gap-3 rounded-t-2xl border-b border-line bg-white px-4 py-4 sm:px-6">
+                    <span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700"><AppIcon name="profile" /></span>
                     <div>
                         <h1 id="profile-title" tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Mi perfil</h1>
                         <p className="mt-0.5 text-xs text-slate-600">Edita tus datos y personaliza tu foto.</p>
@@ -232,23 +232,19 @@ export default function ProfilePage() {
 
                     {user && (
                         <>
-                            <div className="relative isolate flex min-w-0 flex-wrap items-center gap-4 overflow-hidden rounded-xl bg-indigo-950 px-4 py-5 text-white sm:px-6">
-                                <svg aria-hidden="true" viewBox="0 0 240 128" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full text-indigo-300 opacity-35 sm:block" fill="none" stroke="currentColor" strokeWidth="1.5">
-                                    <path d="M84 128V70a52 52 0 0 1 104 0v58m-89 0V70a37 37 0 0 1 74 0v58m-59 0V70a22 22 0 0 1 44 0v58M205 0v25a30 30 0 0 0 30 30h5m-20-55v25a15 15 0 0 0 15 15h5" />
-                                    <circle cx="43" cy="47" r="8" /><path d="M33 92h20M43 82v20" strokeLinecap="round" />
-                                </svg>
+                            <div className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl bg-slate-50 px-4 py-5 text-slate-900 sm:px-6">
                                 <ProfileAvatar key={preview} picture={preview} initials={initials} />
                                 <div className="min-w-0">
-                                    <p className="text-xs font-bold tracking-widest text-indigo-200 uppercase">Mi cuenta</p>
+                                    <p className="text-xs font-semibold tracking-widest text-indigo-700 uppercase">Mi cuenta</p>
                                     <h2 className="mt-1 text-2xl font-bold break-words">{name}</h2>
-                                    <p className="mt-1 text-sm break-all text-indigo-100">{user.email}</p>
+                                    <p className="mt-1 text-sm break-all text-slate-600">{user.email}</p>
                                 </div>
                             </div>
 
                             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
                                 <AccountDetails user={user} onSave={account => { setUser(account); updateAccount(account); }} />
 
-                                <section className="min-w-0 rounded-xl border border-indigo-100 bg-white p-4 sm:p-5">
+                                <section className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
                                     <h3 className="font-bold text-slate-900">Foto de perfil</h3>
                                     <p id="profile-picture-hint" className="mt-1 text-sm text-slate-600">Pega el enlace de una imagen para previsualizarla en tu tarjeta.</p>
 

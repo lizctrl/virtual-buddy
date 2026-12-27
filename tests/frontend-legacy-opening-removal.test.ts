@@ -26,7 +26,7 @@ beforeEach(() => {
         throw Error(`Unexpected request ${url}`);
     });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function setup() {
     render(createElement(BusinessAvailability, { businessId: 7, onChange }));
     await userEvent.click(screen.getByText("Horarios anteriores y aperturas puntuales"));
@@ -63,6 +63,18 @@ describe("VB-40 safe legacy dated opening removal", () => {
         expect(screen.getAllByRole("button", { name: /^Quitar apertura/ })).toHaveLength(2);
         expect(apiDelete).not.toHaveBeenCalled();
     });
+    it("does not leave a heading frame that can steal focus from a later error", async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frames.push(callback); return frames.length; });
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 503, data: null, code: null, message: "Fallo foco QA" });
+        const panel = await ask(await setup());
+        expect(document.activeElement).toBe(within(panel).getByRole("heading"));
+        await userEvent.click(within(panel).getByRole("button", { name: "Eliminar apertura" }));
+        const alert = await screen.findByRole("alert");
+        expect(document.activeElement).toBe(alert);
+        await act(async () => { for (const frame of frames) frame(0); });
+        expect(document.activeElement).toBe(alert);
+    });
     it("deletes only the confirmed id, retains other rows and focuses the dated section", async () => {
         const panel = await ask(await setup());
         await userEvent.click(within(panel).getByRole("button", { name: "Eliminar apertura" }));
@@ -78,10 +90,13 @@ describe("VB-40 safe legacy dated opening removal", () => {
         const trigger = await setup();
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, data: null, code: null, status, message: `Fallo QA ${status}` });
         const panel = await ask(trigger);
+        // Simulate the frame arriving before React commits the async error.
+        const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(performance.now()); return 0; });
         await userEvent.click(within(panel).getByRole("button", { name: "Eliminar apertura" }));
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toBe(`Fallo QA ${status}`);
         await waitFor(() => expect(document.activeElement).toBe(alert));
+        frame.mockRestore();
         expect(screen.getAllByRole("button", { name: /^Quitar apertura/ })).toHaveLength(2);
         expect(onChange).not.toHaveBeenCalled();
         expect(apiDelete).toHaveBeenCalledTimes(1);
