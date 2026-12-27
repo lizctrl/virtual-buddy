@@ -52,7 +52,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
                     onClick={() => chooseDay(key)}
-                    className={`relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${value === key ? "bg-brand-700 text-white" : inRange ? "bg-brand-100 text-brand-950" : "hover:bg-brand-50"} ${key.slice(0, 7) !== month ? "opacity-50" : ""}`}>
+                    className={`date-picker-day relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${value === key ? "bg-brand-700 text-white" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}>
                     <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>
                     {availableDays && available && <span className="text-[8px] leading-none" aria-hidden="true">●</span>}
                 </button>;

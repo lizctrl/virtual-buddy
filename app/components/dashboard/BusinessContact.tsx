@@ -48,8 +48,8 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
     }
 
     return (
-        <section className="rounded-2xl border border-brand-100 bg-[#f5f4fb] p-4 sm:p-5">
-            <form onSubmit={save} aria-busy={saving} className="min-w-0 max-w-2xl space-y-4 rounded-xl border border-brand-100 bg-white p-4 sm:p-5">
+        <section className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
+            <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
                 <div>
                     <h2 className="font-bold text-neutral-900">Contacto por WhatsApp (opcional)</h2>
                     <p id="business-whatsapp-help" className="mt-1 text-sm text-neutral-600">Cualquier persona podrá verlo en la página de tu negocio, y tus clientes en el detalle de su cita. Usa un número del negocio. Déjalo vacío para no mostrarlo.</p>

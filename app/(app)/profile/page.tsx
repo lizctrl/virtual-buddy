@@ -219,7 +219,7 @@ export default function ProfilePage() {
                 <header className="flex items-center gap-3 rounded-t-2xl border-b border-line bg-white px-4 py-4 sm:px-6">
                     <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700"><AppIcon name="profile" /></span>
                     <div>
-                        <h1 id="profile-title" tabIndex={-1} className="text-lg font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Mi perfil</h1>
+                        <h1 id="profile-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Mi perfil</h1>
                         <p className="mt-0.5 text-xs text-neutral-600">Edita tus datos y personaliza tu foto.</p>
                     </div>
                 </header>
@@ -236,7 +236,7 @@ export default function ProfilePage() {
                                 <ProfileAvatar key={preview} picture={preview} initials={initials} />
                                 <div className="min-w-0">
                                     <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">Mi cuenta</p>
-                                    <h2 className="mt-1 text-2xl font-bold break-words">{name}</h2>
+                                    <h2 className="mt-1 text-xl font-bold break-words">{name}</h2>
                                     <p className="mt-1 text-sm break-all text-neutral-600">{user.email}</p>
                                 </div>
                             </div>

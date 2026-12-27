@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AppIcon from "@/app/components/ui/AppIcon";
+import Brand from "@/app/components/ui/Brand";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { authNavigation } from "@/app/lib/auth-navigation";
 
@@ -20,7 +21,7 @@ export default function Home() {
         <a href="#home-content" className={`sr-only fixed left-3 top-3 z-50 rounded-lg bg-white p-3 font-semibold focus:not-sr-only ${focus}`}>Saltar al contenido</a>
         <header className="border-b border-brand-100 bg-white">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-                <Link href="/" aria-label="Virtual Buddy, inicio" className={`rounded text-xl font-bold text-brand-700 ${focus}`}>Virtual Buddy</Link>
+                <Link href="/" aria-label="Virtual Buddy, inicio" className={`inline-flex min-h-11 items-center gap-2.5 rounded text-xl font-bold tracking-tight text-brand-deep ${focus}`}><Brand /></Link>
                 <nav aria-label="Navegación de inicio" className="flex flex-wrap items-center gap-2 text-sm">
                     <Link href="#como-funciona" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold ${focus}`}>Cómo funciona</Link>
                     <Link href="/help" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold ${focus}`}>Ayuda</Link>
@@ -44,19 +45,19 @@ export default function Home() {
                     <aside aria-label="Dos formas de usar Virtual Buddy" className="min-w-0 space-y-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm sm:p-6">
                         <div className="flex items-start gap-3">
                             <span className="shrink-0 rounded-xl bg-brand-100 p-3 text-brand-700"><AppIcon name="calendar" /></span>
-                            <div className="min-w-0"><h2 className="font-bold">Quiero reservar</h2><p className="mt-1 text-sm leading-relaxed text-neutral-600">Descubre emprendimientos y consulta servicios, horarios y cupos.</p><Link href="#para-reservar" className={`mt-2 inline-flex min-h-11 items-center rounded font-semibold text-brand-700 underline ${focus}`}>Ver cómo reservar</Link></div>
+                            <div className="min-w-0"><h2 className="font-bold">Quiero reservar</h2><p className="mt-1 text-sm leading-relaxed text-neutral-600">Descubre emprendimientos y consulta servicios, horarios y cupos.</p><Link href="#para-reservar" className={`mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-brand-700 underline ${focus}`}>Ver cómo reservar</Link></div>
                         </div>
                         <div className="flex items-start gap-3 border-t border-brand-100 pt-4">
                             <span className="shrink-0 rounded-xl bg-brand-100 p-3 text-brand-800"><AppIcon name="panel" /></span>
-                            <div className="min-w-0"><h2 className="font-bold">Tengo un negocio</h2><p className="mt-1 text-sm leading-relaxed text-neutral-600">Organiza tus servicios y publica los horarios en los que puedes atender.</p><Link href="#para-negocios" className={`mt-2 inline-flex min-h-11 items-center rounded font-semibold text-brand-700 underline ${focus}`}>Ver cómo gestionar</Link></div>
+                            <div className="min-w-0"><h2 className="font-bold">Tengo un negocio</h2><p className="mt-1 text-sm leading-relaxed text-neutral-600">Organiza tus servicios y publica los horarios en los que puedes atender.</p><Link href="#para-negocios" className={`mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-brand-700 underline ${focus}`}>Ver cómo gestionar</Link></div>
                         </div>
                     </aside>
                 </div>
             </section>
             <section id="como-funciona" aria-labelledby="how-title" className="mx-auto max-w-6xl scroll-mt-4 space-y-6 px-4 py-12 sm:px-6">
                 <div><p className="text-sm font-bold text-brand-700">Cómo funciona</p><h2 id="how-title" className="mt-2 text-3xl font-bold">Elige tu recorrido</h2></div>
-                <div className="grid items-start gap-6 lg:grid-cols-2">
-                    <section id="para-reservar" aria-labelledby="booking-title" className="min-w-0 scroll-mt-4 rounded-2xl border border-brand-100 bg-white p-5 sm:p-7">
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <section id="para-reservar" aria-labelledby="booking-title" className="flex min-w-0 scroll-mt-4 flex-col rounded-2xl border border-brand-100 bg-white p-5 sm:p-7">
                         <h3 id="booking-title" className="text-xl font-bold">Reserva en tres pasos</h3>
                         <ol className="mt-5 list-decimal space-y-4 pl-5 text-sm leading-relaxed marker:font-bold marker:text-brand-700">
                             <li><strong>Encuentra tu servicio.</strong> Busca un emprendimiento y filtra por provincia o cantón.</li>
@@ -64,16 +65,16 @@ export default function Home() {
                             <li><strong>Revisa y confirma.</strong> Inicia sesión o crea tu cuenta conservando el servicio elegido. Después consulta el estado en Mis citas.</li>
                         </ol>
                         <p className="mt-5 rounded-xl bg-brand-50 p-3 text-sm leading-relaxed text-brand-950">La cita se confirma automáticamente si el horario o cupo sigue disponible. Elegirlo todavía no lo aparta.</p>
-                        <Link href="/explore" className={`${panelPrimary} mt-5`}>Explorar emprendimientos</Link>
+                        <div className="mt-auto pt-5"><Link href="/explore" className={panelPrimary}>Explorar emprendimientos</Link></div>
                     </section>
-                    <section id="para-negocios" aria-labelledby="business-title" className="min-w-0 scroll-mt-4 rounded-2xl border border-brand-100 bg-white p-5 sm:p-7">
+                    <section id="para-negocios" aria-labelledby="business-title" className="flex min-w-0 scroll-mt-4 flex-col rounded-2xl border border-brand-100 bg-white p-5 sm:p-7">
                         <h3 id="business-title" className="text-xl font-bold">Una agenda para tu negocio</h3>
                         <ol className="mt-5 list-decimal space-y-4 pl-5 text-sm leading-relaxed marker:font-bold marker:text-brand-700">
                             <li><strong>Crea tu negocio y servicios.</strong> Organízalos en catálogos para que tus clientes puedan encontrarlos.</li>
                             <li><strong>Configura tu disponibilidad.</strong> Define horarios habituales, fechas específicas y sesiones grupales.</li>
                             <li><strong>Gestiona tu agenda.</strong> Consulta reservas y participantes, bloquea períodos y gestiona cancelaciones.</li>
                         </ol>
-                        <div className="mt-5 flex flex-wrap gap-3"><Link href={businessRegister} className={panelPrimary}>Empezar con mi negocio</Link><Link href={businessLogin} className={panelSecondary}>Ya tengo cuenta</Link></div>
+                        <div className="mt-auto flex flex-wrap gap-3 pt-5"><Link href={businessRegister} className={panelPrimary}>Empezar con mi negocio</Link><Link href={businessLogin} className={panelSecondary}>Ya tengo cuenta</Link></div>
                     </section>
                 </div>
             </section>
@@ -83,7 +84,7 @@ export default function Home() {
                     <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-relaxed text-neutral-700">
                         <li>Los horarios se muestran en hora de Costa Rica.</li>
                         <li>La confirmación de la cita es independiente del envío del correo. Comprueba su estado en Mis citas antes de reservar otra vez.</li>
-                        <li>Por ahora, las cancelaciones y los cambios de una cita los gestiona el negocio.</li>
+                        <li>Puedes cancelar tu cita desde Mis citas hasta la hora de inicio. Para cambiar el horario, cancélala y reserva otro.</li>
                     </ul>
                 </div>
                 <div className="min-w-0 rounded-2xl border border-brand-100 bg-white p-5 sm:p-7">
@@ -94,6 +95,6 @@ export default function Home() {
                 </div>
             </section>
         </main>
-        <footer className="border-t border-brand-100 bg-white px-4 py-6 sm:px-6"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-neutral-600"><span className="font-semibold text-brand-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link><Link href="/privacy" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Privacidad</Link><Link href="/terms" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Condiciones</Link></nav></div></footer>
+        <footer className="border-t border-brand-100 bg-white py-6"><div className="mx-auto flex max-w-6xl px-4 sm:px-6 flex-wrap items-center justify-between gap-3 text-sm text-neutral-600"><span className="font-semibold text-brand-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link><Link href="/privacy" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Privacidad</Link><Link href="/terms" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Condiciones</Link></nav></div></footer>
     </div>;
 }

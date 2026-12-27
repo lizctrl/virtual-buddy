@@ -16,7 +16,7 @@ export default function CalendarDateNavigation({ selected, onSelect }: {
         setOpen(false);
         requestAnimationFrame(() => trigger.current?.focus());
     }
-    return <div className="mb-3 min-w-0">
+    return <div className="min-w-0">
         <button ref={trigger} type="button" className={calendarControl} aria-expanded={open} aria-controls={id}
             onClick={() => open ? close() : setOpen(true)}>Ir a fecha</button>
         {open && <DateNavigationForm key={selected} id={id} selected={selected} onCancel={close} onSelect={day => {

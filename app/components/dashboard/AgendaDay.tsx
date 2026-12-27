@@ -37,19 +37,8 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
     }
 
     return (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-neutral-100 bg-white">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-100 px-4 py-3">
-                    <h3 className="font-bold text-neutral-900 first-letter:uppercase">{title}</h3>
-                    <span className="text-xs text-neutral-500">UTC−06:00</span>
-                </div>
-                {wholeDay && <p className="border-b border-warning-200 bg-warning-50 px-4 py-2 text-xs font-semibold text-warning-900">Bloqueado todo el día</p>}
-                <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
-            </section>
-
-            <aside aria-label="Calendario y citas del día" className="min-w-0 space-y-3">
-                {calendar}
-                <section className="rounded-xl border border-neutral-100 bg-white p-3">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]">
+                <section aria-label="Citas del día" className="min-w-0 rounded-xl border border-neutral-100 bg-white p-3 lg:col-start-2 lg:row-start-2 lg:self-start">
                     <h4 className="text-sm font-bold text-neutral-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-neutral-500">· {appointments.length}</span></h4>
                     {loading && <p role="status" className="mt-2 text-xs text-neutral-600">Cargando agenda…</p>}
                     {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-neutral-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
@@ -69,6 +58,17 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                         ))}
                     </ul>
                 </section>
+            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-neutral-100 bg-white lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-100 px-4 py-3">
+                    <h3 className="font-bold text-neutral-900 first-letter:uppercase">{title}</h3>
+                    <span className="text-xs text-neutral-500">UTC−06:00</span>
+                </div>
+                {wholeDay && <p className="border-b border-warning-200 bg-warning-50 px-4 py-2 text-xs font-semibold text-warning-900">Bloqueado todo el día</p>}
+                <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
+            </section>
+
+            <aside aria-label="Calendario del mes" className="min-w-0 lg:col-start-2 lg:row-start-1">
+                {calendar}
             </aside>
 
             {activeAppointment && detail && <AppointmentDetail appointment={activeAppointment} anchor={detail.anchor} trigger={detail.trigger}
@@ -188,7 +188,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
+                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-control bg-brand px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
                                 <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
                             </div>}
                         </li>)}
@@ -217,7 +217,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     </div>}
                 </dl>
                 {personal && (
-                    <Link href={`/services/${appointment.serviceId}`} className="mt-3 inline-flex rounded-lg border border-brand-200 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
+                    <Link href={`/services/${appointment.serviceId}`} className="mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
                         Ver servicio
                     </Link>
                 )}
@@ -230,7 +230,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">
                         <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "confirmed")}
-                            className="rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
+                            className="rounded-control bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
                         <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "rejected")}
                             className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
                     </div>

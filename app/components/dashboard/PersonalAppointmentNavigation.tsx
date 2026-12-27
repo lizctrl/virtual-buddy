@@ -43,8 +43,8 @@ export default function PersonalAppointmentNavigation({ onSelect }: { onSelect: 
         }
     }
 
-    return <section aria-label="Buscar mis citas por fecha" aria-busy={busy !== null} className="mb-3 space-y-2 rounded-xl border border-brand-100 bg-white p-3 text-sm text-neutral-900">
-        <p className="text-xs text-neutral-600">Ve directamente al día de tu próxima cita o de la anterior más reciente. Hora de Costa Rica.</p>
+    return <section aria-label="Buscar mis citas por fecha" aria-busy={busy !== null} className="mb-1 space-y-2 px-1 text-sm text-neutral-900">
+        <p className="text-xs text-neutral-600">Ve directo a tu cita más cercana.</p>
         <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy !== null} className={calendarControl} onClick={event => void find("next", event.currentTarget)}>
                 {busy === "next" ? "Buscando próxima cita…" : "Próxima cita"}

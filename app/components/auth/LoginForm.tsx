@@ -143,7 +143,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
 
                 <Link
                     href={`/register?${navigation.query}`}
-                    className="font-medium text-brand-600"
+                    className="inline-flex min-h-11 items-center font-medium text-brand-600 underline"
                 >
                     Crear cuenta
                 </Link>

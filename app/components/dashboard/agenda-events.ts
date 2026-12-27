@@ -45,7 +45,7 @@ export const compactTime = new Intl.DateTimeFormat("es-CR", {
 
 export const tones = {
     confirmed: { label: "Confirmada", chip: "bg-[#E7F5EE] text-[#187A64]", frame: "border-[#A9D4C4]", dot: "bg-success-600" },
-    pending: { label: "Pendiente", chip: "bg-[#FBEFF2] text-[#B33D56]", frame: "border-[#EBC9D2]", dot: "bg-danger-500" },
+    pending: { label: "Pendiente", chip: "bg-[#FBEFF2] text-[#B33D56]", frame: "border-[#EBC9D2]", dot: "border-2 border-danger-500 bg-white" },
     cancelled: { label: "Cancelada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
     rejected: { label: "Rechazada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
     block: { label: "Bloqueo", chip: "bg-[#FFF6E5] text-warning-950", frame: "border-[#E3CDA6]", dot: "bg-warning-500" }

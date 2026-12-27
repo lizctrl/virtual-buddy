@@ -121,7 +121,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div ref={setSidebarIdentity} />
                 <div ref={setSidebarNavigation} />
                 <p className="sidebar-group-label px-7 pt-5 text-[10px] font-semibold uppercase tracking-[0.14em]">Tu cuenta</p>
-                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 p-3 md:space-y-1 md:px-4">
+                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 p-3 md:px-4">
                     {items.map(item => (
                         <Link
                             key={item.href}
@@ -129,7 +129,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             aria-current={isActive(item.href) ? "page" : undefined}
                             onClick={closeNavigation}
                             className={`
-                                flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700
+                                flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700
                                 ${isActive(item.href)
                                     ? "bg-brand-soft font-semibold text-brand-strong"
                                     : "text-muted hover:bg-neutral-50 hover:text-ink"}

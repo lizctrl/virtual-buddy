@@ -51,7 +51,7 @@ export default function BusinessAvailability({ businessId, onChange, refreshKey 
         <div className="space-y-3">
             <ScheduleBlocks businessId={businessId} onChange={onChange} refreshKey={refreshKey} />
             <details className="rounded-xl border border-brand-100 bg-white p-3">
-                <summary className="cursor-pointer px-1 py-2 font-semibold text-neutral-900">Horarios anteriores y aperturas puntuales</summary>
+                <summary className="cursor-pointer px-1 py-2 font-semibold text-neutral-900">Horarios por servicio y aperturas puntuales</summary>
                 <section aria-labelledby="service-schedule-title" className="min-w-0 rounded-xl border border-brand-100 bg-white">
                     <header className="flex flex-wrap items-end justify-between gap-3 border-b border-neutral-100 px-4 py-4 sm:px-5">
                         <div>

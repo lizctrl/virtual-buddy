@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { Hours } from "@/app/lib/flexible-schedule";
 import { daysOfWeek } from "./schedule-controls";
 
-export type ScheduleColumn = { key: string; label: string; hours: Hours[]; blocks?: Hours[]; detail?: string };
+export type ScheduleColumn = { key: string; label: string; short?: string; hours: Hours[]; blocks?: Hours[]; detail?: string };
 const minute = (time: string) => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
 const clock = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
@@ -43,11 +43,11 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     const nonHourly = columns.filter(column => column.hours.some(row => minute(row.start) % 60 || minute(row.end ?? "") % 60));
     // La tabla puede desplazarse dentro de su caja en móvil, sin ensanchar toda la página.
     return <section className="w-full min-w-0 max-w-full space-y-3 overflow-hidden" style={{ contain: "inline-size layout paint" }}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><p id={hint} className="max-w-2xl text-sm text-neutral-600">{onChange ? "Toca o pulsa una celda para agregar o quitar una hora completa. Las flechas mueven el foco. Para minutos o el final del día usa los campos Desde y Hasta. Revisa y guarda al terminar." : "Menta: horario configurado. Ámbar: bloqueo configurado. Esta vista no indica cupos libres; revisa la ocupación en Agenda."}</p><button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)} className="min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-brand">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p id={hint} className="max-w-2xl text-sm text-neutral-600">{onChange ? "Toca o pulsa una celda para agregar o quitar una hora completa. Las flechas mueven el foco. Para minutos o el final del día usa los campos Desde y Hasta. Revisa y guarda al terminar." : "Verde: horas en que atiendes. Ámbar: horas bloqueadas. Esta vista no indica cupos libres; mira tus citas en Agenda."}</p><button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)} className="min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-brand">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button></div>
         {onChange && nonHourly.length > 0 && <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-950">{nonHourly.map(column => column.label).join(", ")}: contiene horarios con minutos. Se conservan exactamente; edítalos en los campos Desde y Hasta.</p>}
         {message && <p role="status" className="rounded-lg bg-warning-50 p-3 text-sm text-warning-950">{message}</p>}
         <div className="block max-h-[32rem] w-full min-w-0 max-w-full overflow-auto rounded-xl border border-line bg-white" style={{ contain: "inline-size layout paint" }} tabIndex={0} role="region" aria-label={label} aria-describedby={hint}>
-            <table ref={table} className="w-full table-fixed border-collapse text-sm" style={{ minWidth: `${Math.max(240, 70 + columns.length * 76)}px` }}><caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption><thead className="sticky top-0 z-10 bg-white"><tr><th scope="col" className="w-16 border-b border-line p-2 text-left font-medium text-neutral-600">Hora</th>{columns.map(column => <th key={column.key} scope="col" className="border-b border-l border-line p-2 text-center font-semibold text-neutral-700"><span className="block break-words">{column.label}</span></th>)}</tr></thead><tbody>{hours.map((hour, rowIndex) => <tr key={hour}><th scope="row" className="border-b border-line px-2 text-left text-xs font-medium text-neutral-500">{clock(hour)}</th>{columns.map((column, colIndex) => {
+            <table ref={table} className="w-full table-fixed border-collapse text-sm" style={{ minWidth: `${Math.max(240, 70 + columns.length * 76)}px` }}><caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption><thead className="sticky top-0 z-10 bg-white"><tr><th scope="col" className="w-16 border-b border-line p-2 text-left font-medium text-neutral-600">Hora</th>{columns.map(column => <th key={column.key} scope="col" className="border-b border-l border-line p-2 text-center font-semibold text-neutral-700"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></th>)}</tr></thead><tbody>{hours.map((hour, rowIndex) => <tr key={hour}><th scope="row" className="border-b border-line px-2 text-left text-xs font-medium text-neutral-500">{clock(hour)}</th>{columns.map((column, colIndex) => {
                 const ranges = column.hours.filter(range => minute(range.start) < (hour + 1) * 60 && minute(range.end ?? "") > hour * 60);
                 const blocked = column.blocks?.some(range => minute(range.start) < (hour + 1) * 60 && minute(range.end ?? "") > hour * 60);
                 const configured = ranges.length > 0;
@@ -72,5 +72,5 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
 }
 
 export function weeklyColumns(days: Record<string, Hours[]>): ScheduleColumn[] {
-    return daysOfWeek.map(([key, label]) => ({ key, label, hours: days[key] ?? [] }));
+    return daysOfWeek.map(([key, label]) => ({ key, label, short: label.slice(0, 3), hours: days[key] ?? [] }));
 }

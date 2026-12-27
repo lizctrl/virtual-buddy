@@ -108,7 +108,7 @@ describe("weekly form integration with the existing API", () => {
         await userEvent.click(screen.getByRole("button", { name: "Mes" }));
         expect(screen.queryByRole("table", { name: /Configuración del día/ })).toBeNull();
         expect(screen.getByRole("button", { name: "Mes" }).getAttribute("aria-pressed")).toBe("true");
-        await userEvent.click(screen.getByRole("button", { name: "Ver ocupación en Agenda →" }));
+        await userEvent.click(screen.getByRole("button", { name: "Ver ocupación en Agenda" }));
         expect(viewAgenda).toHaveBeenCalledOnce();
         expect(apiPut).not.toHaveBeenCalled();
     });

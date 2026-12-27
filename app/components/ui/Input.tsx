@@ -46,7 +46,7 @@ export default function Input({
                         outline-none
                         focus:ring-2
                         focus:ring-brand-600
-                        ${error ? "border-danger-500" : "border-neutral-400"}
+                        ${error ? "border-danger-500" : "border-field"}
                         ${isPassword ? "pr-12" : ""}
                         ${className}
                     `}

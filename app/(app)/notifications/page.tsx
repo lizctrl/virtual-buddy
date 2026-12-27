@@ -127,7 +127,7 @@ export default function NotificationsPage() {
                     <div className="flex items-center gap-3">
                         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><NotificationIcon /></span>
                         <div>
-                            <h1 id="notifications-title" tabIndex={-1} className="text-lg font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Notificaciones</h1>
+                            <h1 id="notifications-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Notificaciones</h1>
                             <p className="mt-0.5 text-xs text-neutral-600">Actualizaciones de tus citas y de tu negocio.</p>
                         </div>
                     </div>

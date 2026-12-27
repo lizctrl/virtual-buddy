@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -61,7 +62,7 @@ function BusinessDetail({ id }: { id: string }) {
         <>
             <div lang="es" className="mx-auto max-w-[90rem]">
                 <Link href="/explore" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-200 bg-white px-3 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
-                    <span aria-hidden="true">←</span> Volver a Explorar
+                    <AppIcon name="back" className="size-4 shrink-0" /> Volver a Explorar
                 </Link>
 
                 <div aria-busy={!business && !error}>
@@ -93,7 +94,6 @@ function BusinessDetail({ id }: { id: string }) {
                                         <p className="mt-1 text-sm text-neutral-600">{business.acceptsBookings ? "Después verás las fechas y los horarios disponibles." : "Conoce los servicios de este negocio."}</p></div>
                                     {services.length > 0 && <span className="text-xs text-neutral-500">{services.length} {services.length === 1 ? "servicio" : "servicios"}</span>}
                                 </div>
-                                {selected && business.acceptsBookings && <Link href={`/services/${selected.id}`} className="mb-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"><span className="min-w-0 break-words">Continuar con {selected.name} →</span></Link>}
                                 {catalogs.length > 1 && <div aria-label="Categorías de servicios" className="mb-4 flex flex-wrap gap-2">
                                     {[{ id: null, name: "Todos" }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id}
                                         onClick={() => {
@@ -115,15 +115,16 @@ function BusinessDetail({ id }: { id: string }) {
                                         </span>
                                     </label>)}
                                 </fieldset>
+                                {selected && business.acceptsBookings && <Link href={`/services/${selected.id}`} className="sticky bottom-3 z-20 mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 py-3 shadow-lg text-center text-sm font-semibold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"><span className="min-w-0 break-words">Continuar con {selected.name}</span><AppIcon name="forward" className="size-4 shrink-0" /></Link>}
                             </div>
-                            {selected && business.acceptsBookings && <aside aria-label="Tu reserva" className="min-w-0 self-start rounded-2xl border border-neutral-200 bg-white p-5 lg:sticky lg:top-0">
+                            {selected && business.acceptsBookings && <aside aria-label="Tu reserva" className="hidden min-w-0 self-start rounded-2xl border border-neutral-200 bg-white p-5 lg:sticky lg:block lg:top-0">
                                 <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">Paso 1 de 3 · Servicio</p>
                                 <h2 className="mt-2 text-lg font-semibold text-neutral-950">Tu próxima cita</h2>
                                 <div aria-live="polite" aria-atomic="true" className="my-5 border-y border-neutral-100 py-4">
                                     <p className="text-xs text-neutral-500">Servicio seleccionado</p><p className="mt-1 font-semibold break-words text-neutral-900">{selected.name}</p>
                                     <p className="mt-1 text-sm break-words text-neutral-600">{selected.durationMinutes} minutos · {selected.catalogName}</p>
                                 </div>
-                                <Link href={`/services/${selected.id}`} aria-label={`Ver horarios de ${selected.name}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Elegir fecha y hora <span aria-hidden="true">→</span></Link>
+                                <Link href={`/services/${selected.id}`} aria-label={`Ver horarios de ${selected.name}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Elegir fecha y hora <AppIcon name="forward" className="size-4 shrink-0" /></Link>
                                 <p className="mt-3 text-xs leading-relaxed text-neutral-500">Verás la disponibilidad antes de confirmar. Elegir un servicio todavía no reserva un horario.</p>
                             </aside>}
                         </div>

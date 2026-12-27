@@ -17,7 +17,7 @@ export default function BusinessSelector({ businesses, selected, onSelect }: {
     const currentMatches = matches.some(business => business.id === selected);
     const options = matches.map(business => ({ value: business.id, label: business.name }));
     if (current && !currentMatches) options.unshift({ value: current.id, label: `${current.name} · negocio actual` });
-    return <div ref={root} role="group" aria-label="Mis negocios" className={styles.bar}>
+    return <div ref={root} role="group" aria-label="Mis negocios" className={styles.bar} data-compact={businesses.length <= 8}>
         <div className={styles.search}>
             <svg aria-hidden="true" className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                 <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />

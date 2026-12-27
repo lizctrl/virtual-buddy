@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { parseServicePrice, serviceCurrencies, formatServiceMoney } from "@/app/lib/service-pricing";
@@ -294,8 +295,8 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                                 <span className="text-sm text-neutral-600">{service.priceAmount != null && service.currency ? formatServiceMoney(service.priceAmount, service.currency) : "Sin precio configurado"}</span>
                                                                 <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-800">{service.durationMinutes} min</span>
                                                             </div>
-                                                            <Link href={`/services/${service.id}`} aria-label={`Ver página de reserva de ${service.name}`} className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-                                                                Ver página de reserva <span aria-hidden="true">↗</span>
+                                                            <Link href={`/services/${service.id}`} aria-label={`Ver página de reserva de ${service.name}`} className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+                                                                Ver página de reserva <AppIcon name="open" className="size-4 shrink-0" />
                                                             </Link>
                                                         </div>
                                                         <div className="flex flex-wrap gap-2"><button type="button" className={secondary} aria-label={`Editar precio de ${service.name}`} disabled={saving} onClick={() => navigate(editor === service.id ? null : service.id)}>Editar precio</button>

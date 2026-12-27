@@ -121,8 +121,8 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                         onChange={hours => setByDay({ ...byDay, [day]: hours })} />
                 ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2}
                     invalid={invalidHours(common)} describedBy={invalidHours(common) ? errorId : undefined} />}
-                <label className="flex w-fit items-center gap-2 text-sm text-brand-900">
-                    <input type="checkbox" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día
+                <label className="flex min-h-11 w-fit items-center gap-2 text-sm text-brand-900">
+                    <input type="checkbox" className="size-5" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día
                 </label>
                 <fieldset className="min-w-0 space-y-2">
                     <legend className="mb-1 text-sm font-semibold">Servicios</legend>
@@ -345,8 +345,8 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </li>)}
                     </ul>}
                 </div>
-                {!group && <label className="flex w-fit items-center gap-2 text-sm text-brand-900">
-                    <input type="checkbox" checked={mode === "EXACT"} onChange={event => {
+                {!group && <label className="flex min-h-11 w-fit items-center gap-2 text-sm text-brand-900">
+                    <input type="checkbox" className="size-5" checked={mode === "EXACT"} onChange={event => {
                         setMode(event.target.checked ? "EXACT" : "INTERVALS");
                         setHours(event.target.checked ? [{ start: hours[0]?.start ?? "09:00" }] : firstHours);
                     }} /> Seleccionar horas exactas
@@ -375,7 +375,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <p>{validDuration ? `${durationMinutes} minutos` : "Duración de 1 a 480 minutos"} · {validCapacity ? `${capacity} personas como máximo` : "Indica una capacidad entera positiva"}</p>
                     <p className="mt-2">{occupied} plazas ocupadas · {validCapacity ? Math.max(0, Number(capacity) - occupied) : "—"} cupos disponibles{!edit && " al publicar"}</p>
                     <p className="mt-2 text-xs">Cada reserva ocupa una plaza. Los cupos disponibles se calculan automáticamente; no se editan por separado.</p>
-                    <p className="mt-1 text-xs">Vista previa. Al guardar, el servidor verifica conflictos, disponibilidad y permisos.</p>
+                    <p className="mt-1 text-xs">Vista previa. Al guardar revisaremos que no choque con otros horarios o reservas.</p>
                     {!validEnd && <p className="mt-2 font-semibold">La sesión debe tener una duración válida y terminar dentro del mismo día.</p>}
                     {occupied > 0 && <p className="mt-2 font-semibold">Esta sesión ya tiene reservas. No se puede cambiar su configuración hasta resolverlas.</p>}
                 </section>}

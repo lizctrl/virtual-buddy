@@ -5,7 +5,7 @@
     width: 28rem;
     max-width: 100%;
     min-width: 0;
-    border: 1px solid #DCE7E6;
+    border: 1px solid var(--color-field);
     border-radius: 999px;
     background: white;
     box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
@@ -29,3 +29,11 @@
 .clear svg { width: 16px; height: 16px; }
 .clear:hover { color: #08777C; background: #E1F2F1; }
 .clear:focus-visible { outline: 2px solid #08777C; outline-offset: -3px; }
+
+/* En celular basta la lista nativa mientras haya pocos negocios. */
+@media (max-width: 639px) {
+    .bar[data-compact="true"] { grid-template-columns: minmax(0, 1fr); }
+    .bar[data-compact="true"] .search { display: none; }
+    .bar[data-compact="true"] .selection { border-left: 0; }
+    .bar[data-compact="true"] .selection select { border-radius: 999px; padding-left: 1rem; }
+}

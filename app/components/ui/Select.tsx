@@ -51,7 +51,7 @@ export default function Select({
                     focus:ring-brand-600
                     ${error
                         ? "border-danger-500"
-                        : "border-neutral-400"
+                        : "border-field"
                     }
                     ${className}
                 `}

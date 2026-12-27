@@ -40,6 +40,7 @@
   --color-success: var(--app-success);
   --color-warning: var(--app-warning);
   --color-danger: var(--app-danger);
+  --color-field: #6F8E90;
   --color-brand-50: #F0F9F8;
   --color-brand-100: #E1F2F1;
   --color-brand-200: #B9DAD7;
@@ -164,9 +165,11 @@
 .app-sidebar :focus-visible { outline-color: #C9F4EA; }
 .owner-welcome { display: grid; gap: 24px; background: linear-gradient(110deg, #183E4D, #29656A); }
 .owner-welcome::after { display: none; }
-.owner-attention { align-self: center; border-radius: 14px; background: #FFF3DC; color: #51340D; padding: 20px; }
-.owner-metric { border-top: 4px solid #559D9D; background: #E1F2F1; }
-.owner-metric:nth-child(2) { border-top-color: #187A64; background: #E7F5EE; }
-.owner-metric:nth-child(3) { border-top-color: #38545A; background: #EDF3F2; }
-.owner-income { border-top: 4px solid #95600B; background: #FFF6E5; }
+.owner-attention { align-self: center; border-radius: 14px; background: #E1F2F1; color: #13474C; padding: 20px; }
+.owner-attention[data-pending="true"] { background: #FFF3DC; color: #51340D; }
 @media (min-width: 1024px) { .owner-welcome { grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr); } }
+
+/* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
+[data-calendar-day]:focus-visible { outline-offset: -3px; }
+.date-picker-day[aria-pressed="true"]:focus-visible { outline-color: white; }
+.owner-welcome :focus-visible { outline-color: #C9F4EA; }

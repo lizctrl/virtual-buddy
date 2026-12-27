@@ -66,8 +66,8 @@ function LocationForm({ businessId, cantonCode, onSave }: {
     }
 
     return (
-        <section className="rounded-2xl border border-brand-100 bg-[#F5F9F8] p-4 sm:p-5">
-            <form onSubmit={save} aria-busy={saving} className="min-w-0 max-w-2xl space-y-4 rounded-xl border border-brand-100 bg-white p-4 sm:p-5">
+        <section className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
+            <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
                 <div>
                     <h2 className="font-bold text-neutral-900">Ubicación del negocio</h2>
                     <p className="mt-1 text-sm text-neutral-600">Publica la provincia y el cantón donde atiendes para que te encuentren en Explorar.</p>

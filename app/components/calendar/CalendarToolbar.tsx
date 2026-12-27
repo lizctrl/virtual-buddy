@@ -6,10 +6,10 @@ export const calendarControl = "inline-flex min-h-11 min-w-11 items-center justi
 export default function CalendarToolbar({ label, unit = "mes", onMove, onToday, children }: {
     label: string; unit?: string; onMove: (offset: number) => void; onToday: () => void; children?: ReactNode;
 }) {
-    return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-1 py-4 text-neutral-900 sm:px-2">
-        <p aria-live="polite" className="min-w-0 text-xl font-semibold tracking-tight first-letter:uppercase sm:text-2xl">{label}</p>
-        {children}
-        <div className="flex gap-1">
+    return <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 sm:gap-x-4 px-1 py-4 text-neutral-900 sm:px-2">
+        <p aria-live="polite" className="min-w-0 flex-1 basis-0 text-lg font-semibold tracking-tight first-letter:uppercase sm:flex-none sm:basis-auto sm:text-xl">{label}</p>
+        {children && <div className="order-last max-w-full sm:order-none">{children}</div>}
+        <div className="flex shrink-0 gap-1">
             <button type="button" className={calendarControl} aria-label={`${unit} anterior`} onClick={() => onMove(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
             <button type="button" className={calendarControl} onClick={onToday}>Hoy</button>
             <button type="button" className={calendarControl} aria-label={`${unit} siguiente`} onClick={() => onMove(1)}><ChevronRight aria-hidden="true" className="size-4" /></button>

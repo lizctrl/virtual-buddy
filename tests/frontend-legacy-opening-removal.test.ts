@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function setup() {
     render(createElement(BusinessAvailability, { businessId: 7, onChange }));
-    await userEvent.click(screen.getByText("Horarios anteriores y aperturas puntuales"));
+    await userEvent.click(screen.getByText("Horarios por servicio y aperturas puntuales"));
     const buttons = await screen.findAllByRole("button", { name: /^Quitar apertura/ });
     return buttons[0];
 }

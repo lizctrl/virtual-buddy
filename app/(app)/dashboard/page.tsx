@@ -221,7 +221,7 @@ export default function DashboardPage() {
                     <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
                         {business.name}
                     </h1>
-                    <p className="text-sm break-words text-neutral-500">
+                    <p className="text-sm break-words text-neutral-500 max-sm:hidden">
                         {business.description}
                     </p>
                 </div>
@@ -234,7 +234,7 @@ export default function DashboardPage() {
                             onSelect={requestBusinessChange}
                         />
                     )}
-                    <Button id="new-business-button" type="button" variant="secondary" onClick={() => requestAvailabilityExit({ kind: "create" })}>
+                    <Button id="new-business-button" type="button" variant="secondary" className={tab === "overview" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
                         Solicitar otro negocio
                     </Button>
                 </div>
@@ -290,7 +290,7 @@ export default function DashboardPage() {
                 />
             )}
             {tab === "location" && (
-                <div className="space-y-4">
+                <div className="grid items-start gap-5 xl:grid-cols-2">
                     <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}
                         onSave={cantonCode => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, cantonCode } : item))} />
                     <BusinessContact key={`contact:${business.id}`} businessId={business.id} whatsapp={business.whatsapp ?? null}

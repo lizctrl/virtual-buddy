@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -22,6 +23,8 @@ type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: 
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const removalDateName = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
+const columnDate = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", timeZone: "UTC" });
+const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const color = {
     individual: "bg-brand-100 text-brand-950",
     group: "bg-brand-100 text-brand-950",
@@ -312,7 +315,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt) })),
             ...items.entries.flatMap(entry => entry.slots.filter(slot => slot.blocked).map(slot => ({ start: time(slot.startsAt), end: +new Date(slot.endsAt) >= +items.end ? "24:00" : time(slot.endsAt) })))
         ];
-        return { key: day, label: dateName.format(date), hours: ranges, blocks,
+        return { key: day, label: dateName.format(date), short: columnDate.format(date), hours: ranges, blocks,
             detail: [...new Set([...items.recurring.map(row => `${row.service.name} ${row.startTime}–${row.endTime}`), ...items.entries.map(entry => `${entry.service.name} · ${entry.mode === "GROUP" ? "grupal" : "individual"}`)])].join(" · ") };
     });
     function moveHours(offset: number) {
@@ -344,7 +347,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                 <p className="text-sm break-words"><strong>{removal.service.name}</strong> · {removal.venue.name}</p>
                 <p className="text-sm first-letter:uppercase">{removalDateName.format(parseDay(removal.date)!)} · Hora de Costa Rica</p>
                 <p className="text-sm">{removal.hours.map(hour => `${hour.start}${hour.end ? `–${hour.end}` : ""}`).join(", ")} · {removal.mode === "GROUP" ? "Sesión grupal" : "Citas individuales"}</p>
-                <p className="text-sm text-neutral-600">Se quitará esta configuración de horarios. Las reservas y los demás horarios se conservan. El servidor impedirá eliminarla si tiene reservas activas.</p>
+                <p className="text-sm text-neutral-600">Se quitarán estos horarios. Tus otros horarios y reservas no cambian. Si estos horarios tienen reservas activas, no se podrán eliminar.</p>
                 {removal.replacesWeekly && <p className="text-sm text-brand-900">Esta configuración dejará de reemplazar el horario habitual. Otros horarios personalizados de la fecha pueden seguir reemplazándolo.</p>}
                 {actionError && <p ref={removalError} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
                 <div className="flex flex-wrap gap-2">
@@ -373,7 +376,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-success-800">{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
-                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Estás preparando un nuevo horario habitual compartido. Los horarios anteriores por servicio siguen vigentes hasta guardar. Revisa las horas, los servicios y el lugar: al guardar, este horario se utilizará en lugar de los horarios semanales anteriores de los servicios seleccionados.</p>}
+                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Al guardar, este horario reemplazará el horario semanal de los servicios que elijas. Hasta entonces, sigue vigente el actual. Revisa las horas, los servicios y el lugar.</p>}
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
                     key={`weekly-${editorVersion}`} rows={managed} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
@@ -392,9 +395,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         <button key={value} type="button" aria-pressed={calendarView === value} onClick={() => setCalendarView(value)}
                             className="min-h-11 rounded-control px-3 text-sm font-semibold text-brand-900 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-brand-600">{label}</button>)}
                 </div>
-                {onViewAgenda && <button type="button" className={`${panelSecondary} min-h-11`} onClick={onViewAgenda}>Ver ocupación en Agenda →</button>}
+                {onViewAgenda && <button type="button" className={`${panelSecondary} min-h-11`} onClick={onViewAgenda}>Ver ocupación en Agenda <AppIcon name="forward" className="size-4 shrink-0" /></button>}
                 {calendarView === "day" || calendarView === "week" ? <div className={card}>
-                    <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${removalDateName.format(visibleDates[0])} — ${removalDateName.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
+                    <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
                     {data && !loadError && <WeeklyHoursGrid columns={hourColumns} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
                     <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>
                 </div> : calendarView === "month" ? renderCalendar([selected], setSelected) : <section aria-label="Fechas configuradas del mes" className={card}>
@@ -427,7 +430,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                                             {items.blocks.length > 0 && <span>{items.blocks.length} {items.blocks.length === 1 ? "bloqueo del negocio" : "bloqueos del negocio"}</span>}
                                             {items.replaces && <span>Reemplaza el horario habitual</span>}
                                         </span>
-                                        <span className="text-xs font-semibold text-brand-800">Ver detalle del día →</span>
+                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-800">Ver detalle del día <AppIcon name="forward" className="size-4 shrink-0" /></span>
                                     </button>
                                 </li>;
                             })}

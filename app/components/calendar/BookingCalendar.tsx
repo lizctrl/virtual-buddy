@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
+import AppIcon from "@/app/components/ui/AppIcon";
 import CalendarToolbar, { calendarControl } from "./CalendarToolbar";
 import DatePicker from "./DatePicker";
 import MonthGrid from "./MonthGrid";
@@ -75,7 +76,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                         const key = dayKey(date), available = byDay.get(key) ?? [];
                         return <button key={key} data-calendar-day={key} type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} aria-current={key === today ? "date" : undefined}
                             aria-label={`${dayLabel.format(date)}, ${available.length ? `${available.length} ${available.length === 1 ? "horario disponible" : "horarios disponibles"}` : "sin horarios publicados"}`}
-                            className={`group flex min-h-20 min-w-0 flex-col items-start gap-2 bg-white p-1.5 text-left transition-colors hover:bg-brand-50/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 sm:min-h-20 sm:p-2.5 ${key === day ? "bg-brand-50/70 ring-1 ring-inset ring-brand-300" : ""} ${key.slice(0, 7) !== dayKey(month).slice(0, 7) ? "text-neutral-400" : "text-neutral-700"}`}>
+                            className={`group flex min-h-14 min-w-0 flex-col items-start gap-1 p-1.5 sm:gap-2 text-left transition-colors hover:bg-brand-100 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 sm:min-h-20 sm:p-2.5 ${available.length ? "bg-brand-50" : "bg-white"} ${key === day ? "ring-1 ring-inset ring-brand-500" : ""} ${key.slice(0, 7) !== dayKey(month).slice(0, 7) ? "text-neutral-400" : "text-neutral-700"}`}>
                             <span className={`ml-auto flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${key === today ? "bg-brand-700 text-white" : key === day ? "bg-brand-100 text-brand-900" : ""}`}>{date.getUTCDate()}</span>
                             {available.length > 0 && <span className="w-full min-w-0">
                                 <span className="flex flex-wrap items-center gap-1 text-[10px] font-semibold text-brand-800"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand-500" /><span className="min-w-0 break-words">{available.length}<span className="hidden sm:inline"> {available.length === 1 ? "horario" : "horarios"}</span></span></span>
@@ -87,11 +88,11 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
             </div> : view === "day" ? <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 p-3 sm:px-5">
                     <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold first-letter:uppercase text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-600">{dayLabel.format(date)} · {times.length} {times.length === 1 ? "horario" : "horarios"}</h2>
-                    <button type="button" className={`${calendarControl} text-xs`} onClick={returnToMonth}>← Ver mes completo</button>
+                    <button type="button" className={`${calendarControl} gap-1.5 text-xs`} onClick={returnToMonth}><AppIcon name="back" className="size-4 shrink-0" /> Ver mes completo</button>
                 </div>
-                {times.length ? <TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} day={day} timeline label="Selecciona un bloque horario" /> :
+                {times.length ? <div className="hidden sm:block"><TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} day={day} timeline label="Selecciona un bloque horario" /></div> :
                     <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-neutral-600"><p>No hay horarios publicados para este día.</p><button type="button" className={calendarControl} onClick={returnToMonth}>Elegir otro día</button></div>}
-                <details className="border-t border-neutral-100 p-3"><summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-brand-800 focus-visible:outline-2">Ver horarios y cupos como lista</summary><TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} /></details>
+                {times.length > 0 && <div className="p-3 sm:hidden"><TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} label="Elige una hora" /></div>}
             </> : <>
                 <WeekViewport label="Disponibilidad semanal desplazable" selected={day} start={weekKey}>
                         {week.map(date => { const key = dayKey(date); return <div key={key} className="min-w-0 border-r border-neutral-100 last:border-r-0">

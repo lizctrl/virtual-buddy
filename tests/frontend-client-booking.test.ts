@@ -117,7 +117,7 @@ describe("VB-94 client booking and recovery", () => {
         await screen.findByRole("heading", { name: "Este servicio no está disponible" });
         expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
         expect(screen.queryByText(/No hay horarios disponibles/)).toBeNull();
-        expect(screen.getByRole("link", { name: "← Explorar servicios" }).getAttribute("href")).toBe("/explore");
+        expect(screen.getByRole("link", { name: "Explorar servicios" }).getAttribute("href")).toBe("/explore");
         expect(apiPost).not.toHaveBeenCalled();
     });
     it("focuses the recovered service after a retry even when a frame precedes the async render", async () => {

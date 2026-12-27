@@ -29,7 +29,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
             <input className="peer sr-only" type="radio" name={timeline ? "booking-time-timeline" : "booking-time"} value={slot.startsAt}
                 checked={selected} disabled={slot.remaining <= 0} onChange={() => onChange(slot)} />
             <span className={`block h-full min-w-0 rounded-lg border border-[#B9DAD7] bg-[#E1F2F1] text-neutral-800 transition-colors peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:ring-1 peer-checked:ring-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 ${compact ? "overflow-hidden px-2 py-1 text-xs" : "min-h-11 px-3 py-3 text-sm"}`}>
-                <span className="block font-semibold tabular-nums">{timeLabel.format(new Date(slot.startsAt))} – {timeLabel.format(new Date(slot.endsAt))}</span>
+                <span className="block font-semibold tabular-nums"><span className="whitespace-nowrap">{timeLabel.format(new Date(slot.startsAt))} –</span> <span className="whitespace-nowrap">{timeLabel.format(new Date(slot.endsAt))}</span></span>
                 <span className="block text-xs">{slot.durationMinutes} min · {slot.mode === "GROUP" ? "Sesión grupal" : "Cita individual"}</span>
                 {!compact && slot.venue && <span className="block break-words">{slot.venue.name}</span>}
                 {!compact && slot.venue?.address && <span className="block break-words text-xs text-neutral-600">{slot.venue.address}</span>}
@@ -57,7 +57,7 @@ export default function TimeSlotPicker({ slots, value, onChange, disabled, day, 
                     </label>)}
                 </div>
             </div>
-        </div> : <div className="grid gap-2 sm:grid-cols-2">
+        </div> : <div className={`grid gap-2 ${slots.every(slot => slot.mode !== "GROUP" && !slot.venue) ? "grid-cols-2" : "sm:grid-cols-2"}`}>
             {slots.map(slot => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="min-w-0 cursor-pointer">{choice(slot)}</label>)}
         </div>}
     </fieldset>;

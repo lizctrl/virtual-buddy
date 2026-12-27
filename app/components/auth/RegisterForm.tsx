@@ -225,7 +225,7 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
 
                 <Link
                     href={`/login?${currentNavigation.query}`}
-                    className="font-medium text-brand-600"
+                    className="inline-flex min-h-11 items-center font-medium text-brand-600 underline"
                 >
                     Iniciar sesión
                 </Link>

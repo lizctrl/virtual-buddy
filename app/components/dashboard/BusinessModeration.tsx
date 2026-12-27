@@ -151,7 +151,7 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                                     <textarea id={`block-reason-${client.id}`} name="reason" rows={2} maxLength={500} required autoFocus disabled={saving}
                                         aria-invalid={invalidReason || undefined} aria-describedby={`block-reason-help-${client.id}${invalidReason ? " moderation-action-error" : ""}`}
                                         onChange={() => { if (invalidReason) { setInvalidReason(false); setError(""); } }}
-                                        placeholder="Ej. Inasistencias repetidas" className="w-full rounded-md border border-neutral-300 bg-white p-2 text-sm" />
+                                        placeholder="Ej. Inasistencias repetidas" className="w-full rounded-control border border-field bg-white p-3 text-sm" />
                                     <p id={`block-reason-help-${client.id}`} className="text-xs text-neutral-600">El motivo solo se muestra en el panel del negocio.</p>
                                     <div className="flex flex-wrap gap-2">
                                         <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Confirmar bloqueo"}</button>

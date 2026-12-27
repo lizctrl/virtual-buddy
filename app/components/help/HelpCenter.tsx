@@ -33,7 +33,7 @@ export default function HelpCenter() {
                     <span className="text-sm font-semibold text-neutral-700">{helpSupport.phone}</span>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-neutral-600">Se abrirá WhatsApp y tú decides qué enviar. No compartas contraseñas, datos de pago ni notas sensibles de tus citas.</p>
-                <p className="mt-2 text-xs leading-relaxed text-neutral-600">Si necesitas cancelar o cambiar una cita, la gestión corresponde al negocio que la atiende.</p>
+                <p className="mt-2 text-xs leading-relaxed text-neutral-600">Puedes cancelar una cita desde Mis citas hasta su hora de inicio. Para otros cambios, consulta con el negocio.</p>
             </section>
             <div ref={search} className="rounded-xl border border-line bg-white p-4">
                 <Input id="help-search" type="search" label="Buscar en la ayuda" value={query} maxLength={200}

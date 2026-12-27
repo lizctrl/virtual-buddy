@@ -106,7 +106,7 @@ conservan Escape, foco y confirmación destructiva contextual.
 
 Perfil público: encabezado compacto, categorías reales de catálogo, radios de
 servicio y resumen contextual; dos columnas desde lg, una columna y acceso
-superior a continuar en móvil. El acceso superior y el resumen apuntan al mismo
+fijo inferior a continuar en móvil. Ese acceso y el resumen apuntan al mismo
 servicio; no reservan ni apartan cupo. Información ausente en la API (fotos,
 precios, profesionales, horario general) se omite. Iniciales no son un logo real.
 Compartir/copia/WhatsApp/QR viven en un disclosure nativo con Escape.

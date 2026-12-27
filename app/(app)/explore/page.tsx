@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
@@ -71,7 +72,7 @@ export default function ExplorePage() {
                 <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
                     <div className="max-w-2xl">
                         <p className="mb-2 text-xs font-semibold tracking-widest text-brand-700 uppercase">Encuentra tu próxima cita</p>
-                        <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Descubre emprendimientos</h1>
+                        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Descubre emprendimientos</h1>
                         <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">Explora sus servicios, encuentra un horario y reserva directamente.</p>
                     </div>
                     <p className="text-xs text-muted">Servicios y horarios publicados por cada negocio</p>
@@ -95,7 +96,7 @@ export default function ExplorePage() {
                             <label htmlFor="directory-search" className="sr-only">Buscar negocios o servicios</label>
                             <input ref={searchInput} id="directory-search" type="search" placeholder="Buscar negocios o servicios" value={search}
                                 onChange={event => { setSearch(event.target.value); setLimit(pageSize); }}
-                                className="min-h-11 w-full min-w-0 rounded-lg border border-brand-200 bg-white py-2 pr-3 pl-9 text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-brand-700" />
+                                className="min-h-11 w-full min-w-0 rounded-control border border-field bg-white py-2 pr-3 pl-9 text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-brand-700" />
                         </div>
                     </div>
 
@@ -162,7 +163,7 @@ export default function ExplorePage() {
                                                             <span className="text-xs text-neutral-600">{business.acceptsBookings
                                                                 ? `${services.length} ${services.length === 1 ? "servicio" : "servicios"}`
                                                                 : "Sin reservas en línea"}</span>
-                                                            <span className="font-semibold text-brand-800 group-hover:underline">{services.length ? "Ver servicios" : "Ver perfil"} →</span>
+                                                            <span className="inline-flex items-center gap-1 font-semibold text-brand-800 group-hover:underline">{services.length ? "Ver servicios" : "Ver perfil"} <AppIcon name="forward" className="size-4 shrink-0" /></span>
                                                         </div>
                                                     </div>
                                                 </Link>
@@ -182,7 +183,7 @@ export default function ExplorePage() {
                                                 </div>
                                                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 text-sm">
                                                     <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800">{service.durationMinutes} min</span>
-                                                    <span className="font-semibold text-brand-800 group-hover:underline">Ver horarios →</span>
+                                                    <span className="inline-flex items-center gap-1 font-semibold text-brand-800 group-hover:underline">Ver horarios <AppIcon name="forward" className="size-4 shrink-0" /></span>
                                                 </div>
                                             </Link>
                                         </li>
