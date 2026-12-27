@@ -9,6 +9,8 @@ import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentById from "@/app/api/v1/appointment/[appointmentId]/route";
 import * as login from "@/app/api/v1/auth/login/route";
 import { acceptedLegal } from "./helpers/legal";
+import * as legal from "@/app/api/v1/auth/legal/route";
+import * as me from "@/app/api/v1/auth/me/route";
 import * as register from "@/app/api/v1/auth/register/route";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessById from "@/app/api/v1/business/[businessId]/route";
@@ -189,6 +191,30 @@ describe("account data", () => {
             ["privacy", acceptedLegal.privacyVersion, true], ["terms", acceptedLegal.termsVersion, true]
         ]);
         for (const row of legalAcceptances) expect(Math.abs(row.acceptedAt.getTime() - before)).toBeLessThan(10_000);
+    });
+
+    it("an earlier account accepts the current legal versions once, for itself only", async () => {
+        const pending = async () => (await (await call(me.GET, req("/me"))).json()).legalPending;
+        const accept = (body: unknown) => call(legal.POST, req("/legal", "POST", body));
+        const rows = (userId: number) => prisma.legalAcceptance.findMany({ where: { userId }, orderBy: { id: "asc" } });
+        await prisma.legalAcceptance.create({ data: { userId: client.id, document: "privacy", version: "anterior" } });
+        signIn(client);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        expect((await accept({ ...acceptedLegal, termsVersion: null })).status).toBe(400);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+
+        // A body userId is ignored: the session decides whose acceptance it is.
+        expect((await Promise.all([1, 2].map(() => accept({ ...acceptedLegal, userId: ownerA.id })))).map(r => r.status)).toEqual([200, 200]);
+        const saved = await rows(client.id);
+        expect(saved.map(row => row.version).sort()).toEqual(["anterior", acceptedLegal.privacyVersion, acceptedLegal.termsVersion].sort());
+        expect(await rows(ownerA.id)).toEqual([]);
+        expect((await accept(acceptedLegal)).status).toBe(200);
+        expect(await rows(client.id)).toEqual(saved);
+        expect(await pending()).toEqual([]);
+        signIn(ownerA);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        signIn(null);
+        expect((await accept(acceptedLegal)).status).toBe(401);
     });
 
     it("emails are stored lowercase, login ignores case and treats % and _ literally", async () => {

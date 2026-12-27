@@ -21,6 +21,8 @@ export function registrationInput(value: unknown) {
     };
 }
 
+export const legalAcceptanceError = "Acepta la política de privacidad y las condiciones de uso vigentes. Si ya las aceptaste, recarga la página.";
+
 /** Both current versions must be accepted: a page left open with an older text has to reload. */
 export function legalAcceptancesInput(value: unknown) {
     const body = (value ?? {}) as Record<string, unknown>;

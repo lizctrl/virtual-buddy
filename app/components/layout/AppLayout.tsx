@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { loginHrefForPath } from "@/app/lib/auth-navigation";
+import LegalGate from "@/app/components/legal/LegalGate";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { User } from "@/app/types/types";
 
@@ -17,6 +18,9 @@ const navItems: { href: string; label: string; icon: AppIconName }[] = [
     { href: "/profile", label: "Mi perfil", icon: "profile" },
     { href: "/help", label: "Ayuda", icon: "help" }
 ];
+
+/** Always readable, so a person can decide before accepting. */
+const openWithoutAcceptance = ["/privacy", "/terms", "/help"];
 
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
 export const useAppAccount = () => useContext(AccountContext);
@@ -76,6 +80,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     const displayedUser = user;
+    const mustAccept = Boolean(user?.legalPending?.length) && !openWithoutAcceptance.includes(pathname);
     const items = user ? [...(user.capabilities?.superAdmin ? [{ href: "/admin", label: "Administración", icon: "panel" as const }] : []), ...navItems] : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
@@ -171,7 +176,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </header>
             <main ref={main} id="main-content" tabIndex={-1} className="outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
                 {sessionError && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
-                {children}
+                {mustAccept ? <LegalGate onAccepted={() => {
+                    setUser(current => current && { ...current, legalPending: [] });
+                    main.current?.focus({ preventScroll: true });
+                }} /> : children}
             </main>
             </div>
         </div>

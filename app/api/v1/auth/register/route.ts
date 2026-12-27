@@ -1,7 +1,7 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { Prisma } from "@prisma/client";
 import { ApiResponse } from "@/app/lib/api/responses";
-import { legalAcceptancesInput, registrationInput } from "@/app/lib/api/auth-input";
+import { legalAcceptanceError, legalAcceptancesInput, registrationInput } from "@/app/lib/api/auth-input";
 import { generateToken, hashPassword } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
@@ -16,9 +16,7 @@ async function handlePOST(request: NextRequest) {
     }
     const acceptances = legalAcceptancesInput(body);
     if (!acceptances) {
-        return NextResponse.json(ApiResponse.invalidParameter(
-            "Acepta la política de privacidad y las condiciones de uso vigentes. Si ya las aceptaste, recarga la página."
-        ), { status: 400 });
+        return NextResponse.json(ApiResponse.invalidParameter(legalAcceptanceError), { status: 400 });
     }
 
     try {
