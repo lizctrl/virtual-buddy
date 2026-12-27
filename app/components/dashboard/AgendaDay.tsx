@@ -2,6 +2,7 @@
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
+import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
@@ -196,6 +197,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     {(personal || !appointment.group) && <div className="rounded-xl bg-slate-50 p-3">
                         <dt className="text-xs font-semibold text-slate-600">{personal ? "Negocio" : "Cliente"}</dt>
                         <dd className="mt-0.5 break-words font-semibold">{personal ? businessName(appointment) : clientName(appointment)}</dd>
+                        {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-2">
+                            <p className="mb-2 text-xs text-slate-600">¿Necesitas cancelar o cambiar algo? Escríbele al negocio.</p>
+                            <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
+                        </dd>}
                         {!personal && appointment.user?.email && <dd className="break-all text-xs text-slate-600">{appointment.user.email}</dd>}
                         {!personal && appointment.user?.phone && <dd className="break-words text-xs text-slate-600">{appointment.user.phone}</dd>}
                     </div>}

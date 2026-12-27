@@ -18,6 +18,7 @@ import * as notifications from "@/app/api/v1/notification/route";
 import * as notificationById from "@/app/api/v1/notification/[notificationId]/route";
 import * as catalogs from "@/app/api/v1/catalog/route";
 import * as catalogById from "@/app/api/v1/catalog/[catalogId]/route";
+import * as directory from "@/app/api/v1/directory/route";
 import * as inventories from "@/app/api/v1/inventory/route";
 import * as inventoryById from "@/app/api/v1/inventory/[inventoryId]/route";
 import * as items from "@/app/api/v1/item/route";
@@ -100,6 +101,29 @@ describe("owner A cannot touch business B", () => {
         expect((await call(businessById.PATCH, req("/b", "PATCH", { cantonCode: null }), ctx("businessId", bizB))).status).toBe(404);
         expect((await call(serviceById.PUT, req("/s", "PUT", { durationMinutes: 60 }), ctx("serviceId", serviceB))).status).toBe(404);
         expect((await prisma.service.findUnique({ where: { id: serviceB } }))?.durationMinutes).toBe(30);
+    });
+
+    it("business contact: only its owner edits it and only the public detail shows it", async () => {
+        const patch = (id: number, body: unknown) => call(businessById.PATCH, req("/b", "PATCH", body), ctx("businessId", id));
+        const before = await prisma.business.findUniqueOrThrow({ where: { id: bizA } });
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: 101, pilotAccess: true } });
+        expect((await patch(bizB, { whatsapp: "8888 7777" })).status).toBe(404);
+        expect((await prisma.business.findUnique({ where: { id: bizB } }))?.whatsapp).toBeNull();
+        for (const whatsapp of ["123", "", " ", 88887777, "javascript:alert(1)"]) {
+            const response = await patch(bizA, { whatsapp });
+            // An empty text removes the number, like null; everything else is rejected.
+            expect(response.status, String(whatsapp)).toBe(typeof whatsapp === "string" && !whatsapp.trim() ? 200 : 400);
+        }
+        expect((await patch(bizA, {})).status).toBe(400);
+        expect((await patch(bizA, { whatsapp: "8888 7777" })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 101 });
+        expect((await patch(bizA, { cantonCode: 102 })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 102 });
+        const detail = await (await call(businessById.GET, req("/b"), ctx("businessId", bizA))).json();
+        expect(detail.data.business.whatsapp).toBe("50688887777");
+        const list = await (await call(directory.GET, req("/directory"))).text();
+        expect(list).not.toContain("50688887777");
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: null } });
     });
 
     it("appointment", async () => {

@@ -30,4 +30,5 @@ export function publicBusiness({ owner, cantonCode, ...business }: Prisma.Busine
     return { ...business, location: businessLocation(cantonCode), acceptsBookings: owner?.state === true && business.catalogs.some(catalog => catalog.services.length > 0) };
 }
 
-export type PublicBusiness = ReturnType<typeof publicBusiness>;
+/** The contact comes only from the business detail, never from the directory list. */
+export type PublicBusiness = ReturnType<typeof publicBusiness> & { whatsapp?: string | null };

@@ -43,7 +43,7 @@ Colecciones paginadas: page desde 1; limit 1–100 (por defecto 10); offset máx
 | Ruta | Acceso y contrato |
 | --- | --- |
 | GET /directory | Público; negocios y dueños activos, catálogos y servicios activos; búsqueda y provincia/cantón; proyección sin datos privados de cuenta |
-| GET /business/[businessId] | Detalle público con la misma condición de publicación |
+| GET /business/[businessId] | Detalle público con la misma condición de publicación. Incluye `whatsapp` (dígitos internacionales sin + o null); el directorio no lo expone |
 | GET /service | Público por defecto; solo servicios de catálogo, negocio y dueño activos; la clave heredada de la lista es **data.catalogs**, aunque contiene servicios |
 | GET /service/[serviceId] | Detalle publicado; expansions privadas sujetas a sesión/propiedad |
 | GET /service/[serviceId]/slots | Disponibilidad pública efectiva, no el horario interno bruto |
@@ -139,7 +139,7 @@ session: null | {
 | POST/PUT /business-schedule/venues?businessId | Lugar del mismo negocio; cambios incompatibles con próximas reservas se rechazan |
 | PUT /business-schedule/weekly?businessId | venueId, serviceIds (hasta 100), days (hasta 7), cada día con weekDay y uno o dos intervalos start/end; sustituye horario habitual gestionado |
 | /schedule-block | Bloqueos por negocio; prevalecen sobre disponibilidad, sin borrar reservas |
-| PATCH /business/[id] | Ubicación cantonCode; no equivale a edición completa de identidad comercial |
+| PATCH /business/[id] | Ubicación `cantonCode` o contacto público `whatsapp` (null lo retira); solo cambia los campos enviados. Requiere `prisma/proposals/0005_business-whatsapp.sql` antes de desplegar; no equivale a edición completa de identidad comercial |
 | /business/[id]/clients y /moderation | Gestión de clientes relacionados y bloqueo por negocio; no bloqueo global de cuentas |
 
 INTERVALS usa hours [{start,end}], EXACT usa [{start}]. ReplacesWeekly sustituye recurrencia del negocio ese día; otras aperturas y configuraciones siguen aplicando según el motor. No editar configuraciones reservadas para alterar capacidad: responder al 409 y resolver las reservas explícitamente.

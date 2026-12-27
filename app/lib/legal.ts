@@ -1,5 +1,5 @@
 /** Versión que la persona ve y acepta al registrarse. Cámbiala cada vez que cambie el texto. */
-export const legalVersions = { privacy: "borrador-2026-12-27", terms: "borrador-2026-12-27" } as const;
+export const legalVersions = { privacy: "borrador-2026-12-27.2", terms: "borrador-2026-12-27" } as const;
 
 export type LegalDocumentKey = keyof typeof legalVersions;
 
@@ -40,7 +40,7 @@ export const legalTexts: Record<LegalDocumentKey, LegalText> = {
                 { list: [
                     "El negocio donde reservas ve tu nombre, correo, teléfono, cita y nota.",
                     "Otras personas de una sesión grupal no ven tus datos.",
-                    "El público ve la información que cada negocio publica, incluidos sus lugares de atención. No ve tus citas ni tus datos de contacto.",
+                    "El público ve la información que cada negocio publica, incluidos sus lugares de atención y su WhatsApp, si decide mostrarlo. No ve tus citas ni tus datos de contacto.",
                     "La administración de Virtual Buddy accede a lo necesario para dar soporte, activar negocios y resolver problemas.",
                     "Las autoridades los reciben solo cuando la ley lo exige."
                 ] },

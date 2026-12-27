@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import PublicShare from "@/app/components/directory/PublicShare";
+import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { apiGet } from "@/app/lib/api/client";
 import type { PublicBusiness } from "@/app/lib/public-business";
@@ -80,6 +81,7 @@ function BusinessDetail({ id }: { id: string }) {
                                     <h1 ref={title} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight break-words text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:text-3xl">{business.name}</h1>
                                     {business.location && <p className="mt-2 text-sm text-slate-600">{business.location.canton} · {business.location.province}</p>}
                                     {business.description && <p className="mt-2 max-w-2xl text-sm leading-relaxed break-words text-slate-600">{business.description}</p>}
+                                    {business.whatsapp && <div className="mt-3"><WhatsappLink number={business.whatsapp} business={business.name} /></div>}
                                 </div>
                             </div>
                             <PublicShare kind="business" id={business.id} name={business.name} />

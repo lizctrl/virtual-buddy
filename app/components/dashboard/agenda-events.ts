@@ -20,7 +20,7 @@ export interface Appointment {
     userId: number;
     user?: { name: string; last_name: string; email?: string; phone?: string };
     serviceId: number;
-    service?: { name: string; catalog?: { business: { id: number; name: string } } };
+    service?: { name: string; catalog?: { business: { id: number; name: string; whatsapp?: string | null } } };
     status: string;
     dueDate: string;
     endsAt: string | null;

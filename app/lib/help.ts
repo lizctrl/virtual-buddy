@@ -18,7 +18,7 @@ export const helpArticles = [
         answer: "Revisa el resultado de la reserva y consulta su estado en Mis citas. El envío del correo y la confirmación de la cita son procesos separados: si el correo no llega, comprueba Mis citas antes de reservar otra vez.",
         href: "/my-appointments", action: "Ver mis citas" },
     { id: "cancelaciones", topic: "booking", question: "¿Puedo cancelar una cita?",
-        answer: "Por ahora, las cancelaciones las gestiona el negocio desde su agenda. Mis citas te permite consultar el estado de tus reservas; todavía no incluye cancelación ni reprogramación por parte del cliente.",
+        answer: "Por ahora, las cancelaciones las gestiona el negocio desde su agenda. Mis citas te permite consultar el estado de tus reservas; todavía no incluye cancelación ni reprogramación por parte del cliente. Si el negocio publicó su WhatsApp, lo verás al abrir el detalle de la cita.",
         href: "/my-appointments", action: "Consultar mi reserva" },
     { id: "horas", topic: "booking", question: "¿En qué zona horaria se muestran las citas?",
         answer: "Los calendarios, horarios y resúmenes de reserva usan la hora de Costa Rica, aunque consultes la aplicación desde otra zona horaria. Revisa la fecha y la hora del resumen antes de confirmar.",
