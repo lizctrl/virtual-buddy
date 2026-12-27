@@ -49,7 +49,7 @@ export default function CalendarSubscription() {
         onToggle={event => { if (event.currentTarget.open && active === null) void load(); }}>
         <summary className="cursor-pointer py-3 font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Ver mis citas en mi calendario</summary>
         <div className="mt-2 space-y-3" aria-busy={busy}>
-            <p ref={heading} tabIndex={-1} className="leading-relaxed focus:outline-none">Conecta el Calendario de tu Mac o iPhone una sola vez. Tus reservas aparecerán y se actualizarán solas; una cita nueva o cancelada puede tardar en verse.</p>
+            <p ref={heading} tabIndex={-1} className="leading-relaxed focus:outline-none">Conecta el Calendario de tu Mac o iPhone una sola vez. Tus reservas, y las que tus clientes hacen en tu negocio si tienes uno, aparecerán y se actualizarán solas; una cita nueva o cancelada puede tardar en verse.</p>
             {active === null && !error && <p role="status">Consultando…</p>}
             {active === false && <button type="button" className={panelPrimary} disabled={busy} onClick={() => void create()}>Crear mi enlace</button>}
             {url && <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
@@ -67,7 +67,7 @@ export default function CalendarSubscription() {
                     <li>Elige Archivo y luego Nueva suscripción a calendario.</li>
                     <li>Pega el enlace, pulsa Suscribirse y elige cada cuánto actualizar.</li>
                 </ol>
-                <p className="text-xs leading-relaxed">Cópialo ahora: por seguridad no se vuelve a mostrar. Quien tenga el enlace puede ver el servicio, el negocio y la hora de tus citas. No lo compartas.</p>
+                <p className="text-xs leading-relaxed">Cópialo ahora: por seguridad no se vuelve a mostrar. Quien tenga el enlace puede ver el servicio, el negocio y la hora de tus citas y, si tienes un negocio, el nombre de tus clientes. No lo compartas.</p>
             </div>}
             {active && !url && <p>Ya creaste un enlace. Si lo perdiste o lo compartiste por error, crea otro: el anterior dejará de funcionar.</p>}
             {active && <div className="flex flex-wrap gap-2">

@@ -141,7 +141,7 @@ session: null | {
 | /schedule-block | Bloqueos por negocio; prevalecen sobre disponibilidad, sin borrar reservas |
 | PATCH /business/[id] | Ubicación `cantonCode` o contacto público `whatsapp` (null lo retira); solo cambia los campos enviados. Requiere `prisma/proposals/0005_business-whatsapp.sql` antes de desplegar; no equivale a edición completa de identidad comercial |
 | GET, POST, DELETE /calendar-feed | Enlace privado de calendario de la sesión. GET devuelve `active`; POST (201) devuelve `path` una sola vez y anula el anterior; DELETE lo desactiva. Requiere `prisma/proposals/0006_calendar-feeds.sql` |
-| GET /calendar-feed/[token] | Público: el enlace es la credencial. `text/calendar` con las reservas personales activas (desde 90 días atrás, máximo 1000): servicio, negocio, horario y estado; sin notas ni contactos. 404 si no existe o se desactivó |
+| GET /calendar-feed/[token] | Público: el enlace es la credencial. `text/calendar` con las reservas personales activas y las de los negocios que la cuenta puede gestionar en ese momento (desde 90 días atrás, máximo 1000 de cada tipo): servicio, negocio, horario y estado, más el nombre del cliente en las del negocio. Una sesión grupal es un solo evento con su número de reservas, sin nombres. Sin notas ni contactos. 404 si no existe o se desactivó |
 | /business/[id]/clients y /moderation | Gestión de clientes relacionados y bloqueo por negocio; no bloqueo global de cuentas |
 
 INTERVALS usa hours [{start,end}], EXACT usa [{start}]. ReplacesWeekly sustituye recurrencia del negocio ese día; otras aperturas y configuraciones siguen aplicando según el motor. No editar configuraciones reservadas para alterar capacidad: responder al 409 y resolver las reservas explícitamente.

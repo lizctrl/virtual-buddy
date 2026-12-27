@@ -1,5 +1,5 @@
 /** Versión que la persona ve y acepta al registrarse. Cámbiala cada vez que cambie el texto. */
-export const legalVersions = { privacy: "borrador-2026-12-27.2", terms: "borrador-2026-12-27.2" } as const;
+export const legalVersions = { privacy: "borrador-2026-12-27.3", terms: "borrador-2026-12-27.2" } as const;
 
 export type LegalDocumentKey = keyof typeof legalVersions;
 
@@ -38,7 +38,7 @@ export const legalTexts: Record<LegalDocumentKey, LegalText> = {
             ] },
             { title: "4. Quién puede ver tus datos", blocks: [
                 { list: [
-                    "El negocio donde reservas ve tu nombre, correo, teléfono, cita y nota.",
+                    "El negocio donde reservas ve tu nombre, correo, teléfono, cita y nota. También puede mostrar tu nombre, el servicio y la hora en su calendario personal, como el de Apple o Google.",
                     "Otras personas de una sesión grupal no ven tus datos.",
                     "El público ve la información que cada negocio publica, incluidos sus lugares de atención y su WhatsApp, si decide mostrarlo. No ve tus citas ni tus datos de contacto.",
                     "La administración de Virtual Buddy accede a lo necesario para dar soporte, activar negocios y resolver problemas.",

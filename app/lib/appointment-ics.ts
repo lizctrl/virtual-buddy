@@ -60,16 +60,28 @@ function sourceOrigin(origin: string) {
 const header = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Virtual Buddy//Personal appointment copy//ES", "CALSCALE:GREGORIAN"];
 const serialize = (lines: string[]) => lines.map(fold).join("\r\n") + "\r\n";
 
+export interface CalendarFeedEvent {
+    /** Stable for one origin, so a refresh updates the event instead of repeating it. */
+    key: string;
+    title: string;
+    startsAt: string;
+    endsAt: string | null;
+    status: string;
+}
+
+export const personalEvent = ({ id, serviceName, businessName, startsAt, endsAt, status }: PersonalCalendarCopy): CalendarFeedEvent =>
+    ({ key: `appointment-${id}`, title: `${serviceName} · ${businessName}`, startsAt, endsAt, status });
+
 /** Whitelist-only export: never serialize the appointment or its related records. */
-function eventLines(event: PersonalCalendarCopy, origin: string, now: Date) {
+function eventLines(event: CalendarFeedEvent, origin: string, now: Date) {
     const cancelled = statuses[event.status] === "CANCELLED";
     return [
         "BEGIN:VEVENT",
-        `UID:appointment-${event.id}-${encodeURIComponent(origin)}@virtual-buddy`,
+        `UID:${event.key}-${encodeURIComponent(origin)}@virtual-buddy`,
         `DTSTAMP:${timestamp(now)}`,
         `DTSTART:${timestamp(instant(event.startsAt)!)}`,
         ...(event.endsAt ? [`DTEND:${timestamp(instant(event.endsAt)!)}`] : []),
-        `SUMMARY:${text(`${event.serviceName} · ${event.businessName}`)}`,
+        `SUMMARY:${text(event.title)}`,
         `STATUS:${statuses[event.status]}`, "CLASS:PRIVATE", `TRANSP:${cancelled ? "TRANSPARENT" : "OPAQUE"}`,
         "END:VEVENT"
     ];
@@ -80,11 +92,11 @@ export function createAppointmentIcs(event: PersonalCalendarCopy, origin: string
     if (error) throw new Error(error);
     const source = sourceOrigin(origin);
     if (!instant(now.toISOString())) throw new Error("Invalid calendar export source");
-    return { text: serialize([...header, ...eventLines(event, source, now), "END:VCALENDAR"]), filename: `virtual-buddy-cita-${event.id}.ics` };
+    return { text: serialize([...header, ...eventLines(personalEvent(event), source, now), "END:VCALENDAR"]), filename: `virtual-buddy-cita-${event.id}.ics` };
 }
 
 /** Subscribed calendar. A booking without a recorded end shows only its start: never invent a duration. */
-export function createCalendarFeed(events: PersonalCalendarCopy[], origin: string, now = new Date()) {
+export function createCalendarFeed(events: CalendarFeedEvent[], origin: string, now = new Date()) {
     const source = sourceOrigin(origin);
     return serialize([
         ...header, "X-WR-CALNAME:Virtual Buddy", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H",

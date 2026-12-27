@@ -460,6 +460,53 @@ describe("group booking participant contract", () => {
         expect(await active()).toBe(false);
     });
 
+    it("adds the managed business agenda to the owner calendar, without names in group sessions", async () => {
+        const at = (days: number) => new Date(Date.now() + days * 86_400_000);
+        const row = (userId: number, days: number, extra: object = {}) => prisma.appointment.create({ data: { userId, serviceId, status: "confirmed", dueDate: at(days), endsAt: new Date(+at(days) + 1_800_000), description: "Nota privada", ...extra } });
+        const single = await row(client.id, 50), cancelled = await row(client.id, 51, { status: "cancelled" }), own = await row(owner.id, 52);
+        const group = await prisma.flexibleAvailability.create({ data: {
+            serviceId, venueId, date: parseDay(calendarDate(at(53)))!, mode: "GROUP", hours: [], durationMinutes: 30, capacity: 5,
+            slots: { create: [{ startsAt: at(53), endsAt: new Date(+at(53) + 1_800_000) }] }
+        }, include: { slots: true } });
+        const slotId = group.slots[0].id;
+        const seats = [await row(client.id, 53, { flexibleSlotId: slotId }), await row(other.id, 53, { flexibleSlotId: slotId })];
+        await row(client.id, 53, { flexibleSlotId: slotId, status: "cancelled" });
+        const feedOf = async (user: User) => {
+            signIn(user);
+            const token = ((await (await calendarFeed.POST()).json()).data.path as string).split("/").pop()!;
+            signIn(null);
+            return async () => {
+                const text = await (await calendarFeedFile.GET(request("/calendar-feed"), { params: Promise.resolve({ token }) })).text();
+                const events = new ICAL.Component(ICAL.parse(text)).getAllSubcomponents("vevent");
+                return { text, titles: (key: string) => events.filter(event => String(event.getFirstPropertyValue("uid")).startsWith(`${key}-http`)).map(event => event.getFirstPropertyValue("summary")) };
+            };
+        };
+        const readOwner = await feedOf(owner), agenda = await readOwner();
+        expect(agenda.titles(`appointment-${single.id}`)).toEqual(["Backend client · Backend service · Backend business"]);
+        expect(agenda.titles(`appointment-${own.id}`)).toHaveLength(1);
+        expect(agenda.titles(`appointment-${cancelled.id}`)).toEqual([]);
+        expect(agenda.titles(`session-${slotId}`)).toEqual(["2 reservas · Backend service · Backend business"]);
+        for (const seat of seats) expect(agenda.titles(`appointment-${seat.id}`)).toEqual([]);
+        expect(agenda.text).not.toMatch(/Nota privada|@test/);
+
+        // A client still sees only their own seat and never other people's names.
+        const mine = await (await feedOf(client))();
+        expect(mine.titles(`appointment-${seats[0].id}`)).toEqual(["Backend service · Backend business"]);
+        expect(mine.titles(`appointment-${seats[1].id}`)).toEqual([]);
+        expect(mine.titles(`session-${slotId}`)).toEqual([]);
+        expect(mine.text).not.toMatch(/Backend (owner|other|client)/);
+
+        // The same link loses the agenda as soon as the owner loses access to the business.
+        const access = { where: { userId_businessId: { userId: owner.id, businessId } } };
+        await prisma.ownerAuthorization.update({ ...access, data: { revokedAt: new Date() } });
+        try {
+            const revoked = await readOwner();
+            expect(revoked.titles(`appointment-${single.id}`)).toEqual([]);
+            expect(revoked.titles(`session-${slotId}`)).toEqual([]);
+            expect(revoked.titles(`appointment-${own.id}`)).toEqual(["Backend service · Backend business"]);
+        } finally { await prisma.ownerAuthorization.update({ ...access, data: { revokedAt: null } }); }
+    });
+
     it("rejects client cancellation once the appointment starts or is closed", async () => {
         const make = (status: string, minutes: number) => prisma.appointment.create({
             data: { userId: client.id, serviceId, status, dueDate: new Date(Date.now() + minutes * 60_000) }
