@@ -14,17 +14,17 @@ beforeEach(()=>{vi.clearAllMocks();vi.mocked(apiGet).mockResolvedValue(ok(data))
 afterEach(cleanup);
 describe('Owner P0 dashboards with simulated transport',()=>{
  it('shows server totals beyond 100 and transparent automation coverage',async()=>{
-  render(createElement(OwnerHome,{businessId:7,name:'Lizbeth',onAction:vi.fn()}));
+  render(createElement(OwnerHome,{businessId:7,section:'statistics',onAction:vi.fn()}));
   await screen.findByText('321');expect(screen.getByText('66.7%')).toBeTruthy();expect(screen.getByText('20')).toBeTruthy();expect(screen.getByText('No hay precios ni moneda.')).toBeTruthy();expect(screen.getByText('En etapa de prueba')).toBeTruthy();
  });
  it('keeps an expired subscription distinct from a live one and preserves the support action',async()=>{
   vi.mocked(apiGet).mockResolvedValue(ok({...data,business:{...data.business,pilotAccess:false},canAcceptBookings:false,subscription:{id:1,businessId:7,planId:2,amount:'100.00',currency:'CRC',intervalMonths:1,status:'ACTIVE',periodStart:'2026-01-01T06:00:00Z',periodEnd:'2026-02-01T06:00:00Z'}}));
-  render(createElement(OwnerHome,{businessId:7,name:'Lizbeth',section:'subscription',onAction:vi.fn()}));
+  render(createElement(OwnerHome,{businessId:7,section:'subscription',onAction:vi.fn()}));
   await screen.findByText(/No se admiten nuevas reservas/);expect(screen.getByRole('heading',{name:'Vencida'})).toBeTruthy();expect(screen.getByRole('link',{name:'Contactar con soporte'}).getAttribute('href')).toBe('/help');
  });
  it('offers editable date filters after an API range error',async()=>{
   vi.mocked(apiGet).mockResolvedValueOnce({ok:false,status:400,message:'Rango inválido',code:null,data:null});
-  render(createElement(OwnerHome,{businessId:7,name:'Lizbeth',onAction:vi.fn()}));
+  render(createElement(OwnerHome,{businessId:7,section:'statistics',onAction:vi.fn()}));
   await screen.findByText('Rango inválido');expect(screen.getByLabelText('Desde')).toBeTruthy();await userEvent.click(screen.getByRole('button',{name:'Reintentar'}));await screen.findByText('321');
  });
  it('requests activation without creating a business or granting itself permissions',async()=>{
@@ -36,7 +36,7 @@ describe('Owner P0 dashboards with simulated transport',()=>{
 });
 
 it('shows unique clients for each current period and separate estimated currencies without implying collection',async()=>{
- render(createElement(OwnerHome,{businessId:7,name:'Lizbeth',onAction:vi.fn()}));
+ render(createElement(OwnerHome,{businessId:7,section:'statistics',onAction:vi.fn()}));
  await screen.findByText('Clientes con cita esta semana');
  expect(screen.getByText('Clientes con cita hoy').nextElementSibling?.textContent).toBe('2');
  expect(screen.getByText('Clientes con cita esta semana').nextElementSibling?.textContent).toBe('4');
@@ -46,4 +46,35 @@ it('shows unique clients for each current period and separate estimated currenci
  expect(within(today).getByText(/1 cita confirmada sin precio/)).toBeTruthy();
  expect(screen.getByText(/no dinero cobrado ni ganancia neta/)).toBeTruthy();
  expect(within(screen.getByRole('region',{name:'Ingresos estimados este mes'})).getByText('Sin precios registrados')).toBeTruthy();
+});
+
+describe('simple owner home',()=>{
+ const at=(offset:number,hour='10')=>new Date(Date.parse(new Date(Date.now()-6*3600000).toISOString().slice(0,10)+`T${hour}:00:00-06:00`)+offset*86400000).toISOString();
+ const row=(id:number,offset:number,status='confirmed')=>({id,service:`Servicio ${id}`,client:`Cliente ${id}`,dueDate:at(offset),endsAt:null,status});
+ it('separates today from later, keeps two month figures and links to the detail',async()=>{
+  const onAction=vi.fn(), today=[row(1,0,'pending'),row(2,0)];
+  vi.mocked(apiGet).mockResolvedValue(ok({...data,todayAppointments:today,appointments:[...today,row(3,1),row(4,2),row(5,3)],metrics:{...data.metrics,revenue:{...data.metrics.revenue,month:{totals:[{currency:'CRC',amount:'1063000'},{currency:'USD',amount:'25.50'}],bookings:9,missingPrices:6}}}}));
+  render(createElement(OwnerHome,{businessId:7,onAction}));
+  const now=await screen.findByRole('region',{name:/^Hoy/}), later=screen.getByRole('region',{name:'Después'}), month=screen.getByRole('region',{name:'Este mes'});
+  expect(within(now).getAllByRole('listitem')).toHaveLength(2); expect(within(now).getByText('Pendiente')).toBeTruthy();
+  expect(within(later).getAllByRole('listitem')).toHaveLength(3); expect(within(later).queryByText('Servicio 1')).toBeNull();
+  expect(within(month).getByText('12')).toBeTruthy(); expect(within(month).getByText('₡1 063 000')).toBeTruthy(); expect(within(month).getByText(/^USD /)).toBeTruthy();
+  expect(within(month).getByText('Faltan los precios de 6 citas')).toBeTruthy();
+  expect(screen.queryByLabelText('Desde')).toBeNull(); expect(screen.queryByText('Actividad reciente')).toBeNull();
+  await userEvent.click(within(later).getByRole('button',{name:'Ver todas'})); await userEvent.click(within(month).getByRole('button',{name:'Ver estadísticas'}));
+  expect(onAction.mock.calls).toEqual([['reservations'],['statistics']]);
+ });
+ it('does not claim there are no later bookings when the short list only reaches today',async()=>{
+  const today=Array.from({length:7},(_,index)=>row(index+1,0));
+  vi.mocked(apiGet).mockResolvedValue(ok({...data,counts:{...data.counts,today:9,upcoming:14},todayAppointments:today,appointments:today.slice(0,5)}));
+  render(createElement(OwnerHome,{businessId:7,onAction:vi.fn()}));
+  await screen.findByText('Tus próximas citas son de hoy. Las siguientes están en Reservas.');
+  expect(within(screen.getByRole('region',{name:/^Hoy/})).getAllByRole('listitem')).toHaveLength(5);
+  expect(screen.getByText('Y 4 más en tu agenda.')).toBeTruthy();
+ });
+ it('explains an empty day and a paused business',async()=>{
+  vi.mocked(apiGet).mockResolvedValue(ok({...data,counts:{...data.counts,today:0,upcoming:0},canAcceptBookings:false}));
+  render(createElement(OwnerHome,{businessId:7,onAction:vi.fn()}));
+  await screen.findByText('No tienes citas para hoy.'); expect(screen.getByText(/Aún no hay más citas/)).toBeTruthy(); expect(screen.getByText(/No se admiten nuevas reservas/)).toBeTruthy();
+ });
 });

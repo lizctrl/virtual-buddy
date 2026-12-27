@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(cleanup);
 async function setup(dirty = true) {
     render(createElement(Dashboard));
-    await screen.findByRole("heading", { name: "Estudio QA" });
+    await screen.findByRole("heading", { name: "Hola, Owner QA" });
     await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
     const add = await screen.findByRole("button", { name: "Agregar fechas" });
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));

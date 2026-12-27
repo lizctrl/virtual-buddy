@@ -17,6 +17,7 @@ import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import Button from "@/app/components/ui/Button";
 import { apiGet } from "@/app/lib/api/client";
+import { calendarTimeZone } from "@/app/lib/calendar";
 import { User } from "@/app/types/types";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -47,6 +48,8 @@ const tabs: { id: Tab; label: string; icon: AppIconName }[] = [
     { id: "location", label: "Mi negocio", icon: "business" },
     { id: "subscription", label: "Suscripción", icon: "subscription" }
 ];
+
+const todayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
 
 export default function DashboardPage() {
     const [user, setUser] = useState<User | null>(null);
@@ -219,10 +222,10 @@ export default function DashboardPage() {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 max-w-full">
                     <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
-                        {business.name}
+                        {tab === "overview" ? `Hola, ${user.name}` : business.name}
                     </h1>
-                    <p className="text-sm break-words text-neutral-500 max-sm:hidden">
-                        {business.description}
+                    <p className={`text-sm break-words text-neutral-500 ${tab === "overview" ? "" : "max-sm:hidden"}`}>
+                        {tab === "overview" ? `${business.name} · ${todayLabel.format(new Date())}` : business.description}
                     </p>
                 </div>
 
@@ -234,9 +237,10 @@ export default function DashboardPage() {
                             onSelect={requestBusinessChange}
                         />
                     )}
-                    <Button id="new-business-button" type="button" variant="secondary" className={tab === "overview" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
-                        Solicitar otro negocio
-                    </Button>
+                    {tab === "overview" ? <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>
+                        : <Button id="new-business-button" type="button" variant="secondary" className={tab === "location" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
+                            Solicitar otro negocio
+                        </Button>}
                 </div>
             </div>
 
@@ -269,7 +273,7 @@ export default function DashboardPage() {
             </SectionNavigation>
 
             {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
-                <OwnerHome key={business.id} businessId={business.id} name={user.name}
+                <OwnerHome key={business.id} businessId={business.id}
                     section={tab === "overview" ? "home" : tab}
                     onAction={id => requestTabChange(id)} />
             )}

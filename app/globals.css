@@ -126,8 +126,6 @@
 .dashboard-tabs { border: 1px solid var(--app-line); border-radius: 14px; background: white; padding: 6px; gap: 4px; }
 .dashboard-tabs button { border: 0; border-radius: 10px; }
 .dashboard-tabs button[aria-pressed="true"] { background: var(--app-brand-soft); color: var(--app-brand-strong); }
-.owner-welcome { position: relative; overflow: hidden; border-radius: 18px; background: var(--app-brand-deep); color: white; padding: clamp(20px, 3vw, 32px); }
-.owner-welcome::after { content: ""; position: absolute; width: 240px; height: 240px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 50%; right: -90px; top: -90px; pointer-events: none; }
 .auth-surface { box-shadow: 0 12px 48px rgb(19 71 76 / 7%); }
 .calendar-timeline-event { border-left-width: 3px; }
 .calendar-timeline-event:is(:hover, :focus-within) { min-height: 3.25rem; overflow: visible; z-index: 30; }
@@ -143,7 +141,7 @@
 
 /* Navegación petróleo: el fondo oscuro pertenece al shell, no a los formularios. */
 :root { --app-sidebar: #182F3B; --app-sidebar-text: #E1EEEF; --app-sidebar-muted: #B6CDCE; --app-sidebar-active: #91D9CF; }
-.app-sidebar { background: var(--app-sidebar); color: var(--app-sidebar-text); border-color: #304B57; }
+.app-sidebar { background: var(--app-sidebar); color: var(--app-sidebar-text); border-color: #304B57; scrollbar-width: thin; scrollbar-color: #587480 transparent; }
 .app-sidebar > div:first-child { border-color: #304B57; }
 .app-sidebar > div:first-child a { color: #FFFFFF; }
 .app-sidebar .app-brand-mark { background: var(--app-sidebar-active); color: #13474C; box-shadow: none; }
@@ -163,13 +161,6 @@
 .sidebar-account a, .sidebar-account p, .sidebar-account button { color: var(--app-sidebar-text); }
 .sidebar-account button { color: #FFD1DB; }
 .app-sidebar :focus-visible { outline-color: #C9F4EA; }
-.owner-welcome { display: grid; gap: 24px; background: linear-gradient(110deg, #183E4D, #29656A); }
-.owner-welcome::after { display: none; }
-.owner-attention { align-self: center; border-radius: 14px; background: #E1F2F1; color: #13474C; padding: 20px; }
-.owner-attention[data-pending="true"] { background: #FFF3DC; color: #51340D; }
-@media (min-width: 1024px) { .owner-welcome { grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr); } }
-
 /* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
 [data-calendar-day]:focus-visible { outline-offset: -3px; }
 .date-picker-day[aria-pressed="true"]:focus-visible { outline-color: white; }
-.owner-welcome :focus-visible { outline-color: #C9F4EA; }
