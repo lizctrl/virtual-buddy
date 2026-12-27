@@ -141,7 +141,7 @@ export default function ExplorePage() {
                                         return (
                                             <li key={business.id} className="min-w-0">
                                                 <Link href={`/businesses/${business.id}`} className={card}>
-                                                    <div className="px-4 pt-4 sm:px-5"><BusinessIdentity id={business.id} name={business.name} /></div>
+                                                    <div className="px-4 pt-4 sm:px-5"><BusinessIdentity name={business.name} color={business.coverColor} /></div>
                                                     <div className="flex flex-1 flex-col p-4 sm:p-5">
                                                         <h2 className="text-lg font-bold break-words text-neutral-900">{business.name}</h2>
                                                         {business.location && <p className="mt-1 text-xs font-semibold text-brand-800">{business.location.canton} · {business.location.province}</p>}
@@ -173,7 +173,7 @@ export default function ExplorePage() {
                                         <li key={service.id} className="min-w-0">
                                             <Link href={`/services/${service.id}`} className={`${card} p-4 sm:p-5`}>
                                                 <div className="flex items-start gap-3">
-                                                    <BusinessIdentity id={service.business.id} name={service.business.name} />
+                                                    <BusinessIdentity name={service.business.name} color={service.business.coverColor} />
                                                     <div className="min-w-0">
                                                         <p className="text-xs font-semibold break-words text-brand-800">{service.business.name}</p>
                                                         <h2 className="mt-0.5 text-base font-bold break-words text-neutral-900">{service.name}</h2>

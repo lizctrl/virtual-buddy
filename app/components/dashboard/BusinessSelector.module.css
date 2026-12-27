@@ -31,7 +31,7 @@
 .clear:focus-visible { outline: 2px solid #08777C; outline-offset: -3px; }
 
 /* Basta la lista nativa mientras haya pocos negocios. */
-.bar[data-compact="true"] { grid-template-columns: minmax(0, 1fr); width: 14rem; border-radius: var(--app-radius-control); }
+.bar[data-compact="true"] { grid-template-columns: minmax(0, 1fr); width: 12.5rem; border-radius: var(--app-radius-control); }
 .bar[data-compact="true"] .search { display: none; }
 .bar[data-compact="true"] .selection { border-left: 0; }
 .bar[data-compact="true"] .selection select { border-radius: var(--app-radius-control); padding-left: 0.875rem; }

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import BusinessAppearance from "@/app/components/dashboard/BusinessAppearance";
+import BusinessCover from "@/app/components/directory/BusinessCover";
+import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import BusinessContact from "@/app/components/dashboard/BusinessContact";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
@@ -136,6 +139,12 @@ export default function DashboardPage() {
         if (id !== tab) requestAvailabilityExit({ kind: "tab", id });
     }
 
+    function openCoverEditor() {
+        setNavigationError("");
+        setTab("location");
+        pendingFocus.current = "business-cover-title";
+    }
+
     function keepAvailabilityDraft() {
         const trigger = pendingExit?.trigger;
         setPendingExit(null);
@@ -195,6 +204,7 @@ export default function DashboardPage() {
     const business =
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
     const exitTarget = pendingExit?.target;
+    const selector = businesses.length > 1 && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />;
 
     return (
         <>
@@ -218,31 +228,29 @@ export default function DashboardPage() {
 
             {creating && <BusinessActivation onCancel={cancelCreate} />}
             <div hidden={creating}>
-            {!creating && <SidebarBusinessIdentity name={business.name} />}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 max-w-full">
-                    <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
-                        {tab === "overview" ? `Hola, ${user.name}` : business.name}
-                    </h1>
-                    <p className={`text-sm break-words text-neutral-500 ${tab === "overview" ? "" : "max-sm:hidden"}`}>
-                        {tab === "overview" ? `${business.name} · ${todayLabel.format(new Date())}` : business.description}
-                    </p>
-                </div>
-
-                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                    {businesses.length > 1 && (
-                        <BusinessSelector
-                            businesses={businesses}
-                            selected={business.id}
-                            onSelect={requestBusinessChange}
-                        />
-                    )}
-                    {tab === "overview" ? <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>
-                        : <Button id="new-business-button" type="button" variant="secondary" className={tab === "location" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
+            {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor} />}
+            {tab === "overview" ? <div className="mb-4"><BusinessCover name={business.name} cover={business}
+                title={<h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">{business.name}</h1>}
+                bandAction={<button type="button" onClick={openCoverEditor} className={panelSecondary}>Personalizar</button>}
+                actions={<>{selector}<Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button></>}>
+                <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
+            </BusinessCover></div>
+                : <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 max-w-full">
+                        <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
+                            {business.name}
+                        </h1>
+                        <p className="text-sm break-words text-neutral-500 max-sm:hidden">
+                            {business.description}
+                        </p>
+                    </div>
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                        {selector}
+                        <Button id="new-business-button" type="button" variant="secondary" className={tab === "location" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
                             Solicitar otro negocio
-                        </Button>}
-                </div>
-            </div>
+                        </Button>
+                    </div>
+                </div>}
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
                 className="mb-4 rounded-xl border border-danger-200 bg-white p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
@@ -295,6 +303,8 @@ export default function DashboardPage() {
             )}
             {tab === "location" && (
                 <div className="grid items-start gap-5 xl:grid-cols-2">
+                    <div className="min-w-0 xl:col-span-2"><BusinessAppearance key={`cover:${business.id}`} businessId={business.id} name={business.name} cover={business}
+                        onSave={cover => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, ...cover } : item))} /></div>
                     <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}
                         onSave={cantonCode => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, cantonCode } : item))} />
                     <BusinessContact key={`contact:${business.id}`} businessId={business.id} whatsapp={business.whatsapp ?? null}

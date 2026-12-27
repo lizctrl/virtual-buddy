@@ -1,0 +1,36 @@
+# Diseño petróleo unificado y mejoras de los agentes (2026-12-27)
+
+La propietaria eligió la dirección petróleo (PR #18) y pidió mejorar la interfaz con agentes de UX/UI, diseño gráfico, accesibilidad y textos. Trabajo local en `codex/uxui-petroleo`: une `81e6164` con `e948894`.
+
+## Cambios
+- Pantallas nuevas (recuperar contraseña, legales, WhatsApp, enlace de calendario) pasadas a los tokens petróleo.
+- Panel: indicadores sobrios, próximas citas arriba, un solo acceso a reservas. «Hasta» incluye el día elegido; a la API se le envía el siguiente.
+- El círculo «piloto automático» pasa a ser una cantidad: el origen `OWNER_MANUAL` nunca se guarda y el porcentaje solo podía ser 100 %. Si existe otro origen, el porcentaje vuelve a mostrarse.
+- Celular: horas en dos columnas, barra fija «Revisar mi reserva», filtros de Mis citas plegados, lista del día antes de la línea de tiempo.
+- Negocio público: «Continuar» queda fijo abajo en móvil (antes, arriba).
+- Accesibilidad: foco visible en calendario y cabecera, bordes de campo, «Pendiente» distinguible sin color, controles de 44 px.
+- Portada y Ayuda ya dicen que el cliente puede cancelar.
+
+## Comprobado
+- 493 pruebas de pantallas y 77 de servidor en bases desechables; tipos, ESLint y build Webpack.
+- 17 pantallas a 320, 390, 768 y 1440 px sin desborde horizontal en la carga inicial. Reserva real a 390 px en base desechable, sin errores de consola.
+
+## Pendiente
+- Decisión de la propietaria: citas pendientes en ámbar y bloqueos en gris.
+- Zoom real, lector de pantalla, Safari/Firefox y Preview. No certifica WCAG.
+- Revisión de German.
+
+La misma fecha se probó una variante azul marino y celeste con gráficos. La propietaria la descartó y pidió volver a petróleo.
+
+## Inicio simplificado (pedido y aprobado por la propietaria, 2026-12-27)
+
+- `OwnerToday.tsx` muestra solo Hoy, Después, Este mes y Compartir. `OwnerHome` conserva Estadísticas y Suscripción; Estadísticas recibe los demás indicadores, el resumen por fechas, las reservas de clientes y la actividad reciente.
+- «Después» excluye las citas de hoy. La consulta trae solo cinco próximas: si todas son de hoy, la pantalla remite a Reservas y no afirma que no haya más.
+- «Solicitar otro negocio» sale de Inicio; sigue en Mi negocio y, en computadora, en las demás secciones. El buscador de negocios aparece solo con más de ocho.
+- Verificado: 496 pruebas frontend, tipos, lint, compilación Webpack y capturas a 320/390/768/1440 sin desborde. Pendiente: celular real y Safari.
+
+## Portada del negocio (pedida y aprobada por la propietaria, 2026-12-27)
+
+- Paso 1: color, dibujo y frase de una lista cerrada (`app/lib/business-cover.ts`). Se edita en Mi negocio o con «Personalizar» en Inicio; la misma portada (`BusinessCover.tsx`) se ve en la página pública. El color también pinta las iniciales en el menú y en Explorar. Menú y botones siguen en petróleo.
+- Datos: `coverColor`, `coverArt` y `tagline` en `businesses`, por `PATCH /business/[id]`, solo su dueño. Aplicar `prisma/proposals/0007_business-cover.sql` antes de desplegar; hasta ahora solo existe en bases locales de prueba. Requiere revisión de backend.
+- Paso 2, sin empezar: logo y foto. Falta elegir dónde guardar imágenes.

@@ -112,7 +112,7 @@ async function freshFixtures() {
         venueId: venue.id, userId: client.id, id: venue.id, durationMinutes: 30, capacity: 2, cost: 1, quantity: 1,
         date: day(30), weekDay: "Monday", startTime: "09:00", endTime: "10:00", state: true,
         dueDate: new Date(Date.now() + 40 * 864e5).toISOString(), reason: "Fuzz",
-        picture: "https://example.test/p.png", cantonCode: null, whatsapp: "88887777", replacesWeekly: false, mode: "INTERVALS",
+        picture: "https://example.test/p.png", cantonCode: null, whatsapp: "88887777", coverColor: "azul", coverArt: "spa", tagline: "Fuzz", replacesWeekly: false, mode: "INTERVALS",
         hours: [{ startTime: "09:00", endTime: "10:00" }], services: [service.id], startsAt: `${day(30)}T15:00:00Z`,
         endsAt: `${day(30)}T16:00:00Z`
     };

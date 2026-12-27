@@ -30,6 +30,7 @@ const publicMessages = new Set([
     "Selecciona fechas y horarios futuros.",
     "Acepta la política de privacidad y las condiciones de uso vigentes. Si ya las aceptaste, recarga la página.",
     "Escribe un número de WhatsApp de 8 dígitos o, si es de otro país, con + y su código.",
+    "Elige un color y un dibujo de la lista, y una frase de hasta 80 caracteres.",
     "La cita ya empezó y no se puede cancelar. Comunícate con el negocio.",
     "Bloqueo inválido.",
     "Catálogo no encontrado.",

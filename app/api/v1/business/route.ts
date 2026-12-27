@@ -153,6 +153,9 @@ async function handleGET(req: NextRequest) {
                 ownerId: true,
                 cantonCode: true,
                 whatsapp: true,
+                coverColor: true,
+                coverArt: true,
+                tagline: true,
                 catalogs: catalogs ? { where: { state: true } } : false,
                 inventories: inventories ? { where: { state: true } } : false,
                 owner: owner ? {

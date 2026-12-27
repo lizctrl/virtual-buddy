@@ -27,9 +27,9 @@ function More({ children, onClick }: { children: ReactNode; onClick: () => void 
 
 function Row({ appointment, when, detail, status = false }: { appointment: Appointment; when: string; detail: string; status?: boolean }) {
     const pending = appointment.status === "pending";
-    return <li className="flex min-w-0 items-center gap-3 border-t border-line py-3">
+    return <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-3">
         <time dateTime={appointment.dueDate} className="w-20 shrink-0 text-sm font-semibold text-brand-700">{when}</time>
-        <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-ink">{appointment.service}</p><p className="mt-0.5 text-sm text-muted">{detail}</p></div>
+        <div className="min-w-0 flex-1 basis-28"><p className="text-sm font-semibold text-ink">{appointment.service}</p><p className="mt-0.5 text-sm text-muted">{detail}</p></div>
         {(status || pending) && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${pending ? "bg-warning-100 text-warning-800" : "bg-success-100 text-success-800"}`}>{pending ? "Pendiente" : "Confirmada"}</span>}
     </li>;
 }

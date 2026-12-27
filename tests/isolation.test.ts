@@ -126,6 +126,27 @@ describe("owner A cannot touch business B", () => {
         await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: null } });
     });
 
+    it("business cover: only its owner edits it, only listed options, and it is public", async () => {
+        const patch = (id: number, body: unknown) => call(businessById.PATCH, req("/b", "PATCH", body), ctx("businessId", id));
+        const read = (id: number) => prisma.business.findUniqueOrThrow({ where: { id } });
+        const before = await read(bizA);
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: 101, pilotAccess: true, whatsapp: "50688887777" } });
+        expect((await patch(bizB, { coverColor: "azul" })).status).toBe(404);
+        expect((await read(bizB)).coverColor).toBeNull();
+        for (const body of [{ coverColor: "#fff" }, { coverColor: "toString" }, { coverArt: 3 }, { coverArt: "" }, { tagline: ["x"] }, { tagline: "x".repeat(81) }, { tagline: "a\u0000b" }, { coverColor: "azul", cantonCode: 999999 }])
+            expect((await patch(bizA, body)).status, JSON.stringify(body)).toBe(400);
+        expect(await read(bizA)).toMatchObject({ coverColor: null, coverArt: null, tagline: null });
+        expect((await patch(bizA, { coverColor: "ciruela", coverArt: "spa", tagline: "  Tu   pausa " })).status).toBe(200);
+        expect(await read(bizA)).toMatchObject({ coverColor: "ciruela", coverArt: "spa", tagline: "Tu pausa", cantonCode: 101, whatsapp: "50688887777" });
+        expect((await patch(bizA, { tagline: " " })).status).toBe(200);
+        expect(await read(bizA)).toMatchObject({ coverColor: "ciruela", tagline: null });
+        const detail = await (await call(businessById.GET, req("/b"), ctx("businessId", bizA))).json();
+        expect(detail.data.business).toMatchObject({ coverColor: "ciruela", coverArt: "spa", tagline: null });
+        signIn(null);
+        expect((await patch(bizA, { coverColor: "azul" })).status).toBe(401);
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: before.whatsapp, coverColor: null, coverArt: null } });
+    });
+
     it("appointment", async () => {
         expect((await call(appointmentById.DELETE, req("/a", "DELETE"), ctx("appointmentId", appointmentB))).status).toBe(404);
         expect((await call(appointmentById.GET, req("/a"), ctx("appointmentId", appointmentB))).status).toBe(404);

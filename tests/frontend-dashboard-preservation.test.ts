@@ -33,7 +33,7 @@ afterEach(cleanup);
 
 it("VB-30 returns from a new business without remounting or reloading the selected panel", async () => {
     render(createElement(Dashboard));
-    await screen.findByRole("heading", { name: "Hola, Owner QA" });
+    await screen.findByRole("heading", { name: "Estudio QA" });
     await userEvent.click(screen.getByRole("button", { name: "Servicios" }));
     const duration = await screen.findByRole("button", { name: "Editar duración de Consulta QA" });
     await userEvent.click(duration);

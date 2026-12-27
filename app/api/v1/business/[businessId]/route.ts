@@ -1,6 +1,7 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
+import { coverError, parseCover } from "@/app/lib/business-cover";
 import { businessLocation } from "@/app/lib/costa-rica-locations";
 import { whatsappDigits, whatsappError } from "@/app/lib/whatsapp";
 import { prisma } from "@/app/lib/db";
@@ -32,22 +33,25 @@ async function handlePATCH(request: Request, context: RouteContext<"/api/v1/busi
     const body = await request.json().catch(() => null);
     const cantonCode = body?.cantonCode;
     const changesContact = body?.whatsapp !== undefined;
+    const cover = parseCover(body ?? {});
+    const changesCover = !cover || Object.keys(cover).length > 0;
     if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647 ||
-        (!(changesContact && cantonCode === undefined) && cantonCode !== null && (typeof cantonCode !== "number" || !businessLocation(cantonCode)))) {
+        (!((changesContact || changesCover) && cantonCode === undefined) && cantonCode !== null && (typeof cantonCode !== "number" || !businessLocation(cantonCode)))) {
         return Response.json(ApiResponse.invalidParameter("Selecciona un negocio y un cantón válidos."), { status: 400 });
     }
 
     const whatsapp = body.whatsapp === null ? null : typeof body.whatsapp === "string" ? whatsappDigits(body.whatsapp) : undefined;
     if (changesContact && whatsapp === undefined) return Response.json(ApiResponse.invalidParameter(whatsappError), { status: 400 });
-    // Only the fields sent change: saving the contact never touches the location.
-    const data = { ...(cantonCode !== undefined && { cantonCode }), ...(changesContact && { whatsapp }) };
+    if (!cover) return Response.json(ApiResponse.invalidParameter(coverError), { status: 400 });
+    // Only the fields sent change: saving the contact or the cover never touches the location.
+    const data = { ...(cantonCode !== undefined && { cantonCode }), ...(changesContact && { whatsapp }), ...cover };
 
     const { count } = await prisma.business.updateMany({
         where: { id, ownerId: user.id, state: true },
         data
     });
     if (!count) return Response.json(ApiResponse.notFound("Negocio no encontrado."), { status: 404 });
-    return Response.json(ApiResponse.success(changesContact ? "Contacto guardado." : "Ubicación guardada.", data));
+    return Response.json(ApiResponse.success(changesCover ? "Portada guardada." : changesContact ? "Contacto guardado." : "Ubicación guardada.", data));
 }
 
 export const GET = apiEndpoint(handleGET, "business/[businessId]", "GET");

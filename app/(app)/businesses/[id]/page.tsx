@@ -4,7 +4,7 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
+import BusinessCover from "@/app/components/directory/BusinessCover";
 import PublicShare from "@/app/components/directory/PublicShare";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -74,18 +74,14 @@ function BusinessDetail({ id }: { id: string }) {
 
                 {business && (
                     <section className="min-w-0">
-                        <header className="flex flex-wrap items-start justify-between gap-5 border-b border-neutral-200 pb-6">
-                            <div className="flex min-w-0 flex-1 items-start gap-4">
-                                <BusinessIdentity id={business.id} name={business.name} />
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-brand-700">Tu próxima cita, sin llamadas</p>
-                                    <h1 ref={title} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight break-words text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:text-3xl">{business.name}</h1>
-                                    {business.location && <p className="mt-2 text-sm text-neutral-600">{business.location.canton} · {business.location.province}</p>}
-                                    {business.description && <p className="mt-2 max-w-2xl text-sm leading-relaxed break-words text-neutral-600">{business.description}</p>}
-                                    {business.whatsapp && <div className="mt-3"><WhatsappLink number={business.whatsapp} business={business.name} /></div>}
-                                </div>
-                            </div>
-                            <PublicShare kind="business" id={business.id} name={business.name} />
+                        <header>
+                            <BusinessCover name={business.name} cover={business}
+                                title={<h1 ref={title} tabIndex={-1} className="text-2xl font-semibold tracking-tight break-words text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:text-3xl">{business.name}</h1>}
+                                actions={<PublicShare kind="business" id={business.id} name={business.name} />}>
+                                {business.location && <p className="mt-2 text-sm text-neutral-600">{business.location.canton} · {business.location.province}</p>}
+                                {business.description && <p className="mt-2 max-w-2xl text-sm leading-relaxed break-words text-neutral-600">{business.description}</p>}
+                                {business.whatsapp && <div className="mt-3"><WhatsappLink number={business.whatsapp} business={business.name} /></div>}
+                            </BusinessCover>
                         </header>
                         <div className="grid min-w-0 gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-8">
                             <div className="min-w-0">

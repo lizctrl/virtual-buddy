@@ -95,6 +95,10 @@ model Business {
   cantonCode  Int?
   /// Optional public contact chosen by the owner: international digits without "+".
   whatsapp    String? @db.VarChar(15)
+  /// Public cover: keys of app/lib/business-cover.ts and an optional short phrase.
+  coverColor  String? @db.VarChar(20)
+  coverArt    String? @db.VarChar(20)
+  tagline     String? @db.VarChar(80)
   id          Int    @id @default(autoincrement())
   name        String
   description String
