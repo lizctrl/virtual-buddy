@@ -103,3 +103,14 @@ export function createCalendarFeed(events: CalendarFeedEvent[], origin: string, 
         ...events.flatMap(event => eventLines(event, source, now)), "END:VCALENDAR"
     ]);
 }
+
+/** Opens Google Calendar with the event filled in; the person decides whether to save it there. */
+export function googleCalendarUrl(event: PersonalCalendarCopy) {
+    if (calendarCopyError(event)) return null;
+    const url = new URL("https://calendar.google.com/calendar/render");
+    url.search = new URLSearchParams({
+        action: "TEMPLATE", text: personalEvent(event).title,
+        dates: `${timestamp(instant(event.startsAt)!)}/${timestamp(instant(event.endsAt!)!)}`
+    }).toString();
+    return url.toString();
+}

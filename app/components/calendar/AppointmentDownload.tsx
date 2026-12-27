@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { calendarCopyError, createAppointmentIcs, type PersonalCalendarCopy } from "@/app/lib/appointment-ics";
+import { calendarCopyError, createAppointmentIcs, googleCalendarUrl, type PersonalCalendarCopy } from "@/app/lib/appointment-ics";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 
 export default function AppointmentDownload({ event }: { event: PersonalCalendarCopy }) {
     const unavailable = calendarCopyError(event);
+    const closed = ["cancelled", "rejected"].includes(event.status);
+    const google = closed ? null : googleCalendarUrl(event);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
 
@@ -20,7 +22,7 @@ export default function AppointmentDownload({ event }: { event: PersonalCalendar
             // Keep the temporary link inside the modal; the rest of the page is inert.
             anchor.hidden = true;
             eventClick.currentTarget.parentElement!.appendChild(anchor); anchor.click();
-            setNotice("Archivo .ics preparado. Impórtalo en tu aplicación de calendario.");
+            setNotice("Archivo preparado. Ábrelo para agregar la cita a tu calendario.");
         } catch {
             setError("No se pudo preparar el archivo. Intenta descargarlo de nuevo.");
         } finally {
@@ -29,10 +31,14 @@ export default function AppointmentDownload({ event }: { event: PersonalCalendar
         }
     }
 
-    return <section aria-label="Copia para tu calendario" className="mt-3 rounded-xl border border-indigo-100 bg-white p-3">
-        <button type="button" disabled={!!unavailable} onClick={download} className={`${panelSecondary} max-w-full text-center disabled:opacity-50`}>Descargar cita (.ics)</button>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">Es una copia sin notas ni contactos. No se sincroniza: si la cita cambia, actualiza también tu calendario personal.</p>
-        {["cancelled", "rejected"].includes(event.status) && <p className="mt-2 text-xs text-slate-600">El archivo conserva el estado cancelado o rechazado de esta cita.</p>}
+    return <section aria-label="Guardar en tu calendario" className="mt-3 rounded-xl border border-indigo-100 bg-white p-3">
+        <p className="mb-2 text-sm font-semibold text-indigo-950">Guardar en mi calendario</p>
+        <div className="flex flex-wrap gap-2">
+            {google && <a href={google} target="_blank" rel="noopener noreferrer" className={`${panelSecondary} max-w-full text-center`}>Google<span className="sr-only"> Calendar (abre otra pestaña)</span></a>}
+            <button type="button" disabled={!!unavailable} onClick={download} className={`${panelSecondary} max-w-full text-center disabled:opacity-50`}>Apple u Outlook (.ics)</button>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-slate-600">Es una copia sin notas ni contactos. No se sincroniza: si la cita cambia, actualízala también en tu calendario.</p>
+        {closed && <p className="mt-2 text-xs text-slate-600">El archivo conserva el estado cancelado o rechazado de esta cita.</p>}
         {unavailable && <p className="mt-2 text-xs text-slate-600">{unavailable}</p>}
         {notice && <p role="status" className="mt-2 text-xs text-indigo-900">{notice}</p>}
         {error && <p role="alert" className="mt-2 text-xs text-rose-800">{error}</p>}

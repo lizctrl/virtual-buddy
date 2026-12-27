@@ -8,6 +8,7 @@ import BookingCalendar from "@/app/components/calendar/BookingCalendar";
 import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 import AppIcon from "@/app/components/ui/AppIcon";
 import Button from "@/app/components/ui/Button";
+import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarDate, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
@@ -44,7 +45,7 @@ function Booking({ id }: { id: string }) {
     const loadingRef = useRef<HTMLParagraphElement>(null);
     const [submitting, setSubmitting] = useState(false);
     const [confirmation, setConfirmation] = useState<{
-        appointment: { id: number; dueDate: string; venue: VenueSummary | null };
+        appointment: { id: number; dueDate: string; endsAt: string | null; status: string; venue: VenueSummary | null };
         email: "accepted" | "unconfigured" | "failed";
     } | null>(null);
 
@@ -164,7 +165,7 @@ function Booking({ id }: { id: string }) {
                                     <span className="min-w-0 max-w-full break-words">{step.label}</span>
                                 </li>)}
                             </ol>
-                            {confirmation ? (
+                            {confirmation ? (<>
                                 <div role="status" className="mt-6 min-w-0 rounded-xl bg-emerald-50 p-5 break-words text-emerald-950">
                                     <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
                                     <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
@@ -178,6 +179,11 @@ function Booking({ id }: { id: string }) {
                                     </p>
                                     <Link href="/my-appointments" className="mt-4 inline-block text-sm font-semibold underline">Ver mis citas</Link>
                                 </div>
+                                <AppointmentDownload event={{
+                                    id: confirmation.appointment.id, serviceName: options.service.name, businessName: options.service.business,
+                                    startsAt: confirmation.appointment.dueDate, endsAt: confirmation.appointment.endsAt, status: confirmation.appointment.status
+                                }} />
+                            </>
                             ) : days.length === 0 ? (
                                 <div className="mt-6 space-y-3">
                                     <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
