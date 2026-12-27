@@ -5,6 +5,7 @@ import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
+import { sendBookingCancellation } from "@/app/lib/booking-email";
 import { findReservableSlot, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
 import { defaultDuration, formatAppointment } from "@/app/lib/calendar";
 import { validId } from "@/app/lib/flexible-schedule";
@@ -93,6 +94,22 @@ async function getAppointment(
     });
 }
 
+const cancellationContext = {
+    user: { select: { name: true, last_name: true, email: true } },
+    service: { select: { name: true, catalog: { select: { businessId: true, business: { select: { name: true, owner: { select: { email: true } } } } } } } }
+} satisfies Prisma.AppointmentSelect;
+type CancellationContext = Prisma.AppointmentGetPayload<{ select: typeof cancellationContext }>;
+
+// No notes or contact details: the same text goes to both parties.
+const cancellationDetails = ({ user, service }: CancellationContext, dueDate: Date) =>
+    `${user.name} ${user.last_name} · ${service.name} · ${service.catalog.business.name}\n${formatAppointment(dueDate)} (hora de Costa Rica)`;
+
+/** Runs after the commit: a failed email never undoes the cancellation. */
+async function cancelledResponse(appointment: { id: number }, reason: string, details: string, recipients: string[]) {
+    const email = await sendBookingCancellation(appointment.id, recipients, `${reason}\n\n${details}\nReserva #${appointment.id}`);
+    return Response.json(ApiResponse.success("Cita cancelada", { appointment, email }));
+}
+
 const appointmentStatuses = ["confirmed", "rejected", "cancelled"];
 
 async function handlePUT(req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
@@ -128,7 +145,7 @@ async function updateAppointment(
     };
     const appointment = await prisma.appointment.findFirst({
         where,
-        select: { service: { select: { catalog: { select: { businessId: true } } } } }
+        select: cancellationContext
     });
     if (!appointment) {
         return clientMayCancel ? cancelOwnAppointment(id, user.id)
@@ -136,7 +153,7 @@ async function updateAppointment(
     }
     const { businessId } = appointment.service.catalog;
 
-    return prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
         await lockCalendar(tx, businessId);
         const authorizedBusiness = await tx.business.findFirst({ where: { id: businessId, AND: [ownerAuthorizationWhere(user.id)] }, select: { id: true } });
         if (!authorizedBusiness) return Response.json(ApiResponse.notFound("Negocio no autorizado."), { status: 404 });
@@ -165,17 +182,22 @@ async function updateAppointment(
         }
 
         const title = nextStatus === "cancelled" ? "Cita cancelada" : "Cita actualizada";
+        const details = cancellationDetails(appointment, current.dueDate);
+        const content = nextStatus === "cancelled" ? `El negocio canceló la reserva #${id}.\n${details}` : `Se actualizó la reserva #${id}.`;
         const updated = await tx.appointment.update({
             where: { id },
             data: {
                 status: nextStatus,
                 ...(slot && dueDate && { dueDate, endsAt: new Date(slot.endsAt), flexibleSlotId: slot.id, venueId: slot.venue?.id ?? null }),
-                notifications: { create: { title, content: `Se actualizó la reserva #${id}.` } }
+                notifications: { create: { title, content } }
             },
             include: { notifications: true, service: true }
         });
-        return Response.json(ApiResponse.success(title, { appointment: updated }));
+        return { appointment: updated, title, details: nextStatus === "cancelled" ? details : null };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    if (result instanceof Response) return result;
+    if (!result.details) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
+    return cancelledResponse(result.appointment, "El negocio canceló la cita.", result.details, [appointment.user.email, user.email]);
 }
 
 /** The client may only cancel, only their own reservation, and only before it starts. */
@@ -184,14 +206,11 @@ async function cancelOwnAppointment(id: number, userId: number) {
     const select = { id: true, status: true, dueDate: true };
     const own = await prisma.appointment.findFirst({
         where,
-        select: {
-            user: { select: { name: true, last_name: true } },
-            service: { select: { name: true, catalog: { select: { businessId: true, business: { select: { name: true } } } } } }
-        }
+        select: cancellationContext
     });
     if (!own) return Response.json(ApiResponse.notFound("Cita no encontrada."), { status: 404 });
 
-    return prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
         // Same lock as booking: status, start time and seats are read after any concurrent change.
         await lockCalendar(tx, own.service.catalog.businessId);
         const current = await tx.appointment.findFirst({ where, select });
@@ -206,7 +225,7 @@ async function cancelOwnAppointment(id: number, userId: number) {
         if (current.dueDate <= new Date()) {
             return Response.json(ApiResponse.error("La cita ya empezó y no se puede cancelar. Comunícate con el negocio."), { status: 409 });
         }
-        const details = `${own.user.name} ${own.user.last_name} · ${own.service.name} · ${own.service.catalog.business.name}\n${formatAppointment(current.dueDate)} (hora de Costa Rica)`;
+        const details = cancellationDetails(own, current.dueDate);
         const appointment = await tx.appointment.update({
             where: { id },
             data: {
@@ -215,8 +234,11 @@ async function cancelOwnAppointment(id: number, userId: number) {
             },
             select
         });
-        return Response.json(ApiResponse.success("Cita cancelada", { appointment }));
+        return { appointment, details };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    if (result instanceof Response) return result;
+    const owner = own.service.catalog.business.owner?.email;
+    return cancelledResponse(result.appointment, "El cliente canceló la cita.", result.details, [own.user.email, ...(owner ? [owner] : [])]);
 }
 
 export const GET = apiEndpoint(handleGET, "appointment/[appointmentId]", "GET");

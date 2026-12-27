@@ -13,7 +13,7 @@ El estado de implementación y pruebas pertenece al backlog y al plan de pruebas
 | BR-04 | La oferta pública usa una ventana de 60 días | app/lib/calendar.ts, app/lib/booking.ts |
 | BR-05 | Confirmed y pending consumen disponibilidad. Cancelled y rejected liberan capacidad | app/lib/calendar-conflicts.ts |
 | BR-06 | Una nueva reserva se confirma automáticamente al validar capacidad dentro de un lock transaccional | app/api/v1/appointment/route.ts |
-| BR-07 | El estado de la reserva es independiente del resultado de envío del correo | app/lib/booking-email.ts, app/api/v1/appointment/route.ts |
+| BR-07 | El estado de la reserva es independiente del resultado de envío del correo | app/lib/booking-email.ts, app/api/v1/appointment/route.ts y [appointmentId]/route.ts (cancelaciones) |
 | BR-08 | Un grupo tiene un turno compartido, duración y capacidad. Un cliente tiene como máximo una reserva activa en ese turno | app/lib/booking.ts, prisma/schema.prisma |
 | BR-09 | El horario habitual comparte días, intervalos y lugar para los servicios seleccionados | app/api/v1/business-schedule/weekly/route.ts |
 | BR-10 | Las fechas personalizadas son independientes. Un lote inicia con la misma configuración y después permite edición individual | app/api/v1/business-schedule/route.ts |

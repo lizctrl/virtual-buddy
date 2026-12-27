@@ -1,3 +1,4 @@
+import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
 import type { AvailabilityEntry, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
@@ -11,6 +12,9 @@ export interface AppointmentSession {
     startsAt: string;
     endsAt: string;
 }
+
+/** false: not saved. true: saved. An email outcome also means saved. */
+export type StatusUpdate = boolean | BookingEmailOutcome;
 
 export interface Appointment {
     id: number;

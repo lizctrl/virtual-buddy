@@ -354,6 +354,55 @@ describe("group booking participant contract", () => {
         expect(await offered()).toBeUndefined();
     });
 
+    it("emails both parties once after a saved cancellation and never undoes it", async () => {
+        const make = (userId = client.id) => prisma.appointment.create({
+            data: { userId, serviceId, status: "confirmed", dueDate: new Date(Date.now() + 86_400_000), description: "Nota privada" }
+        });
+        const cancel = async (id: number) => {
+            const response = await appointmentDetail.DELETE(request("/appointment", "DELETE"), context("appointmentId", id));
+            return { status: response.status, data: (await response.json()).data };
+        };
+        const byClient = await make(), byOwner = await make(), own = await make(owner.id), failing = await make();
+        const status: Record<number, string | undefined> = {};
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => {
+            // The cancellation must already be committed when the provider is called.
+            const id = Number(new Headers(args[1]?.headers).get("Idempotency-Key")?.split("/")[1]);
+            status[id] = (await prisma.appointment.findUnique({ where: { id } }))?.status;
+            return new Response(null, { status: id === failing.id ? 500 : 200 });
+        });
+        vi.stubEnv("RESEND_API_KEY", "test-key");
+        vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+        vi.stubGlobal("fetch", mail);
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            const sent = () => mail.mock.calls.map(call => ({ key: new Headers(call[1]?.headers).get("Idempotency-Key"), body: JSON.parse(String(call[1]?.body)) as { to: string[]; subject: string; text: string }[] }));
+            signIn(client);
+            expect(await cancel(byClient.id)).toMatchObject({ status: 200, data: { email: "accepted" } });
+            const [first] = sent();
+            expect(first.key).toBe(`booking-cancellation/${byClient.id}`);
+            expect(first.body.map(row => row.to[0]).sort()).toEqual([client.email, owner.email].sort());
+            expect(first.body[0].subject).toBe(`Cita cancelada · Reserva #${byClient.id}`);
+            expect(first.body[0].text).toContain("El cliente canceló la cita.");
+            expect(first.body[0].text).not.toMatch(/Nota privada|@test/);
+            // Repeated, foreign and late requests send nothing.
+            const repeated = await cancel(byClient.id);
+            expect(repeated.status).toBe(200);
+            expect(repeated.data).not.toHaveProperty("email");
+            signIn(other);
+            expect((await cancel(byOwner.id)).status).toBe(404);
+            expect(mail).toHaveBeenCalledTimes(1);
+
+            signIn(owner);
+            expect(await cancel(byOwner.id)).toMatchObject({ status: 200, data: { email: "accepted" } });
+            expect(sent()[1].body[0].text).toContain("El negocio canceló la cita.");
+            await cancel(own.id);
+            expect(sent()[2].body).toHaveLength(1);
+            signIn(client);
+            expect(await cancel(failing.id)).toMatchObject({ status: 200, data: { email: "failed", appointment: { status: "cancelled" } } });
+            expect(Object.values(status)).toEqual(["cancelled", "cancelled", "cancelled", "cancelled"]);
+        } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); log.mockRestore(); }
+    });
+
     it("rejects client cancellation once the appointment starts or is closed", async () => {
         const make = (status: string, minutes: number) => prisma.appointment.create({
             data: { userId: client.id, serviceId, status, dueDate: new Date(Date.now() + minutes * 60_000) }

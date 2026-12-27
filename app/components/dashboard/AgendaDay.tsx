@@ -8,7 +8,7 @@ import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
-import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type Block } from "./agenda-events";
+import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -21,7 +21,7 @@ interface Props {
     saving: number | null;
     personal: boolean;
     filtered?: boolean;
-    updateStatus?: (appointment: Appointment, status: string) => Promise<boolean>;
+    updateStatus?: (appointment: Appointment, status: string) => Promise<StatusUpdate>;
     calendar: ReactNode;
 }
 
@@ -124,7 +124,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
         try {
             const success = await updateStatus(cancelling, "cancelled");
             if (success) {
-                setNotice(personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`);
+                setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`)
+                    + cancellationEmailNotice(success, personal));
                 setCancelling(null);
                 requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
             }
@@ -258,6 +259,14 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             </div>
         </dialog>
     );
+}
+
+/** The cancellation is already saved; only say what the person should do about the notice. */
+function cancellationEmailNotice(result: StatusUpdate, personal: boolean) {
+    if (typeof result === "boolean") return "";
+    if (result === "accepted") return " El aviso por correo está en camino para ti y para " + (personal ? "el negocio." : "el cliente.");
+    return personal ? " No pudimos enviar el correo, pero el negocio verá el aviso en Virtual Buddy."
+        : " No pudimos enviar el correo. Avísale al cliente por otro medio.";
 }
 
 /** Aggregate counts only; participant identities belong exclusively to the owner detail. */

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiDelete, apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
+import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import AgendaDay from "./AgendaDay";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
@@ -19,6 +20,8 @@ import { isGroupSession, calendarEvents, eventRelatedName, businessName, compact
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+type StatusResult = { appointment: { status: string }; email?: BookingEmailOutcome };
 
 async function loadAppointments(params: URLSearchParams) {
     const appointments: Appointment[] = [];
@@ -168,8 +171,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
         setActionError(null);
         setSaving(appointment.id);
         const url = `/api/v1/appointment/${appointment.id}`;
-        const result = personal ? await apiDelete<{ appointment: { status: string } }>(url)
-            : await apiPut<{ appointment: { status: string } }>(url, { status });
+        const result = personal ? await apiDelete<StatusResult>(url)
+            : await apiPut<StatusResult>(url, { status });
         if (result.ok) {
             // A status filter would remove the cancelled appointment and close its detail without the result.
             if (personal && statusFilter !== "all" && statusFilter !== "cancelled") setStatusFilter("all");
@@ -185,7 +188,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
         mutating.current = false;
-        return result.ok;
+        return result.ok && (result.data.email ?? true);
     }
 
     const monthGrid = (

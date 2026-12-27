@@ -206,6 +206,16 @@ describe("PR 11 reservation cancellation interaction", () => {
         await waitFor(() => expect(document.activeElement?.tagName).toBe("H4"));
         expect(screen.getByText("Cancelaste tu cita de Consulta QA.")).toBeTruthy();
     });
+    it.each([[true, "accepted", "El aviso por correo está en camino para ti y para el negocio."], [true, "failed", "el negocio verá el aviso en Virtual Buddy."],
+        [false, "accepted", "para ti y para el cliente."], [false, "unconfigured", "Avísale al cliente por otro medio."]] as const)(
+        "reports a saved cancellation with its email outcome (personal=%s, %s)", async (personal, outcome, text) => {
+            render(createElement(AppointmentDetail, { ...detailProps(appointment, personal), updateStatus: vi.fn().mockResolvedValue(outcome) }));
+            await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+            await userEvent.click(screen.getByRole("button", { name: /^Sí, cancelar/ }));
+            const status = await screen.findByRole("status");
+            expect(status.textContent).toMatch(/^(Cancelaste tu cita|Reserva #31 de Ana QA cancelada)/);
+            expect(status.textContent).toContain(text);
+        });
     it.each([["past", { dueDate: "2020-01-15T15:00:00Z", endsAt: "2020-01-15T15:30:00Z" }], ["cancelled", { status: "cancelled" }], ["rejected", { status: "rejected" }]])(
         "does not offer the client to cancel a %s appointment", (_label, change) => {
             render(createElement(AppointmentDetail, { ...detailProps({ ...appointment, ...change }, true), updateStatus: vi.fn() }));
