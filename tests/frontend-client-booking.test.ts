@@ -38,6 +38,7 @@ describe("VB-94 client booking and recovery", () => {
         const pending = deferred();
         vi.mocked(apiPost).mockImplementationOnce(() => pending.promise);
         const note = await setup();
+        expect(document.getElementById(note.getAttribute("aria-describedby")!)?.textContent).toContain("No escribas datos de salud");
         await userEvent.type(note, "Nota QA");
         const confirm = screen.getByRole("button", { name: "Confirmar cita" });
         fireEvent.click(confirm); fireEvent.click(confirm);

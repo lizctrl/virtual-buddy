@@ -213,10 +213,11 @@ function Booking({ id }: { id: string }) {
                                     </section>}
                                     <div className="space-y-1.5">
                                         <label htmlFor="booking-description" className="block text-sm font-semibold text-slate-900">Nota para el negocio <span className="font-normal text-slate-500">(opcional)</span></label>
-                                        <textarea id="booking-description" rows={2} maxLength={maxAppointmentDescription}
+                                        <textarea id="booking-description" aria-describedby="booking-description-help" rows={2} maxLength={maxAppointmentDescription}
                                             value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
                                             placeholder="Agrega un detalle que debamos saber sobre tu cita"
                                             className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700" />
+                                        <p id="booking-description-help" className="text-xs text-slate-600">No escribas datos de salud ni otra información sensible. El negocio verá esta nota.</p>
                                     </div>
                                     <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
                                         {submitting ? "Confirmando…" : "Confirmar cita"}
