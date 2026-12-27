@@ -1,3 +1,4 @@
+import { acceptedLegal } from "./helpers/legal";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -159,7 +160,7 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });
         case "POST /v1/profile": return body({ ...baseBody, userId: owner.id });
         case "POST /v1/auth/login": return body({ email: owner.email, password });
-        case "POST /v1/auth/register": return body({ name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
+        case "POST /v1/auth/register": return body({ ...acceptedLegal, name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
         default: return { query: "", body: c.method === "GET" || c.method === "DELETE" ? undefined : baseBody };
     }
 }

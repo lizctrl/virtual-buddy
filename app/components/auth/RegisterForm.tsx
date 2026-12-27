@@ -14,6 +14,7 @@ import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
 
+import { legalVersions } from "@/app/lib/legal";
 import { authNavigation, type AccountIntent } from "@/app/lib/auth-navigation";
 
 interface RegisterForm {
@@ -42,6 +43,9 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
 
     const [form, setForm] =
         useState<RegisterForm>(initialForm);
+
+    // Never pre-checked, and one box per document: each acceptance is its own decision.
+    const [accepted, setAccepted] = useState({ privacy: false, terms: false });
 
     const [error, setError] =
         useState<string | null>(null);
@@ -84,7 +88,9 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
                 last_name: form.last_name,
                 email: form.email,
                 phone: form.phone,
-                password: form.password
+                password: form.password,
+                privacyVersion: accepted.privacy ? legalVersions.privacy : null,
+                termsVersion: accepted.terms ? legalVersions.terms : null
             });
 
             if (!result.ok) {
@@ -187,6 +193,23 @@ export default function RegisterForm({ navigation }: { navigation: ReturnType<ty
                 onChange={handleChange}
                 required
             />
+
+            <div className="grid gap-1">
+                {([
+                    ["privacy", "Acepto la", "política de privacidad", "/privacy"],
+                    ["terms", "Acepto las", "condiciones de uso", "/terms"]
+                ] as const).map(([key, lead, name, href]) =>
+                    <div key={key} className="flex min-h-11 items-center gap-3 text-sm">
+                        <input id={`accept-${key}`} type="checkbox" required checked={accepted[key]}
+                            onChange={event => setAccepted(previous => ({ ...previous, [key]: event.target.checked }))}
+                            className="size-5 shrink-0 accent-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700" />
+                        <p>
+                            <label htmlFor={`accept-${key}`}>{lead} {name}.</label>{" "}
+                            <Link href={href} target="_blank" className="inline-flex min-h-11 items-center font-medium text-indigo-700 underline"
+                                aria-label={`Leer ${name} (se abre en otra pestaña)`}>Leer</Link>
+                        </p>
+                    </div>)}
+            </div>
 
             {error && (
                 <div

@@ -12,6 +12,8 @@ Respuesta habitual:
 {"code":"Success","message":"Operación completada.","data":{}}
 ```
 
+`POST /auth/register` exige además `privacyVersion` y `termsVersion`, iguales a `legalVersions` en `app/lib/legal.ts`. Si falta una o es de otra versión, responde 400 y no crea la cuenta. Ambas aceptaciones se guardan en `legal_acceptances` en la misma escritura que el usuario. Requiere `prisma/proposals/0004_legal-acceptances.sql` antes de desplegar.
+
 Excepciones heredadas conservadas: registro devuelve `{user}` (201), `/auth/me` devuelve el usuario directamente (200) o `{error}` (401), logout devuelve `{message}` (200). El cliente compartido ya admite estas formas. Los errores del límite común sí usan ApiResponse en todas estas rutas. `GET /api/health` queda fuera de `/v1` y del limitador de handlers.
 
 | HTTP | Significado y acción de frontend |

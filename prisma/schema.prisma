@@ -21,8 +21,24 @@ model User {
   appointments Appointment[]
   moderations  Moderation[]
   profiles     Profile[]
+  legalAcceptances LegalAcceptance[]
 
   @@map("users")
+}
+
+/// Evidence of the legal text version accepted at registration. Append-only.
+model LegalAcceptance {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  document   String
+  version    String
+  acceptedAt DateTime @default(now())
+  state      Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, document, version])
+  @@map("legal_acceptances")
 }
 
 model Catalog {

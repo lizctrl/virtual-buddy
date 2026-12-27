@@ -94,6 +94,6 @@ export default function Home() {
                 </div>
             </section>
         </main>
-        <footer className="border-t border-indigo-100 bg-white px-4 py-6 sm:px-6"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-slate-600"><span className="font-semibold text-indigo-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link></nav></div></footer>
+        <footer className="border-t border-indigo-100 bg-white px-4 py-6 sm:px-6"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm text-slate-600"><span className="font-semibold text-indigo-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link><Link href="/privacy" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Privacidad</Link><Link href="/terms" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Condiciones</Link></nav></div></footer>
     </div>;
 }

@@ -28,6 +28,7 @@ const publicMessages = new Set([
     "Revisa que los turnos no se solapen y que quepan en el día y en cada intervalo.",
     "Selecciona días, servicios y lugar.",
     "Selecciona fechas y horarios futuros.",
+    "Acepta la política de privacidad y las condiciones de uso vigentes. Si ya las aceptaste, recarga la página.",
     "Bloqueo inválido.",
     "Catálogo no encontrado.",
     "Cita, estado u horario inválido.",

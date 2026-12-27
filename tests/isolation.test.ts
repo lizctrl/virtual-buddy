@@ -8,6 +8,7 @@ import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentById from "@/app/api/v1/appointment/[appointmentId]/route";
 import * as login from "@/app/api/v1/auth/login/route";
+import { acceptedLegal } from "./helpers/legal";
 import * as register from "@/app/api/v1/auth/register/route";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessById from "@/app/api/v1/business/[businessId]/route";
@@ -161,7 +162,7 @@ describe("account data", () => {
     });
 
     it("register returns neither the password hash nor the token, and rejects a recased duplicate", async () => {
-        const body = { name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
         const created = await call(register.POST, req("/register", "POST", { ...body, email: "new@test" }));
         expect(created.status).toBe(201);
         const json = await created.json();
@@ -172,6 +173,24 @@ describe("account data", () => {
         expect((await call(login.POST, req("/login", "POST", { email: " NEW@Test ", password: body.password }))).status).toBe(200);
     });
 
+    it("register requires both current legal versions and stores them with the account", async () => {
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email: "legal@test" };
+        for (const broken of [{ privacyVersion: undefined }, { termsVersion: null }, { termsVersion: true }, { privacyVersion: "anterior" }]) {
+            const rejected = await call(register.POST, req("/register", "POST", { ...body, ...broken }));
+            expect(rejected.status).toBe(400);
+            expect((await rejected.json()).message).toContain("Acepta la política");
+        }
+        expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
+
+        const before = Date.now();
+        expect((await call(register.POST, req("/register", "POST", body))).status).toBe(201);
+        const { legalAcceptances } = await prisma.user.findUniqueOrThrow({ where: { email: body.email }, select: { legalAcceptances: { orderBy: { document: "asc" } } } });
+        expect(legalAcceptances.map(row => [row.document, row.version, row.state])).toEqual([
+            ["privacy", acceptedLegal.privacyVersion, true], ["terms", acceptedLegal.termsVersion, true]
+        ]);
+        for (const row of legalAcceptances) expect(Math.abs(row.acceptedAt.getTime() - before)).toBeLessThan(10_000);
+    });
+
     it("emails are stored lowercase, login ignores case and treats % and _ literally", async () => {
         const password = await hashPassword("password123");
         const make = (email: string) => prisma.user.create({ data: { name: "L", last_name: "L", phone: "1", email, password, state: true } });
@@ -180,7 +199,7 @@ describe("account data", () => {
         await make("a_b@test.com");
         const signInAs = (email: string) => call(login.POST, req("/login", "POST", { email, password: "password123" })).then(r => r.status);
         const signUp = (email: string) => call(register.POST, req("/register", "POST",
-            { name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
+            { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
 
         expect(await signInAs("OLD@TEST.COM")).toBe(200);
         expect(await signUp("Old@test.com")).toBe(400);

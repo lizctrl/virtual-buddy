@@ -1,3 +1,5 @@
+import { legalVersions } from "@/app/lib/legal";
+
 /** Validate existing auth fields before string operations or bcrypt. */
 export function authCredentials(value: unknown) {
     if (!value || typeof value !== "object") return null;
@@ -17,4 +19,11 @@ export function registrationInput(value: unknown) {
     return {
         ...credentials, name: body.name.trim(), last_name: body.last_name.trim(), phone: body.phone.trim()
     };
+}
+
+/** Both current versions must be accepted: a page left open with an older text has to reload. */
+export function legalAcceptancesInput(value: unknown) {
+    const body = (value ?? {}) as Record<string, unknown>;
+    if (body.privacyVersion !== legalVersions.privacy || body.termsVersion !== legalVersions.terms) return null;
+    return Object.entries(legalVersions).map(([document, version]) => ({ document, version }));
 }
