@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
+import BusinessContact from "@/app/components/dashboard/BusinessContact";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
@@ -289,8 +290,12 @@ export default function DashboardPage() {
                 />
             )}
             {tab === "location" && (
-                <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}
-                    onSave={cantonCode => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, cantonCode } : item))} />
+                <div className="space-y-4">
+                    <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}
+                        onSave={cantonCode => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, cantonCode } : item))} />
+                    <BusinessContact key={`contact:${business.id}`} businessId={business.id} whatsapp={business.whatsapp ?? null}
+                        onSave={whatsapp => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, whatsapp } : item))} />
+                </div>
             )}
             {tab === "moderation" && (
                 <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} />

@@ -11,13 +11,23 @@ export class RateLimitUnavailable extends Error {}
 
 export const ratePolicies = {
     login: { scope: "login-network", limit: 30, windowMs: 15 * 60_000 },
-    loginAccount: { scope: "login-account", limit: 10, windowMs: 15 * 60_000 },
+    /** Failed logins for one email from one network. */
+    loginAccountNetwork: { scope: "login-account-network", limit: 10, windowMs: 15 * 60_000 },
+    /** Failed logins for one email from every network: high, so one stranger cannot lock the owner out. */
+    loginAccount: { scope: "login-account", limit: 100, windowMs: 15 * 60_000 },
     register: { scope: "register-network", limit: 10, windowMs: 60 * 60_000 },
+    recovery: { scope: "recovery-network", limit: 30, windowMs: 15 * 60_000 },
+    /** Counts any address, existing or not, so the answer reveals nothing. */
+    recoveryAccount: { scope: "recovery-account", limit: 5, windowMs: 60 * 60_000 },
     slots: { scope: "public-slots", limit: 60, windowMs: 60_000 },
     booking: { scope: "booking-account", limit: 60, windowMs: 60 * 60_000 },
     write: { scope: "api-write", limit: 120, windowMs: 5 * 60_000 },
     read: { scope: "api-read", limit: 300, windowMs: 5 * 60_000 }
 } satisfies Record<string, RatePolicy>;
+
+function bucketKey(secret: string, policy: RatePolicy, identity: string) {
+    return createHmac("sha256", secret).update(JSON.stringify(["virtual-buddy/rate/v1", policy.scope, identity])).digest("hex");
+}
 
 /** One atomic, parameterized statement serializes the bucket across connections. */
 export async function consumeRateLimit(
@@ -29,7 +39,7 @@ export async function consumeRateLimit(
     }
     const secret = process.env.RATE_LIMIT_SECRET || process.env.JWT_SECRET;
     if (!secret) throw new RateLimitUnavailable("Protección temporalmente no disponible.");
-    const key = createHmac("sha256", secret).update(JSON.stringify(["virtual-buddy/rate/v1", policy.scope, identity])).digest("hex");
+    const key = bucketKey(secret, policy, identity);
     try {
         const rows = await db.$queryRaw<{ hits: number; retry_after: number }[]>`
             WITH bucket AS (
@@ -56,6 +66,56 @@ export async function consumeRateLimit(
     }
 }
 
+async function refundRateLimit(policy: RatePolicy, identity: string) {
+    const secret = process.env.RATE_LIMIT_SECRET || process.env.JWT_SECRET;
+    if (!secret) return;
+    await prisma.$executeRaw`
+        UPDATE request_rate_limits SET hits = hits - 1
+        WHERE id = ${bucketKey(secret, policy, identity)} AND hits > 0 AND expires_at > CURRENT_TIMESTAMP
+    `;
+}
+
+function loginBuckets(request: Request, email: string): [RatePolicy, string][] {
+    const account = email.toLowerCase().trim();
+    return [
+        [ratePolicies.loginAccountNetwork, JSON.stringify([account, trustedRateAddress(request)])],
+        [ratePolicies.loginAccount, account]
+    ];
+}
+
+/**
+ * Counts the attempt before checking the password, so parallel guesses cannot
+ * slip through. A blocked network stops at the first bucket and does not
+ * spend the budget shared by every network.
+ */
+export async function limitLoginAccount(request: Request, email: string) {
+    for (const [policy, identity] of loginBuckets(request, email)) {
+        const result = await consumeRateLimit(policy, identity);
+        if (!result.allowed) return result;
+    }
+    return null;
+}
+
+/** A correct password gives its attempt back: only failures use the budget. */
+export async function refundLoginAccount(request: Request, email: string) {
+    try {
+        for (const [policy, identity] of loginBuckets(request, email)) await refundRateLimit(policy, identity);
+    } catch {
+        // The login already succeeded; the unreturned attempt expires on its own.
+        console.error("Login rate refund failed");
+    }
+}
+
+/** One IPv6 customer owns a whole /64, so its addresses share one budget. */
+function networkOf(address: string) {
+    if (isIP(address) === 4) return address;
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+    if (mapped) return mapped[1];
+    const [head, tail] = address.split("::").map(part => part.split(":").filter(Boolean));
+    const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+    return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":") + "::/64";
+}
+
 /** Forwarded headers require an explicitly configured trusted deployment. */
 export function trustedRateAddress(request: Request) {
     const mode = process.env.RATE_LIMIT_TRUST_PROXY;
@@ -63,7 +123,7 @@ export function trustedRateAddress(request: Request) {
     if (mode === "vercel" && process.env.VERCEL === "1") value = request.headers.get("x-vercel-forwarded-for");
     if (mode === "custom" && process.env.RATE_LIMIT_IP_HEADER) value = request.headers.get(process.env.RATE_LIMIT_IP_HEADER);
     const address = value?.split(",")[0].trim();
-    return address && isIP(address) ? "network:" + address : "network:shared";
+    return address && isIP(address) ? "network:" + networkOf(address) : "network:shared";
 }
 
 export function rateHeaders(result: RateResult) {
@@ -89,6 +149,7 @@ export async function limitApiRequest(request: Request, resource: string, method
     const network = trustedRateAddress(request);
     if (resource === "auth/login") return consumeRateLimit(ratePolicies.login, network);
     if (resource === "auth/register") return consumeRateLimit(ratePolicies.register, network);
+    if (["auth/forgot-password", "auth/reset-password"].includes(resource)) return consumeRateLimit(ratePolicies.recovery, network);
     const user = request.headers.get("cookie")?.includes("token=") ? await getCurrentUser() : null;
     const identity = user ? "account:" + user.id : network;
     if (resource.endsWith("/slots")) return consumeRateLimit(ratePolicies.slots, identity);

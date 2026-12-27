@@ -13,7 +13,7 @@ El estado de implementación y pruebas pertenece al backlog y al plan de pruebas
 | BR-04 | La oferta pública usa una ventana de 60 días | app/lib/calendar.ts, app/lib/booking.ts |
 | BR-05 | Confirmed y pending consumen disponibilidad. Cancelled y rejected liberan capacidad | app/lib/calendar-conflicts.ts |
 | BR-06 | Una nueva reserva se confirma automáticamente al validar capacidad dentro de un lock transaccional | app/api/v1/appointment/route.ts |
-| BR-07 | El estado de la reserva es independiente del resultado de envío del correo | app/lib/booking-email.ts, app/api/v1/appointment/route.ts |
+| BR-07 | El estado de la reserva es independiente del resultado de envío del correo | app/lib/booking-email.ts, app/api/v1/appointment/route.ts y [appointmentId]/route.ts (cancelaciones) |
 | BR-08 | Un grupo tiene un turno compartido, duración y capacidad. Un cliente tiene como máximo una reserva activa en ese turno | app/lib/booking.ts, prisma/schema.prisma |
 | BR-09 | El horario habitual comparte días, intervalos y lugar para los servicios seleccionados | app/api/v1/business-schedule/weekly/route.ts |
 | BR-10 | Las fechas personalizadas son independientes. Un lote inicia con la misma configuración y después permite edición individual | app/api/v1/business-schedule/route.ts |
@@ -23,7 +23,7 @@ El estado de implementación y pruebas pertenece al backlog y al plan de pruebas
 | BR-14 | La reserva conserva duración y lugar asignados. Un cambio de horario semanal conserva sus reservas | prisma/schema.prisma, app/lib/booking.ts |
 | BR-15 | Los lugares con reservas futuras vigentes protegen sus datos y desactivación | app/api/v1/business-schedule/venues/route.ts |
 | BR-16 | Un bloqueo de cliente impide nuevas reservas en ese negocio. El dueño modera clientes ya relacionados | app/lib/moderation.ts |
-| BR-17 | El cliente consulta sus citas. La cancelación y reprogramación actuales requieren el dueño | app/api/v1/appointment/[appointmentId]/route.ts |
+| BR-17 | El cliente consulta sus citas y cancela las propias hasta la hora de inicio, sin penalización. La reprogramación requiere el dueño | app/api/v1/appointment/[appointmentId]/route.ts |
 | BR-18 | La publicación requiere negocio y dueño activos, catálogo y servicio activos | app/lib/public-business.ts, rutas de servicio |
 | BR-19 | Los horarios internos y sus detalles se consultan bajo propiedad del dueño | rutas availability, workingHours y expansiones de service |
 | BR-20 | Los servicios sin configuración habitual nueva pueden aplicar horarios heredados | app/lib/booking.ts |
@@ -32,11 +32,11 @@ El estado de implementación y pruebas pertenece al backlog y al plan de pruebas
 
 | ID | Decisión pendiente | Tratamiento actual |
 | --- | --- | --- |
-| BR-P01 | Plazo de cancelación autónoma y de reprogramación | Función autónoma pendiente. Atención por dueño |
+| BR-P01 | Plazo de cancelación propio de cada negocio y reprogramación autónoma | Hoy rige un único límite, la hora de inicio (aprobado por la propietaria el 2026-12-27). Reprogramación pendiente |
 | BR-P02 | Precios informativos, moneda, impuestos y valor fijo o desde | Sin precio de servicio persistido |
 | BR-P03 | Estados de asistencia y quién los modifica | Sin asistencia separada de estado de reserva |
 | BR-P04 | Antelación mínima, buffers de traslado y horizonte configurable | Sin reglas nuevas |
-| BR-P05 | Recuperación, verificación y cambio de credenciales | Requieren diseño de tokens, avisos y permisos |
+| BR-P05 | Verificación de correo y cambio de credenciales con sesión (la recuperación ya existe) | Requieren diseño de tokens, avisos y permisos |
 | BR-P06 | Tarifas, cuotas y suscripciones | Fuera de la primera oferta propuesta |
 | BR-P07 | Retención, anonimización y contenido admisible en notas | Requiere política y revisión aplicable |
 | BR-P08 | Política cuando se retira un servicio del horario habitual nuevo | Confirmar si se deben reactivar horarios heredados |
@@ -52,7 +52,7 @@ Las reglas BR-01…20 siguen describiendo código efectivo; los criterios nuevos
 
 | Decisión de producto para aprobar | Entradas dependientes | Comportamiento hasta aprobación/implementación |
 | --- | --- | --- |
-| Plazo, zona horaria, elegibilidad e idempotencia de cancelación/reprogramación autónomas | HU-034/035 | Owner-only; el cliente no cancela hoy. Piloto acompañado con proceso manual aprobado; apertura pública requiere ambas |
+| Plazo, zona horaria, elegibilidad e idempotencia de cancelación/reprogramación autónomas | HU-034/035 | El cliente cancela hasta la hora de inicio; reprogramar sigue siendo del dueño. Piloto acompañado con proceso manual aprobado; apertura pública requiere ambas |
 | Permitir aumento de capacidad con reservas; reducción y concurrencia | HU-025 | Toda edición de configuración reservada devuelve 409. No permitir cambios por asumir que aumentar siempre es seguro |
 | Qué implica cancelar toda una sesión y cómo se notifican reservas pendientes/confirmadas | HU-026/038 | Solo cancelación individual del dueño; no presentar cancelación masiva existente |
 | Verificación de correo y si condiciona la reserva | HU-004 | La cuenta actual puede reservar sin verificación. No imponer bloqueo nuevo sin decisión |

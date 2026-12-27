@@ -21,8 +21,38 @@ model User {
   appointments Appointment[]
   moderations  Moderation[]
   profiles     Profile[]
+  legalAcceptances LegalAcceptance[]
+  calendarFeed CalendarFeed?
 
   @@map("users")
+}
+
+/// Evidence of the legal text version accepted at registration. Append-only.
+model LegalAcceptance {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  document   String
+  version    String
+  acceptedAt DateTime @default(now())
+  state      Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, document, version])
+  @@map("legal_acceptances")
+}
+
+/// Private calendar link of an account. Only the hash of the link is stored.
+model CalendarFeed {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+  state     Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("calendar_feeds")
 }
 
 model Catalog {
@@ -63,6 +93,8 @@ model Business {
   authorizations OwnerAuthorization[]
   subscriptions Subscription[]
   cantonCode  Int?
+  /// Optional public contact chosen by the owner: international digits without "+".
+  whatsapp    String? @db.VarChar(15)
   id          Int    @id @default(autoincrement())
   name        String
   description String

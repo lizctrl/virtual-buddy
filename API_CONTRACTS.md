@@ -12,6 +12,10 @@ Respuesta habitual:
 {"code":"Success","message":"Operación completada.","data":{}}
 ```
 
+`POST /auth/register` exige además `privacyVersion` y `termsVersion`, iguales a `legalVersions` en `app/lib/legal.ts`. Si falta una o es de otra versión, responde 400 y no crea la cuenta. Ambas aceptaciones se guardan en `legal_acceptances` en la misma escritura que el usuario. Requiere `prisma/proposals/0004_legal-acceptances.sql` antes de desplegar.
+
+`GET /auth/me` agrega `legalPending`: los textos vigentes (`privacy`, `terms`) que la cuenta no ha aceptado. `POST /auth/legal` recibe las mismas dos versiones, las guarda solo para la sesión y es idempotente (401 sin sesión, 400 con otra versión). La pantalla de aceptación es del frontend: las demás rutas no rechazan a una cuenta pendiente. Sin la tabla, `/auth/me` y el registro fallan.
+
 Excepciones heredadas conservadas: registro devuelve `{user}` (201), `/auth/me` devuelve el usuario directamente (200) o `{error}` (401), logout devuelve `{message}` (200). El cliente compartido ya admite estas formas. Los errores del límite común sí usan ApiResponse en todas estas rutas. `GET /api/health` queda fuera de `/v1` y del limitador de handlers.
 
 | HTTP | Significado y acción de frontend |
@@ -39,7 +43,7 @@ Colecciones paginadas: page desde 1; limit 1–100 (por defecto 10); offset máx
 | Ruta | Acceso y contrato |
 | --- | --- |
 | GET /directory | Público; negocios y dueños activos, catálogos y servicios activos; búsqueda y provincia/cantón; proyección sin datos privados de cuenta |
-| GET /business/[businessId] | Detalle público con la misma condición de publicación |
+| GET /business/[businessId] | Detalle público con la misma condición de publicación. Incluye `whatsapp` (dígitos internacionales sin + o null); el directorio no lo expone |
 | GET /service | Público por defecto; solo servicios de catálogo, negocio y dueño activos; la clave heredada de la lista es **data.catalogs**, aunque contiene servicios |
 | GET /service/[serviceId] | Detalle publicado; expansions privadas sujetas a sesión/propiedad |
 | GET /service/[serviceId]/slots | Disponibilidad pública efectiva, no el horario interno bruto |
@@ -83,7 +87,7 @@ POST /appointment
 
 Personal: `GET /appointment?mine=true&business=true&state=true`. Siempre restringido al cliente de la sesión, aunque sea dueño. Agenda empresarial: `GET /appointment?ownerId=<session.id>&businessId=<id>&business=true&state=true&dueDateFrom=<ISO>&dueDateTo=<ISO>`. El fin del rango es exclusivo. La agenda del dueño incluye descripción y contacto del cliente; mine incluye las notas propias. Los demás permisos no dan acceso al contacto de otros clientes.
 
-Citas incluyen dueDate, endsAt, status, venue y ahora flexibleSlotId (null si heredada). `GET /appointment/{id}` incorpora endsAt, flexibleSlotId y venue. Estados existentes: confirmed/pending/cancelled/rejected; pending es histórico y consume cupo junto con confirmed. Las nuevas reservas se confirman automáticamente. `DELETE /appointment/{id}` cancela como dueño; `PUT` mantiene el cambio de estado/horario del dueño. La cancelación autónoma del cliente **no está implementada** (404). No mostrar esa acción como disponible.
+Citas incluyen dueDate, endsAt, status, venue y ahora flexibleSlotId (null si heredada). `GET /appointment/{id}` incorpora endsAt, flexibleSlotId y venue. Estados existentes: confirmed/pending/cancelled/rejected; pending es histórico y consume cupo junto con confirmed. Las nuevas reservas se confirman automáticamente. `DELETE /appointment/{id}` cancela como dueño o como cliente de la propia cita. El cliente puede hacerlo antes de la hora de inicio (409 después o si fue rechazada, 404 si es ajena); repetirlo responde 200 sin otro aviso, y recibe solo id, status y dueDate. Una cancelación nueva, del dueño o del cliente, agrega `data.email` (accepted, unconfigured o failed) para el correo a ambas partes, enviado después de guardar; una repetida no lo incluye ni reenvía. `PUT` mantiene el cambio de estado/horario exclusivo del dueño (404 para el cliente).
 
 Fechas y horas: calendario en America/Costa_Rica. Horarios semanales y fechas se expresan en hora local (`YYYY-MM-DD`, `HH:mm`); dueDate, startsAt/endsAt y bloqueos son instantes ISO con Z u offset explícito. Usar `app/lib/calendar.ts`; no aplicar la zona del navegador a horarios locales.
 
@@ -135,26 +139,31 @@ session: null | {
 | POST/PUT /business-schedule/venues?businessId | Lugar del mismo negocio; cambios incompatibles con próximas reservas se rechazan |
 | PUT /business-schedule/weekly?businessId | venueId, serviceIds (hasta 100), days (hasta 7), cada día con weekDay y uno o dos intervalos start/end; sustituye horario habitual gestionado |
 | /schedule-block | Bloqueos por negocio; prevalecen sobre disponibilidad, sin borrar reservas |
-| PATCH /business/[id] | Ubicación cantonCode; no equivale a edición completa de identidad comercial |
+| PATCH /business/[id] | Ubicación `cantonCode` o contacto público `whatsapp` (null lo retira); solo cambia los campos enviados. Requiere `prisma/proposals/0005_business-whatsapp.sql` antes de desplegar; no equivale a edición completa de identidad comercial |
+| GET, POST, DELETE /calendar-feed | Enlace privado de calendario de la sesión. GET devuelve `active`; POST (201) devuelve `path` una sola vez y anula el anterior; DELETE lo desactiva. Requiere `prisma/proposals/0006_calendar-feeds.sql` |
+| GET /calendar-feed/[token] | Público: el enlace es la credencial. `text/calendar` con las reservas personales activas y las de los negocios que la cuenta puede gestionar en ese momento (desde 90 días atrás, máximo 1000 de cada tipo): servicio, negocio, horario y estado, más el nombre del cliente en las del negocio. Una sesión grupal es un solo evento con su número de reservas, sin nombres. Sin notas ni contactos. 404 si no existe o se desactivó |
 | /business/[id]/clients y /moderation | Gestión de clientes relacionados y bloqueo por negocio; no bloqueo global de cuentas |
 
 INTERVALS usa hours [{start,end}], EXACT usa [{start}]. ReplacesWeekly sustituye recurrencia del negocio ese día; otras aperturas y configuraciones siguen aplicando según el motor. No editar configuraciones reservadas para alterar capacidad: responder al 409 y resolver las reservas explícitamente.
 
-Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en POST /profile (vacío restaura iniciales). No se implementan cambio verificado de email/password ni recuperación de cuenta.
+Perfil: `PUT /user/{session.id}` con name, last_name y phone; picture HTTP(S) en POST /profile (vacío restaura iniciales). No se implementa el cambio verificado de email.
+
+Recuperación (VB-28): `POST /auth/forgot-password` `{email}` responde 200 con `data.email`: `unconfigured` si falta el servicio de correo o `requested` en cualquier otro caso, exista o no la cuenta; límite de 5 por correo y hora (429). El correo lleva `/reset-password#<token>`, válido 30 minutos y una sola vez. `POST /auth/reset-password` `{token, password}` responde 200 o 400 y no inicia sesión. Las sesiones ya abiertas siguen hasta vencer (máximo 1 hora).
 
 ## Límites y coordinación con frontend
 
 | Política | Límite | Identidad |
 | --- | --- | --- |
 | Login | 30 / 15 min | Red confiable o presupuesto anónimo compartido |
-| Login por correo | 10 / 15 min | Correo normalizado, además del límite de red |
+| Login por correo y red | 10 fallos / 15 min | Correo normalizado + red confiable; un ingreso correcto devuelve su intento |
+| Login por correo, todas las redes | 100 fallos / 15 min | Correo normalizado; freno a intentos repartidos |
 | Registro | 10 / hora | Red |
 | Slots públicos | 60 / min | Cuenta autenticada o red |
 | POST de reserva | 60 / hora | Cuenta autenticada o red |
 | Otras escrituras | 120 / 5 min | Cuenta o red |
 | Otras lecturas | 300 / 5 min | Cuenta o red |
 
-Ventana fija; se cuentan intentos, incluidos errores. `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` describen el presupuesto evaluado; Reset es segundos restantes, no Unix time. En login un rechazo por correo devuelve ese presupuesto. 429 incluye Retry-After y data.retryAfterSeconds. El helper frontend actual muestra message/status; una cuenta regresiva visual que use cabeceras requiere coordinación futura, no es parte de este sprint.
+Ventana fija; se cuentan intentos, incluidos errores (los dos límites de login por correo solo conservan los fallidos). Las direcciones IPv6 se agrupan por /64. `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` describen el presupuesto evaluado; Reset es segundos restantes, no Unix time. En login un rechazo por correo devuelve ese presupuesto. 429 incluye Retry-After y data.retryAfterSeconds. El helper frontend actual muestra message/status; una cuenta regresiva visual que use cabeceras requiere coordinación futura, no es parte de este sprint.
 
 PostgreSQL compartido garantiza coherencia entre instancias; no hay contador local de proceso. Si falla el almacenamiento, se devuelve 503 y se detiene el handler. Sin proxy configurado los anónimos comparten presupuesto conservador: configurar el proxy antes de un piloto real. El comportamiento no constituye protección DDoS ni sustituye límites del proveedor.
 
@@ -173,9 +182,9 @@ Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Ver
 | HU-009 | Venue con name/address/information y protección de reservas | Modalidad virtual y enlace privado requieren visibilidad y persistencia acordadas |
 | HU-019 | POST appointment reserva para sesión actual | Creación manual para otro cliente requiere permiso owner específico y cliente verificable; no aceptar userId libre |
 | HU-025/026 | Configuración con reservas rechaza edición/baja; DELETE cita es individual owner | Cambio de capacidad con reservas y cancelación de grupo necesitan reglas y transacción acordadas |
-| HU-003/004 | Login/register/me/logout | Recuperación/verificación ausentes. Definir solicitudes neutrales, token de un solo uso, caducidad, límites y envío; no inventar endpoints efectivos |
-| HU-034/035 | Cancelación y reprogramación del dueño | Permiso cliente, política y respuestas idempotentes aún por acordar. UI no debe activarse antes del backend |
-| HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; mail de cambios ausente. Separar enviado/aceptado/entregado/confirmado |
+| HU-003/004 | Login/register/me/logout | Recuperación implementada sin envío real comprobado; verificación de correo ausente |
+| HU-034/035 | Cancelación y reprogramación del dueño | Cancelación del cliente implementada con DELETE hasta la hora de inicio. Reprogramación del cliente pendiente |
+| HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; correo de cancelación con un intento inmediato y un reintento, sin cola durable; correo de reprogramación ausente. Separar enviado/aceptado/entregado/confirmado |
 | HU-040 | GET notification paginado y lectura por participación | No readAt ni escritura para marcar leído. Diseñar permiso propio y contador sin conceder creación arbitraria |
 | HU-052/TECH-015 | Colecciones paginadas y resumen limitado | Endpoint/agregado por rango completo para métricas, sin usar primeras cien filas como total |
 

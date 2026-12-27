@@ -1,10 +1,12 @@
+import { feedTokenHash, newFeedToken } from "@/app/lib/calendar-feed";
+import { acceptedLegal } from "./helpers/legal";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/app/lib/db";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import type { User } from "@/app/types/types";
@@ -23,8 +25,11 @@ const missingId = "2147483647";
 // Anonymous callers may get a 2xx/4xx other than 401/403 here; every other handler must refuse them.
 const publicHandlers = new Set([
     "GET /health", "POST /v1/auth/login", "POST /v1/auth/register", "POST /v1/auth/logout",
+    "POST /v1/auth/forgot-password", "POST /v1/auth/reset-password",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
-    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots"
+    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
+    // The unguessable link is the credential: calendar apps cannot sign in.
+    "GET /v1/calendar-feed/[token]"
 ]);
 
 const badIds = ["abc", "-1", "0", "1.5", "99999999999", missingId];
@@ -46,7 +51,7 @@ const cases = Object.entries(routes).flatMap(([file, module]) => {
 });
 
 let owner: User, client: User;
-const ids: Record<string, number> = {};
+const ids: Record<string, number | string> = {};
 let baseBody: Record<string, unknown>;
 const fx: Record<string, number> = {};
 const password = "password123";
@@ -92,7 +97,10 @@ async function freshFixtures() {
         businessId: business.id, startsAt: calendarInstant(day(80), "09:00"), endsAt: calendarInstant(day(80), "10:00")
     } });
     Object.assign(fx, { businessId: business.id, serviceId: service.id, venueId: venue.id, flexibleId: flexible.id, blockId: block.id });
+    const token = newFeedToken();
+    await prisma.calendarFeed.create({ data: { userId: client.id, tokenHash: feedTokenHash(token) } });
     Object.assign(ids, {
+        token,
         appointmentId: appointment.id, availabilityId: dated.id, businessId: business.id, catalogId: catalog.id,
         inventoryId: inventory.id, itemId: item.id, moderationId: moderation.id, notificationId: notification.id,
         profileId: profile.id, serviceId: service.id, userId: owner.id, workingHoursId: hours.id
@@ -104,7 +112,7 @@ async function freshFixtures() {
         venueId: venue.id, userId: client.id, id: venue.id, durationMinutes: 30, capacity: 2, cost: 1, quantity: 1,
         date: day(30), weekDay: "Monday", startTime: "09:00", endTime: "10:00", state: true,
         dueDate: new Date(Date.now() + 40 * 864e5).toISOString(), reason: "Fuzz",
-        picture: "https://example.test/p.png", cantonCode: null, replacesWeekly: false, mode: "INTERVALS",
+        picture: "https://example.test/p.png", cantonCode: null, whatsapp: "88887777", replacesWeekly: false, mode: "INTERVALS",
         hours: [{ startTime: "09:00", endTime: "10:00" }], services: [service.id], startsAt: `${day(30)}T15:00:00Z`,
         endsAt: `${day(30)}T16:00:00Z`
     };
@@ -159,7 +167,11 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });
         case "POST /v1/profile": return body({ ...baseBody, userId: owner.id });
         case "POST /v1/auth/login": return body({ email: owner.email, password });
-        case "POST /v1/auth/register": return body({ name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
+        case "POST /v1/auth/forgot-password": return body({ email: owner.email });
+        case "POST /v1/auth/reset-password":
+            return body({ password: "password456", token: passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: owner.id }, select: { id: true, password: true } })) });
+        case "POST /v1/auth/legal": return body({ ...acceptedLegal });
+        case "POST /v1/auth/register": return body({ ...acceptedLegal, name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
         default: return { query: "", body: c.method === "GET" || c.method === "DELETE" ? undefined : baseBody };
     }
 }

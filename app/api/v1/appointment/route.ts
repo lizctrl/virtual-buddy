@@ -205,7 +205,7 @@ async function handleGET(req: NextRequest) {
                 state: true,
                 notifications: true,
                 service: business ? {
-                    include: { catalog: { select: { business: { select: { id: true, name: true } } } } }
+                    include: { catalog: { select: { business: { select: { id: true, name: true, whatsapp: true } } } } }
                 } : true,
                 user: { select: { name: true, last_name: true, email: ownerAgenda, phone: ownerAgenda } }
             },

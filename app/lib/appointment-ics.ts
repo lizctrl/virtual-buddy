@@ -50,24 +50,67 @@ function fold(line: string) {
 
 const timestamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 
+function sourceOrigin(origin: string) {
+    const source = new URL(origin);
+    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password)
+        throw new Error("Invalid calendar export source");
+    return source.origin;
+}
+
+const header = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Virtual Buddy//Personal appointment copy//ES", "CALSCALE:GREGORIAN"];
+const serialize = (lines: string[]) => lines.map(fold).join("\r\n") + "\r\n";
+
+export interface CalendarFeedEvent {
+    /** Stable for one origin, so a refresh updates the event instead of repeating it. */
+    key: string;
+    title: string;
+    startsAt: string;
+    endsAt: string | null;
+    status: string;
+}
+
+export const personalEvent = ({ id, serviceName, businessName, startsAt, endsAt, status }: PersonalCalendarCopy): CalendarFeedEvent =>
+    ({ key: `appointment-${id}`, title: `${serviceName} · ${businessName}`, startsAt, endsAt, status });
+
 /** Whitelist-only export: never serialize the appointment or its related records. */
+function eventLines(event: CalendarFeedEvent, origin: string, now: Date) {
+    const cancelled = statuses[event.status] === "CANCELLED";
+    return [
+        "BEGIN:VEVENT",
+        `UID:${event.key}-${encodeURIComponent(origin)}@virtual-buddy`,
+        `DTSTAMP:${timestamp(now)}`,
+        `DTSTART:${timestamp(instant(event.startsAt)!)}`,
+        ...(event.endsAt ? [`DTEND:${timestamp(instant(event.endsAt)!)}`] : []),
+        `SUMMARY:${text(event.title)}`,
+        `STATUS:${statuses[event.status]}`, "CLASS:PRIVATE", `TRANSP:${cancelled ? "TRANSPARENT" : "OPAQUE"}`,
+        "END:VEVENT"
+    ];
+}
+
 export function createAppointmentIcs(event: PersonalCalendarCopy, origin: string, now = new Date()) {
     const error = calendarCopyError(event);
     if (error) throw new Error(error);
-    const source = new URL(origin);
-    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password || !instant(now.toISOString()))
-        throw new Error("Invalid calendar export source");
-    const cancelled = statuses[event.status] === "CANCELLED";
-    const lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Virtual Buddy//Personal appointment copy//ES", "CALSCALE:GREGORIAN",
-        "BEGIN:VEVENT",
-        `UID:appointment-${event.id}-${encodeURIComponent(source.origin)}@virtual-buddy`,
-        `DTSTAMP:${timestamp(now)}`,
-        `DTSTART:${timestamp(instant(event.startsAt)!)}`,
-        `DTEND:${timestamp(instant(event.endsAt!)!)}`,
-        `SUMMARY:${text(`${event.serviceName} · ${event.businessName}`)}`,
-        `STATUS:${statuses[event.status]}`, "CLASS:PRIVATE", `TRANSP:${cancelled ? "TRANSPARENT" : "OPAQUE"}`,
-        "END:VEVENT", "END:VCALENDAR"
-    ];
-    return { text: lines.map(fold).join("\r\n") + "\r\n", filename: `virtual-buddy-cita-${event.id}.ics` };
+    const source = sourceOrigin(origin);
+    if (!instant(now.toISOString())) throw new Error("Invalid calendar export source");
+    return { text: serialize([...header, ...eventLines(personalEvent(event), source, now), "END:VCALENDAR"]), filename: `virtual-buddy-cita-${event.id}.ics` };
+}
+
+/** Subscribed calendar. A booking without a recorded end shows only its start: never invent a duration. */
+export function createCalendarFeed(events: CalendarFeedEvent[], origin: string, now = new Date()) {
+    const source = sourceOrigin(origin);
+    return serialize([
+        ...header, "X-WR-CALNAME:Virtual Buddy", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H",
+        ...events.flatMap(event => eventLines(event, source, now)), "END:VCALENDAR"
+    ]);
+}
+
+/** Opens Google Calendar with the event filled in; the person decides whether to save it there. */
+export function googleCalendarUrl(event: PersonalCalendarCopy) {
+    if (calendarCopyError(event)) return null;
+    const url = new URL("https://calendar.google.com/calendar/render");
+    url.search = new URLSearchParams({
+        action: "TEMPLATE", text: personalEvent(event).title,
+        dates: `${timestamp(instant(event.startsAt)!)}/${timestamp(instant(event.endsAt!)!)}`
+    }).toString();
+    return url.toString();
 }

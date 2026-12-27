@@ -8,6 +8,9 @@ import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentById from "@/app/api/v1/appointment/[appointmentId]/route";
 import * as login from "@/app/api/v1/auth/login/route";
+import { acceptedLegal } from "./helpers/legal";
+import * as legal from "@/app/api/v1/auth/legal/route";
+import * as me from "@/app/api/v1/auth/me/route";
 import * as register from "@/app/api/v1/auth/register/route";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessById from "@/app/api/v1/business/[businessId]/route";
@@ -15,6 +18,7 @@ import * as notifications from "@/app/api/v1/notification/route";
 import * as notificationById from "@/app/api/v1/notification/[notificationId]/route";
 import * as catalogs from "@/app/api/v1/catalog/route";
 import * as catalogById from "@/app/api/v1/catalog/[catalogId]/route";
+import * as directory from "@/app/api/v1/directory/route";
 import * as inventories from "@/app/api/v1/inventory/route";
 import * as inventoryById from "@/app/api/v1/inventory/[inventoryId]/route";
 import * as items from "@/app/api/v1/item/route";
@@ -99,6 +103,29 @@ describe("owner A cannot touch business B", () => {
         expect((await prisma.service.findUnique({ where: { id: serviceB } }))?.durationMinutes).toBe(30);
     });
 
+    it("business contact: only its owner edits it and only the public detail shows it", async () => {
+        const patch = (id: number, body: unknown) => call(businessById.PATCH, req("/b", "PATCH", body), ctx("businessId", id));
+        const before = await prisma.business.findUniqueOrThrow({ where: { id: bizA } });
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: 101, pilotAccess: true } });
+        expect((await patch(bizB, { whatsapp: "8888 7777" })).status).toBe(404);
+        expect((await prisma.business.findUnique({ where: { id: bizB } }))?.whatsapp).toBeNull();
+        for (const whatsapp of ["123", "", " ", 88887777, "javascript:alert(1)"]) {
+            const response = await patch(bizA, { whatsapp });
+            // An empty text removes the number, like null; everything else is rejected.
+            expect(response.status, String(whatsapp)).toBe(typeof whatsapp === "string" && !whatsapp.trim() ? 200 : 400);
+        }
+        expect((await patch(bizA, {})).status).toBe(400);
+        expect((await patch(bizA, { whatsapp: "8888 7777" })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 101 });
+        expect((await patch(bizA, { cantonCode: 102 })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 102 });
+        const detail = await (await call(businessById.GET, req("/b"), ctx("businessId", bizA))).json();
+        expect(detail.data.business.whatsapp).toBe("50688887777");
+        const list = await (await call(directory.GET, req("/directory"))).text();
+        expect(list).not.toContain("50688887777");
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: null } });
+    });
+
     it("appointment", async () => {
         expect((await call(appointmentById.DELETE, req("/a", "DELETE"), ctx("appointmentId", appointmentB))).status).toBe(404);
         expect((await call(appointmentById.GET, req("/a"), ctx("appointmentId", appointmentB))).status).toBe(404);
@@ -161,7 +188,7 @@ describe("account data", () => {
     });
 
     it("register returns neither the password hash nor the token, and rejects a recased duplicate", async () => {
-        const body = { name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
         const created = await call(register.POST, req("/register", "POST", { ...body, email: "new@test" }));
         expect(created.status).toBe(201);
         const json = await created.json();
@@ -172,6 +199,48 @@ describe("account data", () => {
         expect((await call(login.POST, req("/login", "POST", { email: " NEW@Test ", password: body.password }))).status).toBe(200);
     });
 
+    it("register requires both current legal versions and stores them with the account", async () => {
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email: "legal@test" };
+        for (const broken of [{ privacyVersion: undefined }, { termsVersion: null }, { termsVersion: true }, { privacyVersion: "anterior" }]) {
+            const rejected = await call(register.POST, req("/register", "POST", { ...body, ...broken }));
+            expect(rejected.status).toBe(400);
+            expect((await rejected.json()).message).toContain("Acepta la política");
+        }
+        expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
+
+        const before = Date.now();
+        expect((await call(register.POST, req("/register", "POST", body))).status).toBe(201);
+        const { legalAcceptances } = await prisma.user.findUniqueOrThrow({ where: { email: body.email }, select: { legalAcceptances: { orderBy: { document: "asc" } } } });
+        expect(legalAcceptances.map(row => [row.document, row.version, row.state])).toEqual([
+            ["privacy", acceptedLegal.privacyVersion, true], ["terms", acceptedLegal.termsVersion, true]
+        ]);
+        for (const row of legalAcceptances) expect(Math.abs(row.acceptedAt.getTime() - before)).toBeLessThan(10_000);
+    });
+
+    it("an earlier account accepts the current legal versions once, for itself only", async () => {
+        const pending = async () => (await (await call(me.GET, req("/me"))).json()).legalPending;
+        const accept = (body: unknown) => call(legal.POST, req("/legal", "POST", body));
+        const rows = (userId: number) => prisma.legalAcceptance.findMany({ where: { userId }, orderBy: { id: "asc" } });
+        await prisma.legalAcceptance.create({ data: { userId: client.id, document: "privacy", version: "anterior" } });
+        signIn(client);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        expect((await accept({ ...acceptedLegal, termsVersion: null })).status).toBe(400);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+
+        // A body userId is ignored: the session decides whose acceptance it is.
+        expect((await Promise.all([1, 2].map(() => accept({ ...acceptedLegal, userId: ownerA.id })))).map(r => r.status)).toEqual([200, 200]);
+        const saved = await rows(client.id);
+        expect(saved.map(row => row.version).sort()).toEqual(["anterior", acceptedLegal.privacyVersion, acceptedLegal.termsVersion].sort());
+        expect(await rows(ownerA.id)).toEqual([]);
+        expect((await accept(acceptedLegal)).status).toBe(200);
+        expect(await rows(client.id)).toEqual(saved);
+        expect(await pending()).toEqual([]);
+        signIn(ownerA);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        signIn(null);
+        expect((await accept(acceptedLegal)).status).toBe(401);
+    });
+
     it("emails are stored lowercase, login ignores case and treats % and _ literally", async () => {
         const password = await hashPassword("password123");
         const make = (email: string) => prisma.user.create({ data: { name: "L", last_name: "L", phone: "1", email, password, state: true } });
@@ -180,7 +249,7 @@ describe("account data", () => {
         await make("a_b@test.com");
         const signInAs = (email: string) => call(login.POST, req("/login", "POST", { email, password: "password123" })).then(r => r.status);
         const signUp = (email: string) => call(register.POST, req("/register", "POST",
-            { name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
+            { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
 
         expect(await signInAs("OLD@TEST.COM")).toBe(200);
         expect(await signUp("Old@test.com")).toBe(400);
