@@ -133,7 +133,12 @@
 /* Alert-style dialog: the reduced-motion rule below turns this off. */
 @keyframes alert-pop { 0% { transform: scale(.8); opacity: 0; } 55% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
 .alert-pop { animation: alert-pop .28s ease-out; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+/* The whole dialog rises softly; only its small alert icon pops. */
+@keyframes detail-in { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+@keyframes backdrop-in { from { opacity: 0; } }
+.detail-in { animation: detail-in .2s ease-out; }
+.detail-in::backdrop { animation: backdrop-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after, *::backdrop { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
 @media (forced-colors: active) { button, input, select, textarea, [role="dialog"], .calendar-timeline-event { border: 1px solid ButtonText; } }
 
 /* Keep management reachable without using five rows at small widths. */

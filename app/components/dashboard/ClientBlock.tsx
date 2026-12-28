@@ -20,7 +20,7 @@ export function useClientBlocks(businessId: number | undefined) {
 }
 
 /** Quiet actions under the detail: three fit in one line even on a narrow phone. */
-export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control border border-line bg-white px-1 text-sm font-medium max-[380px]:text-xs sm:flex-none sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
+export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control px-1 text-sm font-semibold max-[380px]:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
 
 export function BlockedChip() {
     return <span className="inline-flex whitespace-nowrap rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>;
@@ -71,8 +71,8 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
     }
 
     const toolbar = actions !== undefined;
-    return <div className={toolbar ? "mt-4 space-y-2" : "mt-1 space-y-2"}>
-        {!(toolbar && open) && <div className={toolbar ? "flex justify-center gap-1.5 sm:gap-2" : "flex flex-wrap items-center gap-2"}>
+    return <div className={toolbar ? "mt-5 space-y-2 border-t border-line pt-2" : "mt-1 space-y-2"}>
+        {!(toolbar && open) && <div className={toolbar ? "flex" : "flex flex-wrap items-center gap-2"}>
             {!toolbar && blocked && <BlockedChip />}
             {!open && initiallyBlocked !== undefined && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
                 onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}

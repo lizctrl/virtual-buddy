@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { coverHex } from "@/app/lib/business-cover";
 import Link from "next/link";
 
 import BusinessAppearance from "@/app/components/dashboard/BusinessAppearance";
@@ -228,7 +229,8 @@ export default function DashboardPage() {
                 }} />}
 
             {creating && <BusinessActivation onCancel={cancelCreate} />}
-            <div hidden={creating}>
+            {/* The appointment detail paints the client's initials with this color. */}
+            <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor) } as CSSProperties}>
             {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor} />}
             {tab === "overview" ? <div className="mb-4"><BusinessCover name={business.name} cover={business}
                 title={<h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">{business.name}</h1>}

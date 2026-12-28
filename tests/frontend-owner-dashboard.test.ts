@@ -91,7 +91,8 @@ describe('simple owner home',()=>{
   render(createElement(OwnerHome,{businessId:7,ownerId:1,onAction:vi.fn()}));
   await userEvent.click(await screen.findByRole('button',{name:/Servicio 3/}));
   const dialog=await screen.findByRole('dialog');
-  for(const text of ['ana@qa.test','8888-0000','Alergia al tinte'])expect(within(dialog).getByText(text)).toBeTruthy();
+  for(const text of ['8888-0000','Alergia al tinte'])expect(within(dialog).getByText(text)).toBeTruthy();
+  expect(within(dialog).queryByText('ana@qa.test')).toBeNull();
   await within(dialog).findByRole('button',{name:'Bloquear cliente: Ana QA'});
   await userEvent.click(within(dialog).getByRole('button',{name:'Cancelar cita'}));
   await userEvent.click(within(dialog).getByRole('button',{name:'Sí, cancelar cita'}));

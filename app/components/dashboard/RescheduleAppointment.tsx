@@ -8,7 +8,7 @@ import { apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarTimeZone } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import { clientName, clockTime, type Appointment } from "./agenda-events";
-import { panelPrimary, panelSecondary } from "./panel-styles";
+import { alertButton, alertSecondary } from "./panel-styles";
 
 const dayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
 
@@ -17,6 +17,7 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
     appointment: Appointment; saving: boolean; onSave: (slot: BookingSlot, reason: string) => void; onClose: () => void;
 }) {
     const headingId = useId();
+    const dayId = useId();
     const heading = useRef<HTMLHeadingElement>(null);
     const [attempt, setAttempt] = useState(0);
     const [slots, setSlots] = useState<BookingSlot[] | null>(null);
@@ -50,12 +51,13 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
         {!slots ? <RequestFeedback loading="Buscando horarios libres…" error={error && `No se pudieron cargar los horarios. ${error}`} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />
             : !days.length ? <p className="text-sm text-neutral-700">Este servicio no tiene horarios libres. Agrega horas en Disponibilidad para poder mover la cita.</p>
             : <>
-                <Select label="Nuevo día" value={selectedDay} disabled={saving} className="w-full text-base"
+                <div><label htmlFor={dayId} className="mb-1 block text-base font-semibold">Nuevo día</label>
+                <Select id={dayId} value={selectedDay} disabled={saving} className="w-full text-base"
                     options={days.map(value => ({ value, label: dayLabel.format(new Date(`${value}T18:00:00Z`)) }))}
-                    onChange={event => { setDay(event.target.value); setSlot(null); }} />
+                    onChange={event => { setDay(event.target.value); setSlot(null); }} /></div>
                 <fieldset disabled={saving} className="relative min-w-0">
                     <legend className="mb-1 text-base font-semibold">Nueva hora</legend>
-                    <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto p-1 min-[380px]:grid-cols-3">
+                    <div className="-mx-1 grid max-h-56 grid-cols-2 gap-2 overflow-y-auto p-1 min-[380px]:grid-cols-3">
                         {daySlots.map(item => <label key={`${item.id ?? "weekly"}-${item.startsAt}`} className="min-w-0 cursor-pointer">
                             <input type="radio" name="new-time" className="peer sr-only" checked={slot === item} onChange={() => setSlot(item)} />
                             <span className="flex min-h-12 flex-col items-center justify-center rounded-lg border border-field bg-white px-1 py-2 text-center text-base font-semibold text-ink hover:bg-brand-50 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-checked:hover:bg-brand-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700">
@@ -73,8 +75,8 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
                 {slot && <p role="status" className="rounded-lg bg-brand-50 p-3 text-center text-base text-brand-950">Nuevo horario: <strong>{dayLabel.format(new Date(slot.startsAt))}, {clockTime.format(new Date(slot.startsAt))}</strong></p>}
             </>}
         <div className="flex flex-wrap gap-3 pt-1">
-            {!!days.length && <button type="button" className={`${panelPrimary} min-h-12 flex-1 basis-48 text-base`} disabled={saving || !slot} onClick={() => slot && onSave(slot, reason.trim())}>{saving ? "Guardando…" : "Guardar nuevo horario"}</button>}
-            <button type="button" className={`${panelSecondary} min-h-12 flex-1 basis-24 text-base`} disabled={saving} onClick={onClose}>Volver</button>
+            <button type="button" className={alertSecondary} disabled={saving} onClick={onClose}>Volver</button>
+            {!!days.length && <button type="button" className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`} disabled={saving || !slot} onClick={() => slot && onSave(slot, reason.trim())}>{saving ? "Guardando…" : "Guardar nuevo horario"}</button>}
         </div>
     </section>;
 }

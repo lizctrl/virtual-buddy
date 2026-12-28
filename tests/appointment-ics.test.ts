@@ -96,12 +96,13 @@ describe("approved personal .ics download", () => {
     });
     it("integrates download only in personal details, never in the owner participant view", () => {
         vi.stubGlobal("document", { documentElement: { clientWidth: 1440 } });
-        const render = (personal: boolean) => renderToStaticMarkup(createElement(AppointmentDetail, {
-            appointment: { id: 150, userId: 1, serviceId: 2, dueDate: appointment.startsAt, endsAt: appointment.endsAt, status: "confirmed" },
+        const render = (personal: boolean, year = 2099) => renderToStaticMarkup(createElement(AppointmentDetail, {
+            appointment: { id: 150, userId: 1, serviceId: 2, dueDate: `${year}-01-15T15:00:00Z`, endsAt: `${year}-01-15T16:30:00Z`, status: "confirmed" },
             personal, anchor: { left: 100, right: 200, top: 100 } as DOMRect,
             trigger: {} as HTMLElement, close() {}, saving: null, actionError: "", updateStatus: undefined
         }));
-        expect(render(true)).toContain("Apple u Outlook (.ics)");
-        expect(render(false)).not.toContain("Apple u Outlook (.ics)");
+        expect(render(true)).toContain("u Outlook (archivo .ics)");
+        expect(render(false)).not.toContain(".ics");
+        expect(render(true, 2020)).not.toContain(".ics");
     });
 });

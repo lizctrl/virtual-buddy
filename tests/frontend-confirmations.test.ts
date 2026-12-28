@@ -188,9 +188,11 @@ describe("PR 11 reservation cancellation interaction", () => {
         const pending = { ...appointment, status: "pending" };
         render(createElement(AppointmentDetail, { ...detailProps(pending), updateStatus: update }));
         expect(screen.queryByRole("button", { name: /^Confirmar/ })).toBeNull();
+        expect(screen.getByText("AQ").closest('[aria-hidden="true"]')).not.toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
         await userEvent.selectOptions(await screen.findByLabelText("Nuevo día"), "2099-01-16");
         expect((screen.getByRole("button", { name: "Guardar nuevo horario" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByRole("button", { name: "Volver" }).compareDocumentPosition(screen.getByRole("button", { name: "Guardar nuevo horario" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         await userEvent.click(screen.getByRole("radio"));
         await userEvent.type(screen.getByLabelText("Motivo (opcional)"), "Cerramos antes");
         await userEvent.click(screen.getByRole("button", { name: "Guardar nuevo horario" }));
