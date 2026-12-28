@@ -87,7 +87,7 @@ describe("VB-40 dated publication review", () => {
         expect(onSave).not.toHaveBeenCalled();
         await userEvent.click(within(panel).getByRole("button", { name: "Volver a editar" }));
         expect(screen.queryByRole("alert")).toBeNull();
-        await userEvent.selectOptions(screen.getByRole("combobox", { name: /Horario habitual de esas fechas/ }), "replace");
+        await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         const revised = screen.getByRole("region", { name: "Revisa antes de publicar" });
         expect(revised.textContent).toContain("Reemplazará el horario habitual de todo el negocio");
@@ -99,12 +99,12 @@ describe("VB-40 dated publication review", () => {
     it("requires review for replacement on one day, but keeps simple additive publication unchanged", async () => {
         setup([dates[0]]);
         await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
-        await userEvent.selectOptions(screen.getByRole("combobox", { name: /Horario habitual de esas fechas/ }), "replace");
+        await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("1 fecha · 16 turnos previstos");
         expect(apiPost).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: "Volver a editar" }));
-        await userEvent.selectOptions(screen.getByRole("combobox", { name: /Horario habitual de esas fechas/ }), "add");
+        await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -165,9 +165,32 @@ describe("VB-40 dated publication review", () => {
             expect(screen.getByRole("status").textContent).toContain("13 días: del lunes 28 de diciembre al lunes 11 de enero");
             await userEvent.click(sunday);
             expect(screen.getByRole("status").textContent).toContain("15 días");
+            await userEvent.click(sunday);
+            await userEvent.click(screen.getByRole("button", { name: "Próxima semana" }));
+            expect(screen.getByRole("status").textContent).toContain("6 días: del lunes 28 de diciembre al sábado 2 de enero");
+            // Un solo día no necesita elegir días de la semana.
+            await userEvent.click(screen.getByRole("button", { name: "Mañana" }));
+            expect(screen.getByRole("status").textContent).toContain("1 día: el lunes 28 de diciembre");
+            expect(screen.queryByRole("button", { name: "Domingo" })).toBeNull();
+            await userEvent.click(screen.getByRole("button", { name: "Todo enero" }));
             await userEvent.click(screen.getByRole("button", { name: "Empezar de nuevo" }));
             expect(screen.queryByRole("button", { name: "Domingo" })).toBeNull();
             expect((screen.getByRole("button", { name: "Guardar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);
         } finally { vi.useRealTimers(); }
+    });
+    it("splits days and hours into two steps on narrow screens without losing the draft", async () => {
+        setup();
+        const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+        expect(button("Seguir con las horas").disabled).toBe(true);
+        await userEvent.click(button("2099-01-04"));
+        await userEvent.click(button("Seguir con las horas"));
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("2. Marca las horas"));
+        expect(screen.queryByRole("button", { name: "Seguir con las horas" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: /17:00–18:00/ }));
+        await userEvent.click(button("Cambiar días"));
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("1. Elige los días"));
+        expect(button("2099-01-04").getAttribute("aria-pressed")).toBe("true");
+        expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9 a. m. a 6 p. m.");
+        expect(screen.getByRole("status").textContent).toContain("18 turnos previstos de 30 min");
     });
 });

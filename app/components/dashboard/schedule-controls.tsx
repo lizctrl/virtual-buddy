@@ -1,8 +1,9 @@
 import TimePicker from "@/app/components/calendar/TimePicker";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
-import { panelSecondary } from "./panel-styles";
+import { alertButton, alertSecondary } from "./panel-styles";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
 export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
@@ -20,7 +21,7 @@ export function HoursFields({ hours, onChange, label, limit, invalid, describedB
 }) {
     return (
         <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy}>
-            <legend className="mb-1 text-sm font-semibold">{label}</legend>
+            <legend className={limit === 1 ? "sr-only" : "mb-1 text-sm font-semibold"}>{label}</legend>
             {hours.map((hour, index) => <div key={index} className="flex flex-wrap items-end gap-2">
                 <TimePicker label={`Hora de inicio${hours.length > 1 ? ` ${index + 1}` : ""}`} value={hour.start} invalid={invalid} describedBy={describedBy}
                     onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
@@ -33,6 +34,7 @@ export function HoursFields({ hours, onChange, label, limit, invalid, describedB
     );
 }
 
+/** Alta y edición de un lugar, en una ventana: la pantalla de atrás no se mueve. */
 export function VenueEditor({ endpoint, initial, onSave, onClose }: {
     endpoint: string; initial?: Venue; onSave: (venue: Venue) => void; onClose: () => void;
 }) {
@@ -44,10 +46,20 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
     const [error, setError] = useState<{ message: string; field?: keyof VenueDraft } | null>(null);
     const errorId = useId();
     const helpId = useId();
+    const titleId = useId();
+    const dialog = useRef<HTMLDialogElement>(null);
     const errorRef = useRef<HTMLParagraphElement>(null);
     const nameRef = useRef<HTMLInputElement>(null);
     const submitting = useRef(false);
-    useEffect(() => { nameRef.current?.focus(); }, []);
+    // Se cierra antes de retirarse del documento, para que el navegador devuelva el foco.
+    useLayoutEffect(() => {
+        const panel = dialog.current;
+        panel?.showModal();
+        nameRef.current?.focus();
+        return () => panel?.close();
+    }, []);
+    const untouched = name === (initial?.name ?? "") && address === (initial?.address ?? "") && information === (initial?.information ?? "") && active === (initial?.state ?? true);
+    function close() { if (!submitting.current) onClose(); }
     function reportError(problem: NonNullable<typeof error>) {
         setError(problem);
         requestAnimationFrame(() => errorRef.current?.focus());
@@ -70,39 +82,46 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
         }
     }
     return (
-        <fieldset disabled={busy} aria-busy={busy} aria-describedby={helpId}
+        <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={helpId} aria-busy={busy}
+            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-left text-ink shadow-[0_24px_64px_rgb(16_40_45/0.35)] backdrop:bg-brand-900/60"
+            onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
+            // Tocar afuera cierra solo si no hay nada escrito que se pueda perder.
+            onClick={event => { if (event.target === event.currentTarget && untouched) close(); }}
             onKeyDown={event => {
+                trapDialogFocus(event);
                 // This editor may live inside a weekly/dated form. Enter must not submit that parent.
                 if (event.key === "Enter" && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
                     event.preventDefault();
                     event.stopPropagation();
                     void save();
                 }
-            }} className="min-w-0 space-y-3 rounded-lg border border-brand-100 bg-brand-50/50 p-3">
-            <legend className="px-1 text-sm font-semibold">{initial ? "Editar lugar" : "Nuevo lugar"}</legend>
-            <p id={helpId} className="text-xs text-neutral-600">Estos datos pueden mostrarse a los clientes. No incluyas contraseñas ni enlaces privados.</p>
-            <label className="block text-sm">Nombre<input ref={nameRef} className={field} maxLength={100} value={name}
+            }}>
+            <h3 id={titleId} className="text-xl font-bold">{initial ? "Editar lugar" : "Nuevo lugar"}</h3>
+            <p id={helpId} className="mt-1 text-sm text-neutral-600">Tus clientes pueden ver estos datos. No pongas contraseñas ni enlaces privados.</p>
+            <fieldset disabled={busy} className="mt-4 min-w-0 space-y-4">
+            <label className="block text-sm font-semibold">Nombre<input ref={nameRef} className={`${field} mt-1.5`} maxLength={100} value={name}
                 aria-invalid={error?.field === "name" || undefined} aria-describedby={error?.field === "name" ? errorId : undefined}
                 onChange={event => setName(event.target.value)} /></label>
-            <label className="block text-sm">Dirección <span className="text-neutral-500">(opcional)</span>
-                <input className={field} maxLength={500} value={address}
+            <label className="block text-sm font-semibold">Dirección <span className="font-normal text-neutral-600">(opcional)</span>
+                <input className={`${field} mt-1.5`} maxLength={500} value={address}
                     aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? errorId : undefined}
                     onChange={event => setAddress(event.target.value)} />
             </label>
-            <label className="block text-sm">Información adicional <span className="text-neutral-500">(opcional)</span>
-                <textarea className={field} rows={2} maxLength={500} value={information}
+            <label className="block text-sm font-semibold">Información adicional <span className="font-normal text-neutral-600">(opcional)</span>
+                <textarea className={`${field} mt-1.5`} rows={2} maxLength={500} value={information}
                     aria-invalid={error?.field === "information" || undefined} aria-describedby={error?.field === "information" ? errorId : undefined}
                     onChange={event => setInformation(event.target.value)} />
             </label>
-            {initial && <label className="flex items-center gap-2 text-sm">
+            {initial && <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} /> Lugar activo
             </label>}
-            {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error.message}</p>}
-            <div className="flex flex-wrap gap-2">
-                <button type="button" className={panelSecondary} onClick={save}>{busy ? "Guardando…" : "Guardar lugar"}</button>
-                <button type="button" className={action} onClick={onClose}>Cerrar</button>
+            {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error.message}</p>}
+            <div className="flex flex-wrap gap-3 pt-1">
+                <button type="button" className={alertSecondary} onClick={close}>Cancelar</button>
+                <button type="button" className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`} onClick={() => void save()}>{busy ? "Guardando…" : "Guardar lugar"}</button>
             </div>
-        </fieldset>
+            </fieldset>
+        </dialog>
     );
 }
 
@@ -113,21 +132,22 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd }: {
     const addButton = useRef<HTMLButtonElement>(null);
     const select = useRef<HTMLSelectElement>(null);
     return (
-        <div className="min-w-0 space-y-2">
+        <div className="relative min-w-0">
             <label className="block min-w-0 text-sm font-semibold">Lugar de atención
-                <select ref={select} required className={field} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
+                <select ref={select} required className={`${field} mt-1.5`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
                     <option value="">Selecciona un lugar</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
                 </select>
             </label>
-            {adding ? <VenueEditor endpoint={endpoint} onClose={() => {
+            <button ref={addButton} type="button" className={`${action} absolute -top-1.5 right-0`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
+            {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());
             }} onSave={venue => {
                 onAdd(venue); onChange(venue.id); setAdding(false);
                 requestAnimationFrame(() => select.current?.focus());
-            }} /> : <button ref={addButton} type="button" className={action} onClick={() => setAdding(true)}>+ Agregar lugar</button>}
+            }} />}
         </div>
     );
 }

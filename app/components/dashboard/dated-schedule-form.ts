@@ -33,11 +33,21 @@ export function periodPresets(today: string, skipToday: boolean) {
     const day = (offset: number) => new Date(+base + offset * 86_400_000);
     const month = (offset: number, date: number) => new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + offset, date));
     const first = skipToday ? 1 : 0;
-    const start = dayKey(day(first)), end = dayKey(month(1, 0));
+    const start = dayKey(day(first)), monthEnd = dayKey(month(1, 0));
+    // Las semanas van de lunes a domingo, como en el calendario.
+    const sunday = (7 - base.getUTCDay()) % 7;
+    const only = (offset: number) => ({ start: dayKey(day(offset)), end: dayKey(day(offset)) });
     return [
-        { label: "Próximos 15 días", start, end: dayKey(day(first + 14)) },
-        ...(start < end ? [{ label: `Lo que queda de ${monthName.format(base)}`, start, end }] : []),
-        { label: `Todo ${monthName.format(month(1, 1))}`, start: dayKey(month(1, 1)), end: dayKey(month(2, 0)) }
+        { unit: "Día", periods: [...(skipToday ? [] : [{ label: "Hoy", ...only(0) }]), { label: "Mañana", ...only(1) }] },
+        { unit: "Semana", periods: [
+            ...(first < sunday ? [{ label: "Esta semana", start, end: dayKey(day(sunday)) }] : []),
+            { label: "Próxima semana", start: dayKey(day(sunday + 1)), end: dayKey(day(sunday + 7)) }
+        ] },
+        { unit: "Mes", periods: [
+            ...(start < monthEnd ? [{ label: `Resto de ${monthName.format(base)}`, start, end: monthEnd }] : []),
+            { label: `Todo ${monthName.format(month(1, 1))}`, start: dayKey(month(1, 1)), end: dayKey(month(2, 0)) }
+        ] },
+        { unit: "Otro", periods: [{ label: "Próximos 15 días", start, end: dayKey(day(first + 14)) }] }
     ];
 }
 

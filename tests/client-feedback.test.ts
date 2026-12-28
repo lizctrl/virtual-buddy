@@ -78,14 +78,14 @@ describe("VB-23 venue editing", () => {
         expect(venueDraftError({ name: "x".repeat(100), address: "x".repeat(500), information: "x".repeat(500) })).toBeNull();
         expect(venueDraftError({ name: "  Sede  ", address: "  ", information: "" })).toBeNull();
     });
-    it("renders an inline editor without a nested form or accidental submit buttons", () => {
+    it("renders an editor window without a nested form or accidental submit buttons", () => {
         const html = renderToStaticMarkup(createElement("form", null, createElement(VenueEditor, {
             endpoint: "/api/v1/business-schedule/venues?businessId=1", onSave() {}, onClose() {}
         })));
         expect((html.match(/<form/g) ?? [])).toHaveLength(1);
         expect((html.match(/<button type="button"/g) ?? [])).toHaveLength(2);
         expect(html).toContain('aria-busy="false"');
-        expect(html).toContain("No incluyas contraseñas ni enlaces privados.");
+        expect(html).toContain("No pongas contraseñas ni enlaces privados.");
         expect(html).not.toContain('role="alert"');
         expect(html).not.toContain('aria-invalid="true"');
     });

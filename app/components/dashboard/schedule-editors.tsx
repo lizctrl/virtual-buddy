@@ -9,12 +9,19 @@ import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError } from "./weekly-schedule-form";
 import { datedRangeSelection, datedSchedulePreview, periodPresets, rangeWeekdays } from "./dated-schedule-form";
 import WeeklyHoursGrid, { weeklyColumns } from "./WeeklyHoursGrid";
-import { dayRangeText } from "./schedule-block-form";
+import { dayRangeText, spokenTime } from "./schedule-block-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-const choice = `${panelSecondary} min-w-0 aria-pressed:border-brand-600 aria-pressed:bg-brand-100`;
-const weekdayChoice = "min-h-11 min-w-11 rounded-lg border border-line bg-white px-2 text-sm font-semibold text-neutral-500 line-through focus-visible:outline-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
+const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+/** El número va en un círculo; el punto queda para lectores de pantalla. */
+function StepNumber({ children }: { children: string }) {
+    return <><span className="mr-2 inline-grid size-6 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{children}</span><span className="sr-only">. </span></>;
+}
+const stepTitle = "shrink-0 rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
+
+const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-white lg:min-h-10 xl:flex-none";
+const weekdayChoice = "size-11 rounded-full border border-line bg-white text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-transparent aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline lg:size-10";
 
 export type WeeklyRow = {
     id: number; venueId: number | null; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
@@ -152,6 +159,11 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const reviewTitle = useRef<HTMLHeadingElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
     const reviewId = useId();
+    // En pantallas angostas los días y las horas son dos pasos; en las anchas se ven juntos.
+    const [step, setStep] = useState<"days" | "hours">("days");
+    const form = useRef<HTMLFormElement>(null);
+    const daysTitle = useRef<HTMLHeadingElement>(null);
+    const hoursTitle = useRef<HTMLHeadingElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const draft = JSON.stringify({ mode, dates: [...dates].sort(), hours, serviceId, venueId, durationMinutes, capacity, replace });
@@ -185,7 +197,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
 
     function choosePeriod(next: { label: string; start: string; end: string }) {
         const open = rangeWeekdays.map(day => day.value).filter(day => !closedWeekdays.includes(day));
-        const selection = datedRangeSelection(next.start, next.end, new Date(), open);
+        const selection = datedRangeSelection(next.start, next.end, new Date(), next.start === next.end ? undefined : open);
         setPeriodError(selection.error);
         if (selection.error) return;
         setPicking(false);
@@ -215,6 +227,27 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         setClosedWeekdays([]);
         setPicking(false);
         setPeriodError("");
+    }
+
+    const daysText = picking ? dates.length ? `Desde ${dayRangeText(dates[0], dates[0])}. Ahora toca el último día.` : "Toca el primer día y luego el último."
+        : !dates.length ? single ? "Elige una fecha en el calendario." : "Elige un período, o toca los días uno por uno."
+        : single ? `${dayRangeText(dates[0], dates[0])[0].toUpperCase()}${dayRangeText(dates[0], dates[0]).slice(1)}`
+        : `${dates.length} ${dates.length === 1 ? "día" : "días"}: ${dayRangeText(sortedDates[0], sortedDates.at(-1)!)}`;
+    const hoursText = group ? endTime && `${spokenTime(toMinutes(hours[0].start))} a ${spokenTime(toMinutes(endTime))}`
+        : hours.filter(hour => hour.start).map(hour => hour.end ? `${spokenTime(toMinutes(hour.start))} a ${spokenTime(toMinutes(hour.end))}` : spokenTime(toMinutes(hour.start))).join(", ").replace(/, ([^,]*)$/, " y $1");
+    const basics = !services.length ? "Crea un servicio en Servicios antes de publicar." : !service ? "Falta elegir un servicio." : !venue ? venues.some(item => item.state) ? "Falta elegir un lugar de atención." : "Falta agregar un lugar de atención." : "";
+    const detail = occupied > 0 ? "Ya tiene reservas: no se puede cambiar hasta resolverlas." : basics || (picking || !dates.length ? "Falta elegir los días." : group
+        ? !validStart ? "Falta la hora de inicio." : !validDuration ? `La duración va de 1 a ${maxDuration} minutos.` : !validEnd ? "La sesión debe terminar el mismo día." : !validCapacity ? "Indica cuántas personas caben."
+            : `${durationMinutes} min · ${capacity} ${Number(capacity) === 1 ? "cupo" : "cupos"}`
+        : preview!.error || `${preview!.turns} ${preview!.turns === 1 ? "turno previsto" : "turnos previstos"} de ${service!.durationMinutes} min`);
+    const weeklyNote = !group && !basics && !picking && dates.length && !preview?.error && !occupied ? replace ? " · Reemplaza tu horario habitual en todo el negocio" : hasWeekly ? " · Se suma a tu horario habitual" : "" : "";
+
+    function showStep(next: "days" | "hours") {
+        setStep(next);
+        requestAnimationFrame(() => {
+            (next === "hours" ? hoursTitle : daysTitle).current?.focus({ preventScroll: true });
+            form.current?.scrollIntoView?.({ block: "start" });
+        });
     }
 
     function reportDatedError(message: string) {
@@ -280,15 +313,17 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         await publish(payload);
     }
 
+    const errorMessage = <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>;
+    const hoursHeading = <h3 id={`${reviewId}-hours`} ref={hoursTitle} tabIndex={-1} className={stepTitle}><StepNumber>2</StepNumber>{group ? "Elige la hora y los cupos" : "Marca las horas"}</h3>;
     return (
-        <form onSubmit={save} className={card} aria-label="Configurar horario personalizado" aria-busy={busy}
+        <form ref={form} onSubmit={save} className={`${card} scroll-mt-4`} aria-label="Configurar horario personalizado" aria-busy={busy}
             onKeyDown={event => { if (review && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); returnToDraft(); } }}>
-            <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4">
-                <legend className="mb-3 text-lg font-bold">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
+            <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-3 [&_button]:scroll-mb-32 [&_input]:scroll-mb-32">
+                <legend className="mb-2 text-xl font-bold tracking-tight">{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
                 {group && !services.length && <p role="status" className="text-sm text-neutral-600">Crea un servicio en Catálogos y servicios antes de publicar una sesión grupal.</p>}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={`grid gap-4 sm:grid-cols-2 ${step === "hours" ? "max-lg:hidden" : ""}`}>
                     <label className="block min-w-0 text-sm font-semibold">Servicio
-                        <select required className={field} value={serviceId || ""} onChange={event => {
+                        <select required className={`${field} mt-1.5`} value={serviceId || ""} onChange={event => {
                             const id = Number(event.target.value);
                             setServiceId(id);
                             setDuration(String(services.find(service => service.id === id)?.durationMinutes ?? 60));
@@ -296,81 +331,75 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             <option value="">Selecciona un servicio</option>
                             {services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}
                         </select>
-                        {service && !group && <span className="mt-1 block text-xs font-normal text-neutral-600">{service.durationMinutes} min por cita</span>}
                     </label>
                     <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
                 </div>
-                <div>
-                    <p className="mb-2 text-sm font-semibold">{single ? "Elige una fecha" : "¿Qué días vas a publicar?"}</p>
-                    {!single && <div className="mb-3 space-y-3">
-                        <div role="group" aria-label="Período" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                            {presets.map(preset => <button key={preset.label} type="button" className={choice} aria-pressed={period?.label === preset.label}
-                                onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>{preset.label}</button>)}
-                            <button type="button" className={choice} aria-pressed={picking || period?.label === ""} onClick={() => { clearDates(); setPicking(true); }}>Elegir inicio y fin</button>
+                {!single && <div className={step === "hours" ? "max-lg:hidden" : ""}>
+                    <p className="mb-2 text-sm font-semibold xl:sr-only">¿Qué días vas a publicar?</p>
+                    <div className="space-y-3">
+                        <div className="grid gap-x-6 gap-y-2 lg:grid-cols-2 xl:flex xl:flex-wrap xl:gap-2">
+                            {presets.map(({ unit, periods }) => <div key={unit} role="group" aria-label={unit} className="flex min-w-0 items-center gap-2">
+                                <span aria-hidden="true" className="w-15 shrink-0 text-sm text-neutral-600 xl:hidden">{unit}</span>
+                                {periods.map(preset => <button key={preset.label} type="button" className={choice} aria-pressed={period?.label === preset.label}
+                                    onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>{preset.label}</button>)}
+                                {unit === "Otro" && <button type="button" className={choice} aria-pressed={picking || period?.label === ""} onClick={() => { clearDates(); setPicking(true); }}>Elegir inicio y fin</button>}
+                            </div>)}
                         </div>
-                        <p role="status" className={`rounded-lg p-3 text-sm ${dates.length ? "bg-success-50 font-semibold text-success-900" : "bg-neutral-50 text-neutral-700"}`}>
-                            {picking ? dates.length ? `Desde ${dayRangeText(dates[0], dates[0])}. Ahora toca el último día.` : "Toca el primer día y luego el último."
-                                : dates.length ? `${dates.length} ${dates.length === 1 ? "día" : "días"}: ${dayRangeText(sortedDates[0], sortedDates.at(-1)!)}. Toca un día para quitarlo o agregarlo.`
-                                : "Elige un período, o toca los días uno por uno en el calendario."}
-                        </p>
                         {periodError && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{periodError}</p>}
-                        {period && <div role="group" aria-label="Días de la semana que atiendes" className="flex flex-wrap items-center gap-2">
+                        {period && period.start < period.end && <div role="group" aria-label="Días de la semana que atiendes" className="flex flex-wrap items-center gap-2">
                             <span className="w-full text-sm text-neutral-700 lg:w-auto">¿Algún día no atiendes? Tócalo para quitarlo:</span>
                             {rangeWeekdays.map(day => <button key={day.value} type="button" aria-label={day.label} aria-pressed={!closedWeekdays.includes(day.value)} onClick={() => toggleWeekday(day.value)}
                                 className={weekdayChoice}>{day.label.slice(0, 3)}</button>)}
                             <button type="button" className="min-h-11 rounded-lg px-2 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700" onClick={clearDates}>Empezar de nuevo</button>
                         </div>}
-                    </div>}
-                    {calendar(dates, pickDay)}
-                </div>
-                {mode === "INTERVALS" ? <div className="max-w-md">
-                    <p className="mb-2 text-sm font-semibold">Horario de esas fechas</p>
-                    <WeeklyHoursGrid label="Horario de las fechas elegidas" columns={[{ key: "hours", label: "Fechas elegidas", short: "Atiendes", hours }]}
-                        onChange={changes => setHours(changes.hours)} disabled={busy} />
-                </div> : <HoursFields hours={hours} label={group ? "Horario del evento" : "Horas de inicio"}
-                    invalid={group && !validStart} describedBy={group ? summaryId : undefined} limit={group ? 1 : undefined} onChange={setHours} />}
-                {group && <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm font-semibold">Duración (minutos)
-                        <input required type="number" min={1} max={maxDuration} step={1} aria-invalid={!validDuration || undefined}
-                            aria-describedby={`${summaryId} ${durationHelpId}`} className={field} value={durationMinutes} onChange={event => setDuration(event.target.value)} />
-                        <span id={durationHelpId} className="mt-1 block text-xs font-normal text-neutral-600">De 1 a {maxDuration} minutos, sin decimales.</span>
-                    </label>
-                    <label className="text-sm font-semibold">Capacidad máxima (personas)
-                        <input required type="number" min={1} max={2147483647} step={1} aria-invalid={!validCapacity || undefined}
-                            aria-describedby={`${summaryId} ${capacityHelpId}`} className={field} value={capacity} onChange={event => setCapacity(event.target.value)} />
-                        <span id={capacityHelpId} className="mt-1 block text-xs font-normal text-neutral-600">Cantidad máxima de personas, sin decimales.</span>
-                    </label>
+                    </div>
                 </div>}
-                {group && <section id={summaryId} aria-label="Resumen de la sesión grupal" aria-live="polite" className="min-w-0 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm break-words text-brand-950">
-                    <h3 className="font-bold">Resumen de la sesión grupal</h3>
-                    <p className="mt-1 font-semibold">{service?.name ?? "Selecciona un servicio"}</p>
-                    <p>{venue?.name ?? "Selecciona un lugar activo"}</p>
-                    <p className="mt-1">{dates[0] ? selectedDate.format(parseDay(dates[0])!) : "Selecciona una fecha"} · {hours[0]?.start || "Elige una hora"}{endTime && ` a ${endTime}`} · Hora de Costa Rica</p>
-                    <p>{validDuration ? `${durationMinutes} minutos` : "Duración de 1 a 480 minutos"} · {validCapacity ? `${capacity} personas como máximo` : "Indica una capacidad entera positiva"}</p>
-                    <p className="mt-2">{occupied} plazas ocupadas · {validCapacity ? Math.max(0, Number(capacity) - occupied) : "—"} cupos disponibles{!edit && " al publicar"}</p>
-                    <p className="mt-2 text-xs">Cada reserva ocupa una plaza. Los cupos disponibles se calculan automáticamente; no se editan por separado.</p>
-                    <p className="mt-1 text-xs">Vista previa. Al guardar revisaremos que no choque con otros horarios o reservas.</p>
-                    {!validEnd && <p className="mt-2 font-semibold">La sesión debe tener una duración válida y terminar dentro del mismo día.</p>}
-                    {occupied > 0 && <p className="mt-2 font-semibold">Esta sesión ya tiene reservas. No se puede cambiar su configuración hasta resolverlas.</p>}
-                </section>}
-                {!group && <section aria-label="Resumen de disponibilidad" aria-live="polite" className="min-w-0 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm break-words text-brand-950">
-                    <h3 className="font-bold">Resumen de disponibilidad</h3>
-                    <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
-                    <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>
-                    <p>{preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
-                    <p className="mt-2 text-xs">{replace ? "Reemplaza el horario habitual de todo el negocio en estas fechas. Conserva las reservas y otros horarios personalizados." : "Agrega estos horarios al horario habitual, sin sustituirlo."}</p>
-                    {occupied > 0 && <p className="mt-2 font-semibold">No se puede modificar esta disponibilidad mientras tenga reservas activas.</p>}
-                </section>}
-                {(hasWeekly || replace) && <label className="block text-sm font-semibold">Horario habitual de esas fechas
-                    <select className={field} value={replace ? "replace" : "add"} onChange={event => setReplace(event.target.value === "replace")}>
-                        <option value="add">Agregar horarios</option>
-                        <option value="replace">Reemplazar el horario habitual de esas fechas</option>
-                    </select>
-                    {replace && <span className="mt-1 block text-xs font-normal text-neutral-600">Se aplica a todo el negocio. Las reservas existentes y los otros horarios personalizados se conservan.</span>}
-                </label>}
-                <div className="flex flex-wrap gap-2">
-                    <button ref={saveButton} className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || picking || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
-                    <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
+                <div className="grid items-start gap-6 lg:grid-cols-2">
+                    <section aria-labelledby={`${reviewId}-days`} className={`min-w-0 ${step === "hours" ? "max-lg:hidden" : ""}`}>
+                        <div className="mb-2 flex min-h-11 flex-wrap items-center gap-x-3 lg:min-h-10">
+                            <h3 id={`${reviewId}-days`} ref={daysTitle} tabIndex={-1} className={stepTitle}><StepNumber>1</StepNumber>{single ? "Elige la fecha" : "Elige los días"}</h3>
+                            <p className="text-sm text-neutral-600">{picking ? daysText : single ? "Toca un día del calendario." : "Toca un día para agregarlo o quitarlo."}</p>
+                        </div>
+                        {calendar(dates, pickDay)}
+                    </section>
+                    <section aria-labelledby={`${reviewId}-hours`} className={`min-w-0 ${step === "days" ? "max-lg:hidden" : ""}`}>
+                        {mode === "INTERVALS" ? <WeeklyHoursGrid heading={hoursHeading} shown={step} label="Horario de las fechas elegidas" columns={[{ key: "hours", label: "Fechas elegidas", short: "Atiendes", hours }]}
+                            onChange={changes => setHours(changes.hours)} disabled={busy} />
+                            : <><div className="mb-2 flex min-h-11 items-center lg:min-h-10">{hoursHeading}</div><HoursFields hours={hours} label={group ? "Horario del evento" : "Horas de inicio"}
+                                invalid={group && !validStart} describedBy={group ? summaryId : undefined} limit={group ? 1 : undefined} onChange={setHours} /></>}
+                        {!group && (hasWeekly || replace) && <label className="mt-2 flex min-h-9 cursor-pointer items-center gap-2.5 text-sm text-neutral-800">
+                            <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={replace} onChange={event => setReplace(event.target.checked)} />
+                            Usar solo estas horas, sin mi horario habitual
+                        </label>}
+                        {group && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                            <label className="text-sm font-semibold">Duración (minutos)
+                                <input required type="number" min={1} max={maxDuration} step={1} aria-invalid={!validDuration || undefined}
+                                    aria-describedby={`${summaryId} ${durationHelpId}`} className={`${field} mt-1.5`} value={durationMinutes} onChange={event => setDuration(event.target.value)} />
+                                <span id={durationHelpId} className="mt-1 block text-xs font-normal text-neutral-600">De 1 a {maxDuration} minutos.</span>
+                            </label>
+                            <label className="text-sm font-semibold">Capacidad máxima (personas)
+                                <input required type="number" min={1} max={2147483647} step={1} aria-invalid={!validCapacity || undefined}
+                                    aria-describedby={`${summaryId} ${capacityHelpId}`} className={`${field} mt-1.5`} value={capacity} onChange={event => setCapacity(event.target.value)} />
+                                <span id={capacityHelpId} className="mt-1 block text-xs font-normal text-neutral-600">Cada reserva ocupa un cupo.</span>
+                            </label>
+                        </div>}
+                    </section>
+                </div>
+                <div className="sticky bottom-0 z-20 md:-bottom-6 lg:-bottom-8 -mx-4 -mb-4 space-y-3 rounded-b-card border-t border-line bg-white px-4 py-3 shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)] sm:-mx-5 sm:-mb-5 sm:px-5">
+                    {error && !review && errorMessage}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        <div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
+                            <p className="font-semibold text-neutral-900">{daysText}{!picking && dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText.replace(/ ([apm])\./g, "\u00a0$1.")}</span>}</p>
+                            <p className="text-neutral-600">{detail}<span className={replace ? "" : "max-sm:hidden"}>{weeklyNote}</span></p>
+                        </div>
+                        <div className="flex gap-2 max-sm:w-full">
+                            <button type="button" className={`${panelSecondary} ${step === "hours" ? "max-lg:hidden" : ""}`} onClick={onClose}>Cancelar</button>
+                            {step === "days"
+                                ? <button type="button" className={`${panelPrimary} max-sm:flex-1 lg:hidden`} disabled={picking || !dates.length || basics !== ""} onClick={() => showStep("hours")}>Seguir con las horas</button>
+                                : <button type="button" className={`${panelSecondary} lg:hidden`} onClick={() => showStep("days")}>Cambiar días</button>}
+                            <button ref={saveButton} className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || picking || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
+                        </div>
+                    </div>
                 </div>
             </fieldset>
             {review && <section aria-labelledby={reviewId} className="min-w-0 space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm break-words text-brand-950 sm:p-4">
@@ -391,7 +420,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <button type="button" className={panelPrimary} disabled={busy} onClick={() => publish(review.payload)}>{busy ? "Publicando…" : "Confirmar publicación"}</button>
                 </div>
             </section>}
-            {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
+            {error && review && errorMessage}
         </form>
     );
 }

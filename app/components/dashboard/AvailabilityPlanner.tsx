@@ -44,6 +44,8 @@ const dots = {
     individual: "max-sm:bg-brand-500", group: "max-sm:bg-brand-600",
     weekly: "max-sm:bg-success-500", block: "max-sm:bg-danger-500"
 };
+const tab = "min-h-11 min-w-0 flex-1 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 aria-pressed:bg-brand-100 aria-pressed:text-brand-800";
+const compactDot = { individual: "bg-brand-500", group: "bg-brand-600", weekly: "bg-neutral-500", block: "bg-danger-500" };
 const marks: Partial<Record<keyof typeof color, "success" | "close">> = { weekly: "success", block: "close" };
 function Mark({ tone }: { tone: keyof typeof color }) {
     return marks[tone] ? <AppIcon name={marks[tone]} className="mr-1 inline size-3 shrink-0 stroke-[3] align-[-1px]" /> : null;
@@ -211,7 +213,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             setBlocking(false);
             requestAnimationFrame(() => {
                 editorAnchor.current?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
-                editorAnchor.current?.scrollIntoView({ block: "nearest" });
+                editorAnchor.current?.scrollIntoView({ block: "start" });
             });
         });
     }
@@ -354,14 +356,17 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
 
     function renderCalendar(selection: string[], onSelect: (day: string) => void, picking?: "publish" | "block") {
         const selecting = Boolean(picking);
+        // Junto a las horas el calendario es pequeño: las etiquetas pasan a puntos, como en el celular.
+        const compact = picking === "publish";
+        const seen = new Map<string, Marker["tone"]>();
         return (
-            <div className="overflow-hidden rounded-card border border-line bg-white">
-                <div className="px-3 sm:px-5"><CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
+            <div className={`overflow-hidden border border-line bg-white ${compact ? "rounded-2xl" : "rounded-card"}`}>
+                <div className={compact ? "px-3" : "px-3 sm:px-5"}><CalendarToolbar compact={compact} label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
                     setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
                     if (!selecting) setSelected(today);
                 }} /></div>
                 <CalendarKeyboardHelp id={keyboardHelpId} hidden />
-                <MonthGrid keyboardHelpId={keyboardHelpId} className="gap-px bg-brand-100">
+                <MonthGrid keyboardHelpId={keyboardHelpId} className={compact ? "gap-0.5 px-2 pb-2" : "gap-px bg-brand-100"}>
                     {days.map(date => {
                         const day = dayKey(date);
                         const { entries, recurring, dated, blocks } = itemsFor(day);
@@ -371,22 +376,28 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             ...(dated.some(row => row.status === "available") ? [{ text: "Apertura puntual", tone: "individual" as const }] : []),
                             ...(blocks.length || dated.some(row => row.status !== "available") ? [{ text: "Bloqueo", tone: "block" as const }] : [])
                         ];
+                        // El horario habitual está en casi todos los días: aquí solo se marca lo especial.
+                        const shown = compact ? markers.filter(marker => marker.tone !== "weekly") : markers;
+                        if (compact) for (const marker of shown) seen.set(marker.tone === "group" || entries.length && marker.tone === "individual" && marker.text !== "Apertura puntual" ? "Horario personalizado" : marker.text, marker.tone);
                         return <button key={day} data-calendar-day={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={selecting && day < today}
                             onClick={() => onSelect(day)}
-                            className={`relative min-h-12 min-w-0 p-1 text-left align-top text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 sm:min-h-22 sm:p-1.5 ${picking && selection.includes(day) ? picking === "block" ? "bg-danger-100 hover:bg-danger-200" : "bg-success-200 hover:bg-success-300" : "bg-white hover:bg-brand-50"} ${picking ? "" : "aria-pressed:bg-brand-50 aria-pressed:ring-2 aria-pressed:ring-brand-500 aria-pressed:ring-inset"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
-                            {picking && selection.includes(day) && <span className={`absolute top-1.5 right-1 sm:right-1.5 ${picking === "block" ? "text-danger-600" : "text-success-700"}`}><AppIcon name={picking === "block" ? "close" : "success"} className="size-4 stroke-[2.5]" /></span>}
+                            className={`relative min-w-0 p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 ${compact ? "flex min-h-11 flex-col items-center justify-center rounded-xl lg:min-h-10" : "min-h-12 text-left align-top sm:min-h-22 sm:p-1.5"} ${picking && selection.includes(day) ? picking === "block" ? "bg-danger-100 hover:bg-danger-200" : "bg-success-200 hover:bg-success-300" : "bg-white hover:bg-brand-50"} ${picking ? "" : "aria-pressed:bg-brand-50 aria-pressed:ring-2 aria-pressed:ring-brand-500 aria-pressed:ring-inset"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
+                            {picking && selection.includes(day) && <span className={`absolute ${compact ? "top-1 right-1" : "top-1.5 right-1 max-[22rem]:top-1 max-[22rem]:right-0.5 sm:right-1.5"} ${picking === "block" ? "text-danger-600" : "text-success-700"}`}><AppIcon name={picking === "block" ? "close" : "success"} className={compact ? "size-3 stroke-[3]" : "size-4 stroke-[2.5] max-[22rem]:size-3"} /></span>}
                             <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "bg-brand-700 text-white" : ""}`}>{date.getUTCDate()}</span>
-                            <span className="mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5">
-                                {markers.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${picking === "publish" && marker.tone === "weekly" ? "bg-neutral-100 text-neutral-700 max-sm:bg-neutral-500" : `${color[marker.tone]} ${dots[marker.tone]}`}`}>
-                                    <span className="hidden sm:inline">{picking !== "publish" && <Mark tone={marker.tone} />}{marker.text}</span>
+                            <span className={compact ? "absolute bottom-1 flex gap-0.5" : "mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5"}>
+                                {shown.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full ${compact ? compactDot[marker.tone] : `sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${color[marker.tone]} ${dots[marker.tone]}`}`}>
+                                    {!compact && <span className="hidden sm:inline"><Mark tone={marker.tone} />{marker.text}</span>}
                                 </span>)}
-                                {markers.length > 3 && <span className="hidden px-1 text-[10px] sm:block">+{markers.length - 3}</span>}
+                                {!compact && markers.length > 3 && <span className="hidden px-1 text-[10px] sm:block">+{markers.length - 3}</span>}
                             </span>
                         </button>;
                     })}
                 </MonthGrid>
+                {compact && seen.size > 0 && <ul aria-label="Lo que ya tienes" className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-xs text-neutral-600">
+                    {[...seen].map(([text, tone]) => <li key={text} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-1.5 rounded-full ${compactDot[tone]}`} />{text}</li>)}
+                </ul>}
             </div>
         );
     }
@@ -450,32 +461,33 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                     <button type="button" className={`${panelSecondary} min-h-11`} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
                 </div>
             </section>}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <div className={`${card} flex flex-col items-start`}>
-                    <h3 className="text-lg font-semibold">Horario habitual</h3>
-                    <p className="mt-1 text-sm text-neutral-600">Configura los días y horas en los que atiendes normalmente.</p>
-                    {summary && !loadError && <p className="mt-2 mb-3 text-sm font-semibold first-letter:uppercase">{summary}</p>}
-                    <button type="button" className={`${panelPrimary} mt-auto max-md:mt-3`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
-                        {loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? "Editar" : "Configurar horario"}
+            {/* Con un editor abierto, las tarjetas se reducen a una barra con los mismos botones. */}
+            <div className={editor ? "grid grid-cols-2 gap-1 rounded-card border border-line bg-white p-1.5 lg:flex" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
+                <div className={editor ? "contents" : `${card} flex flex-col items-start`}>
+                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Horario habitual</h3>
+                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Configura los días y horas en los que atiendes normalmente.</p>
+                    {summary && !loadError && !editor && <p className="mt-2 mb-3 text-sm font-semibold first-letter:uppercase">{summary}</p>}
+                    <button type="button" className={editor ? tab : `${panelPrimary} mt-auto max-md:mt-3`} aria-pressed={editor ? editor.kind === "weekly" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
+                        {loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? editor ? "Editar horario" : "Editar" : "Configurar horario"}
                     </button>
                 </div>
-                <div className={`${card} flex flex-col items-start`}>
-                    <h3 className="text-lg font-semibold">Horario personalizado</h3>
-                    <p className="mt-1 text-sm text-neutral-600">Agrega fechas y horarios especiales cuando los necesites.</p>
-                    <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                        <button type="button" className={panelSecondary} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}>Agregar fechas</button>
-                        <button type="button" className={panelSecondary} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
+                <div className={editor ? "contents" : `${card} flex flex-col items-start`}>
+                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Horario personalizado</h3>
+                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Agrega fechas y horarios especiales cuando los necesites.</p>
+                    <div className={editor ? "contents" : "mt-auto flex flex-wrap gap-2 pt-3"}>
+                        <button type="button" className={editor ? tab : panelSecondary} aria-pressed={editor ? editor.kind === "dated" && editor.mode !== "GROUP" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}>Agregar fechas</button>
+                        <button type="button" className={editor ? tab : panelSecondary} aria-pressed={editor ? editor.kind === "dated" && editor.mode === "GROUP" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
                     </div>
                 </div>
-                <div className={`${card} flex flex-col items-start md:max-xl:col-span-2`}>
-                    <h3 className="text-lg font-semibold">Tiempo libre</h3>
-                    <p className="mt-1 text-sm text-neutral-600">Cierra unas horas, un feriado o tus vacaciones.</p>
-                    <button type="button" className={`${panelSecondary} mt-auto max-xl:mt-3`} aria-pressed={blocking} disabled={!data || removing !== null} onClick={startBlocking}>Bloquear tiempo</button>
+                <div className={editor ? "contents" : `${card} flex flex-col items-start md:max-xl:col-span-2`}>
+                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Tiempo libre</h3>
+                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Cierra unas horas, un feriado o tus vacaciones.</p>
+                    <button type="button" className={editor ? tab : `${panelSecondary} mt-auto max-xl:mt-3`} aria-pressed={blocking} disabled={!data || removing !== null} onClick={startBlocking}>Bloquear tiempo</button>
                 </div>
             </div>
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-success-800">{notice}</p>}
-            {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
+            {editor && <div ref={editorAnchor} tabIndex={-1} className="scroll-mt-4 focus:outline-none">
                 {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Al guardar, este horario reemplazará el horario semanal de los servicios que elijas. Hasta entonces, sigue vigente el actual. Revisa el calendario, los servicios y el lugar.</p>}
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
                     key={`weekly-${editorVersion}`} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
@@ -580,9 +592,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         <button type="button" className={action} onClick={() => setEditingVenue(venue.id)}>Editar lugar</button>
                     </li>)}
                 </ul>
-                {editingVenue !== null ? <VenueEditor key={editingVenue} endpoint={venueEndpoint}
-                    initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} /> :
-                    <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>}
+                <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>
+                {editingVenue !== null && <VenueEditor key={editingVenue} endpoint={venueEndpoint}
+                    initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} />}
             </details></div>
         </section>
     );

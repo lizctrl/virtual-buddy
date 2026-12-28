@@ -127,15 +127,22 @@ describe("VB-40 continuous date selection", () => {
         expect(html(false, "GROUP")).not.toContain("Próximos 15 días");
     });
     it("builds one-tap periods across the year, starting tomorrow when today is over", () => {
-        expect(presets("2026-12-27", false)).toEqual([
-            { label: "Próximos 15 días", start: "2026-12-27", end: "2027-01-10" },
-            { label: "Lo que queda de diciembre", start: "2026-12-27", end: "2026-12-31" },
-            { label: "Todo enero", start: "2027-01-01", end: "2027-01-31" }
+        const labels = (today: string, skip: boolean) => presets(today, skip).map(row => row.periods.map(item => item.label));
+        const find = (today: string, skip: boolean, label: string) => presets(today, skip).flatMap(row => row.periods).find(item => item.label === label);
+        // Miércoles 30 de diciembre de 2026.
+        expect(presets("2026-12-30", false)).toEqual([
+            { unit: "Día", periods: [{ label: "Hoy", start: "2026-12-30", end: "2026-12-30" }, { label: "Mañana", start: "2026-12-31", end: "2026-12-31" }] },
+            { unit: "Semana", periods: [{ label: "Esta semana", start: "2026-12-30", end: "2027-01-03" }, { label: "Próxima semana", start: "2027-01-04", end: "2027-01-10" }] },
+            { unit: "Mes", periods: [{ label: "Resto de diciembre", start: "2026-12-30", end: "2026-12-31" }, { label: "Todo enero", start: "2027-01-01", end: "2027-01-31" }] },
+            { unit: "Otro", periods: [{ label: "Próximos 15 días", start: "2026-12-30", end: "2027-01-13" }] }
         ]);
-        expect(presets("2026-12-27", true)[0]).toMatchObject({ start: "2026-12-28", end: "2027-01-11" });
-        expect(presets("2026-12-30", true).map(item => item.label)).toEqual(["Próximos 15 días", "Todo enero"]);
-        expect(presets("2028-01-31", false).at(-1)).toMatchObject({ label: "Todo febrero", end: "2028-02-29" });
-        for (const preset of presets("2026-07-01", false)) expect(range(preset.start, preset.end, new Date("2026-07-01T18:00:00Z")).error).toBe("");
+        expect(find("2026-12-30", true, "Esta semana")).toMatchObject({ start: "2026-12-31", end: "2027-01-03" });
+        // Domingo: la semana ya termina y la próxima empieza mañana.
+        expect(labels("2026-12-27", false).slice(0, 2)).toEqual([["Hoy", "Mañana"], ["Próxima semana"]]);
+        expect(find("2026-12-27", true, "Próxima semana")).toMatchObject({ start: "2026-12-28", end: "2027-01-03" });
+        expect(labels("2026-12-30", true)).toEqual([["Mañana"], ["Esta semana", "Próxima semana"], ["Todo enero"], ["Próximos 15 días"]]);
+        expect(find("2028-01-31", false, "Todo febrero")).toMatchObject({ end: "2028-02-29" });
+        for (const preset of presets("2026-07-01", false).flatMap(row => row.periods)) expect(range(preset.start, preset.end, new Date("2026-07-01T18:00:00Z")).error).toBe("");
     });
 });
 

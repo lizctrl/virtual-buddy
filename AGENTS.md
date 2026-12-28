@@ -348,6 +348,8 @@ message is rejected at `git commit` time. Bypass deliberately with
   removed from the day detail (`LegacyHours`).
 - "Agregar fechas" picks days on one calendar with one-tap periods
   (`periodPresets`); do not bring back a Desde/Hasta pair of calendars.
+  Days and hours sit side by side from `lg`; below it they are two steps. The
+  summary and save button stay in a sticky bar; the pair must fit in 1440x787.
 - Business blocks are made and removed on the same calendar ("Bloquear
   tiempo": hours in the week, first and last day in the month) and always
   confirmed in `BlockDialog`. `ScheduleBlocks` no longer exists; do not add

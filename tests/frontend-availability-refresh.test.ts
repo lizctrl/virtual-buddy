@@ -23,7 +23,11 @@ function deferred() {
 }
 const catalogCalls = () => vi.mocked(apiGet).mock.calls.filter(([url]) => url.startsWith("/api/v1/catalog?"));
 
-beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
+beforeAll(() => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+});
 beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(apiGet).mockImplementation(async url => {
@@ -53,6 +57,29 @@ async function addVenue(form: HTMLElement) {
 }
 
 describe("VB-23 availability refresh after saving a venue", () => {
+    it("adds a venue in a window, keeps typed data on an outside click or an error, and returns focus", async () => {
+        const form = await setup("dated");
+        const add = within(form).getByRole("button", { name: "+ Agregar lugar" });
+        await userEvent.click(add);
+        let dialog = screen.getByRole("dialog", { name: "Nuevo lugar" });
+        const name = () => within(dialog).getByRole("textbox", { name: "Nombre" }) as HTMLInputElement;
+        expect(document.activeElement).toBe(name());
+        await userEvent.click(dialog);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(add));
+        await userEvent.click(add);
+        dialog = screen.getByRole("dialog", { name: "Nuevo lugar" });
+        await userEvent.type(name(), "Local QA");
+        await userEvent.click(dialog);
+        vi.mocked(apiPost).mockResolvedValueOnce(unavailable);
+        await userEvent.type(name(), "{Enter}");
+        expect((await within(dialog).findByRole("alert")).textContent).toContain(unavailable.message);
+        expect(name().value).toBe("Local QA");
+        expect(apiPost).toHaveBeenCalledTimes(1);
+        await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(form.isConnected).toBe(true);
+    });
     it("keeps the selected service and permits one weekly save during a slow schedule refresh", async () => {
         const form = await setup();
         const pending = deferred();
@@ -82,7 +109,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
         expect(alert.textContent).toContain(unavailable.message);
         expect(form.isConnected).toBe(true);
         expect((within(form).getByRole("combobox", { name: /^Servicio/ }) as HTMLSelectElement).value).toBe("2");
-        expect(within(form).getByText("30 min por cita", { exact: true })).toBeTruthy();
+        expect(within(form).getByText(/32 turnos previstos de 30 min/)).toBeTruthy();
         expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(catalogCalls()).toHaveLength(1);
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
