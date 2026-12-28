@@ -96,3 +96,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Reservar un servicio: el mes y las horas del día elegido se ven a la vez, separadas en mañana, tarde y noche, con el resumen al lado. Reemplaza las vistas Día, Semana, Mes y Lista de esa página; las agendas las conservan.
 - Página pública del negocio: cada servicio abre sus horarios con un toque, agrupado por categoría. Ya no hay servicio preseleccionado ni resumen lateral.
 - Explorar: búsqueda arriba, cantón solo tras elegir provincia y tarjetas con la portada (color, dibujo y frase) de cada negocio. Mis citas conserva su diseño por decisión de la propietaria.
+- Notificaciones: una sección por día (Hoy, Ayer o la fecha) con los avisos en una sola lista; la hora de Costa Rica se dice una vez arriba.
