@@ -2,6 +2,7 @@
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
+import AlertIcon from "@/app/components/ui/AlertIcon";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
 import ClientBlock, { useClientBlocks } from "./ClientBlock";
@@ -76,6 +77,8 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
         </div>
     );
 }
+
+const alertButton = "min-h-11 rounded-control px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 
 export function AppointmentDetail({ appointment, anchor, trigger, close, saving, actionError, personal, updateStatus }: {
     appointment: Appointment;
@@ -202,16 +205,18 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             onKeyDown={trapDialogFocus}
             onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
-            className="fixed inset-x-3 bottom-3 top-auto m-0 w-auto max-h-[calc(100dvh-24px)] max-w-none overflow-y-auto rounded-card border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-brand-deep/20 sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-48px)] sm:w-96">
-            <div className="p-4 sm:p-5">
-                <header className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+            className="alert-pop fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-white p-0 text-center text-ink shadow-2xl backdrop:bg-black/50 sm:max-h-[calc(100dvh-48px)]">
+            <div className="relative p-5 sm:p-7">
+                <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label={cancelling || moving ? "Volver al detalle" : "Cerrar detalle"}
+                    className="absolute top-2 right-2 min-h-11 min-w-11 rounded-lg text-2xl leading-tight text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-600">×</button>
+                {/* Each step replaces the detail; hiding it keeps the button that gets the focus back. */}
+                <div hidden={cancelling !== null || moving !== null}>
+                <AlertIcon look={notice ? "success" : appointment.status === "pending" ? "warning" : appointment.status === "confirmed" ? "info" : "muted"} />
+                <header className="mt-4">
                         <p className="text-xs font-medium text-neutral-500">{appointment.group ? `Sesión grupal · Turno #${appointment.group.slotId}` : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}Reserva #${appointment.id}`}</p>
-                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
-                    </div>
-                    <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label="Cerrar detalle"
-                        className="min-h-11 min-w-11 shrink-0 rounded-lg bg-neutral-100 px-2.5 py-1 text-lg leading-tight text-neutral-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-brand-600">×</button>
+                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
                 </header>
+                {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-sm text-success-900">{notice}</p>}
                 <div className="mt-3 rounded-xl bg-neutral-50 p-3">
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : tone.label}</span>
                     <p className="mt-2 text-sm font-semibold">{formatAppointment(appointment.dueDate)}</p>
@@ -221,7 +226,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                 {!personal && appointment.group && <section aria-label="Participantes" className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-950">
                     <h5 className="mt-3 font-bold">Participantes</h5>
                     {!appointment.group.participants.length && <p className="mt-1">Todavía no hay reservas para esta sesión.</p>}
-                    <ul className="mt-2 space-y-2">
+                    <ul className="mt-2 space-y-2 text-left">
                         {appointment.group.participants.map(row => <li key={row.id} className="rounded-lg bg-white p-3">
                             <p className="break-words font-semibold">{clientName(row)}</p>
                             <p className="text-xs">{toneFor(row.status).label} · Reserva #{row.id}</p>
@@ -269,48 +274,45 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
-                {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-sm text-success-900">{notice}</p>}
-                {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
-                {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
-                    <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "confirmed")}
-                            className="min-h-11 rounded-control bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
-                        {!upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
-                            className="min-h-11 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>}
-                    </div>
-                )}
-                {!appointment.group && updateStatus && upcoming && <div className="mt-3 flex flex-wrap gap-2">
-                    {!personal && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
-                        className="min-h-11 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 disabled:opacity-50">Reprogramar</button>}
-                    <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className="min-h-11 rounded-lg border border-danger-200 px-3 py-2 text-sm font-semibold text-danger-800 hover:bg-danger-50 disabled:opacity-50">Cancelar cita</button>
+                {!appointment.group && updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <div className="mt-5 flex flex-wrap justify-center gap-2">
+                    {!personal && appointment.status === "pending" && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "confirmed")}
+                        className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`}>Confirmar</button>}
+                    {!personal && !upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
+                        className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>Rechazar</button>}
+                    {!personal && upcoming && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
+                        className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>Reprogramar</button>}
+                    {upcoming && <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
+                        className={`${alertButton} bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700`}>Cancelar cita</button>}
                 </div>}
+                </div>
                 {moving && <RescheduleAppointment key={moving.id} appointment={moving} saving={saving !== null} onSave={reschedule} onClose={keepReservation} />}
                 {cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
-                    className="mt-4 space-y-3 rounded-xl border border-danger-200 bg-danger-50 p-3">
-                    <h5 id={cancellationId} className="font-bold text-danger-950">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
-                    <p className="break-words text-sm text-danger-950">{personal ? businessName(cancelling) : clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
-                    <p className="text-sm text-danger-950">{formatAppointment(cancelling.dueDate)} · {appointmentHours(cancelling)} · Hora de Costa Rica</p>
-                    <p className="text-sm text-danger-900">{personal
+                    className="space-y-3">
+                    <AlertIcon look="warning" />
+                    <h5 id={cancellationId} className="text-2xl font-bold text-ink">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
+                    <p className="break-words text-sm font-semibold text-ink">{personal ? businessName(cancelling) : clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
+                    <p className="text-sm text-neutral-700">{formatAppointment(cancelling.dueDate)} · Hora de Costa Rica</p>
+                    <p className="text-sm text-neutral-700">{personal
                         ? "Tu lugar quedará libre para otra persona y el negocio verá el aviso. Si cambias de idea, tendrás que reservar de nuevo."
                         : appointment.group
                         ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
                         : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
-                    {!personal && <div>
-                        <label htmlFor={`${cancellationId}-reason`} className="block text-sm font-semibold text-danger-950">Motivo de la cancelación</label>
+                    {!personal && <div className="text-left">
+                        <label htmlFor={`${cancellationId}-reason`} className="block text-sm font-semibold text-ink">Motivo de la cancelación</label>
                         <textarea ref={reasonField} id={`${cancellationId}-reason`} rows={2} maxLength={500} required value={reason} disabled={saving !== null}
                             aria-invalid={reasonError ? true : undefined} aria-describedby={`${cancellationId}-help`}
                             onChange={event => { setReason(event.target.value); setReasonError(""); }} placeholder="Ej. Tuvimos una emergencia"
                             className="mt-1 w-full rounded-control border border-field bg-white p-3 text-sm" />
-                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`text-xs ${reasonError ? "font-semibold text-danger-800" : "text-danger-900"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
+                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`text-xs ${reasonError ? "font-semibold text-danger-800" : "text-neutral-600"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
                     </div>}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
-                            className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
+                            className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
                         <button type="button" disabled={saving !== null} onClick={confirmCancellation}
-                            className="min-h-11 rounded-lg bg-danger-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50">{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar reserva"}</button>
+                            className={`${alertButton} bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700`}>{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar reserva"}</button>
                     </div>
                 </section>}
+                {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
             </div>
         </dialog>
     );

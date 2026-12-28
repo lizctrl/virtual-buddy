@@ -61,11 +61,13 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
     }
 
     return <div className="mt-2 space-y-2">
+        <div className="flex flex-wrap items-center gap-2 in-[dl]:justify-center">
         {blocked && <span className="inline-flex rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Cliente bloqueado</span>}
         {!open && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
             onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}
-            className={`${panelSecondary} flex ${blocked ? "" : "border-danger-200 text-danger-800 hover:bg-danger-50"}`}>{blocked ? saving ? "Guardando…" : "Desbloquear cliente" : "Bloquear cliente"}</button>}
-        {open && <section aria-label={`Bloquear a ${name}`} aria-busy={saving} className="space-y-2 rounded-lg border border-danger-200 bg-danger-50 p-3">
+            className={`${panelSecondary} ${blocked ? "" : "border-danger-200 text-danger-800 hover:bg-danger-50"}`}>{blocked ? saving ? "Guardando…" : "Desbloquear cliente" : "Bloquear cliente"}</button>}
+        </div>
+        {open && <section aria-label={`Bloquear a ${name}`} aria-busy={saving} className="space-y-2 rounded-lg border border-danger-200 bg-danger-50 p-3 text-left">
             <label htmlFor={fieldId} className="block text-sm font-semibold text-neutral-900">Motivo del bloqueo</label>
             <textarea ref={field} id={fieldId} rows={2} maxLength={500} value={reason} disabled={saving} aria-describedby={`${fieldId}-help`}
                 onChange={event => { setReason(event.target.value); setError(""); }} placeholder="Ej. Inasistencias repetidas"

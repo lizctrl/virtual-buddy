@@ -1,6 +1,6 @@
-import { ArrowRight, ArrowUpRight, Banknote, Clock3, Scissors, ChartNoAxesCombined, Store, CreditCard, Settings, UsersRound, ClipboardList, ArrowLeft, CircleHelp, Share2, Link as LinkIcon, LayoutDashboard, Compass, CalendarDays, UserRound, LogOut, LogIn, Bell } from "lucide-react";
+import { Check, ArrowRight, ArrowUpRight, Banknote, Clock3, Scissors, ChartNoAxesCombined, Store, CreditCard, Settings, UsersRound, ClipboardList, ArrowLeft, CircleHelp, Share2, Link as LinkIcon, LayoutDashboard, Compass, CalendarDays, UserRound, LogOut, LogIn, Bell } from "lucide-react";
 
-const icons = { hours: Clock3, services: Scissors, statistics: ChartNoAxesCombined, business: Store, subscription: CreditCard, settings: Settings, clients: UsersRound, reservations: ClipboardList, back: ArrowLeft, forward: ArrowRight, open: ArrowUpRight, income: Banknote, help: CircleHelp, share: Share2, link: LinkIcon, panel: LayoutDashboard, explore: Compass, calendar: CalendarDays, profile: UserRound, logout: LogOut, login: LogIn, notifications: Bell };
+const icons = { success: Check, hours: Clock3, services: Scissors, statistics: ChartNoAxesCombined, business: Store, subscription: CreditCard, settings: Settings, clients: UsersRound, reservations: ClipboardList, back: ArrowLeft, forward: ArrowRight, open: ArrowUpRight, income: Banknote, help: CircleHelp, share: Share2, link: LinkIcon, panel: LayoutDashboard, explore: Compass, calendar: CalendarDays, profile: UserRound, logout: LogOut, login: LogIn, notifications: Bell };
 export type AppIconName = keyof typeof icons;
 /** One icon vocabulary across public, client and business screens. */
 export default function AppIcon({ name, className = "size-5" }: { name: AppIconName; className?: string }) {

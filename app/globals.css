@@ -130,6 +130,9 @@
 .calendar-timeline-event { border-left-width: 3px; }
 .calendar-timeline-event:is(:hover, :focus-within) { min-height: 3.25rem; overflow: visible; z-index: 30; }
 .calendar-timeline-event:is(:hover, :focus-within) > span { height: auto; min-height: 100%; overflow: visible; }
+/* Alert-style dialog: the reduced-motion rule below turns this off. */
+@keyframes alert-pop { 0% { transform: scale(.8); opacity: 0; } 55% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
+.alert-pop { animation: alert-pop .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
 @media (forced-colors: active) { button, input, select, textarea, [role="dialog"], .calendar-timeline-event { border: 1px solid ButtonText; } }
 
