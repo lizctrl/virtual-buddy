@@ -90,3 +90,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Servicios: catálogos como filtros arriba, una sección pastel por catálogo y una tarjeta por servicio con un solo «Editar» (duración y precio). Sin monto no hay precio; colones es la moneda inicial.
 - Servicios: «Editar» incluye el nombre y hay un botón para eliminar con confirmación. Con citas próximas no se elimina. `ConfirmDialog` es la confirmación común de esta acción y de los bloqueos.
 - Clientes: filtros «Todos» y «Bloqueados», búsqueda sin acentos y una tarjeta por persona. Bloquear pide el motivo en `ConfirmDialog`.
+- Mi negocio: tres secciones pastel (`PanelSection`) para portada, ubicación y WhatsApp, con su estado a la vista y un enlace a la página pública.

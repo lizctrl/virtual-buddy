@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import Select from "@/app/components/ui/Select";
 import { apiPatch } from "@/app/lib/api/client";
 import { businessLocation, provinces } from "@/app/lib/costa-rica-locations";
+import PanelSection, { failedNotice, PublishedChip, savedNotice } from "./PanelSection";
 import { panelPrimary } from "./panel-styles";
 
 export function LocationFields({ initialCode = null }: { initialCode?: number | null }) {
@@ -66,17 +67,14 @@ function LocationForm({ businessId, cantonCode, onSave }: {
     }
 
     return (
-        <section className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
+        <PanelSection id="business-location-title" icon="location" tone="sand" title="Ubicación" text="Para que te encuentren en Explorar."
+            aside={<PublishedChip on={cantonCode !== null} yes="Visible" no="Sin ubicación" />}>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
-                <div>
-                    <h2 className="font-bold text-neutral-900">Ubicación del negocio</h2>
-                    <p className="mt-1 text-sm text-neutral-600">Publica la provincia y el cantón donde atiendes para que te encuentren en Explorar.</p>
-                </div>
                 <fieldset disabled={saving} className="min-w-0"><LocationFields initialCode={cantonCode} /></fieldset>
                 <button ref={saveButton} type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar ubicación"}</button>
-                {notice && <p role="status" className="text-sm text-success-800">{notice}</p>}
-                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error}</p>}
+                {notice && <p role="status" className={savedNotice}>{notice}</p>}
+                {error && <p ref={errorRef} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
             </form>
-        </section>
+        </PanelSection>
     );
 }

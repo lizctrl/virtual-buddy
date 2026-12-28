@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import Input from "@/app/components/ui/Input";
 import { apiPatch } from "@/app/lib/api/client";
 import { formatWhatsapp, whatsappDigits, whatsappError } from "@/app/lib/whatsapp";
+import PanelSection, { failedNotice, PublishedChip, savedNotice } from "./PanelSection";
 import { panelPrimary } from "./panel-styles";
 
 /** Optional public number. Mount with key={businessId}: a draft never moves to another business. */
@@ -48,21 +49,19 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
     }
 
     return (
-        <section className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
+        <PanelSection id="business-contact-title" icon="message" tone="green" title="WhatsApp" text="Para que tus clientes te escriban."
+            aside={<PublishedChip on={!!whatsapp} yes="Visible" no="Opcional" />}>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
-                <div>
-                    <h2 className="font-bold text-neutral-900">Contacto por WhatsApp (opcional)</h2>
-                    <p id="business-whatsapp-help" className="mt-1 text-sm text-neutral-600">Cualquier persona podrá verlo en la página de tu negocio, y tus clientes en el detalle de su cita. Usa un número del negocio. Déjalo vacío para no mostrarlo.</p>
-                </div>
                 <fieldset disabled={saving} className="min-w-0">
                     <Input id="business-whatsapp" type="tel" autoComplete="off" maxLength={30} label="Número de WhatsApp" placeholder="8888 7777"
                         aria-describedby="business-whatsapp-help" error={fieldError || undefined} value={value}
                         onChange={event => { setValue(event.target.value); setFieldError(""); setNotice(""); }} />
+                    <p id="business-whatsapp-help" className="mt-1 text-xs text-neutral-600">Es público: usa el número del negocio. Déjalo vacío para no mostrarlo.</p>
                 </fieldset>
                 <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar WhatsApp"}</button>
-                {notice && <p ref={status} role="status" tabIndex={-1} className="text-sm text-success-800 focus-visible:outline-2 focus-visible:outline-brand-600">{notice}</p>}
-                {error && <p ref={alert} role="alert" tabIndex={-1} className="text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error.message}</p>}
+                {notice && <p ref={status} role="status" tabIndex={-1} className={savedNotice}>{notice}</p>}
+                {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             </form>
-        </section>
+        </PanelSection>
     );
 }

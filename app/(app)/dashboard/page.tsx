@@ -253,9 +253,9 @@ export default function DashboardPage() {
                     {tab === "appointments" && <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
                         <AppIcon name="hours" className="size-4 shrink-0" />Modificar horario
                     </button>}
-                    {tab === "location" && <Button id="new-business-button" type="button" variant="ghost" className="max-sm:-ml-4" onClick={openCreate}>
-                        Solicitar otro negocio
-                    </Button>}
+                    {tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
+                        <span aria-hidden="true">+</span> Solicitar otro negocio
+                    </button>}
                 </div>}
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
@@ -310,7 +310,7 @@ export default function DashboardPage() {
                 />
             )}
             {tab === "location" && (
-                <div className="grid items-start gap-5 xl:grid-cols-2">
+                <div className="grid gap-4 xl:grid-cols-2">
                     <div className="min-w-0 xl:col-span-2"><BusinessAppearance key={`cover:${business.id}`} businessId={business.id} name={business.name} cover={business}
                         onSave={cover => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, ...cover } : item))} /></div>
                     <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}

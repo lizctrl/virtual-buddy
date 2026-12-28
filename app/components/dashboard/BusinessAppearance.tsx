@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import BusinessCover, { CoverArtIcon } from "@/app/components/directory/BusinessCover";
+import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
 import { apiPatch } from "@/app/lib/api/client";
 import { coverArts, coverColors, isCoverArt, isCoverColor, taglineLimit, type BusinessCoverFields, type CoverArt, type CoverColor } from "@/app/lib/business-cover";
-import { panelPrimary } from "./panel-styles";
+import PanelSection, { failedNotice, savedNotice } from "./PanelSection";
+import { panelPrimary, panelSecondary } from "./panel-styles";
 
 const focusRing = "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700";
 
@@ -45,12 +48,15 @@ export default function BusinessAppearance({ businessId, name, cover, onSave }: 
         }
     }
 
-    return <section aria-labelledby="business-cover-title" className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
-        <h2 id="business-cover-title" tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">Portada de tu negocio</h2>
-        <p className="mt-1 text-sm text-neutral-600">La ves en Inicio y tus clientes en la página donde reservan.</p>
-        <div className="mt-5 grid min-w-0 items-start gap-6 xl:grid-cols-2">
-            <div role="group" aria-label="Vista previa" className="min-w-0 xl:order-2">
-                <p aria-hidden="true" className="mb-2 text-sm font-medium text-neutral-700">Vista previa</p>
+    // La vista previa ya muestra el borrador; esto avisa que los clientes todavía no.
+    const pending = color !== (isCoverColor(cover.coverColor) ? cover.coverColor : "petroleo")
+        || art !== (isCoverArt(cover.coverArt) ? cover.coverArt : null) || tagline.trim() !== (cover.tagline ?? "");
+
+    return <PanelSection id="business-cover-title" icon="business" tone="petrol" title="Portada de tu negocio" text="Lo primero que ven tus clientes al reservar."
+        aside={<Link href={`/businesses/${businessId}`} className={`${panelSecondary} max-sm:w-full`}>Ver mi página <AppIcon name="open" className="size-4 shrink-0" /></Link>}>
+        <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2 xl:gap-8">
+            <div role="group" aria-label="Vista previa" className="min-w-0 xl:sticky xl:top-0 xl:order-2">
+                <p aria-hidden="true" className="mb-2 text-sm font-medium text-neutral-700">Así se ve</p>
                 <BusinessCover name={name} cover={{ coverColor: color, coverArt: art, tagline: tagline.trim() }} title={<p className="text-xl font-semibold break-words text-neutral-900">{name}</p>} />
             </div>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-5">
@@ -65,11 +71,11 @@ export default function BusinessAppearance({ businessId, name, cover, onSave }: 
                 </fieldset>
                 <fieldset disabled={saving} className="min-w-0">
                     <legend className="text-sm font-medium text-neutral-700">Dibujo</legend>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
                         {([null, ...Object.keys(coverArts)] as (CoverArt | null)[]).map(key => <label key={key ?? "none"} className="relative cursor-pointer">
                             <input type="radio" name="cover-art" value={key ?? ""} checked={art === key} onChange={() => { setArt(key); setNotice(""); }} className="peer sr-only" />
-                            <span className={`flex min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm text-neutral-700 hover:bg-brand-50 peer-checked:border-brand-700 peer-checked:bg-brand-50 peer-checked:font-semibold peer-checked:text-brand-800 ${focusRing}`}>
-                                {key && <CoverArtIcon art={key} className="size-4 shrink-0" />}{key ? coverArts[key] : "Sin dibujo"}
+                            <span className={`flex h-full min-h-11 items-center gap-2 rounded-xl border border-line px-2.5 py-2 text-sm leading-tight text-neutral-700 sm:min-h-20 sm:flex-col sm:justify-center sm:px-1.5 sm:text-center sm:text-xs hover:bg-brand-50 peer-checked:border-brand-700 peer-checked:bg-brand-50 peer-checked:font-semibold peer-checked:text-brand-800 ${focusRing}`}>
+                                {key ? <CoverArtIcon art={key} className="size-5 shrink-0" /> : <AppIcon name="close" className="size-5 shrink-0" />}{key ? coverArts[key] : "Sin dibujo"}
                             </span>
                         </label>)}
                     </div>
@@ -79,10 +85,13 @@ export default function BusinessAppearance({ businessId, name, cover, onSave }: 
                         value={tagline} onChange={event => { setTagline(event.target.value); setNotice(""); }} />
                     <p id="business-tagline-help" className="mt-1 text-xs text-neutral-600">Hasta {taglineLimit} caracteres. Es pública: no escribas datos personales.</p>
                 </fieldset>
-                <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar portada"}</button>
-                {notice && <p ref={status} role="status" tabIndex={-1} className="text-sm text-success-800 focus-visible:outline-2 focus-visible:outline-brand-600">{notice}</p>}
-                {error && <p ref={alert} role="alert" tabIndex={-1} className="text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error.message}</p>}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar portada"}</button>
+                    {pending && !saving && <p className="text-sm text-neutral-600">Tienes cambios sin guardar.</p>}
+                </div>
+                {notice && <p ref={status} role="status" tabIndex={-1} className={savedNotice}>{notice}</p>}
+                {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             </form>
         </div>
-    </section>;
+    </PanelSection>;
 }
