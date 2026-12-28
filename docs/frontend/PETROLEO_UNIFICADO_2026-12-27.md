@@ -58,7 +58,7 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 ## Citas desde Inicio — 2026-12-27
 
 - «Hoy» muestra las citas de hoy; la otra columna, el próximo día que tiene citas («Mañana» o la fecha exacta). Cada cita abre el mismo detalle de la agenda.
-- El detalle permite reprogramar, cancelar (motivo obligatorio en pantalla) y bloquear al cliente (motivo interno). Sirve igual en Agenda y Reservas. Una cita futura pendiente se confirma, se mueve o se cancela; «Rechazar» queda para las pasadas.
+- El detalle permite reprogramar, cancelar (motivo obligatorio en pantalla) y bloquear al cliente (motivo interno). Sirve igual en Agenda y Reservas. No hay botón «Confirmar» (decisión de la propietaria: las reservas nuevas ya nacen confirmadas). Una cita futura pendiente se mueve o se cancela; «Rechazar» queda para las pasadas.
 - Bloquear impide reservas nuevas y no cancela las citas existentes.
 - El detalle se ve como una alerta: centrado, ícono grande, fondo gris y animación corta (se apaga con movimiento reducido). Cancelar y reprogramar reemplazan el detalle en la misma ventana. Es estilo propio (`AlertIcon`, `.alert-pop`), sin librería nueva.
 - Verificado: 323 pruebas de pantallas y 280 de servidor en bases desechables, y el recorrido completo en navegador con una cita temporal, ya borrada. Pendiente: celular real, Safari y envío real de correo.

@@ -234,7 +234,6 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                {row.status === "pending" && <button type="button" disabled={busy} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-control bg-brand px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
                                 <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
                                 <button type="button" disabled={busy} onClick={event => requestReschedule(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-line bg-white px-3 text-xs font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Reprogramar a {clientName(row)}</button>
                             </div>}
@@ -275,8 +274,6 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
                 {!appointment.group && updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <div className="mt-5 flex flex-wrap justify-center gap-2">
-                    {!personal && appointment.status === "pending" && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "confirmed")}
-                        className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`}>Confirmar</button>}
                     {!personal && !upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
                         className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>Rechazar</button>}
                     {!personal && upcoming && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}

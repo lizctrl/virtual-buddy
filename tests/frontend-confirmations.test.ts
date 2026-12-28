@@ -187,6 +187,7 @@ describe("PR 11 reservation cancellation interaction", () => {
         const update = vi.fn().mockResolvedValue("accepted");
         const pending = { ...appointment, status: "pending" };
         render(createElement(AppointmentDetail, { ...detailProps(pending), updateStatus: update }));
+        expect(screen.queryByRole("button", { name: /^Confirmar/ })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
         await userEvent.selectOptions(await screen.findByLabelText("Nuevo día"), "2099-01-16");
         expect((screen.getByRole("button", { name: "Guardar nuevo horario" }) as HTMLButtonElement).disabled).toBe(true);
