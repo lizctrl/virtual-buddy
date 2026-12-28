@@ -82,7 +82,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 const alertBase = "min-h-12 flex-1 basis-36 rounded-control px-4 py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 const alertButton = `${alertBase} text-white`;
 const alertSecondary = `${alertBase} border border-field bg-white text-ink hover:bg-neutral-50 focus-visible:outline-brand-700`;
-const contactLink = "inline-flex min-h-8 min-w-0 items-center gap-1.5 text-sm text-brand-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [overflow-wrap:anywhere]";
+const contactLink = "inline-flex min-h-8 min-w-0 items-center gap-1.5 text-sm text-brand-800 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 [overflow-wrap:anywhere]";
 const dayInYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
 const dayWithYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
 
@@ -92,11 +92,11 @@ function longDate(value: string) {
     return (calendarDate(date).slice(0, 4) === calendarDate(new Date()).slice(0, 4) ? dayInYear : dayWithYear).format(date);
 }
 
-/** `highlight` gives the date its own soft panel; `inline` keeps a short value on the label's line. */
+/** `highlight` gives the date its own soft panel, where the icon replaces the visible label; `inline` keeps a short value on the label's line. */
 function DetailRow({ icon, label, highlight = false, inline = false, children }: { icon: AppIconName; label: string; highlight?: boolean; inline?: boolean; children: ReactNode }) {
     return <div className={`relative min-w-0 py-3 pr-3 pl-18 max-[360px]:pr-0 max-[360px]:pl-13 ${highlight ? "rounded-xl bg-brand-50" : "border-b border-line"} ${inline ? "flex min-h-13 flex-wrap items-center justify-between gap-x-3" : ""}`}>
-        <dt className={`text-sm ${highlight ? "text-neutral-700" : "text-neutral-600"}`}>
-            <span className={`absolute top-1/2 left-3 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-brand-700 max-[360px]:left-1.5 max-[360px]:size-10 ${highlight ? "bg-white" : ""}`}><AppIcon name={icon} className="size-7 max-[360px]:size-6" /></span>{label}
+        <dt className="text-sm text-neutral-600">
+            <span className={`absolute top-1/2 left-3 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-brand-700 max-[360px]:left-1.5 max-[360px]:size-10 ${highlight ? "bg-white" : ""}`}><AppIcon name={icon} className="size-7 max-[360px]:size-6" /></span>{highlight ? <span className="sr-only">{label}</span> : label}
         </dt>
         {children}
     </div>;
@@ -247,7 +247,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             <div className="relative p-5 sm:p-7">
                 <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label={cancelling || moving ? "Volver al detalle" : "Cerrar detalle"}
                     title={cancelling || moving ? "Volver" : "Cerrar"}
-                    className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-lg bg-red-600 text-white shadow-md transition-transform hover:scale-110 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"><AppIcon name="close" className="size-6 stroke-[3]" /></button>
+                    className="absolute top-4 right-4 z-10 flex size-9 after:absolute after:-inset-1 items-center justify-center rounded-lg bg-red-600 text-white shadow-md transition-transform hover:scale-110 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"><AppIcon name="close" className="size-5 stroke-[3]" /></button>
                 {/* Each step replaces the detail; hiding it keeps the button that gets the focus back. */}
                 <div hidden={cancelling !== null || moving !== null}>
                 {notice && <div className="mb-3"><AlertIcon small look="success" /></div>}
