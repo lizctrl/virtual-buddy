@@ -45,7 +45,7 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
 
     return <section aria-labelledby={headingId} aria-busy={saving} className="space-y-3 text-left">
         <div className="max-sm:hidden"><AlertIcon look="info" small /></div>
-        <h5 ref={heading} id={headingId} tabIndex={-1} className="text-center text-2xl font-bold text-ink focus-visible:outline-2 focus-visible:outline-brand-700">Cambiar día y hora</h5>
+        <h5 ref={heading} id={headingId} tabIndex={-1} className="text-center text-2xl font-bold max-sm:px-10 text-ink focus-visible:outline-2 focus-visible:outline-brand-700">Cambiar día y hora</h5>
         <p className="text-center text-base text-neutral-700"><strong className="text-ink">{clientName(appointment)}</strong><br />Ahora: {dayLabel.format(new Date(appointment.dueDate))}, {clockTime.format(new Date(appointment.dueDate))}</p>
         {!slots ? <RequestFeedback loading="Buscando horarios libres…" error={error && `No se pudieron cargar los horarios. ${error}`} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />
             : !days.length ? <p className="text-sm text-neutral-700">Este servicio no tiene horarios libres. Agrega horas en Disponibilidad para poder mover la cita.</p>
@@ -58,7 +58,7 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
                     <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto p-1 min-[380px]:grid-cols-3">
                         {daySlots.map(item => <label key={`${item.id ?? "weekly"}-${item.startsAt}`} className="min-w-0 cursor-pointer">
                             <input type="radio" name="new-time" className="peer sr-only" checked={slot === item} onChange={() => setSlot(item)} />
-                            <span className="flex min-h-12 flex-col items-center justify-center rounded-lg border border-field bg-white px-1 py-2 text-center text-base font-semibold text-ink hover:bg-brand-50 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700">
+                            <span className="flex min-h-12 flex-col items-center justify-center rounded-lg border border-field bg-white px-1 py-2 text-center text-base font-semibold text-ink hover:bg-brand-50 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-checked:hover:bg-brand-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700">
                                 {clockTime.format(new Date(item.startsAt))}
                                 {item.mode === "GROUP" && <span className="text-xs font-medium">{item.remaining} {item.remaining === 1 ? "cupo" : "cupos"}</span>}
                                 {manyVenues && item.venue && <span className="max-w-full text-xs font-medium break-words">{item.venue.name}</span>}

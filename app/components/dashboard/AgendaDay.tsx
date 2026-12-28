@@ -228,7 +228,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             className="alert-pop fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-white p-0 text-center text-ink shadow-2xl backdrop:bg-black/50 sm:max-h-[calc(100dvh-48px)]">
             <div className="relative p-5 sm:p-7">
                 <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label={cancelling || moving ? "Volver al detalle" : "Cerrar detalle"}
-                    className="absolute top-2 right-2 min-h-11 min-w-11 rounded-lg text-2xl leading-tight text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-600">×</button>
+                    title={cancelling || moving ? "Volver" : "Cerrar"}
+                    className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full bg-red-600 text-white shadow-md transition-transform hover:scale-110 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"><AppIcon name="close" className="size-6 stroke-[3]" /></button>
                 {/* Each step replaces the detail; hiding it keeps the button that gets the focus back. */}
                 <div hidden={cancelling !== null || moving !== null}>
                 <AlertIcon small look={notice ? "success" : ["confirmed", "pending"].includes(appointment.status) ? "info" : "muted"} />
