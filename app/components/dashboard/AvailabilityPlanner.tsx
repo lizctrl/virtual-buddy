@@ -1,7 +1,7 @@
 "use client";
 
 import AppIcon from "@/app/components/ui/AppIcon";
-import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
+import ViewSwitcher, { type CalendarViewKey } from "@/app/components/calendar/ViewSwitcher";
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -9,7 +9,8 @@ import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
 import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
 import { compactTime, dayLength, type Block } from "./agenda-events";
-import BusinessAvailability from "./BusinessAvailability";
+import LegacyHours from "./LegacyHours";
+import ScheduleBlocks from "./ScheduleBlocks";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
@@ -23,6 +24,12 @@ type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: Wee
 type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: AvailabilityEntry; edit: boolean };
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const weekdayName = {
+    format(date: Date) {
+        const name = daysOfWeek[(date.getUTCDay() + 6) % 7][1].toLowerCase();
+        return name.endsWith("s") ? name : `${name}s`;
+    }
+};
 const removalDateName = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
 const columnDate = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", timeZone: "UTC" });
 const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -48,7 +55,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
-    const [calendarView, setCalendarView] = useState<"day" | "week" | "month" | "list">("week");
+    const [calendarView, setCalendarView] = useState<CalendarViewKey>("week");
     const [catalogResult, setCatalogResult] = useState<{ key: string; services?: Service[]; error?: string } | null>(null);
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
@@ -78,8 +85,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const dayHeadingRef = useRef<HTMLHeadingElement>(null);
-    const selectedDateRow = useRef<HTMLButtonElement>(null);
-    const listHeadingRef = useRef<HTMLHeadingElement>(null);
     const editorTrigger = useRef<HTMLElement | null>(null);
     const pendingEditorFocus = useRef(false);
     function requestEditorChange(run: () => void) {
@@ -149,6 +154,14 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         venues.some(venue => venue.id === row.venueId && venue.state)) ?? [];
     const habitual = weeklyDays(managed);
     const common = Object.values(habitual)[0];
+    // El calendario parte del horario que ya rige cuando todos los servicios comparten el mismo.
+    const shared = (() => {
+        const rows = (data?.weekly ?? []).filter(row => services?.some(service => service.id === row.service.id))
+            .map(row => ({ ...row, weekDay: weekDays.find(day => day.toLowerCase() === row.weekDay.toLowerCase()) ?? row.weekDay }));
+        const byService = [...new Set(rows.map(row => row.service.id))].map(id => weeklyDays(rows.filter(row => row.service.id === id)));
+        const same = byService.every(value => daysOfWeek.every(([day]) => JSON.stringify(value[day]) === JSON.stringify(byService[0][day])));
+        return same && byService.length && Object.values(byService[0]).every(hours => hours.length <= 2) ? rows : [];
+    })();
     const commonHours = common && Object.values(habitual).every(hours => JSON.stringify(hours) === JSON.stringify(common));
     const weekdays = daysOfWeek.filter(([key]) => habitual[key]).map(([, label]) => label.toLowerCase());
     const summary = managed.length
@@ -193,6 +206,12 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
 
     function changed() {
         setReload(value => value + 1);
+    }
+
+    function legacyRemoved() {
+        setNotice("Horario eliminado.");
+        changed();
+        requestAnimationFrame(() => dayHeadingRef.current?.focus());
     }
 
     function retryLoading() {
@@ -292,12 +311,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     }
 
     const view = itemsFor(selected);
-    const configuredDays = days.filter(date => date.getUTCMonth() === month.getUTCMonth()).flatMap(date => {
-        const day = dayKey(date);
-        const items = itemsFor(day);
-        return items.entries.length || items.recurring.length || items.dated.length || items.blocks.length
-            ? [{ day, date, items }] : [];
-    });
     const selectedDay = parseDay(selected)!;
     const weekStart = new Date(+selectedDay - ((selectedDay.getUTCDay() + 6) % 7) * dayLength);
     const visibleDates = calendarView === "day" ? [selectedDay] : Array.from({ length: 7 }, (_, index) => new Date(+weekStart + index * dayLength));
@@ -374,9 +387,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-success-800">{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
-                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Al guardar, este horario reemplazará el horario semanal de los servicios que elijas. Hasta entonces, sigue vigente el actual. Revisa las horas, los servicios y el lugar.</p>}
+                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Al guardar, este horario reemplazará el horario semanal de los servicios que elijas. Hasta entonces, sigue vigente el actual. Revisa el calendario, los servicios y el lugar.</p>}
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} rows={managed} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
+                    key={`weekly-${editorVersion}`} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
@@ -386,75 +399,37 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             onDates(multiple ? dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] : [day]);
                         }, true)} />}
             </div>}
-            {editor?.kind !== "dated" && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}>
+            {!editor && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-lg font-semibold">Calendario de disponibilidad</h3>
                     <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                         {onViewAgenda && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand max-sm:order-last" onClick={onViewAgenda}>Ver ocupación en Agenda <AppIcon name="forward" className="size-4 shrink-0" /></button>}
-                        <ViewSwitcher label="Vista de disponibilidad" value={calendarView} onChange={setCalendarView} />
+                        <ViewSwitcher label="Vista de disponibilidad" value={calendarView} onChange={setCalendarView} list={false} />
                     </div>
                 </div>
                 {calendarView === "day" || calendarView === "week" ? <div className={`${card} !pt-1`}>
                     <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
                     {data && !loadError && <WeeklyHoursGrid columns={hourColumns} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
                     <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>
-                </div> : calendarView === "month" ? renderCalendar([selected], setSelected) : <section aria-label="Fechas configuradas del mes" className={card}>
-                    <h4 ref={listHeadingRef} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-brand-600">Fechas configuradas</h4>
-                    <CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, false)} onToday={() => {
-                        setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
-                        setSelected(today);
-                    }} />
-                    <p className="mb-3 text-sm text-neutral-600">Fechas del mes con horarios o bloqueos configurados. Selecciona una para ver su detalle y sus acciones. No indica disponibilidad libre para reservar.</p>
-                    {data && services && !loadError && <>
-                        <p role="status" className="mb-3 text-sm font-semibold text-brand-900">{configuredDays.length} {configuredDays.length === 1 ? "fecha con configuración" : "fechas con configuración"} en este mes.</p>
-                        {!configuredDays.length && <p className="rounded-lg bg-brand-50 p-3 text-sm text-neutral-700">No hay horarios ni bloqueos configurados en este mes. Puedes cambiar de mes o agregar fechas.</p>}
-                        <ul className="divide-y divide-line border-t border-line">
-                            {configuredDays.map(({ day, date, items }) => {
-                                const groups = items.entries.filter(entry => entry.mode === "GROUP").length;
-                                return <li key={day}>
-                                    <button type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
-                                        ref={day === selected ? selectedDateRow : undefined}
-                                        aria-controls="schedule-day-detail" onClick={() => {
-                                            setSelected(day);
-                                            requestAnimationFrame(() => { dayHeadingRef.current?.focus(); });
-                                        }}
-                                        className="flex min-h-11 w-full min-w-0 flex-col gap-1 bg-white px-2 py-3 text-left text-sm break-words hover:bg-brand-50 aria-pressed:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600">
-                                        <span className="font-semibold first-letter:uppercase">{removalDateName.format(date)}</span>
-                                        <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-700">
-                                            {items.recurring.length > 0 && <span>Horario habitual · {items.recurring.length} {items.recurring.length === 1 ? "franja" : "franjas"}</span>}
-                                            {items.entries.length - groups > 0 && <span>Individual · {items.entries.length - groups} {items.entries.length - groups === 1 ? "configuración" : "configuraciones"}</span>}
-                                            {groups > 0 && <span>Grupal · {groups} {groups === 1 ? "sesión" : "sesiones"}</span>}
-                                            {items.dated.length > 0 && <span>{items.dated.length} {items.dated.length === 1 ? "horario por servicio" : "horarios por servicio"}</span>}
-                                            {items.blocks.length > 0 && <span>{items.blocks.length} {items.blocks.length === 1 ? "bloqueo del negocio" : "bloqueos del negocio"}</span>}
-                                            {items.replaces && <span>Reemplaza el horario habitual</span>}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-800">Ver detalle del día <AppIcon name="forward" className="size-4 shrink-0" /></span>
-                                    </button>
-                                </li>;
-                            })}
-                        </ul>
-                    </>}
-                </section>}
+                </div> : renderCalendar([selected], setSelected)}
                 <div className="flex flex-wrap gap-2 text-xs font-medium">
                     {([["weekly", "Habitual"], ["individual", "Individual"], ["group", "Grupal"], ["block", "Bloqueo"]] as const)
                         .map(([tone, label]) => <span key={tone} className={`rounded-full px-2 py-1 ${color[tone]}`}>{label}</span>)}
                 </div>
                 <section id="schedule-day-detail" className={card} aria-labelledby="schedule-day">
                     <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="font-bold first-letter:uppercase focus-visible:outline-2 focus-visible:outline-brand-600">{dateName.format(parseDay(selected)!)}</h3>
-                    {calendarView === "list" && <button type="button" className={`${panelSecondary} mt-2 min-h-11`}
-                        onClick={() => (selectedDateRow.current ?? listHeadingRef.current)?.focus()}>← Volver a las fechas configuradas</button>}
                     {view.replaces && <p className="mt-1 text-sm text-brand-800">El horario habitual se reemplazó para este día.</p>}
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-neutral-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
-                        {view.recurring.map(row => <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
-                            <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime}
-                            {row.venueId && ` · ${venues.find(venue => venue.id === row.venueId)?.name}`}
-                            <span className="block text-xs text-neutral-600">Horario habitual</span>
-                        </li>)}
-                        {view.dated.map(row => <li key={`dated-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
-                            <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime}
-                            <span className="block text-xs text-neutral-600">{row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"}</span>
-                        </li>)}
+                        {view.recurring.map(row => row.venueId === null
+                            ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={`${row.startTime}–${row.endTime}`}
+                                scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={legacyRemoved} />
+                            : <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
+                                <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime} · {venues.find(venue => venue.id === row.venueId)?.name}
+                                <span className="block text-xs text-neutral-600">Horario habitual</span>
+                            </li>)}
+                        {view.dated.map(row => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} service={row.service.name} hours={`${row.startTime}–${row.endTime}`}
+                            scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={legacyRemoved} />)}
                         {view.blocks.map(block => <li key={`block-${block.id}`} className="rounded-lg calendar-blocked p-3 text-sm">
                             <strong>Bloqueo del negocio</strong> · {+new Date(block.startsAt) <= +view.begin ? "00:00" : time(block.startsAt)}–{+new Date(block.endsAt) >= +view.end ? "24:00" : time(block.endsAt)}
                         </li>)}
@@ -504,7 +479,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                     initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} /> :
                     <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>}
             </details>
-            <BusinessAvailability businessId={businessId} onChange={changed} refreshKey={reload} /></div>
+            <ScheduleBlocks businessId={businessId} onChange={changed} refreshKey={reload} /></div>
         </section>
     );
 }

@@ -3,13 +3,13 @@ import { maxDuration } from "@/app/lib/calendar";
 
 /** Preview validation only: the API remains authoritative for ownership and conflicts. */
 export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], duration: number): string {
-    if (!days.length) return "Selecciona al menos un día de atención.";
+    if (!days.length) return "Marca en el calendario al menos un día de atención.";
     if (!Number.isInteger(duration) || duration < 1 || duration > maxDuration) return "Revisa la duración de los servicios seleccionados.";
     for (const day of days) {
         const overlap = day.hours.length === 2 && day.hours[0].start < day.hours[1].end! && day.hours[1].start < day.hours[0].end!;
         if (!day.hours.length || day.hours.length > 2 || day.hours.some(hour => !clock.test(hour.start) || !closingClock.test(hour.end ?? "")) ||
             overlap || !generateSlots("2000-01-01", "INTERVALS", day.hours, duration))
-            return "Revisa las horas: el cierre va después de la apertura y debe alcanzar para tus servicios, antes y después del descanso.";
+            return "Revisa el calendario: cada tramo marcado debe alcanzar para tus servicios, antes y después del descanso.";
     }
     return "";
 }

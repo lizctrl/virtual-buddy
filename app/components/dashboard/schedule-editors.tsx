@@ -33,21 +33,21 @@ export function weeklyDays(rows: WeeklyRow[]) {
 
 export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows, onDraftStateChange }: EditorProps & { rows: WeeklyRow[]; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void }) {
     const initial = weeklyDays(rows);
-    const reference = Object.values(initial)[0] ?? firstHours;
-    const [days, setDays] = useState(Object.keys(initial).length ? Object.keys(initial) : daysOfWeek.slice(0, 5).map(([day]) => day));
-    const [common, setCommon] = useState(reference);
-    const [byDay, setByDay] = useState(initial);
-    const [personal, setPersonal] = useState(Object.values(initial).some(hours => JSON.stringify(hours) !== JSON.stringify(reference)));
+    const [days, setDays] = useState<Record<string, Hours[]>>(Object.keys(initial).length ? initial
+        : Object.fromEntries(daysOfWeek.slice(0, 5).map(([day]) => [day, firstHours])));
     const [venueId, setVenueId] = useState(rows[0]?.venueId ?? venues.find(venue => venue.state)?.id ?? 0);
     const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : services.length === 1 ? [services[0].id] : []);
     const [presetConfirmation, setPresetConfirmation] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<{ message: string; source: "hours" | "general" } | null>(null);
-    const errorId = useId();
+    const [error, setError] = useState("");
+    const missingId = useId();
+    const missing = !daysOfWeek.some(([day]) => days[day]?.length) ? "marca al menos una hora en el calendario"
+        : !serviceIds.length ? "elige al menos un servicio"
+        : !venues.some(venue => venue.id === venueId && venue.state) ? venues.some(venue => venue.state) ? "elige un lugar de atención" : "agrega un lugar de atención" : "";
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
     // Comparamos con el estado inicial para avisar antes de perder cambios sin guardar.
-    const weeklyDraft = JSON.stringify({ days, common, byDay, personal, venueId, serviceIds });
+    const weeklyDraft = JSON.stringify({ days, venueId, serviceIds });
     const [initialWeeklyDraft] = useState(weeklyDraft);
     const weeklyDirty = weeklyDraft !== initialWeeklyDraft;
     useEffect(() => { onDraftStateChange?.({ dirty: weeklyDirty, busy }); }, [weeklyDirty, busy, onDraftStateChange]);
@@ -59,30 +59,28 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     }, [weeklyDirty, busy]);
     const selectedServices = services.filter(service => serviceIds.includes(service.id));
     const serviceDuration = Math.max(0, ...selectedServices.map(service => service.durationMinutes));
-    const invalidHours = (hours: Hours[]) => error?.source === "hours" && selectedServices.length > 0 &&
-        Boolean(weeklyHoursError([{ weekDay: "Monday", hours }], serviceDuration));
-    function reportError(message: string, source: "hours" | "general" = "general") {
-        setError({ message, source });
+    function reportError(message: string) {
+        setError(message);
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
     // El atajo solo prepara el borrador. El lugar y los servicios se conservan; publicar requiere Guardar.
     function applyWeekPreset() {
-        setDays(daysOfWeek.slice(0, 5).map(([day]) => day));
-        setCommon([{ start: "08:00", end: "17:00" }]); setByDay({}); setPersonal(false); setPresetConfirmation(false);
+        setDays(Object.fromEntries(daysOfWeek.slice(0, 5).map(([day]) => [day, [{ start: "08:00", end: "17:00" }]])));
+        setPresetConfirmation(false);
     }
 
     async function save(event: FormEvent) {
         event.preventDefault();
         if (submitting.current) return;
-        setError(null);
+        setError("");
         if (!serviceIds.length || selectedServices.length !== serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)) {
             reportError("Selecciona al menos un servicio y un lugar activo de este negocio.");
             return;
         }
-        const schedule = days.map(weekDay => ({ weekDay, hours: personal ? byDay[weekDay] ?? common : common }));
+        const schedule = daysOfWeek.filter(([day]) => days[day]?.length).map(([weekDay]) => ({ weekDay, hours: days[weekDay] }));
         const validation = weeklyHoursError(schedule, serviceDuration);
-        if (validation) { reportError(validation, "hours"); return; }
+        if (validation) { reportError(validation); return; }
         submitting.current = true;
         setBusy(true);
         try {
@@ -99,31 +97,8 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         <form method="post" onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
-                <div className="rounded-xl border border-success-100 bg-success-50/50 p-3"><p className="text-sm text-neutral-700">Empieza con una semana habitual y ajusta los días, descansos y minutos que necesites. El atajo prepara un borrador; no publica horarios.</p><button type="button" className={`${panelSecondary} mt-2 min-h-11`} onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 8 a. m. a 5 p. m.</button>{presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="mt-3 space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3"><p className="text-sm text-warning-950">Esto reemplazará los días y horas del borrador por lunes a viernes de 08:00 a 17:00, sin descansos. Los servicios y el lugar se conservan. Aún tendrás que guardar para publicarlo.</p><div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={applyWeekPreset}>Reemplazar horas del borrador</button><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button></div></div>}</div>
-                <WeeklyHoursGrid columns={weeklyColumns(Object.fromEntries(days.map(day => [day, personal ? byDay[day] ?? common : common])))} onChange={(day, hours) => {
-                    const current = Object.fromEntries(days.map(key => [key, personal ? byDay[key] ?? common : common]));
-                    setByDay({ ...current, [day]: hours }); setPersonal(true);
-                    setDays(hours.length ? [...new Set([...days, day])] : days.filter(value => value !== day));
-                }} disabled={busy} />
-                <div>
-                    <p className="mb-2 text-sm font-semibold">Días de atención</p>
-                    <div className="flex flex-wrap gap-1.5">
-                        {daysOfWeek.map(([day, label]) => (
-                            <button type="button" key={day} aria-label={label} aria-pressed={days.includes(day)}
-                                className={`${panelSecondary} w-10 px-0! aria-pressed:border-brand-500 aria-pressed:bg-brand-100`}
-                                onClick={() => setDays(days.includes(day) ? days.filter(value => value !== day) : [...days, day])}>{label[0]}</button>
-                        ))}
-                    </div>
-                </div>
-                {personal ? daysOfWeek.filter(([day]) => days.includes(day)).map(([day, label]) =>
-                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2} allowEndOfDay
-                        invalid={invalidHours(byDay[day] ?? common)} describedBy={invalidHours(byDay[day] ?? common) ? errorId : undefined}
-                        onChange={hours => setByDay({ ...byDay, [day]: hours })} />
-                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2} allowEndOfDay
-                    invalid={invalidHours(common)} describedBy={invalidHours(common) ? errorId : undefined} />}
-                <label className="flex min-h-11 w-fit items-center gap-2 text-sm text-brand-900">
-                    <input type="checkbox" className="size-5" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día
-                </label>
+                <div><button type="button" className={`${panelSecondary} min-h-11`} onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 8 a. m. a 5 p. m.</button>{presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="mt-3 space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3"><p className="text-sm text-warning-950">Esto reemplazará los días y horas del borrador por lunes a viernes de 08:00 a 17:00, sin descansos. Los servicios y el lugar se conservan. Aún tendrás que guardar para publicarlo.</p><div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={applyWeekPreset}>Reemplazar horas del borrador</button><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button></div></div>}</div>
+                <WeeklyHoursGrid columns={weeklyColumns(days)} maxRanges={2} disabled={busy} onChange={changes => setDays(current => ({ ...current, ...changes }))} />
                 <fieldset className="min-w-0 space-y-2">
                     <legend className="mb-1 text-sm font-semibold">Servicios</legend>
                     {!services.length && <p className="text-sm text-neutral-600">Agrega un servicio en Catálogos y servicios.</p>}
@@ -136,11 +111,12 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     </div>
                 </fieldset>
                 <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
-                {error && <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error.message}</p>}
+                {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg p-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
                 <div className="flex flex-wrap gap-2">
-                    <button className={panelPrimary} disabled={!days.length || !serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : "Guardar horario"}</button>
+                    <button className={panelPrimary} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{busy ? "Guardando…" : "Guardar horario"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
                 </div>
+                {missing && <p id={missingId} role="status" className="text-sm text-warning-800">Para guardar, {missing}.</p>}
             </fieldset>
         </form>
     );
@@ -152,7 +128,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     calendar: (dates: string[], onDates: (dates: string[]) => void, multiple: boolean) => ReactNode;
     onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
-    const [mode, setMode] = useState(entry?.mode ?? initialMode);
+    const mode = entry?.mode ?? initialMode;
     const [selectedDates, setDates] = useState(edit && entry ? [entry.date] : []);
     const [useRange, setUseRange] = useState(false);
     const [range, setRange] = useState({ start: "", end: "" });
@@ -345,16 +321,12 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </li>)}
                     </ul>}
                 </div>
-                {!group && <label className="flex min-h-11 w-fit items-center gap-2 text-sm text-brand-900">
-                    <input type="checkbox" className="size-5" checked={mode === "EXACT"} onChange={event => {
-                        setMode(event.target.checked ? "EXACT" : "INTERVALS");
-                        setHours(event.target.checked ? [{ start: hours[0]?.start ?? "09:00" }] : firstHours);
-                    }} /> Seleccionar horas exactas
-                </label>}
-                <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}
-                    allowEndOfDay={mode === "INTERVALS"}
-                    invalid={group && !validStart} describedBy={group ? summaryId : undefined}
-                    exact={mode !== "INTERVALS"} limit={group ? 1 : undefined} onChange={setHours} />
+                {mode === "INTERVALS" ? <div className="max-w-md">
+                    <p className="mb-2 text-sm font-semibold">Horario de esas fechas</p>
+                    <WeeklyHoursGrid label="Horario de las fechas elegidas" columns={[{ key: "hours", label: "Fechas elegidas", short: "Atiendes", hours }]}
+                        onChange={changes => setHours(changes.hours)} disabled={busy} />
+                </div> : <HoursFields hours={hours} label={group ? "Horario del evento" : "Horas de inicio"}
+                    invalid={group && !validStart} describedBy={group ? summaryId : undefined} limit={group ? 1 : undefined} onChange={setHours} />}
                 {group && <div className="grid gap-3 sm:grid-cols-2">
                     <label className="text-sm font-semibold">Duración (minutos)
                         <input required type="number" min={1} max={maxDuration} step={1} aria-invalid={!validDuration || undefined}

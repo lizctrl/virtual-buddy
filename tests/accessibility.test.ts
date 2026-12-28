@@ -25,13 +25,13 @@ describe("accessible names, field errors and non-color states", () => {
         expect(html).not.toContain('aria-invalid="true"');
         expect(html).not.toContain("name-error");
     });
-    it("associates both ends of an invalid interval with its error", () => {
+    it("associates an invalid start time with its error", () => {
         const render = (invalid: boolean) => renderToStaticMarkup(createElement(HoursFields, {
             label: "Horario", hours: [{ start: "09:00", end: "08:00" }], onChange() {},
             invalid, describedBy: invalid ? "hours-error" : undefined
         }));
         const inputs = render(true).match(/<select[^>]*>/g) ?? [];
-        expect(inputs).toHaveLength(4);
+        expect(inputs).toHaveLength(2);
         for (const input of inputs) {
             expect(input).toContain('aria-invalid="true"');
             expect(input).toContain('aria-describedby="hours-error"');
@@ -39,14 +39,14 @@ describe("accessible names, field errors and non-color states", () => {
         expect(render(false)).not.toContain('aria-invalid="true"');
         expect(render(false)).not.toContain('aria-describedby="hours-error"');
     });
-    it("keeps manual time labels unique across multiple intervals", () => {
+    it("keeps manual time labels unique across multiple start times", () => {
         const html = renderToStaticMarkup(createElement(HoursFields, {
             label: "Horario", hours: [{ start: "09:00", end: "10:00" }, { start: "14:00", end: "15:00" }],
             onChange() {}
         }));
         const names = [...html.matchAll(/<select[^>]*aria-label="([^"]+)"/g)].map(match => match[1]);
-        expect(names).toHaveLength(8);
-        expect(new Set(names).size).toBe(8);
+        expect(names).toHaveLength(4);
+        expect(new Set(names).size).toBe(4);
     });
     it("gives the shared calendar an explicit named group", () => {
         // eslint-disable-next-line react/no-children-prop -- The typed createElement overload requires this component's children prop.

@@ -342,6 +342,10 @@ message is rejected at `git commit` time. Bypass deliberately with
 
 ## Unified business availability
 
+- Hours are set only on the calendar (`WeeklyHoursGrid`: drag to mark or
+  erase, day name to open or close). Do not bring back Desde/Hasta fields,
+  the list view or the per-service panel; old per-service rows are only
+  removed from the day detail (`LegacyHours`).
 - Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
   shared set of weekday hours and one venue per business, for the chosen
   services, using WorkingHours with venueId. Legacy rows stay stored and

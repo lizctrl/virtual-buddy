@@ -3,57 +3,77 @@ import { createElement, useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import WeeklyHoursGrid, { toggleWholeHour, weeklyColumns } from "@/app/components/dashboard/WeeklyHoursGrid";
-import { addBreak, removeBreak } from "@/app/components/dashboard/schedule-controls";
+import WeeklyHoursGrid, { paintHours, weeklyColumns } from "@/app/components/dashboard/WeeklyHoursGrid";
 import { WeeklyEditor, type WeeklyRow } from "@/app/components/dashboard/schedule-editors";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
-import { apiGet, apiPut } from "@/app/lib/api/client";
+import { apiDelete, apiGet, apiPut } from "@/app/lib/api/client";
 import type { Hours } from "@/app/lib/flexible-schedule";
 
 // Transport only is mocked. The real weekly form, grid, fields and validation run.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
-vi.mock("@/app/components/dashboard/BusinessAvailability", () => ({ default: () => null }));
+vi.mock("@/app/components/dashboard/ScheduleBlocks", () => ({ default: () => null }));
 const endpoint = "/api/v1/business-schedule/weekly?businessId=7";
 const save = vi.fn();
 const props = { endpoint, venueEndpoint: "/api/v1/business-schedule/venues?businessId=7", services: [{ id: 2, name: "Servicio QA", catalogId: 3, durationMinutes: 30, state: true }], venues: [{ id: 4, name: "Sede QA", address: null, information: null, state: true }], onAddVenue: vi.fn(), onSave: save, onClose: vi.fn() };
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiPut).mockResolvedValue({ ok: true, data: {}, message: "Correcto" }); });
 afterEach(cleanup);
 
-describe("controlled whole-hour schedule editing", () => {
-    it("merges adjacent cells, preserves breaks and refuses a third interval", () => {
-        expect(toggleWholeHour([{ start: "08:00", end: "10:00" }], 10)).toEqual([{ start: "08:00", end: "11:00" }]);
-        expect(toggleWholeHour([{ start: "08:00", end: "17:00" }], 12)).toEqual([{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }]);
-        expect(toggleWholeHour([{ start: "08:00", end: "10:00" }, { start: "12:00", end: "14:00" }], 16)).toBeNull();
+describe("painting hours on the calendar", () => {
+    const hours = (...pairs: string[]) => pairs.map(pair => ({ start: pair.slice(0, 5), end: pair.slice(6) }));
+    it("joins, splits and erases blocks, keeping the exact minutes outside them", () => {
+        expect(paintHours(hours("08:00-10:00"), 600, 660, true)).toEqual(hours("08:00-11:00"));
+        expect(paintHours(hours("08:00-17:00"), 720, 780, false)).toEqual(hours("08:00-12:00", "13:00-17:00"));
+        expect(paintHours(hours("08:00-12:00", "13:00-17:00"), 720, 780, true)).toEqual(hours("08:00-17:00"));
+        expect(paintHours(hours("08:15-17:20"), 540, 600, false)).toEqual(hours("08:15-09:00", "10:00-17:20"));
+        expect(paintHours(hours("22:00-23:00"), 1380, 1440, true)).toEqual(hours("22:00-24:00"));
+        expect(paintHours(hours("09:00-10:00"), 0, 1440, false)).toEqual([]);
     });
-    it("splits the day around a break and joins it back", () => {
-        const split = addBreak([{ start: "09:00", end: "17:00" }]);
-        expect(split).toEqual([{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }]);
-        expect(removeBreak(split, 1)).toEqual([{ start: "09:00", end: "17:00" }]);
-        expect(addBreak([{ start: "14:00", end: "24:00" }])).toEqual([{ start: "14:00", end: "18:30" }, { start: "19:30", end: "24:00" }]);
-        // Un horario corto o incompleto no se parte: se pide la hora.
-        expect(addBreak([{ start: "09:00", end: "11:00" }])).toEqual([{ start: "09:00", end: "11:00" }, { start: "", end: "" }]);
-        expect(removeBreak([{ start: "09:00", end: "11:00" }, { start: "", end: "" }], 1)).toEqual([{ start: "09:00", end: "11:00" }]);
+    it("paints a block of several days and hours by dragging, once", () => {
+        const onChange = vi.fn();
+        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({}), onChange }));
+        const from = screen.getByRole("button", { name: /^Lunes, 08:00/ });
+        fireEvent.pointerDown(from, { button: 0, pointerType: "mouse" });
+        fireEvent.pointerEnter(screen.getByRole("button", { name: /^Martes, 09:00/ }));
+        expect(onChange).not.toHaveBeenCalled();
+        fireEvent.pointerUp(window);
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({ Monday: hours("08:00-10:00"), Tuesday: hours("08:00-10:00") });
+        fireEvent.pointerEnter(screen.getByRole("button", { name: /^Viernes, 09:00/ }));
+        expect(onChange).toHaveBeenCalledOnce();
+    });
+    it("does not start painting when a finger scrolls", () => {
+        const onChange = vi.fn();
+        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({}), onChange }));
+        fireEvent.pointerDown(screen.getByRole("button", { name: /^Lunes, 08:00/ }), { button: 0, pointerType: "touch" });
+        fireEvent.pointerEnter(screen.getByRole("button", { name: /^Lunes, 12:00/ }));
+        fireEvent.pointerUp(window);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+    it("explains why a second break is not accepted", async () => {
+        const onChange = vi.fn();
+        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({ Monday: hours("08:00-10:00", "12:00-14:00") }), onChange, maxRanges: 2 }));
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 16:00/ }));
+        expect(onChange).not.toHaveBeenCalled();
+        expect(screen.getByRole("status").textContent).toContain("un solo descanso");
     });
     it("offers the 24 hours while editing and closes the last one at midnight", async () => {
         const onChange = vi.fn();
         render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({ Monday: [{ start: "22:00", end: "23:00" }] }), onChange }));
         expect(screen.getAllByRole("button", { name: /^Lunes, / })).toHaveLength(24);
         await userEvent.click(screen.getByRole("button", { name: /^Lunes, 23:00/ }));
-        expect(onChange).toHaveBeenCalledWith("Monday", [{ start: "22:00", end: "24:00" }]);
+        expect(onChange).toHaveBeenCalledWith({ Monday: [{ start: "22:00", end: "24:00" }] });
     });
-    it("does not round or rewrite minute-based ranges", () => {
-        const hours = [{ start: "08:30", end: "17:15" }];
-        expect(toggleWholeHour(hours, 9)).toBeNull();
-        expect(hours).toEqual([{ start: "08:30", end: "17:15" }]);
-        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({ Monday: hours }), onChange: vi.fn() }));
-        expect(screen.getByText(/contiene horarios con minutos/)).toBeTruthy();
-        expect(screen.queryByRole("button", { name: /^Lunes, 09:00/ })).toBeNull();
-        expect(screen.getByLabelText(/Lunes, 09:00.*08:30–17:15/)).toBeTruthy();
+    it("opens in half hours when the schedule has minutes and does not round it", async () => {
+        const onChange = vi.fn();
+        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({ Monday: hours("08:30-17:15") }), onChange }));
+        expect(screen.getAllByRole("button", { name: /^Lunes, / })).toHaveLength(48);
+        expect(screen.getByRole("button", { name: /^Lunes, 17:00.*08:30–17:15/ }).getAttribute("aria-pressed")).toBe("false");
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 08:30/ }));
+        expect(onChange).toHaveBeenCalledWith({ Monday: hours("09:00-17:15") });
     });
     it("supports touch-sized native buttons, arrow focus and keyboard selection", async () => {
         function Harness() {
             const [hours, setHours] = useState<Record<string, Hours[]>>({});
-            return createElement(WeeklyHoursGrid, { columns: weeklyColumns(hours), onChange: (day, next) => setHours({ ...hours, [day]: next }) });
+            return createElement(WeeklyHoursGrid, { columns: weeklyColumns(hours), onChange: changes => setHours({ ...hours, ...changes }) });
         }
         render(createElement(Harness));
         const monday = screen.getByRole("button", { name: /^Lunes, 08:00/ }); monday.focus();
@@ -63,6 +83,8 @@ describe("controlled whole-hour schedule editing", () => {
         await userEvent.keyboard(" ");
         expect(tuesday.getAttribute("aria-pressed")).toBe("true");
         expect(tuesday.className).toContain("min-h-11");
+        fireEvent.keyDown(tuesday, { key: "ArrowDown", shiftKey: true });
+        expect(screen.getByRole("button", { name: /^Martes, 09:00/ }).getAttribute("aria-pressed")).toBe("true");
     });
     it("labels published configuration honestly without inferring free appointments", () => {
         render(createElement(WeeklyHoursGrid, { columns: [{ key: "day", label: "Lunes", hours: [{ start: "08:00", end: "17:00" }], blocks: [{ start: "12:00", end: "13:00" }] }] }));
@@ -94,24 +116,28 @@ describe("weekly form integration with the existing API", () => {
         expect(payload.days.find(day => day.weekDay === "Friday")?.hours).toEqual([{ start: "09:00", end: "17:00" }]);
         expect(payload.days.find(day => day.weekDay === "Saturday")?.hours).toEqual([{ start: "09:00", end: "10:00" }]);
     });
-    it("saves a full day chosen from the hour lists", async () => {
-        render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:07", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
-        expect((screen.getByLabelText("Desde: minutos") as HTMLSelectElement).value).toBe("07");
-        await userEvent.selectOptions(screen.getByLabelText("Desde: minutos"), "00");
-        await userEvent.selectOptions(screen.getByLabelText("Desde: hora"), "12 a. m.");
-        await userEvent.selectOptions(screen.getByLabelText("Hasta: hora"), "Medianoche (fin del día)");
-        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
-        await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, expect.objectContaining({ days: [{ weekDay: "Monday", hours: [{ start: "00:00", end: "24:00" }] }] })));
-    });
-    it("adds and removes a lunch break in plain words", async () => {
+    it("closes and reopens a day from its name, keeping its hours", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [] }));
-        await userEvent.click(screen.getByRole("button", { name: /Agregar un descanso/ }));
-        expect(screen.getByText("Descanso: de 12 p. m. a 1 p. m.")).toBeTruthy();
-        expect(screen.queryByRole("button", { name: /Agregar un descanso/ })).toBeNull();
-        expect((screen.getByLabelText("Después del descanso, desde: hora") as HTMLSelectElement).value).toBe("13");
-        await userEvent.click(screen.getByRole("button", { name: "Quitar descanso" }));
-        expect(screen.queryByText(/^Descanso:/)).toBeNull();
-        expect((screen.getByLabelText("Hasta: hora") as HTMLSelectElement).value).toBe("17");
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 12:00/ }));
+        const monday = screen.getByRole("button", { name: "Lunes" });
+        await userEvent.click(monday);
+        expect(monday.getAttribute("aria-pressed")).toBe("false");
+        await userEvent.click(monday);
+        await userEvent.click(screen.getByRole("button", { name: "Domingo" }));
+        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
+        await waitFor(() => expect(apiPut).toHaveBeenCalledOnce());
+        const payload = vi.mocked(apiPut).mock.calls[0][1] as { days: { weekDay: string; hours: Hours[] }[] };
+        const lunch = [{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }];
+        expect(payload.days.find(day => day.weekDay === "Monday")?.hours).toEqual(lunch);
+        expect(payload.days.find(day => day.weekDay === "Sunday")?.hours).toEqual(lunch);
+    });
+    it("has no hour fields and cannot save an empty week", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
+        expect(screen.queryByLabelText(/Desde|Hasta/)).toBeNull();
+        expect(screen.queryByText("Personalizar horario por día")).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Lunes" }));
+        expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText("Para guardar, marca al menos una hora en el calendario.")).toBeTruthy();
     });
     it("preserves existing non-hourly ranges on the original save contract", async () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }];
@@ -144,9 +170,62 @@ describe("weekly form integration with the existing API", () => {
         await userEvent.click(screen.getByRole("button", { name: "Mes" }));
         expect(screen.queryByRole("table", { name: /Configuración del día/ })).toBeNull();
         expect(screen.getByRole("button", { name: "Mes" }).getAttribute("aria-pressed")).toBe("true");
+        expect(screen.queryByRole("button", { name: "Lista" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Ver ocupación en Agenda" }));
         expect(viewAgenda).toHaveBeenCalledOnce();
         expect(apiPut).not.toHaveBeenCalled();
     });
 
+});
+
+describe("hours created before the shared schedule", () => {
+    const row = (id: number, service: number, startTime: string) => ({ id, venueId: null, weekDay: "monday", startTime, endTime: "18:00", service: { id: service, name: `Servicio ${service}` } });
+    function mockSchedule(weekly: object[], dated: object[] = []) {
+        const services = [2, 3].map(id => ({ ...props.services[0], id, name: `Servicio ${id}` }));
+        vi.mocked(apiGet).mockImplementation(async url => url.startsWith("/api/v1/catalog?")
+            ? { ok: true, data: { catalogs: [{ id: 3, name: "QA", services }], pagination: { hasNextPage: false } }, message: "" }
+            : { ok: true, data: { entries: [], venues: props.venues, dated, blocks: [], weekly }, message: "" });
+        HTMLElement.prototype.scrollIntoView = vi.fn();
+        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    }
+    async function openEditor() {
+        const open = await screen.findByRole("button", { name: "Configurar horario" });
+        await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+        await userEvent.click(open);
+        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
+        await waitFor(() => expect(apiPut).toHaveBeenCalledOnce());
+        return vi.mocked(apiPut).mock.calls[0][1];
+    }
+    it("starts the calendar from the current hours when every service shares them", async () => {
+        mockSchedule([row(1, 2, "10:00"), row(2, 3, "10:00")]);
+        expect(await openEditor()).toEqual({ venueId: 4, serviceIds: [2, 3], days: [{ weekDay: "Monday", hours: [{ start: "10:00", end: "18:00" }] }] });
+    });
+    it("does not merge the hours of services that differ", async () => {
+        mockSchedule([row(1, 2, "10:00"), row(2, 3, "12:00")]);
+        const open = await screen.findByRole("button", { name: "Configurar horario" });
+        await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+        await userEvent.click(open);
+        expect((screen.getByRole("checkbox", { name: "Servicio 2" }) as HTMLInputElement).checked).toBe(false);
+        expect(screen.getByRole("button", { name: "Viernes" }).getAttribute("aria-pressed")).toBe("true");
+    });
+    it("removes an old opening from its day only after confirming", async () => {
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
+        mockSchedule([], [{ id: 10, date: today, startTime: "09:00", endTime: "10:00", status: "available", service: { id: 2, name: "Servicio 2" } }]);
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 409, data: null, code: null, message: "Conflicto QA" });
+        const ask = await screen.findByRole("button", { name: /^Quitar Servicio 2/ });
+        await userEvent.click(ask);
+        fireEvent.keyDown(screen.getByRole("group", { name: /¿Quitar este horario/ }), { key: "Escape" });
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Quitar Servicio 2/ })));
+        expect(apiDelete).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: /^Quitar Servicio 2/ }));
+        const confirm = screen.getByRole("button", { name: "Quitar horario" });
+        fireEvent.click(confirm); fireEvent.click(confirm);
+        expect(apiDelete).toHaveBeenCalledOnce();
+        expect((await screen.findByRole("alert")).textContent).toBe("Conflicto QA");
+        vi.mocked(apiDelete).mockClear();
+        vi.mocked(apiDelete).mockResolvedValue({ ok: true, data: null, message: "" });
+        await userEvent.click(screen.getByRole("button", { name: "Quitar horario" }));
+        expect(await screen.findByText("Horario eliminado.")).toBeTruthy();
+        expect(apiDelete).toHaveBeenCalledExactlyOnceWith("/api/v1/availability/10");
+    });
 });

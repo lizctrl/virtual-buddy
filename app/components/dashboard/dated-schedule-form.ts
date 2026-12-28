@@ -37,7 +37,8 @@ export function datedSchedulePreview(dates: string[], mode: "INTERVALS" | "EXACT
     if (!Number.isInteger(duration) || duration < 1 || duration > maxDuration)
         return fail("Revisa la duración del servicio seleccionado.");
     const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-    if (!hours.length || hours.length > 1440 || hours.some(hour => !clock.test(hour.start) ||
+    if (!hours.length) return fail("Marca las horas en que atiendes.");
+    if (hours.length > 1440 || hours.some(hour => !clock.test(hour.start) ||
         (mode === "INTERVALS" && !clock.test(hour.end ?? "") && hour.end !== "24:00")))
         return fail("Completa las horas de inicio y fin con valores válidos.");
     let turns = 0;

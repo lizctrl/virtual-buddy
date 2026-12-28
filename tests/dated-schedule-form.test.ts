@@ -174,12 +174,9 @@ describe("dated midnight closing", () => {
         expect(html).not.toContain("Hasta: minutos");
         expect(html).not.toContain("25:00");
     });
-    it("limits midnight to the opted-in end field, never the start or exact mode", () => {
+    it("never offers midnight as a start time", () => {
         const props = { hours: [{ start: "23:00", end: "24:00" }], label: "Horario", onChange() {} };
-        const optedIn = renderToStaticMarkup(createElement(HoursFields, { ...props, allowEndOfDay: true }));
-        expect((optedIn.match(/>Medianoche \(fin del día\)</g) ?? [])).toHaveLength(1);
         expect(renderToStaticMarkup(createElement(HoursFields, props))).not.toContain("Medianoche");
-        expect(renderToStaticMarkup(createElement(HoursFields, { ...props, exact: true, allowEndOfDay: true }))).not.toContain("Medianoche");
     });
     it("uses the existing contract and ends the last turn at Costa Rica midnight", () => {
         const input = scheduleInput({ serviceId: 1, venueId: 1, dates: [dates[0]], mode: "INTERVALS", hours: [{ start: "23:00", end: "24:00" }] });
