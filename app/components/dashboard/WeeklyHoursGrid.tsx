@@ -68,7 +68,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                 const content = <><span aria-hidden="true" className={`${onChange ? "inline-block" : "hidden"} size-2 rounded-full ${blocked ? "bg-neutral-500" : configured ? "bg-success-600" : "bg-neutral-200"}`} /><span className="sr-only">{state}</span></>;
                 return <td key={column.key} className={`border-b border-l border-line p-0 ${blocked ? "calendar-blocked" : configured ? "bg-success-100" : "bg-white"}`}>{readOnly ? <span title={cellLabel} aria-label={cellLabel} className="flex min-h-9 items-center justify-center">{content}</span> : <button type="button" data-row={rowIndex} data-col={colIndex} aria-label={cellLabel} aria-pressed={configured} disabled={disabled} className="flex min-h-11 w-full items-center justify-center hover:bg-success-100 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600" onClick={() => {
                     const next = toggleWholeHour(column.hours, hour);
-                    if (!next) { setMessage("El horario admite hasta dos intervalos por día. Ajusta las horas en los campos Desde y Hasta para mantener los descansos."); return; }
+                    if (!next) { setMessage("Cada día admite un solo descanso. Para cambiarlo, usa los campos Desde y Hasta."); return; }
                     setMessage(""); onChange(column.key, next);
                 }} onKeyDown={event => {
                     const directions: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };

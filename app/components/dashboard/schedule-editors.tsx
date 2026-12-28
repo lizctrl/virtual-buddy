@@ -351,7 +351,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         setHours(event.target.checked ? [{ start: hours[0]?.start ?? "09:00" }] : firstHours);
                     }} /> Seleccionar horas exactas
                 </label>}
-                <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}
+                <HoursFields hours={hours} label={group ? "Horario del evento" : mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}
                     allowEndOfDay={mode === "INTERVALS"}
                     invalid={group && !validStart} describedBy={group ? summaryId : undefined}
                     exact={mode !== "INTERVALS"} limit={group ? 1 : undefined} onChange={setHours} />
@@ -403,7 +403,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                 <h3 id={reviewId} ref={reviewTitle} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-brand-600">Revisa antes de publicar</h3>
                 <p className="font-semibold">{review.serviceName} · {review.venueName}</p>
                 <p>{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"} · {review.turns} turnos previstos · Hora de Costa Rica</p>
-                <p>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Intervalos de atención"}: {review.payload.hours.map(hour => hour.end ? `${hour.start} – ${hour.end}` : hour.start).join(" · ")}</p>
+                <p>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}: {review.payload.hours.map(hour => hour.end ? `${hour.start} – ${hour.end}` : hour.start).join(" · ")}</p>
                 <details>
                     <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver todas las fechas que se publicarán</summary>
                     <ul className="grid gap-1 sm:grid-cols-2">{review.payload.dates.map(day => <li key={day}>{selectedDate.format(parseDay(day)!)}</li>)}</ul>

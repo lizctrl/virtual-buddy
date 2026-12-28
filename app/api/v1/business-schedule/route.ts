@@ -92,7 +92,7 @@ async function save(request: Request, editing: boolean) {
         let total = 0;
         for (const day of input.dates) {
             const slots = generateSlots(day, input.mode, input.hours, durationMinutes);
-            if (!slots) return scheduleError("Revisa que los turnos no se solapen y que quepan en el día y en cada intervalo.", 400);
+            if (!slots) return scheduleError("Revisa que los turnos no se crucen y que quepan en el horario del día.", 400);
             if (day < calendarDate(now) || slots.every(slot => slot.startsAt <= now)) {
                 return scheduleError("Selecciona fechas y horarios futuros.", 400);
             }

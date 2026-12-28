@@ -53,3 +53,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Al editar el horario habitual la tabla muestra las 24 horas y abre cerca de la primera hora de atención.
 - `PUT business-schedule/weekly` acepta ahora `24:00` como cierre (medianoche al final del día). Se guarda en `endTime` sin cambio de esquema y las lecturas devuelven `24:00`. Es una ampliación del contrato: German debe revisarla.
 - El inicio nunca puede ser `24:00`. Los endpoints anteriores (`workingHours`, `availability`) no cambian lo que aceptan.
+- La palabra «intervalo» se quitó de la interfaz. «Agregar un descanso» parte el horario (de 12 a 1 p. m. si cabe) y «Quitar descanso» lo vuelve a unir. Los datos que se guardan no cambian.

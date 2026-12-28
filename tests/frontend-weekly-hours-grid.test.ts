@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WeeklyHoursGrid, { toggleWholeHour, weeklyColumns } from "@/app/components/dashboard/WeeklyHoursGrid";
+import { addBreak, removeBreak } from "@/app/components/dashboard/schedule-controls";
 import { WeeklyEditor, type WeeklyRow } from "@/app/components/dashboard/schedule-editors";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiGet, apiPut } from "@/app/lib/api/client";
@@ -23,6 +24,15 @@ describe("controlled whole-hour schedule editing", () => {
         expect(toggleWholeHour([{ start: "08:00", end: "10:00" }], 10)).toEqual([{ start: "08:00", end: "11:00" }]);
         expect(toggleWholeHour([{ start: "08:00", end: "17:00" }], 12)).toEqual([{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }]);
         expect(toggleWholeHour([{ start: "08:00", end: "10:00" }, { start: "12:00", end: "14:00" }], 16)).toBeNull();
+    });
+    it("splits the day around a break and joins it back", () => {
+        const split = addBreak([{ start: "09:00", end: "17:00" }]);
+        expect(split).toEqual([{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }]);
+        expect(removeBreak(split, 1)).toEqual([{ start: "09:00", end: "17:00" }]);
+        expect(addBreak([{ start: "14:00", end: "24:00" }])).toEqual([{ start: "14:00", end: "18:30" }, { start: "19:30", end: "24:00" }]);
+        // Un horario corto o incompleto no se parte: se pide la hora.
+        expect(addBreak([{ start: "09:00", end: "11:00" }])).toEqual([{ start: "09:00", end: "11:00" }, { start: "", end: "" }]);
+        expect(removeBreak([{ start: "09:00", end: "11:00" }, { start: "", end: "" }], 1)).toEqual([{ start: "09:00", end: "11:00" }]);
     });
     it("offers the 24 hours while editing and closes the last one at midnight", async () => {
         const onChange = vi.fn();
@@ -92,6 +102,16 @@ describe("weekly form integration with the existing API", () => {
         await userEvent.selectOptions(screen.getByLabelText("Hasta: hora"), "Medianoche (fin del día)");
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, expect.objectContaining({ days: [{ weekDay: "Monday", hours: [{ start: "00:00", end: "24:00" }] }] })));
+    });
+    it("adds and removes a lunch break in plain words", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [] }));
+        await userEvent.click(screen.getByRole("button", { name: /Agregar un descanso/ }));
+        expect(screen.getByText("Descanso: de 12 p. m. a 1 p. m.")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Agregar un descanso/ })).toBeNull();
+        expect((screen.getByLabelText("Después del descanso, desde: hora") as HTMLSelectElement).value).toBe("13");
+        await userEvent.click(screen.getByRole("button", { name: "Quitar descanso" }));
+        expect(screen.queryByText(/^Descanso:/)).toBeNull();
+        expect((screen.getByLabelText("Hasta: hora") as HTMLSelectElement).value).toBe("17");
     });
     it("preserves existing non-hourly ranges on the original save contract", async () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }];

@@ -1,4 +1,4 @@
-import TimePicker from "@/app/components/calendar/TimePicker";
+import TimePicker, { hourNames } from "@/app/components/calendar/TimePicker";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
@@ -14,29 +14,56 @@ export const daysOfWeek = [
 ];
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
+const toMinutes = (time = "") => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
+const toTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+const spoken = (time: string) => time === "24:00" ? "medianoche" : hourNames[Number(time.slice(0, 2))].replace(" ", time.endsWith(":00") ? " " : `:${time.slice(3)} `);
+
+/** Abre una hora de descanso en el último horario: a mediodía si cabe; si no, a la mitad. */
+export function addBreak(hours: Hours[]): Hours[] {
+    const last = hours[hours.length - 1];
+    const start = toMinutes(last?.start), end = toMinutes(last?.end);
+    if (!(end - start >= 180)) return [...hours, { start: "", end: "" }];
+    const at = start < 720 && end > 780 ? 720 : Math.round((start + end) / 60) * 30 - 30;
+    return [...hours.slice(0, -1), { start: last.start, end: toTime(at) }, { start: toTime(at + 60), end: last.end }];
+}
+
+/** Quita el descanso previo a `index` y vuelve a unir ambos lados cuando están completos y en orden. */
+export function removeBreak(hours: Hours[], index: number): Hours[] {
+    const before = hours[index - 1], after = hours[index];
+    const joined = toMinutes(after.start) >= toMinutes(before.end) && toMinutes(after.end) > toMinutes(after.start) ? { start: before.start, end: after.end } : before;
+    return [...hours.slice(0, index - 1), joined, ...hours.slice(index + 1)];
+}
+
 export function HoursFields({ hours, onChange, exact = false, label, limit, invalid, describedBy, allowEndOfDay = false }: {
     hours: Hours[]; onChange: (hours: Hours[]) => void; exact?: boolean; label: string; limit?: number;
     invalid?: boolean; describedBy?: string; allowEndOfDay?: boolean;
 }) {
-    const order = (index: number) => hours.length > 1 ? ` · ${index + 1}` : "";
     const allowed = limit === undefined || hours.length < limit;
+    const number = (index: number) => hours.length > 2 ? ` ${index}` : "";
+    const name = (index: number, side: string) => index ? `Después del descanso${number(index)}, ${side.toLowerCase()}` : side;
     return (
         <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy}>
             <legend className="mb-1 text-sm font-semibold">{label}</legend>
-            {hours.map((hour, index) => (
-                <div key={index} className="flex flex-wrap items-end gap-2">
-                    <TimePicker label={(exact ? "Hora de inicio" : "Desde") + order(index)} value={hour.start} invalid={invalid} describedBy={describedBy}
-                        onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                    {!exact && <TimePicker label={"Hasta" + order(index)} value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
-                        onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
-                    {hours.length > 1 && <button type="button" className={action}
-                        aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}
-                        onClick={() => onChange(hours.filter((_, i) => i !== index))}>Quitar</button>}
-                </div>
-            ))}
-            {allowed && <button type="button" className={action}
-                onClick={() => onChange([...hours, exact ? { start: "" } : { start: "", end: "" }])}>
-                + {exact ? "Agregar otra hora" : "Agregar otro intervalo"}
+            {hours.map((hour, index) => {
+                const previous = hours[index - 1]?.end ?? "";
+                return <div key={index} className="space-y-2">
+                    {!exact && index > 0 && <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-100 px-3 py-1 text-sm text-neutral-700">
+                        <span>{toMinutes(hour.start) > toMinutes(previous) ? <>Descanso{number(index)}: de {spoken(previous)} a {spoken(hour.start)}</> : "Elige a qué hora vuelves a atender"}</span>
+                        <button type="button" className={`${action} min-h-11`} onClick={() => onChange(removeBreak(hours, index))}>Quitar descanso{number(index)}</button>
+                    </p>}
+                    <div className="flex flex-wrap items-end gap-2">
+                        <TimePicker label={exact ? `Hora de inicio${hours.length > 1 ? ` ${index + 1}` : ""}` : name(index, "Desde")} value={hour.start} invalid={invalid} describedBy={describedBy}
+                            onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
+                        {!exact && <TimePicker label={name(index, "Hasta")} value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
+                            onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
+                        {exact && hours.length > 1 && <button type="button" className={action} aria-label={`Quitar hora ${index + 1}`}
+                            onClick={() => onChange(hours.filter((_, i) => i !== index))}>Quitar</button>}
+                    </div>
+                </div>;
+            })}
+            {allowed && <button type="button" className={`${action} min-h-11`}
+                onClick={() => onChange(exact ? [...hours, { start: "" }] : addBreak(hours))}>
+                + {exact ? "Agregar otra hora" : "Agregar un descanso (por ejemplo, almuerzo)"}
             </button>}
         </fieldset>
     );

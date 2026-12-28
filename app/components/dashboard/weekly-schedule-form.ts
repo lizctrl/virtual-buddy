@@ -9,7 +9,7 @@ export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], du
         const overlap = day.hours.length === 2 && day.hours[0].start < day.hours[1].end! && day.hours[1].start < day.hours[0].end!;
         if (!day.hours.length || day.hours.length > 2 || day.hours.some(hour => !clock.test(hour.start) || !closingClock.test(hour.end ?? "")) ||
             overlap || !generateSlots("2000-01-01", "INTERVALS", day.hours, duration))
-            return "Cada intervalo debe tener inicio y fin válidos, cubrir la duración de los servicios y no solaparse.";
+            return "Revisa las horas: el cierre va después de la apertura y debe alcanzar para tus servicios, antes y después del descanso.";
     }
     return "";
 }

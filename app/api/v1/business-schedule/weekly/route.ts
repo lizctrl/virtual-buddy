@@ -37,7 +37,7 @@ async function handlePUT(request: Request) {
         for (const hours of days.values()) {
             if (duration > maxDuration || !generateSlots(calendarDate(new Date()), "INTERVALS", hours, duration) ||
                 (hours.length === 2 && hours[0].start < hours[1].end! && hours[1].start < hours[0].end!)) {
-                return scheduleError("Cada intervalo debe cubrir la duración de los servicios y quedar separado de los demás.", 400);
+                return scheduleError("Revisa las horas: el cierre va después de la apertura y debe alcanzar para tus servicios, antes y después del descanso.", 400);
             }
         }
 
