@@ -45,7 +45,7 @@ const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "overview", label: "Inicio", icon: "panel", hint: "" },
     { id: "appointments", label: "Agenda", icon: "calendar", hint: "Tus citas del día, la semana o el mes, en hora de Costa Rica." },
     { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas del mes, en hora de Costa Rica." },
-    { id: "moderation", label: "Clientes", icon: "clients", hint: "Quienes han reservado contigo. Si bloqueas a alguien, no podrá reservar de nuevo; sus citas existentes siguen en la agenda." },
+    { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que han reservado contigo." },
     { id: "catalogs", label: "Servicios", icon: "services", hint: "Lo que tus clientes pueden reservar, ordenado por catálogo." },
     { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Los días y las horas en que atiendes, en hora de Costa Rica." },
     { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Clientes, ingresos estimados y actividad, en hora de Costa Rica." },

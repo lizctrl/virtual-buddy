@@ -7,8 +7,10 @@ import type { ApiResult } from "@/app/lib/api/client";
 import { alertButton, alertSecondary } from "./panel-styles";
 
 /** Confirmación de una sola acción. Si falla, muestra el motivo y sigue abierta. El diálogo nativo devuelve el foco al cerrar. */
-export default function ConfirmDialog({ look, title, action, busyAction, danger = false, children, request, onClose, onDone }: {
+export default function ConfirmDialog({ look, title, action, busyAction, danger = false, children, field, request, onClose, onDone }: {
     look: "info" | "warning"; title: string; action: string; busyAction: string; danger?: boolean; children: ReactNode;
+    /** Un campo que la acción necesita; `request` lo valida. */
+    field?: ReactNode;
     request: () => Promise<ApiResult<unknown>>; onClose: () => void; onDone: () => void;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
@@ -45,6 +47,7 @@ export default function ConfirmDialog({ look, title, action, busyAction, danger 
         <AlertIcon look={look} small />
         <h3 id={titleId} className="mt-4 text-xl font-bold">{title}</h3>
         <div id={textId} className="mt-3 space-y-3 text-base">{children}</div>
+        {field}
         {error && <p ref={alert} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
         <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" className={alertSecondary} disabled={busy} onClick={close}>Cancelar</button>

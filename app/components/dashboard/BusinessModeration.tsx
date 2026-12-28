@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
-import { apiGet, apiPost } from "@/app/lib/api/client";
-import { panelPrimary, panelSecondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import RowCircle from "@/app/components/ui/RowCircle";
+import { apiGet, apiPost } from "@/app/lib/api/client";
+import { BlockedChip } from "./ClientBlock";
+import ConfirmDialog from "./ConfirmDialog";
+import { panelFilter, panelSecondary } from "./panel-styles";
 
 interface Client {
     id: number;
@@ -14,6 +18,10 @@ interface Client {
     email: string;
     block: { reason: string | null } | null;
 }
+type Moderation = { moderation: { reason: string | null } };
+
+const fullName = (client: Client) => `${client.name} ${client.last_name}`.trim();
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-CR");
 
 export default function BusinessModeration({ businessId, businessName }: { businessId: number; businessName: string }) {
     return <ModerationPanel key={businessId} businessId={businessId} businessName={businessName} />;
@@ -22,29 +30,18 @@ export default function BusinessModeration({ businessId, businessName }: { busin
 function ModerationPanel({ businessId, businessName }: { businessId: number; businessName: string }) {
     const [clients, setClients] = useState<Client[] | null>(null);
     const [search, setSearch] = useState("");
-    const [selected, setSelected] = useState<number | null>(null);
-    const [saving, setSaving] = useState(false);
+    const [onlyBlocked, setOnlyBlocked] = useState(false);
+    const [blocking, setBlocking] = useState<Client | null>(null);
+    const [saving, setSaving] = useState<number | null>(null);
     const [error, setError] = useState("");
-    const [invalidReason, setInvalidReason] = useState(false);
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const submitting = useRef(false);
     const panel = useRef<HTMLElement>(null);
-    const errorRef = useRef<HTMLDivElement>(null);
-    const trigger = useRef<HTMLButtonElement | null>(null);
-
-    function reportError(message: string) {
-        setError(message);
-        requestAnimationFrame(() => errorRef.current?.focus());
-    }
-
-    function closeBlock() {
-        setSelected(null);
-        setError("");
-        setInvalidReason(false);
-        requestAnimationFrame(() => trigger.current?.focus());
-    }
+    const title = useRef<HTMLHeadingElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const reason = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
         let active = true;
@@ -56,110 +53,104 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
         return () => { active = false; };
     }, [businessId, retry]);
 
-    async function setStatus(userId: number, status: "banned" | "active", reason?: string) {
+    function changed(client: Client, block: Client["block"]) {
+        setClients(previous => previous?.map(item => item.id === client.id ? { ...item, block } : item) ?? null);
+        setBlocking(null);
+        setNotice(block ? `${fullName(client)} ya no podrá reservar en tu negocio. Sus citas actuales siguen en pie.` : `${fullName(client)} puede volver a reservar.`);
+        // La tarjeta desaparece si se desbloquea dentro del filtro «Bloqueados».
+        requestAnimationFrame(() => (panel.current?.querySelector<HTMLButtonElement>(`[data-moderation-client="${client.id}"] button`) ?? title.current)?.focus());
+    }
+
+    async function requestBlock(client: Client) {
+        const text = reason.current?.value.trim();
+        if (!text) return { ok: false as const, data: null, code: null, status: 400, message: "Escribe un motivo para bloquear al cliente." };
+        return apiPost<Moderation>("/api/v1/moderation", { businessId, userId: client.id, status: "banned", reason: text });
+    }
+
+    async function unblock(client: Client) {
         if (submitting.current) return;
         submitting.current = true;
-        setSaving(true);
+        setSaving(client.id);
         setError("");
-        setInvalidReason(false);
         setNotice("");
-        try {
-            const result = await apiPost<{ moderation: { reason: string | null } }>("/api/v1/moderation", { businessId, userId, status, reason });
-            if (!result.ok) {
-                reportError(result.message);
-                return;
-            }
-
-            const block = status === "banned" ? { reason: result.data.moderation.reason } : null;
-            setClients(previous => previous?.map(client => client.id === userId ? { ...client, block } : client) ?? null);
-            setSelected(null);
-            setNotice(status === "banned" ? "Cliente bloqueado para nuevas reservas." : "Cliente desbloqueado.");
-            requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>(`[data-moderation-client="${userId}"] button`)?.focus());
-        } finally {
-            submitting.current = false;
-            setSaving(false);
-        }
+        const result = await apiPost<Moderation>("/api/v1/moderation", { businessId, userId: client.id, status: "active" });
+        submitting.current = false;
+        setSaving(null);
+        if (result.ok) return changed(client, null);
+        setError(result.message);
+        requestAnimationFrame(() => errorRef.current?.focus());
     }
 
-    function block(event: FormEvent<HTMLFormElement>, id: number) {
-        event.preventDefault();
-        const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-        if (!reason) {
-            setInvalidReason(true);
-            reportError("Escribe un motivo para bloquear al cliente.");
-            return;
-        }
-        void setStatus(id, "banned", reason);
-    }
-
-    const query = search.trim().toLocaleLowerCase("es-CR");
-    const visible = clients?.filter(client => `${client.name} ${client.last_name} ${client.email}`.toLocaleLowerCase("es-CR").includes(query)) ?? [];
+    const query = plain(search.trim());
+    const blockedCount = clients?.filter(client => client.block).length ?? 0;
+    const visible = clients?.filter(client => (!onlyBlocked || client.block) && plain(`${fullName(client)} ${client.email}`).includes(query)) ?? [];
 
     return (
-        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving || (!clients && !loadError)} className="relative min-w-0 rounded-card border border-line bg-white shadow-card">
-            <h2 id="moderation-title" tabIndex={-1} className="sr-only">Clientes de {businessName}</h2>
-            <div className="space-y-4 p-4 sm:p-5">
-                {!!clients?.length && (
-                    <div className="max-w-sm">
-                        <Input id="moderation-search" type="search" label="Buscar cliente" placeholder="Nombre o correo"
-                            value={search} disabled={saving} onChange={event => { setSearch(event.target.value); setSelected(null); }}
-                            className="w-full bg-white text-sm" />
-                    </div>
-                )}
-                {error && (
-                    <div id="moderation-action-error" ref={errorRef} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 p-3 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">
-                        <p>{error}</p>
-                    </div>
-                )}
-                {notice && <p role="status" className="rounded-lg bg-success-50 p-3 text-sm text-success-800">{notice}</p>}
-                {!clients && <RequestFeedback key={retry} loading="Cargando clientes…" error={loadError?.message} successFocusId="moderation-title"
-                    onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
-                {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
-                {clients && visible.length === 0 && (
-                    <p className="text-sm text-neutral-600">
-                        {query ? "No encontramos clientes con esa búsqueda." : "Los clientes aparecerán cuando tengan una reserva en este negocio."}
-                    </p>
-                )}
-                <ul className="-mb-3 divide-y divide-line border-t border-line empty:hidden">
+        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving !== null || (!clients && !loadError)} className="relative min-w-0 space-y-4">
+            <h2 id="moderation-title" ref={title} tabIndex={-1} className="sr-only">Clientes de {businessName}</h2>
+            {!clients && <RequestFeedback key={retry} loading="Cargando clientes…" error={loadError?.message} successFocusId="moderation-title"
+                onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
+            {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
+            {!!clients?.length && <div className="flex flex-wrap items-center justify-between gap-3">
+                <ul aria-label="Filtrar clientes" className="flex flex-wrap gap-2">
+                    {[{ blocked: false, name: "Todos", count: clients.length }, { blocked: true, name: "Bloqueados", count: blockedCount }].map(item => {
+                        const active = onlyBlocked === item.blocked;
+                        return <li key={item.name}><button type="button" aria-pressed={active} onClick={() => { setNotice(""); setOnlyBlocked(item.blocked); }}
+                            className={`${panelFilter} ${active ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
+                            {item.name}<span className={`shrink-0 rounded-full px-2 text-xs leading-5 tabular-nums ${active ? "bg-white text-brand-800" : "bg-neutral-100 text-neutral-700"}`}>{item.count}</span>
+                        </button></li>;
+                    })}
+                </ul>
+                <div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o correo"
+                    value={search} onChange={event => { setNotice(""); setSearch(event.target.value); }} className="w-full bg-white text-sm" /></div>
+            </div>}
+            {error && <p ref={errorRef} role="alert" tabIndex={-1} className="rounded-2xl bg-danger-50 px-4 py-2.5 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
+            {notice && <p role="status" className="flex items-center gap-2 rounded-2xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
+
+            {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line/70 bg-brand-50 p-3 sm:p-5">
+                <div className="mb-3 flex items-center gap-3">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white text-brand"><AppIcon name={onlyBlocked ? "block" : "clients"} className="size-5" /></span>
+                    <div className="min-w-0"><h3 id="moderation-list-title" className="text-lg leading-tight font-bold text-ink">{onlyBlocked ? "Clientes bloqueados" : "Tus clientes"}</h3>
+                        <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? "persona" : "personas"}</p></div>
+                </div>
+                {!visible.length && <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">
+                    {query ? "No encontramos clientes con esa búsqueda." : onlyBlocked ? "No tienes clientes bloqueados." : "Los clientes aparecerán cuando tengan una reserva en este negocio."}
+                </p>}
+                <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {visible.map(client => (
-                        <li key={client.id} data-moderation-client={client.id} className="min-w-0 py-3">
-                            <div className="flex items-center justify-between gap-3">
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-sm font-semibold break-words text-ink">{client.name} {client.last_name}</p>
-                                        {client.block && <span className="rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>}
-                                    </div>
-                                    <p className="text-sm break-all text-neutral-600">{client.email}</p>
-                                    {client.block?.reason && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-neutral-700">Motivo interno · {client.block.reason}</p>}
+                        <li key={client.id} data-moderation-client={client.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-4">
+                            <div className="mb-3 flex items-center gap-3">
+                                <RowCircle small icon="profile" name={fullName(client)} />
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-semibold break-words text-ink">{fullName(client)}</p>
+                                    <p className="text-sm text-neutral-600 [overflow-wrap:anywhere]">{client.email}</p>
                                 </div>
-                                {client.block ? (
-                                    <button type="button" className={`${panelSecondary} shrink-0`} disabled={saving}
-                                        onClick={() => setStatus(client.id, "active")}>Desbloquear</button>
-                                ) : (
-                                    <button type="button" className={`${panelSecondary} shrink-0`} aria-label={`Bloquear cliente: ${client.name} ${client.last_name}`} aria-expanded={selected === client.id} disabled={saving}
-                                        onClick={event => { if (selected === client.id) closeBlock(); else { trigger.current = event.currentTarget; setError(""); setInvalidReason(false); setNotice(""); setSelected(client.id); } }}>
-                                        Bloquear
-                                    </button>
-                                )}
                             </div>
-                            {selected === client.id && !client.block && (
-                                <form onSubmit={event => block(event, client.id)} aria-busy={saving} aria-describedby={error ? "moderation-action-error" : undefined} className="mt-3 space-y-2 rounded-lg border border-danger-100 bg-danger-50/60 p-3">
-                                    <label htmlFor={`block-reason-${client.id}`} className="block text-sm font-semibold text-neutral-900">Motivo del bloqueo</label>
-                                    <textarea id={`block-reason-${client.id}`} name="reason" rows={2} maxLength={500} required autoFocus disabled={saving}
-                                        aria-invalid={invalidReason || undefined} aria-describedby={`block-reason-help-${client.id}${invalidReason ? " moderation-action-error" : ""}`}
-                                        onChange={() => { if (invalidReason) { setInvalidReason(false); setError(""); } }}
-                                        placeholder="Ej. Inasistencias repetidas" className="w-full rounded-control border border-field bg-white p-3 text-sm" />
-                                    <p id={`block-reason-help-${client.id}`} className="text-xs text-neutral-600">El motivo solo se muestra en el panel del negocio.</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Confirmar bloqueo"}</button>
-                                        <button type="button" className={panelSecondary} disabled={saving} onClick={closeBlock}>Cancelar</button>
-                                    </div>
-                                </form>
-                            )}
+                            {client.block?.reason && <p className="mb-3 rounded-xl bg-danger-50 px-3 py-2 text-sm break-words whitespace-pre-wrap text-neutral-800"><span className="font-semibold">Motivo:</span> {client.block.reason}</p>}
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                                {client.block ? <BlockedChip /> : <span className="text-sm text-neutral-600">Puede reservar</span>}
+                                {client.block ? <button type="button" className={`${panelSecondary} lg:min-h-9`} aria-label={`Desbloquear cliente: ${fullName(client)}`} disabled={saving !== null}
+                                    onClick={() => void unblock(client)}>{saving === client.id ? "Guardando…" : "Desbloquear"}</button>
+                                    : <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-sm font-semibold text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-9" aria-label={`Bloquear cliente: ${fullName(client)}`} disabled={saving !== null}
+                                        onClick={() => { setError(""); setNotice(""); setBlocking(client); }}><AppIcon name="block" className="size-4" />Bloquear</button>}
+                            </div>
                         </li>
                     ))}
                 </ul>
-            </div>
+            </section>}
+
+            {blocking && <ConfirmDialog look="warning" title="¿Bloquear a este cliente?" action="Bloquear" busyAction="Bloqueando…" danger
+                request={() => requestBlock(blocking)} onClose={() => setBlocking(null)}
+                onDone={() => changed(blocking, { reason: reason.current?.value.trim() ?? null })}
+                field={<div className="mt-4 text-left">
+                    <label htmlFor="block-reason" className="block text-sm font-semibold">Motivo del bloqueo</label>
+                    <textarea ref={reason} id="block-reason" rows={2} maxLength={500} required aria-describedby="block-reason-help" placeholder="Ej. Inasistencias repetidas"
+                        className="mt-1 w-full rounded-control border border-field bg-white p-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-600" />
+                    <p id="block-reason-help" className="text-xs text-neutral-600">Solo tú ves este motivo.</p>
+                </div>}>
+                <p className="rounded-lg bg-neutral-50 p-3 font-semibold break-words">{fullName(blocking)}</p>
+                <p className="text-neutral-600">No podrá hacer reservas nuevas. Las citas que ya tiene se conservan.</p>
+            </ConfirmDialog>}
         </section>
     );
 }

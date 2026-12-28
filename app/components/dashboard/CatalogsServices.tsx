@@ -10,7 +10,7 @@ import { apiDelete, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client
 import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
-import { panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
+import { panelFilter, panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import ConfirmDialog from "./ConfirmDialog";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
@@ -19,7 +19,6 @@ import { catalogDurationError, catalogNameError, serviceFormFields } from "./cat
 /** Un tono pastel por catálogo, siempre el mismo aunque se filtre. */
 const tones = ["bg-brand-50", "bg-warning-50/60", "bg-success-50"];
 const formPanel = "space-y-4 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
-const filter = "flex min-h-11 max-w-full items-center gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
 
 // Colones y dólares primero; el resto de monedas sigue disponible.
 const usual = [{ label: "Colones (₡)", value: "CRC" }, { label: "Dólares ($)", value: "USD" }];
@@ -216,7 +215,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     <li key={item.id ?? "all"} className="min-w-0">
                                         <button type="button" aria-pressed={selectedId === item.id} disabled={saving}
                                             onClick={() => navigate(null, item.id)}
-                                            className={`${filter} ${selectedId === item.id ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
+                                            className={`${panelFilter} ${selectedId === item.id ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
                                             <span className="min-w-0 break-words">{item.name}</span>
                                             <span className={`shrink-0 rounded-full px-2 text-xs leading-5 tabular-nums ${selectedId === item.id ? "bg-white text-brand-800" : "bg-neutral-100 text-neutral-700"}`}>{item.count}</span>
                                         </button>
