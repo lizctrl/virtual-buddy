@@ -4,7 +4,8 @@ import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
-import WhatsappLink from "@/app/components/ui/WhatsappLink";
+import WhatsappLink, { ClientWhatsapp } from "@/app/components/ui/WhatsappLink";
+import { whatsappDigits } from "@/app/lib/whatsapp";
 import Link from "next/link";
 import ClientBlock, { BlockedChip, quietButton, useClientBlocks } from "./ClientBlock";
 import RescheduleAppointment from "./RescheduleAppointment";
@@ -263,11 +264,15 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     {(personal || !appointment.group) && <DetailRow icon={personal ? "business" : "profile"} label={personal ? "Negocio" : "Cliente"}>
                         {personal ? <dd className="text-lg leading-snug font-bold break-words text-ink">{businessName(appointment)}</dd>
                             : <>
-                                <dd className="flex flex-wrap items-center gap-x-2"><span className="min-w-0 text-lg leading-snug font-bold break-words text-ink">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</dd>
+                                <dd className="flex items-start justify-between gap-2">
+                                    <span className="flex min-w-0 flex-wrap items-center gap-x-2"><span className="min-w-0 text-lg leading-snug font-bold break-words text-ink">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</span>
+                                    <ClientWhatsapp phone={phone} name={clientName(appointment)} className="-mt-2.5 -mb-1" />
+                                </dd>
                                 {(phone || email) && <dd className="flex flex-wrap gap-x-5">
                                     {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={contactLink}><AppIcon name="phone" className="size-4 shrink-0" />{phone}</a>}
                                     {email && <a href={`mailto:${email}`} className={contactLink}><AppIcon name="email" className="size-4 shrink-0" />{email}</a>}
                                 </dd>}
+                                {phone && whatsappDigits(phone) === undefined && <dd className="text-sm text-neutral-600">Teléfono incompleto para WhatsApp.</dd>}
                             </>}
                         {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-1">
                             <p className="mb-2 text-sm text-neutral-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
@@ -296,6 +301,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             <p className="text-xs">{toneFor(row.status).label} · Reserva #{row.id}{agreedPrice(row) && ` · ${agreedPrice(row)}`}</p>
                             {row.user?.email && <p className="break-all text-xs">{row.user.email}</p>}
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
+                            <ClientWhatsapp phone={row.user?.phone} name={clientName(row)} className="mt-2" />
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
                                 <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar cita de ${clientName(row)}`}</button>
