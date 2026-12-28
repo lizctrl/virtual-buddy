@@ -37,6 +37,8 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
     const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
+    // Un objeto nuevo por cambio; el efecto enfoca cuando la lista ya está actualizada.
+    const [focusClient, setFocusClient] = useState<{ id: number } | null>(null);
     const submitting = useRef(false);
     const panel = useRef<HTMLElement>(null);
     const title = useRef<HTMLHeadingElement>(null);
@@ -53,12 +55,16 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
         return () => { active = false; };
     }, [businessId, retry]);
 
+    useEffect(() => {
+        // La tarjeta desaparece si se desbloquea dentro del filtro «Bloqueados».
+        if (focusClient) (panel.current?.querySelector<HTMLButtonElement>(`[data-moderation-client="${focusClient.id}"] button`) ?? title.current)?.focus();
+    }, [focusClient]);
+
     function changed(client: Client, block: Client["block"]) {
         setClients(previous => previous?.map(item => item.id === client.id ? { ...item, block } : item) ?? null);
         setBlocking(null);
         setNotice(block ? `${fullName(client)} ya no podrá reservar en tu negocio. Sus citas actuales siguen en pie.` : `${fullName(client)} puede volver a reservar.`);
-        // La tarjeta desaparece si se desbloquea dentro del filtro «Bloqueados».
-        requestAnimationFrame(() => (panel.current?.querySelector<HTMLButtonElement>(`[data-moderation-client="${client.id}"] button`) ?? title.current)?.focus());
+        setFocusClient({ id: client.id });
     }
 
     async function requestBlock(client: Client) {
