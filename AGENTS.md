@@ -346,6 +346,8 @@ message is rejected at `git commit` time. Bypass deliberately with
   erase, day name to open or close). Do not bring back Desde/Hasta fields,
   the list view or the per-service panel; old per-service rows are only
   removed from the day detail (`LegacyHours`).
+- "Agregar fechas" picks days on one calendar with one-tap periods
+  (`periodPresets`); do not bring back a Desde/Hasta pair of calendars.
 - Business blocks are made and removed on the same calendar ("Bloquear
   tiempo": hours in the week, first and last day in the month) and always
   confirmed in `BlockDialog`. `ScheduleBlocks` no longer exists; do not add

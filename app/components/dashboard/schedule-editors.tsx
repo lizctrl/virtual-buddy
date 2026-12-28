@@ -1,17 +1,20 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiPost, apiPut } from "@/app/lib/api/client";
-import { maxDuration, parseDay } from "@/app/lib/calendar";
+import { calendarDate, maxDuration, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry, Hours, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
 import type { Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { card, daysOfWeek, field, firstHours, HoursFields, VenuePicker } from "./schedule-controls";
 import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError } from "./weekly-schedule-form";
-import { datedRangeSelection, datedSchedulePreview, rangeWeekdays } from "./dated-schedule-form";
+import { datedRangeSelection, datedSchedulePreview, periodPresets, rangeWeekdays } from "./dated-schedule-form";
 import WeeklyHoursGrid, { weeklyColumns } from "./WeeklyHoursGrid";
-import DateRangePicker from "@/app/components/calendar/DateRangePicker";
+import { dayRangeText } from "./schedule-block-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+const choice = `${panelSecondary} min-w-0 aria-pressed:border-brand-600 aria-pressed:bg-brand-100`;
+const weekdayChoice = "min-h-11 min-w-11 rounded-lg border border-line bg-white px-2 text-sm font-semibold text-neutral-500 line-through focus-visible:outline-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
 
 export type WeeklyRow = {
     id: number; venueId: number | null; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
@@ -123,17 +126,19 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
 }
 
 export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose,
-    entry, edit, initialMode, calendar, hasWeekly, onDraftStateChange }: EditorProps & {
+    entry, edit, initialMode, calendar, onShowDay, hasWeekly, onDraftStateChange }: EditorProps & {
     entry?: AvailabilityEntry; edit: boolean; initialMode: ScheduleMode; hasWeekly: boolean;
-    calendar: (dates: string[], onDates: (dates: string[]) => void, multiple: boolean) => ReactNode;
+    calendar: (dates: string[], onDay: (day: string) => void) => ReactNode;
+    /** Lleva el calendario al mes del período elegido. */ onShowDay?: (day: string) => void;
     onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
     const mode = entry?.mode ?? initialMode;
-    const [selectedDates, setDates] = useState(edit && entry ? [entry.date] : []);
-    const [useRange, setUseRange] = useState(false);
-    const [range, setRange] = useState({ start: "", end: "" });
-    const [includedWeekdays, setIncludedWeekdays] = useState(() => rangeWeekdays.map(day => day.value));
-    const [excludedDates, setExcludedDates] = useState<string[]>([]);
+    const [dates, setDates] = useState<string[]>(edit && entry ? [entry.date] : []);
+    // Con un período elegido, los días de la semana se quitan o devuelven en bloque.
+    const [period, setPeriod] = useState<{ label: string; start: string; end: string } | null>(null);
+    const [closedWeekdays, setClosedWeekdays] = useState<number[]>([]);
+    const [picking, setPicking] = useState(false);
+    const [periodError, setPeriodError] = useState("");
     const [hours, setHours] = useState(entry?.hours ?? (initialMode === "GROUP" ? [{ start: "15:00" }] : firstHours));
     const [serviceId, setServiceId] = useState(entry?.service.id ?? (services.length === 1 ? services[0].id : 0));
     const [venueId, setVenueId] = useState(entry?.venue.id ?? venues.find(venue => venue.state)?.id ?? 0);
@@ -149,8 +154,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const reviewId = useId();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const draft = JSON.stringify({ mode, selectedDates, useRange, range, includedWeekdays, excludedDates,
-        hours, serviceId, venueId, durationMinutes, capacity, replace });
+    const draft = JSON.stringify({ mode, dates: [...dates].sort(), hours, serviceId, venueId, durationMinutes, capacity, replace });
     const [initialDraft] = useState(draft);
     const dirty = draft !== initialDraft;
     useEffect(() => { onDraftStateChange?.({ dirty, busy }); }, [dirty, busy, onDraftStateChange]);
@@ -161,14 +165,6 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         return () => window.removeEventListener("beforeunload", warn);
     }, [dirty, busy]);
     const group = mode === "GROUP";
-    const rangeActive = useRange && !edit && !group;
-    const rangeBase = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays);
-    const rangeSelection = datedRangeSelection(range.start, range.end, new Date(), includedWeekdays, excludedDates);
-    const excludedCount = rangeBase.dates.length - rangeSelection.dates.length;
-    const excludedAll = rangeActive && rangeBase.dates.length > 0 && rangeSelection.dates.length === 0;
-    const dateSelectionErrorId = useId();
-    const dateSelectionGroup = useRef<HTMLFieldSetElement>(null);
-    const dates = rangeActive ? rangeSelection.dates : selectedDates;
     const summaryId = useId();
     const errorId = useId();
     const durationHelpId = useId();
@@ -182,6 +178,45 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const service = services.find(item => item.id === serviceId);
     const venue = venues.find(item => item.id === venueId && item.state);
     const preview = !group ? datedSchedulePreview(dates, mode, hours, service?.durationMinutes ?? 0) : null;
+    const single = edit || group;
+    const today = calendarDate(new Date());
+    const presets = periodPresets(today, datedSchedulePreview([today], mode === "EXACT" ? "EXACT" : "INTERVALS", hours, service?.durationMinutes || 30).error !== "");
+    const sortedDates = [...dates].sort();
+
+    function choosePeriod(next: { label: string; start: string; end: string }) {
+        const open = rangeWeekdays.map(day => day.value).filter(day => !closedWeekdays.includes(day));
+        const selection = datedRangeSelection(next.start, next.end, new Date(), open);
+        setPeriodError(selection.error);
+        if (selection.error) return;
+        setPicking(false);
+        setPeriod(next);
+        setDates(selection.dates);
+    }
+
+    function pickDay(day: string) {
+        setPeriodError("");
+        if (single) setDates([day]);
+        else if (!picking) setDates(current => current.includes(day) ? current.filter(date => date !== day) : [...current, day]);
+        else if (!dates.length) setDates([day]);
+        else choosePeriod({ label: "", start: day < dates[0] ? day : dates[0], end: day < dates[0] ? dates[0] : day });
+    }
+
+    function toggleWeekday(value: number) {
+        if (!period) return;
+        const closing = !closedWeekdays.includes(value);
+        setClosedWeekdays(closing ? [...closedWeekdays, value] : closedWeekdays.filter(day => day !== value));
+        setDates(closing ? dates.filter(day => parseDay(day)!.getUTCDay() !== value)
+            : [...new Set([...dates, ...datedRangeSelection(period.start, period.end, new Date(), [value]).dates])]);
+    }
+
+    function clearDates() {
+        setDates([]);
+        setPeriod(null);
+        setClosedWeekdays([]);
+        setPicking(false);
+        setPeriodError("");
+    }
+
     function reportDatedError(message: string) {
         setError(message);
         requestAnimationFrame(() => errorRef.current?.focus());
@@ -214,14 +249,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        if (submitting.current || review) return;
-        if (rangeActive && rangeSelection.error) {
-            if (excludedAll) {
-                setError("");
-                requestAnimationFrame(() => dateSelectionGroup.current?.focus());
-            } else reportDatedError(rangeSelection.error);
-            return;
-        }
+        if (submitting.current || review || picking) return;
         if (group && (dates.length !== 1 || !service || !venue)) {
             setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
@@ -273,53 +301,27 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
                 </div>
                 <div>
-                    <p className="mb-2 text-sm font-semibold">{edit || group ? "Elige una fecha" : "Elige una o varias fechas"}</p>
-                    {!edit && !group && <div className="mb-3 space-y-2">
-                        <div className="flex flex-wrap gap-2" aria-label="Forma de seleccionar fechas">
-                            <button type="button" className={`${panelSecondary} aria-pressed:border-brand-600 aria-pressed:bg-brand-100`} aria-pressed={!rangeActive} onClick={() => setUseRange(false)}>Fechas sueltas</button>
-                            <button type="button" className={`${panelSecondary} aria-pressed:border-brand-600 aria-pressed:bg-brand-100`} aria-pressed={rangeActive} onClick={() => setUseRange(true)}>Rango de fechas</button>
+                    <p className="mb-2 text-sm font-semibold">{single ? "Elige una fecha" : "¿Qué días vas a publicar?"}</p>
+                    {!single && <div className="mb-3 space-y-3">
+                        <div role="group" aria-label="Período" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                            {presets.map(preset => <button key={preset.label} type="button" className={choice} aria-pressed={period?.label === preset.label}
+                                onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>{preset.label}</button>)}
+                            <button type="button" className={choice} aria-pressed={picking || period?.label === ""} onClick={() => { clearDates(); setPicking(true); }}>Elegir inicio y fin</button>
                         </div>
-                        {rangeActive && <p className="text-xs text-neutral-600">Aplica el mismo servicio, lugar y horario a los días que elijas dentro del rango. Hasta 62 días entre la primera y la última fecha; no se repite fuera de ese rango.</p>}
+                        <p role="status" className={`rounded-lg p-3 text-sm ${dates.length ? "bg-success-50 font-semibold text-success-900" : "bg-neutral-50 text-neutral-700"}`}>
+                            {picking ? dates.length ? `Desde ${dayRangeText(dates[0], dates[0])}. Ahora toca el último día.` : "Toca el primer día y luego el último."
+                                : dates.length ? `${dates.length} ${dates.length === 1 ? "día" : "días"}: ${dayRangeText(sortedDates[0], sortedDates.at(-1)!)}. Toca un día para quitarlo o agregarlo.`
+                                : "Elige un período, o toca los días uno por uno en el calendario."}
+                        </p>
+                        {periodError && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{periodError}</p>}
+                        {period && <div role="group" aria-label="Días de la semana que atiendes" className="flex flex-wrap items-center gap-2">
+                            <span className="w-full text-sm text-neutral-700 lg:w-auto">¿Algún día no atiendes? Tócalo para quitarlo:</span>
+                            {rangeWeekdays.map(day => <button key={day.value} type="button" aria-label={day.label} aria-pressed={!closedWeekdays.includes(day.value)} onClick={() => toggleWeekday(day.value)}
+                                className={weekdayChoice}>{day.label.slice(0, 3)}</button>)}
+                            <button type="button" className="min-h-11 rounded-lg px-2 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700" onClick={clearDates}>Empezar de nuevo</button>
+                        </div>}
                     </div>}
-                    {rangeActive ? <DateRangePicker start={range.start} end={range.end} namePrefix="availability" disabled={busy}
-                        onChange={(start, end) => setRange({ start, end })} /> : calendar(dates, setDates, !edit && !group)}
-                    {rangeActive && <fieldset className="mt-3 min-w-0 rounded-xl border border-brand-100 p-3">
-                        <legend className="px-1 text-sm font-semibold">Días de la semana dentro del rango</legend>
-                        <div className="mb-3 flex flex-wrap gap-2">
-                            <button type="button" className={panelSecondary} onClick={() => setIncludedWeekdays(rangeWeekdays.map(day => day.value))}>Todos los días</button>
-                            <button type="button" className={panelSecondary} onClick={() => setIncludedWeekdays([1, 2, 3, 4, 5])}>Lunes a viernes</button>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {rangeWeekdays.map(day => <label key={day.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-brand-100 px-3 py-2 text-sm has-checked:border-brand-500 has-checked:bg-brand-50">
-                                <input type="checkbox" checked={includedWeekdays.includes(day.value)} onChange={event => setIncludedWeekdays(current => event.target.checked ? [...current, day.value] : current.filter(value => value !== day.value))} />
-                                {day.label}
-                            </label>)}
-                        </div>
-                        <p className="mt-2 text-xs text-neutral-600">Esta configuración no agrega ni reemplaza horarios en los días sin marcar. Sus horarios existentes se conservan.</p>
-                    </fieldset>}
-                    {rangeActive && rangeBase.dates.length > 0 && <fieldset ref={dateSelectionGroup} tabIndex={-1}
-                        aria-invalid={excludedAll || undefined} aria-describedby={excludedAll ? dateSelectionErrorId : undefined}
-                        className="mt-3 min-w-0 rounded-xl border border-brand-100 p-3 focus-visible:outline-2 focus-visible:outline-brand-600">
-                        <legend className="px-1 text-sm font-semibold">Ajustar fechas del rango</legend>
-                        <p className="mb-2 text-xs text-neutral-600">Desmarca las fechas en las que no quieres agregar ni reemplazar horarios. Sus horarios y reservas existentes se conservan. Las exclusiones se mantienen al ajustar el rango o los días de la semana.</p>
-                        <p role="status" className="mb-2 text-sm font-semibold text-brand-950">{rangeSelection.dates.length} {rangeSelection.dates.length === 1 ? "fecha" : "fechas"} para publicar · {excludedCount} {excludedCount === 1 ? "excluida" : "excluidas"}</p>
-                        <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {rangeBase.dates.map(day => <label key={day} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-brand-100 px-3 py-2 text-sm has-checked:border-brand-500 has-checked:bg-brand-50">
-                                <input type="checkbox" checked={!excludedDates.includes(day)}
-                                    onChange={event => setExcludedDates(current => event.target.checked ? current.filter(value => value !== day) : [...current, day])} />
-                                <span className="min-w-0 break-words">{selectedDate.format(parseDay(day)!)}</span>
-                            </label>)}
-                        </div>
-                        <button type="button" className={`${panelSecondary} mt-3`} disabled={excludedCount === 0} onClick={() => setExcludedDates([])}>Restaurar todas las fechas del rango</button>
-                        {excludedAll && <p id={dateSelectionErrorId} role="alert" className="mt-2 text-sm font-semibold text-danger-800">{rangeSelection.error}</p>}
-                    </fieldset>}
-                    {!rangeActive && dates.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Fechas seleccionadas">
-                        {[...dates].sort().map(day => <li key={day}>
-                            <button type="button" className="rounded-full bg-brand-100 px-2 py-1 text-xs font-medium text-brand-900 hover:bg-brand-200"
-                                aria-label={`Quitar ${selectedDate.format(parseDay(day)!)}`}
-                                onClick={() => setDates(dates.filter(date => date !== day))}>{selectedDate.format(parseDay(day)!)} ×</button>
-                        </li>)}
-                    </ul>}
+                    {calendar(dates, pickDay)}
                 </div>
                 {mode === "INTERVALS" ? <div className="max-w-md">
                     <p className="mb-2 text-sm font-semibold">Horario de esas fechas</p>
@@ -355,7 +357,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <h3 className="font-bold">Resumen de disponibilidad</h3>
                     <p>{service?.name ?? "Selecciona un servicio"} · {venue?.name ?? "Selecciona un lugar activo"}</p>
                     <p>{dates.length} {dates.length === 1 ? "fecha seleccionada" : "fechas seleccionadas"} · {service?.durationMinutes ?? "—"} min por cita · Hora de Costa Rica</p>
-                    <p>{excludedAll ? "Selecciona al menos una fecha en Ajustar fechas del rango para continuar." : (rangeActive && rangeSelection.error) || preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
+                    <p>{preview?.error || `${preview?.turns ?? 0} ${preview?.turns === 1 ? "turno previsto" : "turnos previstos"} antes de verificar conflictos y reservas.`}</p>
                     <p className="mt-2 text-xs">{replace ? "Reemplaza el horario habitual de todo el negocio en estas fechas. Conserva las reservas y otros horarios personalizados." : "Agrega estos horarios al horario habitual, sin sustituirlo."}</p>
                     {occupied > 0 && <p className="mt-2 font-semibold">No se puede modificar esta disponibilidad mientras tenga reservas activas.</p>}
                 </section>}
@@ -367,7 +369,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     {replace && <span className="mt-1 block text-xs font-normal text-neutral-600">Se aplica a todo el negocio. Las reservas existentes y los otros horarios personalizados se conservan.</span>}
                 </label>}
                 <div className="flex flex-wrap gap-2">
-                    <button ref={saveButton} className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
+                    <button ref={saveButton} className={panelPrimary} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || picking || !dates.length || !serviceId || !venues.some(venue => venue.id === venueId && venue.state)}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
                     <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
                 </div>
             </fieldset>

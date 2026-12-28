@@ -483,10 +483,8 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
                         onSave={() => saved("Disponibilidad guardada.")}
-                        calendar={(dates, onDates, multiple) => renderCalendar(dates, day => {
-                            setSelected(day);
-                            onDates(multiple ? dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] : [day]);
-                        }, "publish")} />}
+                        onShowDay={day => { setSelected(day); setMonth(parseDay(`${day.slice(0, 7)}-01`)!); }}
+                        calendar={(dates, onDay) => renderCalendar(dates, day => { setSelected(day); onDay(day); }, "publish")} />}
             </div>}
             {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockSaved} />}
             {!editor && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}

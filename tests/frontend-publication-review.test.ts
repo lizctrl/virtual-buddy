@@ -20,9 +20,9 @@ function setup(selected = dates, group = false) {
         venueEndpoint: "/api/v1/business-schedule/venues?businessId=7",
         services: [service], venues: [venue], onAddVenue: vi.fn(), onSave, onClose,
         edit: false, initialMode: group ? "GROUP" : "INTERVALS", hasWeekly: true,
-        calendar: (value, change) => createElement("button", {
-            type: "button", onClick: () => change(selected)
-        }, value.length ? `${value.length} fechas elegidas` : "Elegir fechas QA")
+        calendar: (value, onDay) => createElement("div", null,
+            createElement("button", { type: "button", onClick: () => selected.forEach(onDay) }, value.length ? `${value.length} fechas elegidas` : "Elegir fechas QA"),
+            ["2099-01-03", "2099-01-04", "2099-01-05", "2099-01-06", "2099-04-06"].map(day => createElement("button", { key: day, type: "button", "aria-pressed": value.includes(day), onClick: () => onDay(day) }, day)))
     }));
 }
 async function review() {
@@ -118,54 +118,56 @@ describe("VB-40 dated publication review", () => {
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: "GROUP", capacity: 15, durationMinutes: 30 }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
-    it("reviews and publishes only included range dates, keeping exclusions on return", async () => {
+    it("picks a period with two taps in any order, drops one day and publishes the rest", async () => {
         setup();
-        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-06" } });
-        const exceptions = screen.getByRole("group", { name: "Ajustar fechas del rango" });
-        await userEvent.click(within(exceptions).getByRole("checkbox", { name: "5 ene 2099" }));
-        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        let panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const day = (name: string) => screen.getByRole("button", { name });
+        await userEvent.click(day("Elegir inicio y fin"));
+        await userEvent.click(day("2099-01-06"));
+        expect(screen.getByRole("status").textContent).toContain("Ahora toca el último día");
+        expect((day("Guardar disponibilidad") as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(day("2099-01-04"));
+        expect(screen.getByRole("status").textContent).toContain("3 días: del domingo 4 al martes 6 de enero");
+        await userEvent.click(day("2099-01-05"));
+        await userEvent.click(day("Guardar disponibilidad"));
+        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
         expect(panel.textContent).toContain("2 fechas · 32 turnos previstos");
         expect(panel.textContent).not.toContain("5 ene 2099");
         await userEvent.click(within(panel).getByRole("button", { name: "Volver a editar" }));
-        expect((within(exceptions).getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
-        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        expect(day("2099-01-05").getAttribute("aria-pressed")).toBe("false");
+        await userEvent.click(day("Guardar disponibilidad"));
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
-        await userEvent.click(within(panel).getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(day("Confirmar publicación"));
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ dates: ["2099-01-04", "2099-01-06"] }));
     });
-    it("rejects invalid ranges before review or publication", async () => {
+    it("rejects a period over 62 days, keeping the first day to correct it", async () => {
         setup();
-        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-04-06" } });
+        await userEvent.click(screen.getByRole("button", { name: "Elegir inicio y fin" }));
+        await userEvent.click(screen.getByRole("button", { name: "2099-01-04" }));
+        await userEvent.click(screen.getByRole("button", { name: "2099-04-06" }));
+        expect(screen.getByRole("alert").textContent).toContain("hasta 62 días");
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario personalizado" }));
-        expect((await screen.findByRole("alert")).textContent).toContain("hasta 62 días");
-        expect(screen.queryByRole("region", { name: "Revisa antes de publicar" })).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
-    });
-    it("associates an empty date selection error with its group and clears it on restore", async () => {
-        setup();
-        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-04" } });
-        const group = screen.getByRole("group", { name: "Ajustar fechas del rango" });
-        await userEvent.click(within(group).getByRole("checkbox", { name: "4 ene 2099" }));
-        const error = screen.getByRole("alert");
-        expect(error.textContent).toContain("Conserva al menos una fecha");
-        expect(group.getAttribute("aria-invalid")).toBe("true");
-        expect(group.getAttribute("aria-describedby")).toBe(error.id);
-        expect((screen.getByRole("button", { name: "Guardar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);
-        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario personalizado" }));
-        await waitFor(() => expect(document.activeElement).toBe(group));
-        expect(screen.getAllByRole("alert")).toHaveLength(1);
-        await userEvent.click(within(group).getByRole("button", { name: "Restaurar todas las fechas del rango" }));
-        expect(group.hasAttribute("aria-invalid")).toBe(false);
-        expect(group.hasAttribute("aria-describedby")).toBe(false);
+        await userEvent.click(screen.getByRole("button", { name: "2099-01-05" }));
         expect(screen.queryByRole("alert")).toBeNull();
-        expect(apiPost).not.toHaveBeenCalled();
+        expect(screen.getByRole("status").textContent).toContain("2 días");
+    });
+    it("publishes a whole month in one tap and removes a weekday, keeping other edits", async () => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T04:00:00Z") });
+        try {
+            setup();
+            await userEvent.click(screen.getByRole("button", { name: "Todo enero" }));
+            expect(screen.getByRole("status").textContent).toContain("31 días: del viernes 1 al domingo 31 de enero");
+            const sunday = screen.getByRole("button", { name: "Domingo" });
+            await userEvent.click(sunday);
+            expect(screen.getByRole("status").textContent).toContain("26 días");
+            // Otro período conserva los días de la semana que no atiende.
+            await userEvent.click(screen.getByRole("button", { name: "Próximos 15 días" }));
+            expect(screen.getByRole("status").textContent).toContain("13 días: del lunes 28 de diciembre al lunes 11 de enero");
+            await userEvent.click(sunday);
+            expect(screen.getByRole("status").textContent).toContain("15 días");
+            await userEvent.click(screen.getByRole("button", { name: "Empezar de nuevo" }));
+            expect(screen.queryByRole("button", { name: "Domingo" })).toBeNull();
+            expect((screen.getByRole("button", { name: "Guardar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);
+        } finally { vi.useRealTimers(); }
     });
 });

@@ -6,6 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 
+import { chosen, pickTwoDates } from "./dated-days";
+
 // Real planner/editors/dialog, simulated transport. No database or permission proof.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
@@ -43,10 +45,7 @@ async function setup(dirty = true) {
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     await userEvent.click(add);
     if (dirty) {
-        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-06" } });
-        await userEvent.click(within(screen.getByRole("group", { name: "Ajustar fechas del rango" })).getByRole("checkbox", { name: "5 ene 2099" }));
+        await pickTwoDates();
     }
 }
 function expectNoWrites() {
@@ -73,8 +72,7 @@ describe("VB-40 dated availability draft protection", () => {
         expect(dialog.textContent).toContain("los horarios publicados y las reservas se conservan");
         await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
         await waitFor(() => expect(document.activeElement).toBe(cancel));
-        expect((document.querySelector('input[name="availabilityStart"]') as HTMLInputElement).value).toBe("2099-01-04");
-        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         await userEvent.click(cancel);
         dialog = screen.getByRole("alertdialog");
         fireEvent(dialog, new Event("cancel", { cancelable: true }));
@@ -94,15 +92,16 @@ describe("VB-40 dated availability draft protection", () => {
     });
     it.each(["Configurar horario", "Crear evento grupal", "Agregar fechas"])("defers switching to %s and starts clean only on explicit discard", async destination => {
         await setup();
-        const startInput = document.querySelector('input[name="availabilityStart"]');
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
         const target = screen.getByRole("button", { name: destination });
         await userEvent.click(target);
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(startInput?.isConnected).toBe(true);
+        expect(form.isConnected).toBe(true);
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         await waitFor(() => expect(document.activeElement).toBe(target));
         await userEvent.click(target);
         await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
-        expect(startInput?.isConnected).toBe(false);
+        expect(form.isConnected).toBe(false);
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(unload()).toBe(false);
         expectNoWrites();

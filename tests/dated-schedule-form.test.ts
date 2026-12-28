@@ -5,9 +5,8 @@ import TimePicker from "@/app/components/calendar/TimePicker";
 import { HoursFields } from "@/app/components/dashboard/schedule-controls";
 import { generateSlots, scheduleInput } from "@/app/lib/flexible-schedule";
 import { weeklyHoursError } from "@/app/components/dashboard/weekly-schedule-form";
-import { datedRangeSelection as range, datedSchedulePreview as preview } from "@/app/components/dashboard/dated-schedule-form";
+import { datedRangeSelection as range, datedSchedulePreview as preview, periodPresets as presets } from "@/app/components/dashboard/dated-schedule-form";
 import { DatedEditor } from "@/app/components/dashboard/schedule-editors";
-import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 const now = new Date("2026-12-03T18:00:00Z");
 const dates = ["2026-12-07", "2026-12-08"];
 describe("dated individual availability preview", () => {
@@ -49,35 +48,6 @@ describe("dated individual availability preview", () => {
 });
 
 describe("VB-40 continuous date selection", () => {
-    it("omits individual exceptions after weekday filtering and sends only included dates to the current API", () => {
-        const weekdays = [1, 2, 3, 4, 5];
-        const excluded = ["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"];
-        const selection = range("2026-12-07", "2026-12-09", now, weekdays, excluded);
-        expect(selection).toEqual({ error: "", dates: ["2026-12-07", "2026-12-09"] });
-        const hours = [{ start: "09:00", end: "10:00" }];
-        expect(preview(selection.dates, "INTERVALS", hours, 30, now).turns).toBe(4);
-        expect(scheduleInput({ serviceId: 1, venueId: 1, dates: selection.dates, mode: "INTERVALS", hours })?.dates).toEqual(selection.dates);
-        expect(excluded).toEqual(["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"]);
-        expect(weekdays).toEqual([1, 2, 3, 4, 5]);
-    });
-    it("rejects excluding every date, including a one-day range", () => {
-        for (const end of ["2026-12-07", "2026-12-08"]) {
-            const selection = range("2026-12-07", end, now, [1, 2], ["2026-12-07", "2026-12-08"]);
-            expect(selection.dates).toEqual([]);
-            expect(selection.error).toContain("Conserva al menos una fecha");
-        }
-    });
-    it("does not let exclusions bypass span, date or weekday validation", () => {
-        expect(range("2026-12-07", "2027-02-07", now, [1], ["2026-12-07"]).error).toContain("62 días");
-        expect(range("2026-12-02", "2026-12-08", now, [1, 2], ["2026-12-02"]).error).toContain("hoy");
-        expect(range("2026-12-07", "2026-12-09", now, [], ["2026-12-08"]).error).toContain("día de la semana");
-    });
-    it("retains an exception when dates reenter the range and restores all dates when cleared", () => {
-        const excluded = ["2026-12-08"];
-        expect(range("2026-12-09", "2026-12-10", now, [1, 2, 3, 4, 5], excluded).dates).toEqual(["2026-12-09", "2026-12-10"]);
-        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], excluded).dates).not.toContain("2026-12-08");
-        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], []).dates).toHaveLength(3);
-    });
     it("publishes only selected weekdays in a bounded range, without altering the API contract", () => {
         const weekdays = [1, 2, 3, 4, 5];
         const selection = range("2026-12-11", "2026-12-15", now, weekdays);
@@ -149,19 +119,23 @@ describe("VB-40 continuous date selection", () => {
             expect(range("2026-12-03", "2026-12-03", new Date("2026-12-04T04:00:00Z")).dates).toEqual(["2026-12-03"]);
         } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     });
-    it("offers a range only for creating individual dated availability, never group or editing", () => {
+    it("offers periods only for creating individual dated availability, never group or editing", () => {
         const props = { endpoint: "/qa", venueEndpoint: "/qa/venues", services: [], venues: [], onAddVenue() {}, onSave() {}, onClose() {}, hasWeekly: false, calendar() { return null; } };
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "INTERVALS" }))).toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "EXACT" }))).toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: true, initialMode: "INTERVALS" }))).not.toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "GROUP" }))).not.toContain("Rango de fechas");
+        const html = (edit: boolean, initialMode: "INTERVALS" | "GROUP") => renderToStaticMarkup(createElement(DatedEditor, { ...props, edit, initialMode }));
+        expect(html(false, "INTERVALS")).toContain("Próximos 15 días");
+        expect(html(true, "INTERVALS")).not.toContain("Próximos 15 días");
+        expect(html(false, "GROUP")).not.toContain("Próximos 15 días");
     });
-    it("reuses the range picker without changing the existing block field names", () => {
-        const props = { start: "2026-12-07", end: "2026-12-09", onChange() {}, disabled: false };
-        const block = renderToStaticMarkup(createElement(DateRangePicker, props));
-        expect(block).toContain('name="blockStart"'); expect(block).toContain('name="blockEnd"');
-        const dated = renderToStaticMarkup(createElement(DateRangePicker, { ...props, namePrefix: "availability" }));
-        expect(dated).toContain('name="availabilityStart"'); expect(dated).toContain('name="availabilityEnd"');
+    it("builds one-tap periods across the year, starting tomorrow when today is over", () => {
+        expect(presets("2026-12-27", false)).toEqual([
+            { label: "Próximos 15 días", start: "2026-12-27", end: "2027-01-10" },
+            { label: "Lo que queda de diciembre", start: "2026-12-27", end: "2026-12-31" },
+            { label: "Todo enero", start: "2027-01-01", end: "2027-01-31" }
+        ]);
+        expect(presets("2026-12-27", true)[0]).toMatchObject({ start: "2026-12-28", end: "2027-01-11" });
+        expect(presets("2026-12-30", true).map(item => item.label)).toEqual(["Próximos 15 días", "Todo enero"]);
+        expect(presets("2028-01-31", false).at(-1)).toMatchObject({ label: "Todo febrero", end: "2028-02-29" });
+        for (const preset of presets("2026-07-01", false)) expect(range(preset.start, preset.end, new Date("2026-07-01T18:00:00Z")).error).toBe("");
     });
 });
 

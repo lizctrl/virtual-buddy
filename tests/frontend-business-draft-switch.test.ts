@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Dashboard from "@/app/(app)/dashboard/page";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
+import { chosen, pickTwoDates } from "./dated-days";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
 
@@ -44,10 +45,7 @@ async function setup(dirty = true) {
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     await userEvent.click(add);
     if (dirty) {
-        await userEvent.click(screen.getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(document.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(document.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-06" } });
-        await userEvent.click(screen.getByRole("checkbox", { name: "5 ene 2099" }));
+        await pickTwoDates();
     }
 }
 function destinationReads() {
@@ -61,7 +59,7 @@ describe("VB-40 business switch with an availability draft", () => {
     it("keeps selected business, date exclusions, inputs and focus when switch is declined or escaped", async () => {
         await setup();
         const select = screen.getByRole("combobox", { name: "Seleccionar negocio" });
-        const start = document.querySelector('input[name="availabilityStart"]');
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
         await userEvent.selectOptions(select, "8");
         const dialog = screen.getByRole("alertdialog", { name: "Cambiar de negocio con disponibilidad sin guardar" });
         expect(dialog.textContent).toContain("Estudio QA a Segundo QA");
@@ -71,8 +69,8 @@ describe("VB-40 business switch with an availability draft", () => {
         expect(window.sessionStorage.getItem("virtual-buddy:business:1")).toBeNull();
         await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
         await waitFor(() => expect(document.activeElement).toBe(select));
-        expect(document.querySelector('input[name="availabilityStart"]')).toBe(start);
-        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expect(form.isConnected).toBe(true);
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         await userEvent.selectOptions(select, "8");
         fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
         await waitFor(() => expect(document.activeElement).toBe(select));
@@ -81,12 +79,12 @@ describe("VB-40 business switch with an availability draft", () => {
     });
     it("changes business only after explicit discard, scopes reads to the destination and focuses its heading", async () => {
         await setup();
-        const start = document.querySelector('input[name="availabilityStart"]');
+        const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
         const heading = await screen.findByRole("heading", { name: /Segundo QA$/, level: 1 });
         await waitFor(() => expect(document.activeElement).toBe(heading));
-        expect(start?.isConnected).toBe(false);
+        expect(form.isConnected).toBe(false);
         expect(window.sessionStorage.getItem("virtual-buddy:business:1")).toBe("8");
         await waitFor(() => expect(destinationReads().length).toBeGreaterThan(0));
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
@@ -159,7 +157,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
         await waitFor(() => expect(document.activeElement).toBe(agenda));
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
-        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expectNoWrites();
     });
     it.each(["Inicio", "Servicios", "Mi negocio", "Clientes"])("does not enter %s or load its data before discarding", async label => {
@@ -171,7 +169,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         expect(vi.mocked(apiGet).mock.calls).toHaveLength(reads);
         fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBe(form);
-        expect((document.querySelector('input[name="availabilityStart"]') as HTMLInputElement).value).toBe("2099-01-04");
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expectNoWrites();
     });
     it("enters only the confirmed section and opens a clean availability editor on return", async () => {
@@ -184,7 +182,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
         await userEvent.click(await screen.findByRole("button", { name: "Agregar fechas" }));
-        expect(screen.queryByRole("checkbox", { name: "5 ene 2099" })).toBeNull();
+        expect(document.querySelectorAll('[data-calendar-day][aria-pressed="true"]')).toHaveLength(0);
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expectNoWrites();
     });
@@ -239,7 +237,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
         expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("2 fechas · 32 turnos previstos");
         await userEvent.click(screen.getByRole("button", { name: "Volver a editar" }));
-        expect((screen.getByRole("checkbox", { name: "5 ene 2099" }) as HTMLInputElement).checked).toBe(false);
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(apiPut).not.toHaveBeenCalled(); expect(apiDelete).not.toHaveBeenCalled();
     });

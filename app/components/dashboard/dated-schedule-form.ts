@@ -9,7 +9,7 @@ export const rangeWeekdays = [
 ];
 
 /** Expand only an explicit, bounded range into the existing API's dates array. */
-export function datedRangeSelection(start: string, end: string, now = new Date(), weekdays: readonly number[] = rangeWeekdays.map(day => day.value), excludedDates: readonly string[] = []) {
+export function datedRangeSelection(start: string, end: string, now = new Date(), weekdays: readonly number[] = rangeWeekdays.map(day => day.value)) {
     const first = parseDay(start), last = parseDay(end);
     const fail = (error: string) => ({ error, dates: [] as string[] });
     if (!first || !last) return fail("Selecciona el primer y el último día del rango.");
@@ -22,10 +22,23 @@ export function datedRangeSelection(start: string, end: string, now = new Date()
     const dates = Array.from({ length: count }, (_, i) => new Date(+first + i * 86_400_000))
         .filter(date => weekdays.includes(date.getUTCDay())).map(dayKey);
     if (!dates.length) return fail("El rango no contiene los días de la semana elegidos. Ajusta las fechas o los días.");
-    const excluded = new Set(excludedDates);
-    const included = dates.filter(day => !excluded.has(day));
-    if (!included.length) return fail("Conserva al menos una fecha del rango para publicar disponibilidad.");
-    return { error: "", dates: included };
+    return { error: "", dates };
+}
+
+const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", timeZone: "UTC" });
+
+/** Períodos de un toque. Si hoy ya no quedan horas, empiezan mañana. */
+export function periodPresets(today: string, skipToday: boolean) {
+    const base = parseDay(today)!;
+    const day = (offset: number) => new Date(+base + offset * 86_400_000);
+    const month = (offset: number, date: number) => new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + offset, date));
+    const first = skipToday ? 1 : 0;
+    const start = dayKey(day(first)), end = dayKey(month(1, 0));
+    return [
+        { label: "Próximos 15 días", start, end: dayKey(day(first + 14)) },
+        ...(start < end ? [{ label: `Lo que queda de ${monthName.format(base)}`, start, end }] : []),
+        { label: `Todo ${monthName.format(month(1, 1))}`, start: dayKey(month(1, 1)), end: dayKey(month(2, 0)) }
+    ];
 }
 
 /** Presentation validation only; the server owns conflicts, permissions and publication. */
@@ -45,7 +58,7 @@ export function datedSchedulePreview(dates: string[], mode: "INTERVALS" | "EXACT
     for (const day of unique) {
         const slots = generateSlots(day, mode, hours, duration);
         if (!slots) return fail("Revisa que los turnos no se solapen, cubran la duración del servicio y terminen dentro del mismo día.");
-        if (slots.every(slot => slot.startsAt <= now)) return fail("Cada fecha debe incluir al menos un horario futuro.");
+        if (slots.every(slot => slot.startsAt <= now)) return fail("Hoy ya no quedan horas en ese horario. Quita el día de hoy o cambia las horas.");
         turns += slots.length;
         if (turns > 5000) return fail("Divide esta configuración en grupos de menos fechas u horarios.");
     }

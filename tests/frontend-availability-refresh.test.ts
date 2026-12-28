@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
+import { chosen, pickTwoDates } from "./dated-days";
 
 // Real planner, editors and venue picker. Deferred transport only; no database.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
@@ -69,9 +70,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
 
     it("retains the dated draft, duration and selected service when schedule refresh fails and retries", async () => {
         const form = await setup("dated");
-        await userEvent.click(within(form).getByRole("button", { name: "Rango de fechas" }));
-        fireEvent.change(form.querySelector('input[name="availabilityStart"]')!, { target: { value: "2099-01-04" } });
-        fireEvent.change(form.querySelector('input[name="availabilityEnd"]')!, { target: { value: "2099-01-05" } });
+        await pickTwoDates();
         const pending = deferred();
         const original = vi.mocked(apiGet).getMockImplementation()!;
         let refreshes = 0;
@@ -84,7 +83,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
         expect(form.isConnected).toBe(true);
         expect((within(form).getByRole("combobox", { name: /^Servicio/ }) as HTMLSelectElement).value).toBe("2");
         expect(within(form).getByText("30 min por cita", { exact: true })).toBeTruthy();
-        expect((form.querySelector('input[name="availabilityStart"]') as HTMLInputElement).value).toBe("2099-01-04");
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(catalogCalls()).toHaveLength(1);
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
         await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

@@ -10,7 +10,6 @@ import { apiDelete, apiGet, apiPost, type ApiResult } from "@/app/lib/api/client
 import { calendarDate, calendarInstant } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import type { Appointment } from "@/app/components/dashboard/agenda-events";
-import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
@@ -276,14 +275,5 @@ describe("PR 11 business draft discard interaction", () => {
         await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
         expect(cancel).toHaveBeenCalledTimes(1);
         expect(apiPost).not.toHaveBeenCalled();
-    });
-    it("shares one collapsed keyboard help between both date range calendars", () => {
-        const view = render(createElement(DateRangePicker, { start: day, end: day, disabled: false, onChange: vi.fn() }));
-        expect(screen.getAllByText("Ayuda de teclado del calendario")).toHaveLength(1);
-        const groups = view.container.querySelectorAll('[role="group"][aria-describedby]');
-        expect(groups.length).toBe(2);
-        const ids = [...groups].map(group => group.getAttribute("aria-describedby"));
-        expect(ids[0]).toBe(ids[1]);
-        expect(document.getElementById(ids[0]!)?.closest("details")?.open).toBe(false);
     });
 });
