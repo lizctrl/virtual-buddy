@@ -1,65 +1,44 @@
-"use client";
-
-import { useEffect, useRef } from "react";
-import { calendarInstant, calendarTimeZone } from "@/app/lib/calendar";
+import { calendarTimeZone } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { hourLabels } from "@/app/components/dashboard/agenda-events";
-import { timelineLayout } from "./timeline-layout";
 
-const timeLabel = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", timeZone: calendarTimeZone });
-const hourHeight = 84;
+export const slotTime = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", timeZone: calendarTimeZone });
+const slotHour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: calendarTimeZone });
+const parts = [{ label: "Mañana", until: 12 }, { label: "Tarde", until: 18 }, { label: "Noche", until: 24 }];
 
-export default function TimeSlotPicker({ slots, value, onChange, disabled, day, timeline = false, scrollable = true, showHours = true, label = "2. Elige una hora" }: {
-    slots: BookingSlot[]; value: string; onChange: (slot: BookingSlot) => void; disabled: boolean;
-    day?: string; timeline?: boolean; scrollable?: boolean; showHours?: boolean; label?: string;
+/** Horas publicadas de un solo día. Solo muestra lo que devuelve el servidor; nunca calcula turnos. */
+export default function TimeSlotPicker({ slots, value, onChange, disabled, label }: {
+    slots: BookingSlot[]; value: string; onChange: (slot: BookingSlot) => void; disabled: boolean; label: string;
 }) {
-    const scroll = useRef<HTMLDivElement>(null);
-    const midnight = day ? +calendarInstant(day, "00:00") : 0;
-    const events = timeline && day ? timelineLayout(slots.map(slot => ({ slot,
-        start: Math.max(0, (+new Date(slot.startsAt) - midnight) / 60_000),
-        end: Math.min(1440, (+new Date(slot.endsAt) - midnight) / 60_000)
-    }))) : [];
-    const firstHour = Math.max(0, Math.floor((events[0]?.start ?? 480) / 60) - 1);
-    useEffect(() => {
-        if (timeline && scrollable && scroll.current) scroll.current.scrollTop = firstHour * hourHeight;
-    }, [day, firstHour, scrollable, timeline]);
+    const sameLength = slots.every(slot => slot.durationMinutes === slots[0].durationMinutes);
+    const samePlace = slots.every(slot => slot.venue?.id === slots[0].venue?.id);
+    const groups = parts.map((part, index) => ({ ...part, slots: slots.filter(slot => {
+        const hour = Number(slotHour.format(new Date(slot.startsAt)));
+        return hour < part.until && hour >= (parts[index - 1]?.until ?? 0);
+    }) })).filter(part => part.slots.length);
 
-    function choice(slot: BookingSlot, compact = false) {
-        const selected = value === slot.startsAt;
-        return <>
-            <input className="peer sr-only" type="radio" name={timeline ? "booking-time-timeline" : "booking-time"} value={slot.startsAt}
-                checked={selected} disabled={slot.remaining <= 0} onChange={() => onChange(slot)} />
-            <span className={`block h-full min-w-0 rounded-lg border border-[#B9DAD7] bg-[#E1F2F1] text-neutral-800 transition-colors peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:ring-1 peer-checked:ring-brand-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 ${compact ? "overflow-hidden px-2 py-1 text-xs" : "min-h-11 px-3 py-3 text-sm"}`}>
-                <span className="block font-semibold tabular-nums"><span className="whitespace-nowrap">{timeLabel.format(new Date(slot.startsAt))} –</span> <span className="whitespace-nowrap">{timeLabel.format(new Date(slot.endsAt))}</span></span>
-                <span className="block text-xs">{slot.durationMinutes} min · {slot.mode === "GROUP" ? "Sesión grupal" : "Cita individual"}</span>
-                {!compact && slot.venue && <span className="block break-words">{slot.venue.name}</span>}
-                {!compact && slot.venue?.address && <span className="block break-words text-xs text-neutral-600">{slot.venue.address}</span>}
-                {!compact && slot.venue?.information && <span className="block break-words text-xs text-neutral-600">{slot.venue.information}</span>}
-                <span className={`${compact && slot.mode !== "GROUP" ? "sr-only" : "mt-1 block text-[10px]"} font-semibold text-brand-900`}>{slot.remaining <= 0 ? "Completa" : slot.mode === "GROUP" ? `${slot.remaining} de ${slot.capacity} cupos disponibles` : "Disponible"}</span>
-                {selected && <span className={compact ? "sr-only" : "block text-xs font-bold text-brand-900"}>✓ Horario seleccionado</span>}
-            </span>
-        </>;
-    }
-
-    return <fieldset disabled={disabled} className="relative min-w-0">
-        <legend className={timeline ? "sr-only" : "mb-2 font-semibold text-neutral-900"}>{label}</legend>
-        {timeline && day ? <div ref={scroll} tabIndex={scrollable ? 0 : undefined} aria-label={`Horarios disponibles del ${day}`}
-            className={`relative bg-white focus-visible:outline-2 focus-visible:outline-brand-600 ${scrollable ? "max-h-[34rem] overflow-y-auto overscroll-contain" : ""}`}>
-            <div className="relative" style={{ height: 24 * hourHeight }}>
-                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="flex border-t border-neutral-100" style={{ height: hourHeight }}>
-                    <span aria-hidden={!showHours} className={`${showHours ? "w-12 pr-1.5" : "w-0 overflow-hidden px-0"} shrink-0 pt-1 text-right text-[11px] font-medium tracking-tight whitespace-nowrap text-neutral-500`}>{hourLabels[hour]}</span>
-                    <span aria-hidden="true" className="mt-[41px] flex-1 border-t border-neutral-100/60" />
-                </div>)}
-                <div className={`absolute inset-y-0 right-1 ${showHours ? "left-12" : "left-0"}`}>
-                    {events.map(({ slot, start, end, lane, lanes }) => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="calendar-timeline-event absolute min-w-0 cursor-pointer"
-                        title={`${timeLabel.format(new Date(slot.startsAt))} · ${slot.mode === "GROUP" ? `${slot.remaining} de ${slot.capacity} cupos` : "Disponible"}`}
-                        style={{ top: start * hourHeight / 60, height: Math.max(2, (end - start) * hourHeight / 60), left: `calc(${lane / lanes * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}>
-                        {choice(slot, true)}
-                    </label>)}
-                </div>
+    return <fieldset disabled={disabled} className="relative min-w-0 space-y-4">
+        <legend className="sr-only">{label}</legend>
+        {groups.map(part => <div key={part.label} role="group" aria-label={part.label}>
+            <p aria-hidden="true" className="mb-2 text-sm font-medium text-neutral-600">{part.label}</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-2">
+                {part.slots.map(slot => {
+                    const full = slot.remaining <= 0, selected = value === slot.startsAt;
+                    const start = slotTime.format(new Date(slot.startsAt)), end = slotTime.format(new Date(slot.endsAt));
+                    const details = [
+                        !sameLength && `${slot.durationMinutes} min`,
+                        full ? "Completa" : slot.mode === "GROUP" && `${slot.remaining} de ${slot.capacity} cupos`,
+                        !samePlace && slot.venue?.name
+                    ].filter(Boolean);
+                    return <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="min-w-0 cursor-pointer has-disabled:cursor-not-allowed">
+                        <input className="peer sr-only" type="radio" name="booking-time" value={slot.startsAt} checked={selected} disabled={full}
+                            aria-label={[`${start} a ${end}`, ...details].join(", ")} onChange={() => onChange(slot)} />
+                        <span className="flex h-full min-h-11 min-w-0 flex-col items-center justify-center rounded-control border border-line bg-white px-1 py-2 text-center text-sm font-semibold text-ink tabular-nums transition-colors hover:border-brand hover:bg-brand-50 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-checked:hover:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 peer-disabled:bg-neutral-100 peer-disabled:text-neutral-600">
+                            <span className="whitespace-nowrap">{selected && <span aria-hidden="true">✓ </span>}{start}</span>
+                            {details.map(text => <span key={String(text)} className="block max-w-full text-xs font-normal break-words">{text}</span>)}
+                        </span>
+                    </label>;
+                })}
             </div>
-        </div> : <div className={`grid gap-2 ${slots.every(slot => slot.mode !== "GROUP" && !slot.venue) ? "grid-cols-2" : "sm:grid-cols-2"}`}>
-            {slots.map(slot => <label key={`${slot.id ?? "weekly"}-${slot.startsAt}`} className="min-w-0 cursor-pointer">{choice(slot)}</label>)}
-        </div>}
+        </div>)}
     </fieldset>;
 }

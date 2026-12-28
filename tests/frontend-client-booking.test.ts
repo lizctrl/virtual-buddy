@@ -28,7 +28,6 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function setup() {
     render(createElement(ServiceDetailPage));
     await screen.findByRole("heading", { name: "Servicio QA" });
-    await userEvent.click(screen.getByRole("button", { name: "Lista" }));
     await userEvent.click(screen.getByRole("radio"));
     return screen.getByRole("textbox", { name: "Nota para el negocio (opcional)" });
 }
@@ -51,6 +50,23 @@ describe("VB-94 client booking and recovery", () => {
         expect(screen.getByText(/El correo de confirmación no pudo enviarse/)).toBeTruthy();
         expect(screen.getByRole("link", { name: "Ver mis citas" }).getAttribute("href")).toBe("/my-appointments");
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
+    });
+    it("shows the hours of the chosen day at once, clears the old hour and moves focus to them", async () => {
+        const next = { ...slot, id: 12, startsAt: "2099-01-07T21:00:00.000Z", endsAt: "2099-01-07T21:30:00.000Z" };
+        vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [slot, next] }));
+        await setup();
+        const summary = screen.getByRole("region", { name: "Resumen de reserva" });
+        expect(summary.textContent).toContain("9:00");
+        expect((screen.getByRole("button", { name: /^martes, 6 de enero de 2099/ }) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(screen.getByRole("button", { name: /^miércoles, 7 de enero de 2099/ }));
+        expect(document.activeElement).toBe(screen.getByRole("heading", { name: "miércoles, 7 de enero" }));
+        expect(summary.textContent).toContain("Todavía no has elegido la hora");
+        expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
+        const radio = within(screen.getByRole("group", { name: "Tarde" })).getByRole("radio") as HTMLInputElement;
+        expect(radio.checked).toBe(false);
+        await userEvent.click(radio);
+        expect(summary.textContent).toContain("3:00");
+        expect(apiPost).not.toHaveBeenCalled();
     });
     it("preserves the note and service return destination when the session expires", async () => {
         vi.mocked(apiPost).mockResolvedValueOnce(fail(401));
@@ -77,8 +93,7 @@ describe("VB-94 client booking and recovery", () => {
         expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
         expect(apiGet).toHaveBeenCalledTimes(2);
         expect(apiPost).toHaveBeenCalledTimes(1);
-        await userEvent.click(screen.getByRole("button", { name: "Lista" }));
-        const list = screen.getByRole("region", { name: "Horarios del mes en lista" });
+        const list = screen.getByRole("region", { name: "lunes, 5 de enero" });
         await userEvent.click(within(list).getByRole("radio"));
         expect(screen.getByRole("region", { name: "Resumen de reserva" }).textContent).toContain("10:00");
         expect(apiPost).toHaveBeenCalledTimes(1);

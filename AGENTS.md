@@ -680,6 +680,7 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 ### Calendario web y reserva visual — 2026-12-04
 
 - Nueva solicitud explícita con referencias Apple autoriza presentación frontend en la misma rama, sin ampliar Sprint1 en Jira. BookingCalendar orquesta MonthGrid/CalendarToolbar/TimeSlotPicker/DatePicker, solo slots públicos; Mes/Semana/Día, retorno al mes con foco y resumen lateral real. Cambios visuales compartidos alcanzan agendas owner/personal. No infiere bloqueos o cupos omitidos ni resuelve VB-124/125.
+- 2026-12-27: la reserva pública ya no tiene vistas; BookingCalendar une DatePicker bare y TimeSlotPicker (solo horas de un día). BookingSlotList se eliminó.
 - timelineLayout es proyección compartida de carriles para citas y oferta, sin mutar datos. TimeSlotPicker lista/timeline usa nombres de radio distintos para que lista oculta no desmarque timeline. Fieldsets relativos contienen legends sr-only y evitan overflow global semanal en móvil; conservar esta contención.
 - Evidencia docs/frontend/CALENDARIO_UX_2026-12-04.md:106tests14archivos(incl72FE), build/tipos y lint1previa. DBdestructiva nueva distinta deDBnavegador, reserva sintética35real con1notificación;grupo15dic2/2únicoeventoowner;dobleclickdetalle/Escape/foco yresponsive verificados. Servidor manual3000 continúa; ninguna escritura Jira/backend o despliegue.
 - Commit del calendario autorizado expresamente por la propietaria en la misma rama; agrupar implementación, pruebas y evidencia de VB-42/VB-53. No incluye push, merge o despliegue.

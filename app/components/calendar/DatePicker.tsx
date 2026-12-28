@@ -53,14 +53,14 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
                     onClick={() => chooseDay(key)}
-                    className={`date-picker-day relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${value === key ? "bg-brand-700 text-white" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}>
+                    className={`date-picker-day relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${value === key ? "bg-brand-700 text-white" : availableDays && available ? "bg-brand-50 font-semibold text-brand-900 hover:bg-brand-100" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}>
                     <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>
                     {availableDays && available && <span className="text-[8px] leading-none" aria-hidden="true">●</span>}
                 </button>;
             })}
         </MonthGrid>
         {bare && <CalendarKeyboardHelp hidden id={`${id}-help`} />}
-        {availableDays && <p id={`${id}-hint`} className="mt-2 text-xs text-neutral-600">Los días con punto tienen horarios disponibles. Hora de Costa Rica.</p>}
+        {availableDays && <p id={`${id}-hint`} role="status" className="mt-2 text-xs text-neutral-600">{availableDays.some(day => day.startsWith(month)) ? "Los días con punto tienen horarios disponibles." : "No hay horarios en este mes. Prueba con otro."}</p>}
         {!bare && <details className="mt-2 text-xs text-neutral-600">
             <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-brand-600">Escribir fecha manualmente</summary>
             <label htmlFor={id} className="mt-1 block">Fecha exacta</label>
