@@ -2,13 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
-import { isGroupSession, appointmentEnd, appointmentHours, compactTime, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { isGroupSession, appointmentEnd, appointmentHours, clockTime, hourLabels, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import CurrentTimeLine from "./CurrentTimeLine";
 import { timelineLayout } from "./timeline-layout";
 
 const minutesPerDay = 1440;
 const hourHeight = 84;
-const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
 const minuteHeight = hourHeight / 60;
 
 export default function TimeGrid({ day, appointments, blocks, personal, showDetail, scrollable = true, showHours = true }: {
@@ -37,22 +36,22 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
 
     return (
                 <div ref={scroll} tabIndex={0} aria-label={`Línea de tiempo de ${day}`} className={`relative focus-visible:outline-2 focus-visible:outline-brand-600 ${scrollable ? "max-h-[31rem] overflow-y-auto overscroll-contain" : ""}`}>
-                    <div className="relative" style={{ height: hours.length * hourHeight }}>
+                    <div className="relative" style={{ height: hourLabels.length * hourHeight }}>
                         <CurrentTimeLine day={day} minuteHeight={minuteHeight} />
-                        {hours.map(hour => (
+                        {hourLabels.map(hour => (
                             <div key={hour} className="flex border-t border-neutral-100 first:border-0" style={{ height: hourHeight }}>
-                                <span aria-hidden={!showHours} className={`${showHours ? "w-12 sm:w-16" : "w-0 overflow-hidden"} shrink-0 px-0 pt-1 text-right text-[10px] font-medium tabular-nums text-neutral-500`}>{hour}</span>
+                                <span aria-hidden={!showHours} className={`${showHours ? "w-14 pr-2 sm:w-18 sm:pr-3" : "w-0 overflow-hidden"} shrink-0 pt-1 text-right text-[11px] whitespace-nowrap font-medium tabular-nums text-neutral-500`}>{hour}</span>
                                 <span className="mt-[41px] flex-1 border-t border-neutral-100/60" aria-hidden="true" />
                             </div>
                         ))}
-                        <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-neutral-100 ${showHours ? "left-12 sm:left-16" : "left-0"}`}>
+                        <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-neutral-100 ${showHours ? "left-14 sm:left-18" : "left-0"}`}>
                             {timedBlocks.map(block => {
                                 const start = Math.max(0, minute(block.startsAt));
                                 const end = Math.min(minutesPerDay, minute(block.endsAt));
                                 return <div key={block.id}
-                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-[#E3CDA6] bg-[#FFF6E5]/90 px-2 text-xs font-semibold text-warning-900"
+                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-neutral-300 calendar-blocked px-2 py-1 text-xs font-semibold text-neutral-800"
                                     style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }}>
-                                    Horario bloqueado · {start === 0 ? "00:00" : compactTime.format(new Date(block.startsAt))}–{end === minutesPerDay ? "24:00" : compactTime.format(new Date(block.endsAt))}
+                                    Horario bloqueado · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
                                 </div>;
                             })}
                             {events.map(({ appointment, start, end, lane, lanes }) => {

@@ -96,12 +96,9 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
     const visible = clients?.filter(client => `${client.name} ${client.last_name} ${client.email}`.toLocaleLowerCase("es-CR").includes(query)) ?? [];
 
     return (
-        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving || (!clients && !loadError)} className="min-w-0 rounded-2xl border border-brand-100 bg-[#F5F9F8] shadow-sm">
-            <header className="rounded-t-2xl border-b border-brand-100 bg-white px-4 py-4 sm:px-6">
-                <h2 id="moderation-title" tabIndex={-1} className="font-bold break-words text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Moderación · {businessName}</h2>
-                <p className="mt-1 text-sm text-neutral-600">Bloquea futuras reservas de clientes de este negocio. Las citas existentes siguen en la agenda.</p>
-            </header>
-            <div className="space-y-3 p-4 sm:p-5">
+        <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving || (!clients && !loadError)} className="relative min-w-0 rounded-card border border-line bg-white shadow-card">
+            <h2 id="moderation-title" tabIndex={-1} className="sr-only">Clientes de {businessName}</h2>
+            <div className="space-y-4 p-4 sm:p-5">
                 {!!clients?.length && (
                     <div className="max-w-sm">
                         <Input id="moderation-search" type="search" label="Buscar cliente" placeholder="Nombre o correo"
@@ -119,29 +116,29 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                     onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
                 {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
                 {clients && visible.length === 0 && (
-                    <p className="rounded-xl bg-white p-4 text-sm text-neutral-600">
+                    <p className="text-sm text-neutral-600">
                         {query ? "No encontramos clientes con esa búsqueda." : "Los clientes aparecerán cuando tengan una reserva en este negocio."}
                     </p>
                 )}
-                <ul className="space-y-2">
+                <ul className="-mb-3 divide-y divide-line border-t border-line empty:hidden">
                     {visible.map(client => (
-                        <li key={client.id} data-moderation-client={client.id} className="min-w-0 rounded-xl border border-brand-100 bg-white p-3 sm:p-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                        <li key={client.id} data-moderation-client={client.id} className="min-w-0 py-3">
+                            <div className="flex items-center justify-between gap-3">
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="font-semibold break-words text-neutral-900">{client.name} {client.last_name}</p>
+                                        <p className="text-sm font-semibold break-words text-ink">{client.name} {client.last_name}</p>
                                         {client.block && <span className="rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>}
                                     </div>
                                     <p className="text-sm break-all text-neutral-600">{client.email}</p>
-                                    {client.block && <p className="mt-2 text-sm break-words whitespace-pre-wrap text-neutral-700">Motivo interno · {client.block.reason || "Sin motivo registrado"}</p>}
+                                    {client.block?.reason && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-neutral-700">Motivo interno · {client.block.reason}</p>}
                                 </div>
                                 {client.block ? (
-                                    <button type="button" className={panelSecondary} disabled={saving}
+                                    <button type="button" className={`${panelSecondary} shrink-0`} disabled={saving}
                                         onClick={() => setStatus(client.id, "active")}>Desbloquear</button>
                                 ) : (
-                                    <button type="button" className={panelSecondary} aria-expanded={selected === client.id} disabled={saving}
+                                    <button type="button" className={`${panelSecondary} shrink-0`} aria-label={`Bloquear cliente: ${client.name} ${client.last_name}`} aria-expanded={selected === client.id} disabled={saving}
                                         onClick={event => { if (selected === client.id) closeBlock(); else { trigger.current = event.currentTarget; setError(""); setInvalidReason(false); setNotice(""); setSelected(client.id); } }}>
-                                        Bloquear cliente
+                                        Bloquear
                                     </button>
                                 )}
                             </div>

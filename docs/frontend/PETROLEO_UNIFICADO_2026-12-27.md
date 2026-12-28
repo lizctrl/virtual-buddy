@@ -16,7 +16,7 @@ La propietaria eligió la dirección petróleo (PR #18) y pidió mejorar la inte
 - 17 pantallas a 320, 390, 768 y 1440 px sin desborde horizontal en la carga inicial. Reserva real a 390 px en base desechable, sin errores de consola.
 
 ## Pendiente
-- Decisión de la propietaria: citas pendientes en ámbar y bloqueos en gris.
+- Decisión de la propietaria: citas pendientes en ámbar y bloqueos en gris (aplicada el mismo día en la auditoría de abajo; falta su confirmación).
 - Zoom real, lector de pantalla, Safari/Firefox y Preview. No certifica WCAG.
 - Revisión de German.
 
@@ -34,3 +34,15 @@ La misma fecha se probó una variante azul marino y celeste con gráficos. La pr
 - Paso 1: color, dibujo y frase de una lista cerrada (`app/lib/business-cover.ts`). Se edita en Mi negocio o con «Personalizar» en Inicio; la misma portada (`BusinessCover.tsx`) se ve en la página pública. El color también pinta las iniciales en el menú y en Explorar. Menú y botones siguen en petróleo.
 - Datos: `coverColor`, `coverArt` y `tagline` en `businesses`, por `PATCH /business/[id]`, solo su dueño. Aplicar `prisma/proposals/0007_business-cover.sql` antes de desplegar; hasta ahora solo existe en bases locales de prueba. Requiere revisión de backend.
 - Paso 2, sin empezar: logo y foto. Falta elegir dónde guardar imágenes.
+
+## Auditoría de dirección de arte (pedida por la propietaria, 2026-12-27)
+
+Crítica independiente sobre capturas de las nueve secciones, correcciones y segunda inspección. Sin funciones nuevas ni cambios de API o datos.
+
+- El título de cada pantalla es su sección (`#business-title`), con el negocio en texto para lector de pantalla. Se quitan los encabezados internos repetidos; sus `h2` siguen como destino de foco.
+- Una sola superficie por bloque y filas con línea fina en Reservas, Clientes y Servicios. `ViewSwitcher` es el único cambio de vista (agenda, disponibilidad y reserva pública).
+- Citas en 12 horas (`clockTime`); los formularios de horario siguen en HH:mm. Colones como `₡18 000` (`displayMoney`); otras monedas conservan su código.
+- Pendiente en ámbar y bloqueo en gris rayado (`.calendar-blocked`), en todas las vistas. Era una decisión abierta: queda sujeta a la confirmación de la propietaria.
+- Panel sin «Volver» ni segunda barra en celular; Notificaciones y perfil están en Menú. El aviso de etapa de prueba sale de Estadísticas y queda en Suscripción.
+- `CurrentTimeLine` calcula la posición con el instante, no con el texto de la hora.
+- Verificado: 309 pruebas de pantallas y 274 de servidor en bases desechables, tipos, lint, compilación Webpack y capturas a 320/390/768/1440 sin desborde. Pendiente: celular real, Safari, zoom y lector de pantalla.

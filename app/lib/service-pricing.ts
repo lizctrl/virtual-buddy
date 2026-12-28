@@ -12,6 +12,11 @@ export function parseServicePrice(input: Record<string, unknown>):
         return { ok: false, message: `La moneda ${currency} admite hasta ${decimals} decimales.` };
     return { ok: true, data: { priceAmount: amount, currency } };
 }
+/** Colones con su símbolo y sin decimales vacíos; las demás monedas conservan su código. */
+export function displayMoney(amount: string, currency: string) {
+    if (currency !== 'CRC') return formatServiceMoney(amount, currency);
+    return `₡${formatServiceMoney(amount, currency).slice(4).replace(/,0+$/, '')}`;
+}
 export function formatServiceMoney(amount: string, currency: string) {
     // Conservamos el importe como texto; BigInt permite agrupar enteros grandes sin redondearlos.
     const [integer, fraction = ''] = amount.split('.');

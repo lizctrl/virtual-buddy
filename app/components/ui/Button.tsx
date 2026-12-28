@@ -2,7 +2,7 @@ import { ButtonHTMLAttributes, ReactNode } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     children: ReactNode;
-    variant?: "primary" | "secondary" | "danger";
+    variant?: "primary" | "secondary" | "ghost" | "danger";
 }
 
 export default function Button({
@@ -15,6 +15,7 @@ export default function Button({
     const variants = {
         primary: "border border-transparent bg-brand hover:bg-brand-strong text-white shadow-xs",
         secondary: "border border-line bg-surface hover:border-brand-200 hover:bg-brand-soft text-ink",
+        ghost: "border border-transparent text-muted hover:bg-brand-soft hover:text-brand-strong",
         danger: "border border-transparent bg-danger-700 hover:bg-danger-800 text-white"
     };
 

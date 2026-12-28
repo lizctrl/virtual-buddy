@@ -43,12 +43,16 @@ export const compactTime = new Intl.DateTimeFormat("es-CR", {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: calendarTimeZone
 });
 
+/** En pantalla las citas se leen en 12 horas, como en Inicio; la API sigue usando HH:mm. */
+export const clockTime = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
+export const hourLabels = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${hour < 12 ? "a. m." : "p. m."}`);
+
 export const tones = {
     confirmed: { label: "Confirmada", chip: "bg-[#E7F5EE] text-[#187A64]", frame: "border-[#A9D4C4]", dot: "bg-success-600" },
-    pending: { label: "Pendiente", chip: "bg-[#FBEFF2] text-[#B33D56]", frame: "border-[#EBC9D2]", dot: "border-2 border-danger-500 bg-white" },
+    pending: { label: "Pendiente", chip: "bg-warning-100 text-warning-800", frame: "border-warning-200", dot: "border-2 border-warning-500 bg-white" },
     cancelled: { label: "Cancelada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
     rejected: { label: "Rechazada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
-    block: { label: "Bloqueo", chip: "bg-[#FFF6E5] text-warning-950", frame: "border-[#E3CDA6]", dot: "bg-warning-500" }
+    block: { label: "Bloqueo", chip: "calendar-blocked text-neutral-800", frame: "border-neutral-300", dot: "rounded-[2px]! border border-neutral-500 calendar-blocked" }
 };
 
 export function toneFor(status: string) {
@@ -63,7 +67,7 @@ export function appointmentEnd(appointment: Appointment) {
 }
 
 export function appointmentHours(appointment: Appointment) {
-    return `${compactTime.format(new Date(appointment.dueDate))} – ${compactTime.format(appointmentEnd(appointment))}`;
+    return `${clockTime.format(new Date(appointment.dueDate))} – ${clockTime.format(appointmentEnd(appointment))}`;
 }
 
 export function clientName(appointment: Appointment) {

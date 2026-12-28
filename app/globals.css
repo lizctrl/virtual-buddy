@@ -20,7 +20,7 @@
   --app-warning-soft: #FFF6E5;
   --app-danger-soft: #FBEFF2;
   --app-radius-control: 0.625rem;
-  --app-radius-card: 1.125rem;
+  --app-radius-card: 1rem;
   --app-shadow-card: 0 2px 6px rgb(19 71 76 / 3%), 0 8px 28px rgb(19 71 76 / 3%);
   --app-space-unit: 0.25rem;
 }
@@ -161,6 +161,11 @@
 .sidebar-account a, .sidebar-account p, .sidebar-account button { color: var(--app-sidebar-text); }
 .sidebar-account button { color: #FFD1DB; }
 .app-sidebar :focus-visible { outline-color: #C9F4EA; }
+/* Una sola flecha para todos los desplegables, separada del borde. */
+select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353696D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
+@media (forced-colors: active) { select:not([multiple]) { appearance: auto; background-image: none; } }
+/* Un bloqueo no es un aviso: va en gris rayado y deja el ámbar para lo pendiente. */
+.calendar-blocked { background: repeating-linear-gradient(135deg, #E3EBEA 0 6px, #F1F5F4 6px 12px); }
 /* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
 [data-calendar-day]:focus-visible { outline-offset: -3px; }
 .date-picker-day[aria-pressed="true"]:focus-visible { outline-color: white; }

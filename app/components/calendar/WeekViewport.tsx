@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { hourLabels } from "@/app/components/dashboard/agenda-events";
 
 const hourHeight = 84;
 const railWidth = 48;
@@ -37,9 +38,9 @@ export default function WeekViewport({ label, selected, start, children }: {
         className="max-h-[36rem] overflow-auto rounded-xl border border-brand-200 bg-white focus-visible:outline-2 focus-visible:outline-brand-600">
         <div className="relative flex min-w-[59rem]">
             <div aria-hidden="true" className="sticky left-0 z-30 w-12 shrink-0 border-r border-neutral-200 bg-white">
-                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-neutral-200 bg-white text-[10px] font-semibold text-neutral-600">Hora CR</div>
-                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-neutral-100 pr-1 pt-1 text-right text-[10px] font-semibold tabular-nums text-neutral-500" style={{ height: hourHeight }}>
-                    {String(hour).padStart(2, "0")}:00
+                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-neutral-200 bg-white text-[11px] font-medium text-neutral-600">Hora CR</div>
+                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-neutral-100 pr-1 pt-1 text-right text-[11px] tracking-tight font-medium whitespace-nowrap text-neutral-500" style={{ height: hourHeight }}>
+                    {hourLabels[hour]}
                 </div>)}
             </div>
             <div className="grid min-w-[56rem] flex-1 grid-cols-7">{children}</div>

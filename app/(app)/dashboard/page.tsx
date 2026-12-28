@@ -40,16 +40,16 @@ type Tab =
 
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab } | { kind: "create" };
 
-const tabs: { id: Tab; label: string; icon: AppIconName }[] = [
-    { id: "overview", label: "Inicio", icon: "panel" },
-    { id: "appointments", label: "Agenda", icon: "calendar" },
-    { id: "reservations", label: "Reservas", icon: "reservations" },
-    { id: "moderation", label: "Clientes", icon: "clients" },
-    { id: "catalogs", label: "Servicios", icon: "services" },
-    { id: "availability", label: "Disponibilidad", icon: "hours" },
-    { id: "statistics", label: "Estadísticas", icon: "statistics" },
-    { id: "location", label: "Mi negocio", icon: "business" },
-    { id: "subscription", label: "Suscripción", icon: "subscription" }
+const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
+    { id: "overview", label: "Inicio", icon: "panel", hint: "" },
+    { id: "appointments", label: "Agenda", icon: "calendar", hint: "Tus citas del día, la semana o el mes, en hora de Costa Rica." },
+    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas del mes, en hora de Costa Rica." },
+    { id: "moderation", label: "Clientes", icon: "clients", hint: "Quienes han reservado contigo. Si bloqueas a alguien, no podrá reservar de nuevo; sus citas existentes siguen en la agenda." },
+    { id: "catalogs", label: "Servicios", icon: "services", hint: "Lo que tus clientes pueden reservar, ordenado por catálogo." },
+    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Los días y las horas en que atiendes, en hora de Costa Rica." },
+    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Clientes, ingresos estimados y actividad, en hora de Costa Rica." },
+    { id: "location", label: "Mi negocio", icon: "business", hint: "Cómo te ven y te encuentran tus clientes." },
+    { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
 ];
 
 const todayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
@@ -203,6 +203,7 @@ export default function DashboardPage() {
 
     const business =
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
+    const current = tabs.find(item => item.id === tab) ?? tabs[0];
     const exitTarget = pendingExit?.target;
     const selector = businesses.length > 1 && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />;
 
@@ -235,18 +236,16 @@ export default function DashboardPage() {
                 actions={<>{selector}<Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button></>}>
                 <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
             </BusinessCover></div>
-                : <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 max-w-full">
+                : <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                    <div className="min-w-0 max-w-full flex-1 basis-72">
                         <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
-                            {business.name}
+                            {current.label}<span className="sr-only"> · {business.name}</span>
                         </h1>
-                        <p className="text-sm break-words text-neutral-500 max-sm:hidden">
-                            {business.description}
-                        </p>
+                        <p className="mt-1 max-w-2xl text-sm break-words text-muted">{current.hint}</p>
                     </div>
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
                         {selector}
-                        <Button id="new-business-button" type="button" variant="secondary" className={tab === "location" ? "" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
+                        <Button id="new-business-button" type="button" variant="ghost" className={tab === "location" ? "max-sm:-ml-4" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
                             Solicitar otro negocio
                         </Button>
                     </div>
@@ -295,6 +294,7 @@ export default function DashboardPage() {
                 <AppointmentCalendar
                     mode="business"
                     key={`${business.id}:${tab}`}
+                    title={current.label}
                     initialView={tab === "reservations" ? "list" : "day"}
                     ownerId={user.id}
                     businessId={business.id}

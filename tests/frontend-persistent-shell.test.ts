@@ -81,6 +81,13 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
 
 
 describe("global back navigation", () => {
+    beforeEach(() => { navigation.path = "/my-appointments"; });
+    it("leaves the back button out of the panel, whose sections live in the menu", async () => {
+        navigation.path = "/dashboard";
+        render(shell("Contenido"));
+        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        expect(screen.queryByRole("button", { name: "Volver a la página anterior" })).toBeNull();
+    });
     it("uses actual browser history instead of a fixed parent route", async () => {
         const length = vi.spyOn(window.history, "length", "get").mockReturnValue(3);
         try {

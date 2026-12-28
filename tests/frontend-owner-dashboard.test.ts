@@ -15,12 +15,16 @@ afterEach(cleanup);
 describe('Owner P0 dashboards with simulated transport',()=>{
  it('shows server totals beyond 100 and transparent automation coverage',async()=>{
   render(createElement(OwnerHome,{businessId:7,section:'statistics',onAction:vi.fn()}));
-  await screen.findByText('321');expect(screen.getByText('66.7%')).toBeTruthy();expect(screen.getByText('20')).toBeTruthy();expect(screen.getByText('No hay precios ni moneda.')).toBeTruthy();expect(screen.getByText('En etapa de prueba')).toBeTruthy();
+  await screen.findByText('321');expect(screen.getByText('66.7%')).toBeTruthy();expect(screen.getByText('20')).toBeTruthy();expect(screen.getByText('No hay precios ni moneda.')).toBeTruthy();
  });
  it('keeps an expired subscription distinct from a live one and preserves the support action',async()=>{
   vi.mocked(apiGet).mockResolvedValue(ok({...data,business:{...data.business,pilotAccess:false},canAcceptBookings:false,subscription:{id:1,businessId:7,planId:2,amount:'100.00',currency:'CRC',intervalMonths:1,status:'ACTIVE',periodStart:'2026-01-01T06:00:00Z',periodEnd:'2026-02-01T06:00:00Z'}}));
   render(createElement(OwnerHome,{businessId:7,section:'subscription',onAction:vi.fn()}));
   await screen.findByText(/No se admiten nuevas reservas/);expect(screen.getByRole('heading',{name:'Vencida'})).toBeTruthy();expect(screen.getByRole('link',{name:'Contactar con soporte'}).getAttribute('href')).toBe('/help');
+ });
+ it('shows the pilot state once, in the subscription section',async()=>{
+  render(createElement(OwnerHome,{businessId:7,section:'subscription',onAction:vi.fn()}));
+  expect(await screen.findByRole('heading',{name:'En etapa de prueba'})).toBeTruthy();
  });
  it('offers editable date filters after an API range error',async()=>{
   vi.mocked(apiGet).mockResolvedValueOnce({ok:false,status:400,message:'Rango inválido',code:null,data:null});
@@ -42,7 +46,7 @@ it('shows unique clients for each current period and separate estimated currenci
  expect(screen.getByText('Clientes con cita esta semana').nextElementSibling?.textContent).toBe('4');
  expect(screen.getByText('Clientes con cita este mes').nextElementSibling?.textContent).toBe('12');
  const today=screen.getByRole('region',{name:'Ingresos estimados hoy'});
- expect(within(today).getByText(/^CRC /)).toBeTruthy(); expect(within(today).getByText(/^USD /)).toBeTruthy();
+ expect(within(today).getByText(/^₡/)).toBeTruthy(); expect(within(today).getByText(/^USD /)).toBeTruthy();
  expect(within(today).getByText(/1 cita confirmada sin precio/)).toBeTruthy();
  expect(screen.getByText(/no dinero cobrado ni ganancia neta/)).toBeTruthy();
  expect(within(screen.getByRole('region',{name:'Ingresos estimados este mes'})).getByText('Sin precios registrados')).toBeTruthy();

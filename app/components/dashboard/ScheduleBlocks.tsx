@@ -158,7 +158,7 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 id="schedule-blocks-title" ref={headingRef} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700">Bloqueos del negocio</h3>
-                        <span className="rounded-full bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-900">Todos los servicios</span>
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">Todos los servicios</span>
                     </div>
                     <p className="mt-1 text-sm text-neutral-600">Cierra horas o días. Las citas ya confirmadas siguen en la agenda.</p>
                 </div>
@@ -234,9 +234,9 @@ export default function ScheduleBlocks({ businessId, onChange, refreshKey = 0 }:
                         {blocks.map(block => {
                             const { kind, range } = blockLabel(block);
                             return (
-                                <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-100 bg-warning-50/60 px-3 py-2">
+                                <li key={block.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span className="rounded-full bg-warning-100 px-2 py-0.5 text-xs font-semibold text-warning-950">{kind}</span>
+                                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">{kind}</span>
                                         <span className="text-sm text-neutral-800">{range}</span>
                                     </div>
                                     <button type="button" disabled={locked} onClick={() => askRemoval(block)}

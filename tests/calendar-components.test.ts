@@ -35,8 +35,8 @@ describe("shared calendar presentation", () => {
             expect(labels[1]).toEqual(labels[0]);
             expect(new Set(labels[0]).size).toBe(2);
             expect(labels[0][0]).toContain("16 dic 2026");
-            expect(labels[0][0]).toContain("09:00 – 09:01");
-            expect(labels[0][1]).toContain("09:01 – 09:02");
+            expect(labels[0][0]).toContain("9:00 a. m. – 9:01 a. m.");
+            expect(labels[0][1]).toContain("9:01 a. m. – 9:02 a. m.");
         } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     });
     it("keeps an overnight appointment's date, timeline position and detail time across timezones (VB-42)", () => {
@@ -58,7 +58,7 @@ describe("shared calendar presentation", () => {
             expect(snapshots[1]).toEqual(snapshots[0]);
             expect(snapshots[2]).toEqual(snapshots[0]);
             expect(snapshots[0].day).toBe("2027-01-03");
-            expect(snapshots[0].hours).toBe("23:30 – 00:00");
+            expect(snapshots[0].hours).toBe("11:30 p. m. – 12:00 a. m.");
             expect(snapshots[0].detailDate).toContain("3 ene 2027");
             const placement = snapshots[0].timeline.match(/<article[^>]*top:([\d.]+)px;height:([\d.]+)px/);
             expect(Number(placement?.[1])).toBeCloseTo(1974);
@@ -178,7 +178,7 @@ describe("VB-62 shared appointment list", () => {
     const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, actionError: null };
     it("shows public service, business, time and cancellation without private notes or contacts", () => {
         const html = renderToStaticMarkup(createElement(AppointmentList, base));
-        for (const text of ["Corte clásico", "Salón Aurora", "09:00", "Cancelada", "Ver detalles"]) expect(html).toContain(text);
+        for (const text of ["Corte clásico", "Salón Aurora", "9:00 a. m.", "Cancelada", "Ver detalles"]) expect(html).toContain(text);
         for (const text of ["Nota privada", "Privado", "Secreto", "secreto@example.test"]) expect(html).not.toContain(text);
     });
     it("does not list adjacent fetched dates outside the requested display period", () => {
@@ -203,7 +203,7 @@ describe("VB-62 shared appointment list", () => {
         const html = renderToStaticMarkup(createElement(AppointmentList, { ...base, personal: false, byDay: new Map(), blocksForDay: () => [
             { id: 1, startsAt: "2026-12-14T06:00:00Z", endsAt: "2026-12-16T06:00:00Z" }
         ] }));
-        expect(html).toContain("Horario bloqueado · 00:00–24:00");
+        expect(html).toContain("Horario bloqueado · Todo el día");
         expect(html).not.toContain("No hay citas");
     });
 });

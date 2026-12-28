@@ -15,7 +15,8 @@ export default function BusinessCover({ name, cover, title, bandAction, actions,
 }) {
     const color = { backgroundColor: coverHex(cover.coverColor) };
     return <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <div className="relative h-20 overflow-hidden text-white sm:h-28" style={color}>
+        <div className={`relative overflow-hidden text-white ${isCoverArt(cover.coverArt) ? "h-20 sm:h-28" : "h-17 sm:h-22"}`} style={color}>
+            <span aria-hidden="true" className="absolute inset-0 bg-linear-to-r from-black/10 via-transparent to-white/10" />
             {isCoverArt(cover.coverArt) && <>
                 <CoverArtIcon art={cover.coverArt} className="absolute -bottom-5 right-[38%] size-24 -rotate-12 opacity-30 sm:-bottom-6 sm:right-[14%] sm:size-44 sm:opacity-25" />
                 <CoverArtIcon art={cover.coverArt} className="absolute right-[42%] top-3 size-14 rotate-12 opacity-15 max-sm:hidden" />

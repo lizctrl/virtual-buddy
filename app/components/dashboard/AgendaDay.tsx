@@ -58,12 +58,9 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                         ))}
                     </ul>
                 </section>
-            <section aria-label="Horario del día" className="min-w-0 overflow-hidden rounded-xl border border-neutral-100 bg-white lg:col-start-1 lg:row-span-2 lg:row-start-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-100 px-4 py-3">
-                    <h3 className="font-bold text-neutral-900 first-letter:uppercase">{title}</h3>
-                    <span className="text-xs text-neutral-500">UTC−06:00</span>
-                </div>
-                {wholeDay && <p className="border-b border-warning-200 bg-warning-50 px-4 py-2 text-xs font-semibold text-warning-900">Bloqueado todo el día</p>}
+            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-neutral-100 bg-white lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                <h3 className="sr-only">{title}</h3>
+                {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
                 <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
             </section>
 

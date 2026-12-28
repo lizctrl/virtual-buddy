@@ -6,7 +6,7 @@ import { panelSecondary } from "./panel-styles";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
 export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
-export const card = "min-w-0 rounded-xl border border-brand-100 bg-white p-4 sm:p-5";
+export const card = "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
 export const action = "rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
 export const daysOfWeek = [
     ["Monday", "Lunes"], ["Tuesday", "Martes"], ["Wednesday", "Miércoles"], ["Thursday", "Jueves"],

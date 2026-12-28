@@ -1,6 +1,7 @@
 "use client";
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
 import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
@@ -17,9 +18,10 @@ import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
 import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import { isGroupSession, calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
+import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
+const weekLabel = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 type StatusResult = { appointment: { status: string }; email?: BookingEmailOutcome };
@@ -38,7 +40,7 @@ async function loadAppointments(params: URLSearchParams) {
 
 type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void }) & { initialView?: "month" | "week" | "day" | "list" };
+    | { mode: "business"; ownerId: number; businessId: number; title?: string; onManageAvailability: () => void }) & { initialView?: "month" | "week" | "day" | "list" };
 
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
@@ -46,8 +48,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const personal = props.mode === "personal";
     const ownerId = personal ? undefined : props.ownerId;
     const businessId = personal ? undefined : props.businessId;
-    const title = personal ? "Mis citas" : "Agenda del negocio";
-    const Heading = personal ? "h1" : "h2";
+    const title = personal ? "Mis citas" : props.title ?? "Agenda";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
     const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
@@ -201,7 +202,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         ...blocksForDay(key).map(block => ({ key: `block-${block.id}`, text: "Bloqueo", subtitle: undefined, status: "block" })),
                         ...(byDay.get(key) ?? []).map(a => ({
                             key: `appointment-${a.id}`,
-                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? " · Sesión grupal" : ""}`,
+                            text: `${clockTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? " · Sesión grupal" : ""}`,
                             subtitle: isGroupSession(a) ? eventRelatedName(a, personal) : personal ? businessName(a) : undefined,
                             status: a.status
                         }))
@@ -246,8 +247,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     return (
         <section lang="es" aria-label={title}
-            className="min-w-0 rounded-2xl border border-neutral-200 bg-white shadow-xs">
-            <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
+            className="relative min-w-0 rounded-card border border-line bg-white shadow-card">
+            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700">
                         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
@@ -255,42 +256,32 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         </svg>
                     </span>
                     <div>
-                        <Heading id={personal ? "personal-calendar-title" : "owner-calendar-title"} tabIndex={-1} className={`${personal ? "text-2xl tracking-tight" : "text-xl"} font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600`}>{title}</Heading>
+                        <h1 id="personal-calendar-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">{title}</h1>
                         <p className="text-xs text-neutral-600">Hora de Costa Rica</p>
                     </div>
                 </div>
-                {props.mode === "business" ? (
-                    <button type="button" onClick={props.onManageAvailability}
-                        className="min-h-11 rounded-control bg-brand px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-                        Gestionar horarios
-                    </button>
-                ) : (
-                    <Link href="/explore" className={control}>Explorar servicios</Link>
-                )}
-            </header>
+                <Link href="/explore" className={control}>Explorar servicios</Link>
+            </header>}
 
-            <div className="p-2.5 sm:p-4">
-                {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+            <div className="px-3 pb-4 sm:px-5 sm:pb-5">
+                {personal && <div className="pt-4"><PersonalAppointmentNavigation onSelect={appointment => {
                     clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
                     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
-                }} />}
-                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
+                }} /></div>}
+                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month)}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <div aria-label="Vista del calendario" className="flex max-w-full flex-wrap rounded-xl border border-neutral-100 bg-neutral-50 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
-                            <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
-                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-neutral-600 aria-pressed:text-white aria-pressed:bg-brand-700 aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-brand-600">{label}</button>)}
-                    </div>
+                    <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} />
                 </CalendarToolbar>
                 <div className="mb-3 flex flex-wrap items-start gap-2">
                 <CalendarDateNavigation selected={selected} onSelect={day => {
                     selectDay(day);
                     requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
                 }} />
-                {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
+                {view === "day" && <button ref={backButton} type="button" onClick={() => changeView("month")}
                     className={`${control} min-h-11 gap-1.5`}><AppIcon name="back" className="size-4 shrink-0" />Volver al calendario</button>}
+                {props.mode === "business" && <button type="button" onClick={props.onManageAvailability} className={`${control} max-sm:hidden sm:ml-auto`}>Gestionar horarios</button>}
                 </div>
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
@@ -301,8 +292,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
 
                 {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
-                    <p className="text-sm text-neutral-600">Citas y sesiones del mes seleccionado. Abre una fila para ver sus detalles.{!personal && " También se muestran los bloqueos del negocio."}</p>
-                    <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
+                                        <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
                         saving={saving} actionError={actionError} updateStatus={updateStatus} />
                 </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}

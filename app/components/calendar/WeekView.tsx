@@ -22,7 +22,7 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
         setDetail({ appointment, trigger, anchor: anchor.getBoundingClientRect() });
     }
     return <section aria-label="Agenda semanal" className="min-w-0 space-y-3">
-        <p className="text-xs text-neutral-600">Días en columnas y horas en filas. En pantallas pequeñas puedes desplazar esta cuadrícula o abrir un día.</p>
+        <p className="text-xs text-neutral-600 lg:sr-only">Desliza para ver toda la semana o toca un día para abrirlo.</p>
         {loading && <p role="status" className="text-sm text-neutral-600">Cargando semana…</p>}
         <WeekViewport label="Cuadrícula semanal desplazable" selected={selected} start={start}>
                 {days.map(date => {
@@ -32,15 +32,15 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
                         <button data-week-day={day} type="button" aria-pressed={day === selected} onClick={() => onSelect(day)}
                             className="sticky top-0 z-20 h-14 w-full border-b border-neutral-100 bg-white px-2 text-sm font-semibold text-neutral-700 first-letter:uppercase aria-pressed:bg-brand-50 aria-pressed:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600">
                             {dateLabel.format(date)}
-                            {blocks.length > 0 && <span className="block text-[10px] text-warning-900">Contiene bloqueos</span>}
+                            {blocks.length > 0 && <span className="block text-[11px] font-normal text-neutral-600">Contiene bloqueos</span>}
                         </button>
                         <TimeGrid day={day} appointments={byDay.get(day) ?? []} blocks={blocks} personal={personal}
                             showDetail={showDetail} showHours={false} scrollable={false} />
                     </div>;
                 })}
         </WeekViewport>
-        <details className="rounded-lg bg-white p-3 text-sm text-neutral-900">
-            <summary className="min-h-11 cursor-pointer font-semibold">Ver citas de la semana como lista</summary>
+        <details className="bg-white text-sm text-neutral-900">
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver citas de la semana como lista</summary>
             {!loading && <AppointmentList days={days} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay}
                 personal={personal} filtered={filtered} saving={saving} actionError={actionError} updateStatus={updateStatus} />}
         </details>

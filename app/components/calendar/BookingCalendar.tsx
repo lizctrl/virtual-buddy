@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import AppIcon from "@/app/components/ui/AppIcon";
+import ViewSwitcher from "./ViewSwitcher";
 import CalendarToolbar, { calendarControl } from "./CalendarToolbar";
 import DatePicker from "./DatePicker";
 import MonthGrid from "./MonthGrid";
@@ -16,7 +17,7 @@ const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "nume
 const dayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const shortDay = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", timeZone: "UTC" });
-const time = new Intl.DateTimeFormat("es-CR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Costa_Rica" });
+const time = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" });
 
 /** Booking views project only public API slots; they never reconstruct availability. */
 export default function BookingCalendar({ slots, day, value, onDayChange, onChange, disabled }: {
@@ -59,11 +60,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
             <legend className="sr-only">Elige fecha y horario</legend>
             <div className="border-b border-neutral-200 px-3 pb-2 sm:px-5">
                 <CalendarToolbar label={title} unit={view === "month" || view === "list" ? "Mes" : view === "week" ? "Semana" : "Día"} onMove={move} onToday={() => onDayChange(today)}>
-                    <div aria-label="Vista de disponibilidad" className="flex max-w-full flex-wrap rounded-xl border border-neutral-100 bg-neutral-50 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
-                            className="min-h-11 rounded-lg px-3 text-sm font-medium text-neutral-600 transition-colors aria-pressed:bg-brand-700 aria-pressed:text-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-brand-600"
-                            onClick={() => setView(key)}>{label}</button>)}
-                    </div>
+                    <ViewSwitcher label="Vista de disponibilidad" value={view} onChange={setView} />
                 </CalendarToolbar>
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-xs text-neutral-600">
                     <p>{view === "list" ? "Selecciona uno de los horarios publicados." : "Selecciona un día y después uno de sus horarios."}</p>

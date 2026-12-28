@@ -141,5 +141,5 @@ it("edits service price and currency through the existing protected form", async
     vi.mocked(apiPut).mockResolvedValueOnce(ok({ service: { ...service, priceAmount: "12500.50", currency: "CRC" } }));
     await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
     await waitFor(() => expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/v1/service/10', {durationMinutes:30,priceAmount:'12500.50',currency:'CRC'}));
-    expect(screen.getByText(/^CRC /)).toBeTruthy();
+    expect(screen.getByText(/^₡12\s500,50$/)).toBeTruthy();
 });

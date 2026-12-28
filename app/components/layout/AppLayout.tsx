@@ -107,7 +107,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <Link
                         href="/dashboard"
                         onClick={closeNavigation}
-                        className="inline-flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight text-brand-deep"
+                        className="inline-flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight whitespace-nowrap md:max-lg:text-base text-brand-deep"
                     >
                         <Brand />
                     </Link>
@@ -120,8 +120,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
                 <div ref={setSidebarIdentity} />
                 <div ref={setSidebarNavigation} />
-                <p className="sidebar-group-label px-7 pt-5 text-[10px] font-semibold uppercase tracking-[0.14em]">Tu cuenta</p>
-                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 p-3 md:px-4">
+                <p className="sidebar-group-label px-7 pt-5 text-[11px] font-semibold uppercase tracking-[0.08em]">Tu cuenta</p>
+                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 px-4 py-3">
                     {items.map(item => (
                         <Link
                             key={item.href}
@@ -161,12 +161,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </aside>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header aria-label="Barra superior" className="sticky top-0 z-40 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6 md:static md:py-3 lg:px-8">
+                <header aria-label="Barra superior" className={`sticky top-0 z-40 ${pathname === "/dashboard" ? "hidden md:flex" : "flex"} min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6 md:static md:py-3 lg:px-8`}>
                     <div className="flex min-w-0 items-center gap-3">
-                        <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
+                        {pathname !== "/dashboard" && <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
                             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
                             <AppIcon name="back" className="size-5" /> Volver
-                        </button>
+                        </button>}
                         <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{items.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
                     </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
