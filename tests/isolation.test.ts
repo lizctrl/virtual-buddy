@@ -447,6 +447,20 @@ describe("unified business schedule", () => {
         }));
         expect(weekly.status).toBe(200);
         expect((await options(service.id)).some(slot => slot.startsAt === at)).toBe(false);
+        // Un día completo publica turnos desde la medianoche hasta la medianoche siguiente.
+        const wholeDay = await weeklySchedule.PUT(req(`/weekly?businessId=${another.id}`, "PUT", {
+            venueId: venue.id, serviceIds: [service.id], days: weekDays.map(weekDay => ({ weekDay, hours: [{ start: "00:00", end: "24:00" }] }))
+        }));
+        expect(wholeDay.status).toBe(200);
+        const open = (await options(service.id)).map(slot => slot.startsAt);
+        expect(open).toContain(calendarInstant(day(20), "00:00").toISOString());
+        expect(open).toContain(calendarInstant(day(20), "23:30").toISOString());
+        const stored = await (await schedule.GET(req(`/schedule?businessId=${another.id}&from=${day(20)}&to=${day(21)}`))).json();
+        expect(stored.data.weekly[0]).toMatchObject({ startTime: "00:00", endTime: "24:00" });
+        await weeklySchedule.PUT(req(`/weekly?businessId=${another.id}`, "PUT", {
+            venueId: venue.id, serviceIds: [service.id],
+            days: [{ weekDay: weekDays[parseDay(date)!.getUTCDay()], hours: [{ start: "09:00", end: "12:00" }] }]
+        }));
         const conflict = await schedule.POST(req(`/schedule?businessId=${another.id}`, "POST", {
             serviceId: service.id, venueId: venue.id, dates: [date], mode: "EXACT", hours: [{ start: "09:00" }]
         }));

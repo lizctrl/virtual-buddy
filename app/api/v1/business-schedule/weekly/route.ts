@@ -1,11 +1,10 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
-import { toTimeOfDay } from "@/app/lib/api/times";
+import { toClosingTime, toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, maxDuration, weekDays } from "@/app/lib/calendar";
-import { generateSlots, validId, type Hours } from "@/app/lib/flexible-schedule";
+import { clock, closingClock, generateSlots, validId, type Hours } from "@/app/lib/flexible-schedule";
 import { changeSchedule, scheduleAccess, scheduleError } from "@/app/lib/owner-schedule";
 
-const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 async function handlePUT(request: Request) {
     const access = await scheduleAccess(request);
@@ -21,7 +20,7 @@ async function handlePUT(request: Request) {
         if (!day || !weekDays.includes(day.weekDay) || days.has(day.weekDay) ||
             !Array.isArray(day.hours) || !day.hours.length || day.hours.length > 2 ||
             day.hours.some((hour: Hours | null) => !hour || typeof hour.start !== "string" ||
-                typeof hour.end !== "string" || !clock.test(hour.start) || !clock.test(hour.end))) {
+                typeof hour.end !== "string" || !clock.test(hour.start) || !closingClock.test(hour.end))) {
             return scheduleError("Revisa las horas de cada día.", 400);
         }
         days.set(day.weekDay, day.hours);
@@ -48,7 +47,7 @@ async function handlePUT(request: Request) {
         });
         await tx.workingHours.createMany({
             data: serviceIds.flatMap(serviceId => [...days].flatMap(([weekDay, hours]) => hours.map(hour => ({
-                serviceId, weekDay, venueId: venue.id, startTime: toTimeOfDay(hour.start)!, endTime: toTimeOfDay(hour.end)!
+                serviceId, weekDay, venueId: venue.id, startTime: toTimeOfDay(hour.start)!, endTime: toClosingTime(hour.end!)!
             }))))
         });
         return Response.json(ApiResponse.success("Horario habitual guardado.", null));

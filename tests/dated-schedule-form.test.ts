@@ -168,19 +168,18 @@ describe("VB-40 continuous date selection", () => {
 describe("dated midnight closing", () => {
     it("keeps an existing midnight closing in a form-compatible input with accessible help", () => {
         const html = renderToStaticMarkup(createElement(TimePicker, { value: "24:00", label: "Hasta", name: "end", allowEndOfDay: true, describedBy: "error", onChange() {} }));
-        expect(html).toMatch(/type="text"[^>]*readOnly=""[^>]*value="24:00"/);
-        expect(html).toContain('name="end"');
-        expect(html).toMatch(/aria-describedby="error [^"]+-end-of-day"/);
-        expect(html).toMatch(/aria-pressed="true"[^>]*>24:00 · Fin del día/);
-        expect((html.match(/disabled=""/g) ?? [])).toHaveLength(4);
+        expect(html).toMatch(/type="hidden"[^>]*name="end"[^>]*value="24:00"/);
+        expect(html).toMatch(/<option value="24" selected="">Medianoche \(fin del día\)/);
+        expect((html.match(/<option value="(?:[01]\d|2[0-3])"[^>]*>\d+ [ap]\. m\./g) ?? [])).toHaveLength(24);
+        expect(html).not.toContain("Hasta: minutos");
         expect(html).not.toContain("25:00");
     });
     it("limits midnight to the opted-in end field, never the start or exact mode", () => {
         const props = { hours: [{ start: "23:00", end: "24:00" }], label: "Horario", onChange() {} };
         const optedIn = renderToStaticMarkup(createElement(HoursFields, { ...props, allowEndOfDay: true }));
-        expect((optedIn.match(/>24:00 · Fin del día</g) ?? [])).toHaveLength(1);
-        expect(renderToStaticMarkup(createElement(HoursFields, props))).not.toContain("Fin del día");
-        expect(renderToStaticMarkup(createElement(HoursFields, { ...props, exact: true, allowEndOfDay: true }))).not.toContain("Fin del día");
+        expect((optedIn.match(/>Medianoche \(fin del día\)</g) ?? [])).toHaveLength(1);
+        expect(renderToStaticMarkup(createElement(HoursFields, props))).not.toContain("Medianoche");
+        expect(renderToStaticMarkup(createElement(HoursFields, { ...props, exact: true, allowEndOfDay: true }))).not.toContain("Medianoche");
     });
     it("uses the existing contract and ends the last turn at Costa Rica midnight", () => {
         const input = scheduleInput({ serviceId: 1, venueId: 1, dates: [dates[0]], mode: "INTERVALS", hours: [{ start: "23:00", end: "24:00" }] });
@@ -190,10 +189,10 @@ describe("dated midnight closing", () => {
         expect(slots[0].startsAt.toISOString()).toBe("2026-12-08T05:00:00.000Z");
         expect(slots[1].endsAt.toISOString()).toBe("2026-12-08T06:00:00.000Z");
     });
-    it("rejects 24:15, midnight starts and weekly midnight ends", () => {
+    it("rejects 24:15 and midnight starts, and accepts weekly midnight ends", () => {
         const base = { serviceId: 1, venueId: 1, dates: [dates[0]], mode: "INTERVALS" };
         expect(scheduleInput({ ...base, hours: [{ start: "23:00", end: "24:15" }] })).toBeNull();
         expect(scheduleInput({ ...base, hours: [{ start: "24:00", end: "24:00" }] })).toBeNull();
-        expect(weeklyHoursError([{ weekDay: "MONDAY", hours: [{ start: "23:00", end: "24:00" }] }], 30)).not.toBe("");
+        expect(weeklyHoursError([{ weekDay: "MONDAY", hours: [{ start: "23:00", end: "24:00" }] }], 30)).toBe("");
     });
 });

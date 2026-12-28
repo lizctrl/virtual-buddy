@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import ForgotPasswordForm from "@/app/components/auth/ForgotPasswordForm";
@@ -17,7 +17,7 @@ it.each([["requested", /Si hay una cuenta con ese correo/], ["unconfigured", /To
     await userEvent.dblClick(screen.getByRole("button", { name: "Enviar enlace" }));
     const status = await screen.findByRole("status");
     expect(status.textContent).toMatch(text);
-    expect(document.activeElement).toBe(status);
+    await waitFor(() => expect(document.activeElement).toBe(status));
     expect(apiPost).toHaveBeenCalledTimes(1);
 });
 

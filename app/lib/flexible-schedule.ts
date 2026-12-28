@@ -33,8 +33,8 @@ export function validId(value: unknown): value is number {
     return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
 }
 
-const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const closingClock = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
+export const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export const closingClock = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 
 export function scheduleInput(value: unknown): {
     serviceId: number; venueId: number; dates: string[]; mode: ScheduleMode; hours: Hours[];

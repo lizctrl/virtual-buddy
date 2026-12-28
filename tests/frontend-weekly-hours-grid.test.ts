@@ -24,6 +24,13 @@ describe("controlled whole-hour schedule editing", () => {
         expect(toggleWholeHour([{ start: "08:00", end: "17:00" }], 12)).toEqual([{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }]);
         expect(toggleWholeHour([{ start: "08:00", end: "10:00" }, { start: "12:00", end: "14:00" }], 16)).toBeNull();
     });
+    it("offers the 24 hours while editing and closes the last one at midnight", async () => {
+        const onChange = vi.fn();
+        render(createElement(WeeklyHoursGrid, { columns: weeklyColumns({ Monday: [{ start: "22:00", end: "23:00" }] }), onChange }));
+        expect(screen.getAllByRole("button", { name: /^Lunes, / })).toHaveLength(24);
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 23:00/ }));
+        expect(onChange).toHaveBeenCalledWith("Monday", [{ start: "22:00", end: "24:00" }]);
+    });
     it("does not round or rewrite minute-based ranges", () => {
         const hours = [{ start: "08:30", end: "17:15" }];
         expect(toggleWholeHour(hours, 9)).toBeNull();
@@ -59,7 +66,7 @@ describe("controlled whole-hour schedule editing", () => {
 describe("weekly form integration with the existing API", () => {
     it("prepares Monday to Friday 08–17 without publishing until save", async () => {
         const draft = vi.fn(); render(createElement(WeeklyEditor, { ...props, rows: [], onDraftStateChange: draft }));
-        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 08:00–17:00" }));
+        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 8 a. m. a 5 p. m." }));
         expect(apiPut).not.toHaveBeenCalled();
         await waitFor(() => expect(draft).toHaveBeenLastCalledWith({ dirty: true, busy: false }));
         const before = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(before); expect(before.defaultPrevented).toBe(true);
@@ -77,6 +84,15 @@ describe("weekly form integration with the existing API", () => {
         expect(payload.days.find(day => day.weekDay === "Friday")?.hours).toEqual([{ start: "09:00", end: "17:00" }]);
         expect(payload.days.find(day => day.weekDay === "Saturday")?.hours).toEqual([{ start: "09:00", end: "10:00" }]);
     });
+    it("saves a full day chosen from the hour lists", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:07", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
+        expect((screen.getByLabelText("Desde: minutos") as HTMLSelectElement).value).toBe("07");
+        await userEvent.selectOptions(screen.getByLabelText("Desde: minutos"), "00");
+        await userEvent.selectOptions(screen.getByLabelText("Desde: hora"), "12 a. m.");
+        await userEvent.selectOptions(screen.getByLabelText("Hasta: hora"), "Medianoche (fin del día)");
+        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
+        await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, expect.objectContaining({ days: [{ weekDay: "Monday", hours: [{ start: "00:00", end: "24:00" }] }] })));
+    });
     it("preserves existing non-hourly ranges on the original save contract", async () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }];
         render(createElement(WeeklyEditor, { ...props, rows }));
@@ -85,7 +101,7 @@ describe("weekly form integration with the existing API", () => {
     });
     it("requires a decision before a preset replaces existing minute-based hours", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }] }));
-        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 08:00–17:00" }));
+        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 8 a. m. a 5 p. m." }));
         expect(screen.getByRole("group", { name: "Reemplazar horario del borrador" })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Conservar mis horas" }));
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));

@@ -99,7 +99,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         <form method="post" onSubmit={save} className={card} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-3 text-lg font-bold">Horario habitual</legend>
-                <div className="rounded-xl border border-success-100 bg-success-50/50 p-3"><p className="text-sm text-neutral-700">Empieza con una semana habitual y ajusta los días, descansos y minutos que necesites. El atajo prepara un borrador; no publica horarios.</p><button type="button" className={`${panelSecondary} mt-2 min-h-11`} onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 08:00–17:00</button>{presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="mt-3 space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3"><p className="text-sm text-warning-950">Esto reemplazará los días y horas del borrador por lunes a viernes de 08:00 a 17:00, sin descansos. Los servicios y el lugar se conservan. Aún tendrás que guardar para publicarlo.</p><div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={applyWeekPreset}>Reemplazar horas del borrador</button><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button></div></div>}</div>
+                <div className="rounded-xl border border-success-100 bg-success-50/50 p-3"><p className="text-sm text-neutral-700">Empieza con una semana habitual y ajusta los días, descansos y minutos que necesites. El atajo prepara un borrador; no publica horarios.</p><button type="button" className={`${panelSecondary} mt-2 min-h-11`} onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 8 a. m. a 5 p. m.</button>{presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="mt-3 space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3"><p className="text-sm text-warning-950">Esto reemplazará los días y horas del borrador por lunes a viernes de 08:00 a 17:00, sin descansos. Los servicios y el lugar se conservan. Aún tendrás que guardar para publicarlo.</p><div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={applyWeekPreset}>Reemplazar horas del borrador</button><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button></div></div>}</div>
                 <WeeklyHoursGrid columns={weeklyColumns(Object.fromEntries(days.map(day => [day, personal ? byDay[day] ?? common : common])))} onChange={(day, hours) => {
                     const current = Object.fromEntries(days.map(key => [key, personal ? byDay[key] ?? common : common]));
                     setByDay({ ...current, [day]: hours }); setPersonal(true);
@@ -116,10 +116,10 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     </div>
                 </div>
                 {personal ? daysOfWeek.filter(([day]) => days.includes(day)).map(([day, label]) =>
-                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2}
+                    <HoursFields key={day} hours={byDay[day] ?? common} label={label} limit={2} allowEndOfDay
                         invalid={invalidHours(byDay[day] ?? common)} describedBy={invalidHours(byDay[day] ?? common) ? errorId : undefined}
                         onChange={hours => setByDay({ ...byDay, [day]: hours })} />
-                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2}
+                ) : <HoursFields hours={common} label="Horario de atención" onChange={setCommon} limit={2} allowEndOfDay
                     invalid={invalidHours(common)} describedBy={invalidHours(common) ? errorId : undefined} />}
                 <label className="flex min-h-11 w-fit items-center gap-2 text-sm text-brand-900">
                     <input type="checkbox" className="size-5" checked={personal} onChange={event => setPersonal(event.target.checked)} /> Personalizar horario por día

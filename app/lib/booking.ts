@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { toTimeString } from "@/app/lib/api/times";
+import { toClosingString, toTimeString } from "@/app/lib/api/times";
 import { calendarDate, calendarDays, calendarInstant, defaultDuration, dayKey, parseDay, weekDays } from "@/app/lib/calendar";
 import { prisma } from "@/app/lib/db";
 
@@ -148,7 +148,7 @@ async function availableSlots(
             ...blocks,
             ...dated.filter(row => row.status !== "available").map(row => ({
                 startsAt: calendarInstant(key, toTimeString(row.startTime)),
-                endsAt: calendarInstant(key, toTimeString(row.endTime))
+                endsAt: calendarInstant(key, toClosingString(row.endTime))
             }))
         ].filter(item => overlaps(dayStart, dayEnd, item.startsAt, item.endsAt));
         const booked = reserved.filter(row => overlaps(dayStart, dayEnd, row.dueDate, row.endsAt));
@@ -164,7 +164,7 @@ async function availableSlots(
             if (Number.isFinite(length) && length > 0) {
                 for (const window of windows) {
                     const start = +calendarInstant(key, toTimeString(window.startTime));
-                    const end = +calendarInstant(key, toTimeString(window.endTime));
+                    const end = +calendarInstant(key, toClosingString(window.endTime));
                     const venue = window.venue;
                     for (let at = start; at + length <= end; at += length) {
                         candidates.push({

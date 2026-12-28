@@ -18,15 +18,16 @@ export function HoursFields({ hours, onChange, exact = false, label, limit, inva
     hours: Hours[]; onChange: (hours: Hours[]) => void; exact?: boolean; label: string; limit?: number;
     invalid?: boolean; describedBy?: string; allowEndOfDay?: boolean;
 }) {
+    const order = (index: number) => hours.length > 1 ? ` · ${index + 1}` : "";
     const allowed = limit === undefined || hours.length < limit;
     return (
         <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy}>
             <legend className="mb-1 text-sm font-semibold">{label}</legend>
             {hours.map((hour, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-2">
-                    <TimePicker label={exact ? "Hora de inicio" : "Desde"} value={hour.start} invalid={invalid} describedBy={describedBy}
+                    <TimePicker label={(exact ? "Hora de inicio" : "Desde") + order(index)} value={hour.start} invalid={invalid} describedBy={describedBy}
                         onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                    {!exact && <TimePicker label="Hasta" value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
+                    {!exact && <TimePicker label={"Hasta" + order(index)} value={hour.end ?? ""} invalid={invalid} describedBy={describedBy} allowEndOfDay={allowEndOfDay}
                         onChange={end => onChange(hours.map((item, i) => i === index ? { ...item, end } : item))} />}
                     {hours.length > 1 && <button type="button" className={action}
                         aria-label={`Quitar ${exact ? "hora" : "intervalo"} ${index + 1}`}

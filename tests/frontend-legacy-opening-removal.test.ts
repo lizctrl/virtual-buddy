@@ -43,7 +43,8 @@ describe("VB-40 safe legacy dated opening removal", () => {
         await userEvent.click(screen.getByRole("button", { name: /Agregar apertura/ }));
         const form = screen.getByRole("button", { name: "Guardar" }).closest("form")!;
         const input = form.querySelector('input[name="startTime"]')!;
-        fireEvent.change(input, { target: { value: "08:30" } });
+        fireEvent.change(within(form).getByLabelText("Desde: hora"), { target: { value: "08" } });
+        fireEvent.change(within(form).getByLabelText("Desde: minutos"), { target: { value: "30" } });
         const panel = await ask(trigger);
         expect(panel.textContent).toContain("4 ene 2099");
         expect(panel.textContent).toContain("09:00 – 10:00");

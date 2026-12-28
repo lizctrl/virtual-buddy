@@ -1,6 +1,6 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
-import { toTimeString, withTimeStrings } from "@/app/lib/api/times";
+import { toClosingString, toTimeString, withTimeStrings } from "@/app/lib/api/times";
 import { ownedService } from "@/app/lib/booking";
 import { calendarDate, calendarInstant, dayKey, defaultDuration, parseDay } from "@/app/lib/calendar";
 import { activeReservation, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "@/app/lib/calendar-conflicts";
@@ -49,7 +49,7 @@ async function handleGET(request: Request) {
                     dated.some(row => row.status !== "available" && row.serviceId === entry.serviceId &&
                         +row.date === +entry.date && overlaps(slot.startsAt, slot.endsAt,
                             calendarInstant(dayKey(row.date), toTimeString(row.startTime)),
-                            calendarInstant(dayKey(row.date), toTimeString(row.endTime))))
+                            calendarInstant(dayKey(row.date), toClosingString(row.endTime))))
             }))
         })),
         venues, weekly: weekly.map(withTimeStrings), dated: dated.map(row => ({ ...withTimeStrings(row), date: dayKey(row.date) })), blocks

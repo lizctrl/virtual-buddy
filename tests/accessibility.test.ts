@@ -30,8 +30,8 @@ describe("accessible names, field errors and non-color states", () => {
             label: "Horario", hours: [{ start: "09:00", end: "08:00" }], onChange() {},
             invalid, describedBy: invalid ? "hours-error" : undefined
         }));
-        const inputs = render(true).match(/<input[^>]*type="time"[^>]*>/g) ?? [];
-        expect(inputs).toHaveLength(2);
+        const inputs = render(true).match(/<select[^>]*>/g) ?? [];
+        expect(inputs).toHaveLength(4);
         for (const input of inputs) {
             expect(input).toContain('aria-invalid="true"');
             expect(input).toContain('aria-describedby="hours-error"');
@@ -44,14 +44,9 @@ describe("accessible names, field errors and non-color states", () => {
             label: "Horario", hours: [{ start: "09:00", end: "10:00" }, { start: "14:00", end: "15:00" }],
             onChange() {}
         }));
-        const inputs = html.match(/<input[^>]*type="time"[^>]*>/g) ?? [];
-        const ids = inputs.map(input => input.match(/id="([^"]+)"/)?.[1]);
-        expect(inputs).toHaveLength(4);
-        expect(new Set(ids).size).toBe(4);
-        for (const id of ids) {
-            expect(id).toBeTruthy();
-            expect(html).toContain(`for="${id}"`);
-        }
+        const names = [...html.matchAll(/<select[^>]*aria-label="([^"]+)"/g)].map(match => match[1]);
+        expect(names).toHaveLength(8);
+        expect(new Set(names).size).toBe(8);
     });
     it("gives the shared calendar an explicit named group", () => {
         // eslint-disable-next-line react/no-children-prop -- The typed createElement overload requires this component's children prop.

@@ -46,3 +46,10 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Panel sin «Volver» ni segunda barra en celular; Notificaciones y perfil están en Menú. El aviso de etapa de prueba sale de Estadísticas y queda en Suscripción.
 - `CurrentTimeLine` calcula la posición con el instante, no con el texto de la hora.
 - Verificado: 309 pruebas de pantallas y 274 de servidor en bases desechables, tipos, lint, compilación Webpack y capturas a 320/390/768/1440 sin desborde. Pendiente: celular real, Safari, zoom y lector de pantalla.
+
+## Horario de 24 horas — 2026-12-27
+
+- A pedido de la propietaria, `TimePicker` cambia los botones por tramos por dos listas: hora (las 24) y minutos cada 5. Un minuto guardado fuera de esa lista se conserva como opción.
+- Al editar el horario habitual la tabla muestra las 24 horas y abre cerca de la primera hora de atención.
+- `PUT business-schedule/weekly` acepta ahora `24:00` como cierre (medianoche al final del día). Se guarda en `endTime` sin cambio de esquema y las lecturas devuelven `24:00`. Es una ampliación del contrato: German debe revisarla.
+- El inicio nunca puede ser `24:00`. Los endpoints anteriores (`workingHours`, `availability`) no cambian lo que aceptan.

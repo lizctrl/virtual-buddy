@@ -49,6 +49,17 @@ export function toTimeString(value: Date | string): string {
     return date.toISOString().slice(11, 16);
 }
 
+/** Closing time of the weekly schedule: "24:00" is midnight at the end of the day. */
+export function toClosingTime(value: string): Date | null {
+    return value === "24:00" ? new Date("1970-01-02T00:00:00.000Z") : toTimeOfDay(value);
+}
+
+/** An end always follows its start, so a stored midnight can only mean the end of the day. */
+export function toClosingString(value: Date | string): string {
+    const time = toTimeString(value);
+    return time === "00:00" ? "24:00" : time;
+}
+
 /** Applies {@link toTimeString} to the time columns of a row. */
 export function withTimeStrings<
     T extends { startTime: Date | string; endTime: Date | string }
@@ -61,6 +72,6 @@ export function withTimeStrings<
     return {
         ...rest,
         startTime: toTimeString(startTime),
-        endTime: toTimeString(endTime)
+        endTime: toClosingString(endTime)
     };
 }
