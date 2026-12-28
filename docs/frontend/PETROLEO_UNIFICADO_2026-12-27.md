@@ -66,3 +66,5 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 ## Lista de citas
 
 - `AppointmentList` (Reservas, Mis citas y la lista semanal) encierra cada día en un recuadro con su fecha y cuántas citas activas tiene. Primero va «Próximas citas», con Hoy resaltado y Mañana nombrado; «Días anteriores» queda plegado, y se abre solo con filtros o si no hay próximas. Las canceladas y rechazadas salen tachadas y no cuentan. En celular la hora y el estado van arriba y el servicio debajo.
+- Cada fila lleva las iniciales (`RowCircle small`). El dueño solo ve el estado cuando no es «Confirmada»; el cliente lo ve siempre. Hoy y Mañana son etiquetas sobre la misma franja clara.
+- En Agenda, Reservas y Mis citas, tocar el nombre del mes, semana o día abre el selector de fecha (antes «Ir a fecha»). «Gestionar horarios» se retiró: está en el menú como Disponibilidad. «Solicitar otro negocio» queda solo en Mi negocio, donde no puede haber un borrador de disponibilidad abierto, así que se quitó ese aviso.

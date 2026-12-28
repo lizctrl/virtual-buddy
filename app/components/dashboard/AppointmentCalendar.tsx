@@ -2,7 +2,7 @@
 
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
-import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
+import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
@@ -38,7 +38,7 @@ async function loadAppointments(params: URLSearchParams) {
 
 type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; title?: string; onManageAvailability: () => void }) & { initialView?: "month" | "week" | "day" | "list" };
+    | { mode: "business"; ownerId: number; businessId: number; title?: string }) & { initialView?: "month" | "week" | "day" | "list" };
 
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
@@ -50,6 +50,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(today);
     const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
+    const [choosingDate, setChoosingDate] = useState(false);
+    const dateTrigger = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
@@ -277,19 +279,21 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     changeView("day");
                     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
                 }} /></div>}
-                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month)}
+                <CalendarToolbar label={<CalendarDateTrigger ref={dateTrigger} open={choosingDate} onToggle={() => setChoosingDate(open => !open)}
+                    label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month)} />}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
                     <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} />
                 </CalendarToolbar>
-                <div className="mb-3 flex flex-wrap items-start gap-2">
-                <CalendarDateNavigation selected={selected} onSelect={day => {
+                {choosingDate && <CalendarDateNavigation key={selected} selected={selected} onCancel={() => {
+                    setChoosingDate(false);
+                    dateTrigger.current?.focus();
+                }} onSelect={day => {
+                    setChoosingDate(false);
                     selectDay(day);
                     requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
-                }} />
+                }} />}
                 {view === "day" && <button ref={backButton} type="button" onClick={() => changeView("month")}
-                    className={`${control} min-h-11 gap-1.5`}><AppIcon name="back" className="size-4 shrink-0" />Volver al calendario</button>}
-                {props.mode === "business" && <button type="button" onClick={props.onManageAvailability} className={`${control} max-sm:hidden sm:ml-auto`}>Gestionar horarios</button>}
-                </div>
+                    className={`${control} mb-3 min-h-11 gap-1.5`}><AppIcon name="back" className="size-4 shrink-0" />Volver al calendario</button>}
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
 

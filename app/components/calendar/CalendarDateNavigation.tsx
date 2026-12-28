@@ -1,33 +1,23 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import DatePicker from "./DatePicker";
 import { calendarControl } from "./CalendarToolbar";
 import { parseDay } from "@/app/lib/calendar";
 
-/** Local navigation only: choosing a draft date never writes or fetches data. */
-export default function CalendarDateNavigation({ selected, onSelect }: {
-    selected: string; onSelect: (day: string) => void;
-}) {
-    const [open, setOpen] = useState(false);
-    const trigger = useRef<HTMLButtonElement>(null);
-    const id = useId();
-    function close() {
-        setOpen(false);
-        requestAnimationFrame(() => trigger.current?.focus());
-    }
-    return <div className="min-w-0">
-        <button ref={trigger} type="button" className={calendarControl} aria-expanded={open} aria-controls={id}
-            onClick={() => open ? close() : setOpen(true)}>Ir a fecha</button>
-        {open && <DateNavigationForm key={selected} id={id} selected={selected} onCancel={close} onSelect={day => {
-            setOpen(false);
-            onSelect(day);
-        }} />}
-    </div>;
+/** The period name opens the date picker. */
+export function CalendarDateTrigger({ label, open, onToggle, ref }: { label: string; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
+    return <button ref={ref} type="button" aria-expanded={open} onClick={onToggle}
+        className="-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
+        <span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">, ir a otra fecha</span>
+        <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-brand-700 transition-transform ${open ? "rotate-180" : ""}`} />
+    </button>;
 }
 
-function DateNavigationForm({ id, selected, onSelect, onCancel }: {
-    id: string; selected: string; onSelect: (day: string) => void; onCancel: () => void;
+/** Local navigation only: choosing a draft date never writes or fetches data. */
+export default function CalendarDateNavigation({ selected, onSelect, onCancel }: {
+    selected: string; onSelect: (day: string) => void; onCancel: () => void;
 }) {
     const [draft, setDraft] = useState(selected);
     const root = useRef<HTMLFormElement>(null);
@@ -38,10 +28,10 @@ function DateNavigationForm({ id, selected, onSelect, onCancel }: {
         event.preventDefault();
         if (parseDay(draft)) onSelect(draft);
     }
-    return <form ref={root} id={id} aria-label="Elegir fecha del calendario" onSubmit={submit}
+    return <form ref={root} aria-label="Elegir fecha del calendario" onSubmit={submit}
         onKeyDown={event => {
             if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); }
-        }} className="mt-2 max-w-md space-y-3 rounded-xl border border-brand-100 bg-white p-3 text-neutral-900">
+        }} className="mb-3 max-w-md space-y-3 rounded-xl border border-brand-100 bg-white p-3 text-neutral-900">
         <p className="text-sm text-neutral-600">Elige una fecha o escríbela manualmente. Se conservarán la vista y los filtros actuales.</p>
         <DatePicker label="Fecha de destino" name="calendarDate" value={draft} onChange={setDraft} required />
         <div className="flex flex-wrap gap-2">

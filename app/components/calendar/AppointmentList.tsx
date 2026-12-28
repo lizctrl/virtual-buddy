@@ -2,8 +2,9 @@
 
 import { useState, type ComponentProps } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
+import RowCircle from "@/app/components/ui/RowCircle";
 import { calendarDate, calendarInstant, dayKey } from "@/app/lib/calendar";
-import { appointmentEnd, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { appointmentEnd, businessName, clientName, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
@@ -17,6 +18,16 @@ function countLabel(rows: Appointment[]) {
     const single = active.length - sessions;
     return [single && `${single} ${single === 1 ? "cita" : "citas"}`, sessions && `${sessions} ${sessions === 1 ? "sesión grupal" : "sesiones grupales"}`]
         .filter(Boolean).join(" · ") || "Sin citas activas";
+}
+
+const activeCount = (rows: Appointment[]) => rows.filter(row => row.group || !closed(row)).length;
+
+/** The owner only sees what needs attention: a confirmed booking is the normal case. The client always sees the status. */
+function StatusChip({ row, personal }: { row: Appointment; personal: boolean }) {
+    const group = !!row.group || isGroupSession(row);
+    const status = row.group ? row.group.blocked && "Horario bloqueado" : (personal || row.status !== "confirmed") && toneFor(row.status).label;
+    if (!group && !status) return <span className="sr-only">{toneFor(row.status).label}</span>;
+    return <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${toneFor(row.status).chip}`}>{[group && "Sesión grupal", status].filter(Boolean).join(" · ")}</span>;
 }
 
 /** Shared list: one framed box per day, what comes next first and past days folded. Presentation of the calendar's authorized projection. */
@@ -33,9 +44,13 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
     const active = detail && sections.flatMap(day => day.appointments).find(row => row.id === detail.id);
 
     const dayBox = ({ date, key, appointments, blocks }: (typeof sections)[number]) => <section key={key} aria-label={dateLabel.format(date)}
-            className={`min-w-0 overflow-hidden rounded-xl border bg-white ${key === today ? "border-brand" : "border-line"}`}>
-            <div className={`flex flex-wrap items-center justify-between gap-x-3 px-4 py-2.5 ${key === today ? "bg-brand text-white" : "bg-brand-100 text-brand-950"}`}>
-                <h4 className="text-base font-bold break-words">{key === today ? "Hoy, " : key === tomorrow ? "Mañana, " : ""}<span className={key === today || key === tomorrow ? undefined : "inline-block first-letter:uppercase"}>{shortDate.format(date)}</span></h4>
+            className={`min-w-0 overflow-hidden rounded-xl border bg-white ${key === today ? "border-brand-300" : "border-line"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 bg-brand-50 px-4 py-2.5 text-brand-950">
+                <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 text-base font-bold">
+                    {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-white">Hoy</span>{" "}</>}
+                    {key === tomorrow && <><span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm text-brand-800">Mañana</span>{" "}</>}
+                    <span className="inline-block break-words first-letter:uppercase">{shortDate.format(date)}</span>
+                </h4>
                 <p className="text-sm">{appointments.length ? countLabel(appointments) : "Bloqueado"}</p>
             </div>
             {blocks.map(block => {
@@ -50,11 +65,13 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                         setDetail({ id: row.id, trigger: event.currentTarget, anchor: event.currentTarget.getBoundingClientRect() });
                     }} className="flex min-h-14 w-full items-center gap-x-3 gap-y-1 px-4 max-sm:flex-wrap max-sm:justify-between py-3 text-left hover:bg-brand-50 sm:gap-x-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
                         <span className="shrink-0 text-sm font-semibold text-brand-700 sm:w-44">{clockTime.format(new Date(row.dueDate))}<span className="font-normal text-muted max-[360px]:sr-only"> – {clockTime.format(appointmentEnd(row))}</span></span>
-                        <span className="min-w-0 flex-1 break-words max-sm:order-last max-sm:basis-full">
+                        <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full">
+                            <RowCircle small icon={row.group ? "clients" : personal ? "business" : "profile"} name={row.group ? undefined : personal ? row.service?.catalog && businessName(row) : row.user && clientName(row)} />
+                            <span className="min-w-0 break-words">
                             <span className={`block text-base font-semibold ${closed(row) ? "text-muted line-through" : "text-ink"}`}>{serviceName(row)}</span>
-                            <span className="block text-sm text-muted">{eventRelatedName(row, personal)}</span>
+                            <span className="block text-sm text-muted">{eventRelatedName(row, personal)}</span></span>
                         </span>
-                        <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${toneFor(row.status).chip}`}>{row.group ? row.group.blocked ? "Sesión grupal · Horario bloqueado" : "Sesión grupal" : `${isGroupSession(row) ? "Sesión grupal · " : ""}${toneFor(row.status).label}`}</span>
+                        <StatusChip row={row} personal={personal} />
                         <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">Ver detalles</span>
                     </button>
                 </li>)}
@@ -66,13 +83,13 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
             {filtered ? "No hay citas que coincidan con los filtros en estas fechas." : "No hay citas ni sesiones en estas fechas."}
         </p>}
         {next.length > 0 && <div className="space-y-3">
-            <h3 className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-ink">Próximas citas <span className="text-sm font-normal text-muted">{countLabel(next.flatMap(day => day.appointments))}</span></h3>
+            <h3 className="text-lg font-bold text-ink">Próximas citas <span className="font-normal text-muted">· {activeCount(next.flatMap(day => day.appointments))}</span></h3>
             {next.map(dayBox)}
         </div>}
         {past.length > 0 && <details open={filtered || !next.length} className="group">
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-lg text-ink focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
                 <AppIcon name="forward" className="size-4 shrink-0 text-brand-700 transition-transform group-open:rotate-90" />
-                <h3 className="text-lg font-bold">Días anteriores</h3><span className="text-sm text-muted">{countLabel(past.flatMap(day => day.appointments))}</span>
+                <h3 className="text-lg font-bold">Días anteriores <span className="font-normal text-muted">· {activeCount(past.flatMap(day => day.appointments))}</span></h3>
             </summary>
             <div className="mt-2 space-y-3">{past.map(dayBox)}</div>
         </details>}

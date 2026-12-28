@@ -55,7 +55,7 @@ describe("personal calendar discovery", () => {
     });
     it("keeps filters exclusive to the personal calendar", () => {
         expect(renderToStaticMarkup(createElement(AppointmentCalendar, { mode: "personal" }))).toContain("Filtrar mis citas");
-        expect(renderToStaticMarkup(createElement(AppointmentCalendar, { mode: "business", ownerId: 1, businessId: 1, onManageAvailability: () => {} }))).not.toContain("Filtrar mis citas");
+        expect(renderToStaticMarkup(createElement(AppointmentCalendar, { mode: "business", ownerId: 1, businessId: 1 }))).not.toContain("Filtrar mis citas");
     });
     it("distinguishes an empty filtered day or week from an empty agenda", () => {
         const shared = { personal: true, filtered: true, saving: null, actionError: null, loading: false };

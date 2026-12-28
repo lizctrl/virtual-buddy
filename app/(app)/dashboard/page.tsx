@@ -39,7 +39,7 @@ type Tab =
     | "statistics"
     | "subscription";
 
-type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab } | { kind: "create" };
+type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab };
 
 const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "overview", label: "Inicio", icon: "panel", hint: "" },
@@ -67,7 +67,6 @@ export default function DashboardPage() {
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
-    const [availabilityVersion, setAvailabilityVersion] = useState(0);
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
     const [navigationAttempt, setNavigationAttempt] = useState(0);
@@ -90,6 +89,7 @@ export default function DashboardPage() {
     });
 
     function openCreate() {
+        setNavigationError("");
         setCreating(true);
         window.scrollTo(0, 0);
     }
@@ -110,13 +110,10 @@ export default function DashboardPage() {
 
     function completeAvailabilityExit(target: AvailabilityExit) {
         if (target.kind === "business") selectBusiness(target.id);
-        else if (target.kind === "tab") {
+        else {
             setNavigationError("");
             setTab(target.id);
             pendingFocus.current = `dashboard-tab-${target.id}`;
-        } else {
-            setNavigationError("");
-            openCreate();
         }
     }
 
@@ -124,9 +121,7 @@ export default function DashboardPage() {
         if (availabilityDraft.current.busy) {
             // Otro clic en el mismo destino también debe volver a enfocar el aviso.
             setNavigationAttempt(attempt => attempt + 1);
-            setNavigationError(target.kind === "create"
-                ? "Espera a que termine la publicación de disponibilidad antes de crear otro negocio."
-                : `Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
+            setNavigationError(`Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
         } else if (availabilityDraft.current.dirty) {
             setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         } else completeAvailabilityExit(target);
@@ -211,20 +206,15 @@ export default function DashboardPage() {
     return (
         <>
             {pendingExit && exitTarget && <DiscardDraftDialog
-                label={exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : exitTarget.kind === "create" ? "Crear negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
-                question={exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : exitTarget.kind === "create" ? "¿Descartar la disponibilidad y crear otro negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
+                label={exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
+                question={exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
                 description={exitTarget.kind === "business"
                     ? `Cambiar de ${business.name} a ${businesses.find(item => item.id === exitTarget.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`
-                    : exitTarget.kind === "tab"
-                        ? `Ir a ${tabs.find(item => item.id === exitTarget.id)?.label} descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`
-                        : `Abrir Nuevo negocio descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`}
+                    : `Ir a ${tabs.find(item => item.id === exitTarget.id)?.label} descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`}
                 onKeep={keepAvailabilityDraft} onDiscard={() => {
                     const target = exitTarget;
                     availabilityDraft.current = { dirty: false, busy: false };
                     setPendingExit(null);
-                    // Onboarding hides the panel rather than unmounting it. Only an explicit
-                    // discard resets its planner, so cancelled onboarding cannot revive the draft.
-                    if (target.kind === "create") setAvailabilityVersion(version => version + 1);
                     completeAvailabilityExit(target);
                 }} />}
 
@@ -247,9 +237,9 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
                         {selector}
-                        <Button id="new-business-button" type="button" variant="ghost" className={tab === "location" ? "max-sm:-ml-4" : "max-sm:hidden"} onClick={() => requestAvailabilityExit({ kind: "create" })}>
+                        {tab === "location" && <Button id="new-business-button" type="button" variant="ghost" className="max-sm:-ml-4" onClick={openCreate}>
                             Solicitar otro negocio
-                        </Button>
+                        </Button>}
                     </div>
                 </div>}
 
@@ -290,7 +280,7 @@ export default function DashboardPage() {
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={`${business.id}:${availabilityVersion}`} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} onViewAgenda={() => requestTabChange("appointments")} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} onViewAgenda={() => requestTabChange("appointments")} />
             )}
             {(tab === "appointments" || tab === "reservations") && (
                 <AppointmentCalendar
@@ -300,7 +290,6 @@ export default function DashboardPage() {
                     initialView={tab === "reservations" ? "list" : "day"}
                     ownerId={user.id}
                     businessId={business.id}
-                    onManageAvailability={() => requestTabChange("availability")}
                 />
             )}
             {tab === "location" && (
