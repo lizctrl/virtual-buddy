@@ -11,7 +11,6 @@ import type { Hours } from "@/app/lib/flexible-schedule";
 
 // Transport only is mocked. The real weekly form, grid, fields and validation run.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
-vi.mock("@/app/components/dashboard/ScheduleBlocks", () => ({ default: () => null }));
 const endpoint = "/api/v1/business-schedule/weekly?businessId=7";
 const save = vi.fn();
 const props = { endpoint, venueEndpoint: "/api/v1/business-schedule/venues?businessId=7", services: [{ id: 2, name: "Servicio QA", catalogId: 3, durationMinutes: 30, state: true }], venues: [{ id: 4, name: "Sede QA", address: null, information: null, state: true }], onAddVenue: vi.fn(), onSave: save, onClose: vi.fn() };
@@ -83,6 +82,8 @@ describe("painting hours on the calendar", () => {
         await userEvent.keyboard(" ");
         expect(tuesday.getAttribute("aria-pressed")).toBe("true");
         expect(tuesday.className).toContain("min-h-11");
+        expect(tuesday.closest("td")!.querySelector("svg.lucide-check")).toBeTruthy();
+        expect(monday.closest("td")!.querySelector("svg")).toBeNull();
         fireEvent.keyDown(tuesday, { key: "ArrowDown", shiftKey: true });
         expect(screen.getByRole("button", { name: /^Martes, 09:00/ }).getAttribute("aria-pressed")).toBe("true");
     });

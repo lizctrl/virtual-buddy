@@ -346,6 +346,10 @@ message is rejected at `git commit` time. Bypass deliberately with
   erase, day name to open or close). Do not bring back Desde/Hasta fields,
   the list view or the per-service panel; old per-service rows are only
   removed from the day detail (`LegacyHours`).
+- Business blocks are made and removed on the same calendar ("Bloquear
+  tiempo": hours in the week, first and last day in the month) and always
+  confirmed in `BlockDialog`. `ScheduleBlocks` no longer exists; do not add
+  a second calendar or a separate form for blocks.
 - Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
   shared set of weekday hours and one venue per business, for the chosen
   services, using WorkingHours with venueId. Legacy rows stay stored and

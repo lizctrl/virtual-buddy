@@ -8,8 +8,6 @@ import { apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 
 // Real planner, editors and venue picker. Deferred transport only; no database.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
-// The independent blocks panel is outside this regression boundary.
-vi.mock("@/app/components/dashboard/ScheduleBlocks", () => ({ default: () => null }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
 const service = { id: 2, name: "Consulta QA", catalogId: 3, state: true, durationMinutes: 30 };
 const venue = { id: 4, name: "Sala QA", state: true, address: null, information: null };

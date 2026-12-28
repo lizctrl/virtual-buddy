@@ -68,7 +68,7 @@ Usar `panel-styles.ts` y `calendarControl` para controles existentes. No crear v
 | Horas en filas, posición/duración de eventos y bloqueos | `TimeGrid` |
 | Siete días en columnas | `WeekView` |
 | Día actual/hora actual | `aria-current=date`, `CurrentTimeLine` |
-| Fecha compacta, rango, fecha con hora | `DatePicker`, `DateRangePicker`, `DateTimePicker` |
+| Fecha compacta, rango | `DatePicker`, `DateRangePicker` |
 | Hora de pared exacta y elección visual | `TimePicker` |
 | Turnos reales que devuelve el servidor | `TimeSlotPicker` |
 | Grupo único | Proyección `calendarEvents`, renderizada por la misma línea de tiempo |

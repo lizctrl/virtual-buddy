@@ -106,29 +106,6 @@ describe("PR 11 availability removal interaction", () => {
         await waitFor(() => expect(screen.queryByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBeNull());
         expect(screen.getByText("Disponibilidad eliminada.")).toBeTruthy();
     });
-    it("keeps a block draft mounted through a failed calendar refresh and retry", async () => {
-        const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
-        await userEvent.click(screen.getByRole("button", { name: "Mes" }));
-        const create = await screen.findByRole("button", { name: "Nuevo bloqueo" });
-        await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
-        await userEvent.click(create);
-        const start = document.querySelector<HTMLInputElement>('input[name="blockStart"]')!;
-        fireEvent.change(start, { target: { value: "2099-01-15" } });
-        vi.mocked(apiGet).mockImplementation(async url => url.includes("/business-schedule?") ? fail(503, "No se pudo actualizar el calendario.") : successfulGet(url));
-        await userEvent.click(screen.getAllByRole("button", { name: "mes siguiente" })[0]);
-        const alert = await screen.findByRole("alert");
-        expect(screen.getAllByRole("alert")).toHaveLength(1);
-        expect(start.isConnected).toBe(true);
-        expect(start.value).toBe("2099-01-15");
-        expect(screen.queryByRole("form", { name: "Crear bloqueo" })).toBeNull();
-        vi.mocked(apiGet).mockImplementation(successfulGet);
-        await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
-        await screen.findByRole("form", { name: "Crear bloqueo" });
-        expect(document.querySelector('input[name="blockStart"]')).toBe(start);
-        expect(start.value).toBe("2099-01-15");
-        expect(apiPost).not.toHaveBeenCalled();
-    });
     it("shows one recoverable error and never invents an empty schedule on initial failure", async () => {
         const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
         vi.mocked(apiGet).mockResolvedValue(fail(503, "Servicio temporalmente no disponible."));
@@ -137,7 +114,7 @@ describe("PR 11 availability removal interaction", () => {
         expect(screen.getAllByRole("alert")).toHaveLength(1);
         expect((screen.getByRole("button", { name: "Horario no disponible" }) as HTMLButtonElement).disabled).toBe(true);
         expect(screen.queryByRole("button", { name: "Configurar horario" })).toBeNull();
-        expect(screen.queryByText("No hay bloqueos vigentes.")).toBeNull();
+        expect((screen.getByRole("button", { name: "Bloquear tiempo" }) as HTMLButtonElement).disabled).toBe(true);
         entries = [];
         vi.mocked(apiGet).mockImplementation(successfulGet);
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));

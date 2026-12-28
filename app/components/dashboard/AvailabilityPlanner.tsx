@@ -3,14 +3,15 @@
 import AppIcon from "@/app/components/ui/AppIcon";
 import ViewSwitcher, { type CalendarViewKey } from "@/app/components/calendar/ViewSwitcher";
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
-import MonthGrid from "@/app/components/calendar/MonthGrid";
+import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
 import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
 import { compactTime, dayLength, type Block } from "./agenda-events";
 import LegacyHours from "./LegacyHours";
-import ScheduleBlocks from "./ScheduleBlocks";
+import BlockDialog, { type BlockRequest } from "./BlockDialog";
+import { blockText, scheduleBlockRange } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
@@ -36,13 +37,17 @@ const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "sh
 const color = {
     individual: "bg-brand-100 text-brand-950",
     group: "bg-brand-100 text-brand-950",
-    weekly: "bg-neutral-100 text-neutral-800",
-    block: "calendar-blocked text-neutral-800"
+    weekly: "bg-success-100 text-success-900",
+    block: "bg-danger-100 text-danger-800"
 };
 const dots = {
     individual: "max-sm:bg-brand-500", group: "max-sm:bg-brand-600",
-    weekly: "max-sm:bg-neutral-500", block: "max-sm:bg-neutral-400"
+    weekly: "max-sm:bg-success-500", block: "max-sm:bg-danger-500"
 };
+const marks: Partial<Record<keyof typeof color, "success" | "close">> = { weekly: "success", block: "close" };
+function Mark({ tone }: { tone: keyof typeof color }) {
+    return marks[tone] ? <AppIcon name={marks[tone]} className="mr-1 inline size-3 shrink-0 stroke-[3] align-[-1px]" /> : null;
+}
 type Marker = { text: string; tone: keyof typeof color };
 
 function time(value: string | Date) {
@@ -60,6 +65,11 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
+    const [blocking, setBlocking] = useState(false);
+    const [firstDay, setFirstDay] = useState("");
+    const [blockRequest, setBlockRequest] = useState<BlockRequest | null>(null);
+    const [blockError, setBlockError] = useState("");
+    const calendarHeading = useRef<HTMLHeadingElement>(null);
     const [catalogRetry, setCatalogRetry] = useState(0);
     const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
@@ -80,6 +90,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const removalHeading = useRef<HTMLHeadingElement>(null);
     const removalError = useRef<HTMLParagraphElement>(null);
     const removalHeadingId = useId();
+    const keyboardHelpId = useId();
     useEffect(() => { if (removal) removalHeading.current?.focus(); }, [removal]);
     useEffect(() => { if (actionError) removalError.current?.focus(); }, [actionError]);
     const editorAnchor = useRef<HTMLDivElement>(null);
@@ -197,11 +208,78 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
             setActionError("");
             setEditorVersion(value => value + 1);
             setEditor(next);
+            setBlocking(false);
             requestAnimationFrame(() => {
                 editorAnchor.current?.querySelector<HTMLElement>("select, input, button")?.focus({ preventScroll: true });
                 editorAnchor.current?.scrollIntoView({ block: "nearest" });
             });
         });
+    }
+
+    function startBlocking() {
+        if (deleting.current) return;
+        requestEditorChange(() => {
+            onDraftStateChange({ dirty: false, busy: false });
+            setEditor(null);
+            setRemoval(null);
+            setNotice("");
+            setBlocking(true);
+            setFirstDay("");
+            setBlockError("");
+            if (selected < today) goToday();
+            if (calendarView === "month") setCalendarView("week");
+            focusCalendar();
+        });
+    }
+
+    function stopBlocking() {
+        setBlocking(false);
+        focusCalendar();
+    }
+
+    function focusCalendar() {
+        requestAnimationFrame(() => {
+            calendarHeading.current?.focus({ preventScroll: true });
+            calendarHeading.current?.scrollIntoView({ block: "start" });
+        });
+    }
+
+    function goToday() {
+        setSelected(today);
+        setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
+    }
+
+    function askBlock(start: string, end: string, wholeDays: boolean) {
+        const range = scheduleBlockRange(start, end, wholeDays);
+        setBlockError(range.ok ? "" : range.error);
+        if (range.ok) setBlockRequest({ kind: "add", ...range.data });
+    }
+
+    function blockHours(day: string, from: number, to: number) {
+        setSelected(day);
+        if (from === 0 && to === 1440) return askBlock(day, day, true);
+        const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+        const next = dayKey(new Date(+parseDay(day)! + dayLength));
+        askBlock(`${day}T${clock(from)}`, to === 1440 ? `${next}T00:00` : `${day}T${clock(to)}`, false);
+    }
+
+    function pickBlockDay(day: string) {
+        if (!firstDay) { setFirstDay(day); setBlockError(""); return; }
+        setFirstDay("");
+        askBlock(day < firstDay ? day : firstDay, day < firstDay ? firstDay : day, true);
+    }
+
+    function askUnblock(id: number) {
+        const block = data?.blocks.find(item => item.id === id);
+        if (block) setBlockRequest({ kind: "remove", id, startsAt: block.startsAt, endsAt: block.endsAt });
+    }
+
+    function blockSaved(message: string) {
+        setBlockRequest(null);
+        setBlocking(false);
+        setNotice(message);
+        changed();
+        focusCalendar();
     }
 
     function changed() {
@@ -274,14 +352,16 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         }
     }
 
-    function renderCalendar(selection: string[], onSelect: (day: string) => void, selecting = false) {
+    function renderCalendar(selection: string[], onSelect: (day: string) => void, picking?: "publish" | "block") {
+        const selecting = Boolean(picking);
         return (
             <div className="overflow-hidden rounded-card border border-line bg-white">
                 <div className="px-3 sm:px-5"><CalendarToolbar label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
                     setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
                     if (!selecting) setSelected(today);
                 }} /></div>
-                <MonthGrid className="gap-px bg-brand-100">
+                <CalendarKeyboardHelp id={keyboardHelpId} hidden />
+                <MonthGrid keyboardHelpId={keyboardHelpId} className="gap-px bg-brand-100">
                     {days.map(date => {
                         const day = dayKey(date);
                         const { entries, recurring, dated, blocks } = itemsFor(day);
@@ -295,11 +375,12 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={selecting && day < today}
                             onClick={() => onSelect(day)}
-                            className={`relative min-h-12 min-w-0 bg-white p-1 text-left align-top text-xs hover:bg-brand-50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 aria-pressed:bg-brand-50 aria-pressed:ring-2 aria-pressed:ring-brand-500 aria-pressed:ring-inset sm:min-h-22 sm:p-1.5 ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
+                            className={`relative min-h-12 min-w-0 p-1 text-left align-top text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 sm:min-h-22 sm:p-1.5 ${picking && selection.includes(day) ? picking === "block" ? "bg-danger-100 hover:bg-danger-200" : "bg-success-200 hover:bg-success-300" : "bg-white hover:bg-brand-50"} ${picking ? "" : "aria-pressed:bg-brand-50 aria-pressed:ring-2 aria-pressed:ring-brand-500 aria-pressed:ring-inset"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
+                            {picking && selection.includes(day) && <span className={`absolute top-1.5 right-1 sm:right-1.5 ${picking === "block" ? "text-danger-600" : "text-success-700"}`}><AppIcon name={picking === "block" ? "close" : "success"} className="size-4 stroke-[2.5]" /></span>}
                             <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "bg-brand-700 text-white" : ""}`}>{date.getUTCDate()}</span>
                             <span className="mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5">
-                                {markers.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${color[marker.tone]} ${dots[marker.tone]}`}>
-                                    <span className="hidden sm:inline">{marker.text}</span>
+                                {markers.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${picking === "publish" && marker.tone === "weekly" ? "bg-neutral-100 text-neutral-700 max-sm:bg-neutral-500" : `${color[marker.tone]} ${dots[marker.tone]}`}`}>
+                                    <span className="hidden sm:inline">{picking !== "publish" && <Mark tone={marker.tone} />}{marker.text}</span>
                                 </span>)}
                                 {markers.length > 3 && <span className="hidden px-1 text-[10px] sm:block">+{markers.length - 3}</span>}
                             </span>
@@ -326,7 +407,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         ];
         const blocks = [
             ...items.dated.filter(row => row.status !== "available").map(row => ({ start: row.startTime, end: row.endTime })),
-            ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt) })),
+            ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt), id: block.id })),
             ...items.entries.flatMap(entry => entry.slots.filter(slot => slot.blocked).map(slot => ({ start: time(slot.startsAt), end: +new Date(slot.endsAt) >= +items.end ? "24:00" : time(slot.endsAt) })))
         ];
         return { key: day, label: dateName.format(date), short: columnDate.format(date), hours: ranges, blocks,
@@ -336,6 +417,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         const day = dayKey(new Date(+selectedDay + offset * (calendarView === "week" ? 7 : 1) * dayLength));
         setSelected(day); setMonth(parseDay(`${day.slice(0, 7)}-01`)!);
     }
+    const now = new Date();
+    const [nowHour, nowMinute] = time(now).split(":").map(Number);
+    const blockColumns = hourColumns.map(column => ({ ...column, detail: undefined, pastUntil: column.key < today ? 1440 : column.key === today ? nowHour * 60 + nowMinute : 0 }));
     const activeVenue = venues.find(venue => venue.id === editingVenue);
     const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
@@ -343,7 +427,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         <section lang="es" aria-labelledby="availability-heading" className="relative min-w-0 space-y-5 text-neutral-900">
             {pendingEditorChange && <DiscardDraftDialog label="Descartar borrador de disponibilidad"
                 question="¿Descartar los cambios de disponibilidad?"
-                description="Las fechas, exclusiones y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
+                description="Las fechas y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
                 onKeep={keepDraft} onDiscard={() => {
                     const run = pendingEditorChange.run;
                     onDraftStateChange({ dirty: false, busy: false });
@@ -366,7 +450,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                     <button type="button" className={`${panelSecondary} min-h-11`} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
                 </div>
             </section>}
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <div className={`${card} flex flex-col items-start`}>
                     <h3 className="text-lg font-semibold">Horario habitual</h3>
                     <p className="mt-1 text-sm text-neutral-600">Configura los días y horas en los que atiendes normalmente.</p>
@@ -383,6 +467,11 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         <button type="button" className={panelSecondary} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
                     </div>
                 </div>
+                <div className={`${card} flex flex-col items-start md:max-xl:col-span-2`}>
+                    <h3 className="text-lg font-semibold">Tiempo libre</h3>
+                    <p className="mt-1 text-sm text-neutral-600">Cierra unas horas, un feriado o tus vacaciones.</p>
+                    <button type="button" className={`${panelSecondary} mt-auto max-xl:mt-3`} aria-pressed={blocking} disabled={!data || removing !== null} onClick={startBlocking}>Bloquear tiempo</button>
+                </div>
             </div>
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
             {notice && <p role="status" className="text-sm font-semibold text-success-800">{notice}</p>}
@@ -397,24 +486,41 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         calendar={(dates, onDates, multiple) => renderCalendar(dates, day => {
                             setSelected(day);
                             onDates(multiple ? dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] : [day]);
-                        }, true)} />}
+                        }, "publish")} />}
             </div>}
-            {!editor && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}>
+            {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockSaved} />}
+            {!editor && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}
+                onKeyDown={event => { if (blocking && event.key === "Escape") { event.preventDefault(); stopBlocking(); } }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-lg font-semibold">Calendario de disponibilidad</h3>
-                    <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+                    <h3 ref={calendarHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-brand-600">{blocking ? "¿Qué tiempo quieres bloquear?" : "Calendario de disponibilidad"}</h3>
+                    {blocking ? <button type="button" className={panelSecondary} onClick={stopBlocking}>Cancelar</button> : <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                         {onViewAgenda && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand max-sm:order-last" onClick={onViewAgenda}>Ver ocupación en Agenda <AppIcon name="forward" className="size-4 shrink-0" /></button>}
                         <ViewSwitcher label="Vista de disponibilidad" value={calendarView} onChange={setCalendarView} list={false} />
-                    </div>
+                    </div>}
                 </div>
+                {blocking && <div role="group" aria-label="Qué bloquear" className="grid gap-2 sm:inline-grid sm:grid-cols-2">
+                    {([["week", "Unas horas o un día"], ["month", "Varios días o vacaciones"]] as const).map(([view, label]) => <button key={view} type="button"
+                        aria-pressed={(calendarView === "month") === (view === "month")} onClick={() => { setCalendarView(view); setFirstDay(""); setBlockError(""); }}
+                        className="min-h-12 rounded-control border border-line bg-white px-4 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 aria-pressed:border-brand-500 aria-pressed:bg-brand-50 aria-pressed:text-brand-900">{label}</button>)}
+                </div>}
+                {blockError && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{blockError}</p>}
+                {blocking && calendarView === "month" && <p role="status" className={`rounded-lg p-3 text-sm ${firstDay ? "bg-brand-50 font-semibold text-brand-900" : "bg-neutral-50 text-neutral-700"}`}>
+                    {firstDay ? `Desde el ${dateName.format(parseDay(firstDay)!).replace(",", "")}. Ahora toca el último día, o toca el mismo para bloquear solo ese.` : "Toca el primer día que no atiendes y luego el último."}</p>}
                 {calendarView === "day" || calendarView === "week" ? <div className={`${card} !pt-1`}>
                     <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
-                    {data && !loadError && <WeeklyHoursGrid columns={hourColumns} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
-                    <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>
-                </div> : renderCalendar([selected], setSelected)}
-                <div className="flex flex-wrap gap-2 text-xs font-medium">
+                    {/* Reserva el alto mientras carga otra semana, para que la página no salte. */}
+                    {!data && !loadError && <div className="min-h-[38rem]" />}
+                    {data && !loadError && blocking && <WeeklyHoursGrid key={`block-${visibleDates[0]}-${calendarView}`} columns={blockColumns} label="Elige las horas que quieres bloquear" onSelect={blockHours} onBlock={askUnblock} />}
+                    {data && !loadError && !blocking && <WeeklyHoursGrid columns={hourColumns} onBlock={askUnblock} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
+                    {!blocking && <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>}
+                </div> : blocking ? renderCalendar(firstDay ? [firstDay] : [], pickBlockDay, "block") : renderCalendar([selected], day => {
+                    setSelected(day);
+                    const { blocks } = itemsFor(day);
+                    if (blocks.length === 1) askUnblock(blocks[0].id);
+                })}
+                {!blocking && <><div className="flex flex-wrap gap-2 text-xs font-medium">
                     {([["weekly", "Habitual"], ["individual", "Individual"], ["group", "Grupal"], ["block", "Bloqueo"]] as const)
-                        .map(([tone, label]) => <span key={tone} className={`rounded-full px-2 py-1 ${color[tone]}`}>{label}</span>)}
+                        .map(([tone, label]) => <span key={tone} className={`rounded-full px-2 py-1 ${color[tone]}`}><Mark tone={tone} />{label}</span>)}
                 </div>
                 <section id="schedule-day-detail" className={card} aria-labelledby="schedule-day">
                     <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="font-bold first-letter:uppercase focus-visible:outline-2 focus-visible:outline-brand-600">{dateName.format(parseDay(selected)!)}</h3>
@@ -430,8 +536,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             </li>)}
                         {view.dated.map(row => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} service={row.service.name} hours={`${row.startTime}–${row.endTime}`}
                             scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={legacyRemoved} />)}
-                        {view.blocks.map(block => <li key={`block-${block.id}`} className="rounded-lg calendar-blocked p-3 text-sm">
-                            <strong>Bloqueo del negocio</strong> · {+new Date(block.startsAt) <= +view.begin ? "00:00" : time(block.startsAt)}–{+new Date(block.endsAt) >= +view.end ? "24:00" : time(block.endsAt)}
+                        {view.blocks.map(block => <li key={`block-${block.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger-100 p-3 text-sm text-danger-900">
+                            <p className="min-w-0"><Mark tone="block" /><strong>Tiempo bloqueado</strong> · {blockText(block.startsAt, block.endsAt)}</p>
+                            <button type="button" className={`${action} min-h-11 bg-white`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => askUnblock(block.id)}>Quitar bloqueo</button>
                         </li>)}
                         {view.entries.map(entry => {
                             const reservations = entry.slots.flatMap(slot => slot.appointments);
@@ -464,9 +571,9 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             </li>;
                         })}
                     </ul>
-                </section>
+                </section></>}
             </div>}
-            <div hidden={!data || !services || Boolean(loadError)} className="space-y-4"><details className={card}>
+            <div hidden={!data || !services || Boolean(loadError)} ><details className={card}>
                 <summary className="cursor-pointer font-semibold">Lugares de atención</summary>
                 <ul className="mt-3 space-y-2">
                     {venues.map(venue => <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 p-3 text-sm">
@@ -478,8 +585,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                 {editingVenue !== null ? <VenueEditor key={editingVenue} endpoint={venueEndpoint}
                     initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} /> :
                     <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>}
-            </details>
-            <ScheduleBlocks businessId={businessId} onChange={changed} refreshKey={reload} /></div>
+            </details></div>
         </section>
     );
 }
