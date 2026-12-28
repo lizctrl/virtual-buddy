@@ -206,3 +206,10 @@ Extensión local autorizada por PO (estimación de confirmadas, varias monedas);
 Service añade `priceAmount:string|null`, `currency:string|null`. POSTservice acepta pareja opcional; PUTservice/id conserva `durationMinutes` obligatorio y permite pareja opcional (omitir conserva, ambosnullborra,0gratuito). Validación en service-pricing.ts. BookingPOST ignora precio enviado y guarda tarifa del servicio dentro del bloqueo de calendario. No backfill; ni cancelar ni cambiar tarifa reescribe el importe guardado. Rescheduling conserva precio y mueve su período. Slots públicos devuelven también la tarifa actual del servicio para mostrarla antes de reservar. No supone cobro ni marca atención.
 
 SQL aditivo: prisma/proposals/0003_service-pricing.sql; db:generate tras esquema y reinicio del servidor. Ensayado solo en base localQA; entornos compartidos pendientes de revisión/autorización. Contratos y evidencia: docs/frontend/VB-71_CLIENTES_INGRESOS_2026-12-15.md.
+
+## Motivo, reprogramación y próximo día — 2026-12-27
+
+Ampliación local pedida por la PO; German debe revisarla antes de publicar. Sin cambio de esquema.
+
+- `PUT /appointment/{id}` acepta `reason` opcional (texto, hasta 500). Al cancelar o mover (`dueDate` + `slotId`), el motivo va en la notificación y en el correo de ambas partes. Mover crea el aviso «Cita reprogramada» con el horario anterior y el nuevo, y la respuesta añade `email`.
+- `GET /owner/overview` añade `nextDay`: `{date,total,appointments}` del primer día posterior a hoy con citas confirmadas o pendientes (hasta 10), o `null`. `todayAppointments` devuelve ahora hasta 100.

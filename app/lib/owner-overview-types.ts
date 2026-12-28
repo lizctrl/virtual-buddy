@@ -10,6 +10,8 @@ export interface OwnerOverview {
  counts: { today: number; upcoming: number; reservations: number; cancelled: number; catalogs: number; services: number; clients: number };
  todayAppointments: { id: number; service: string; client: string; dueDate: string; endsAt: string | null; status: string }[];
  appointments: { id: number; service: string; client: string; dueDate: string; endsAt: string | null; status: string }[];
+ /** El primer día después de hoy que tiene citas. date es YYYY-MM-DD en Costa Rica. */
+ nextDay: { date: string; total: number; appointments: OwnerOverview["todayAppointments"] } | null;
  activity: { id: number; service: string; createdAt: string; status: string }[];
  subscription: SubscriptionView | null;
  canAcceptBookings: boolean;

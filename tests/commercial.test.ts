@@ -371,7 +371,10 @@ describe('owner client and estimated income periods',()=>{
    await signIn(owner);
    const query=request('GET',undefined,'?businessId='+business.id);
    const response=await ownerOverview.GET(query); expect(response.status).toBe(200);
-   const {metrics}= (await response.json()).data;
+   const {metrics,nextDay,todayAppointments}= (await response.json()).data;
+   // Cancelled bookings never appear; the next day may be weeks away.
+   expect(todayAppointments).toHaveLength(5);
+   expect(nextDay).toMatchObject({date:'2027-01-01',total:1,appointments:[{service:'Historical prices',status:'confirmed'}]});
    expect(metrics.clients).toEqual({today:2,week:3,month:4});
    expect(metrics.revenue.today).toEqual({totals:[{currency:'CRC',amount:'100'},{currency:'JPY',amount:'0'},{currency:'USD',amount:'5.5'}],bookings:4,missingPrices:1});
    expect(metrics.revenue.month.totals).toEqual([{currency:'CRC',amount:'125'},{currency:'JPY',amount:'0'},{currency:'USD',amount:'12.5'}]);

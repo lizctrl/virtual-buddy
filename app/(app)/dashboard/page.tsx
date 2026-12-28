@@ -280,7 +280,7 @@ export default function DashboardPage() {
             </SectionNavigation>
 
             {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
-                <OwnerHome key={business.id} businessId={business.id}
+                <OwnerHome key={business.id} businessId={business.id} ownerId={user.id}
                     section={tab === "overview" ? "home" : tab}
                     onAction={id => requestTabChange(id)} />
             )}

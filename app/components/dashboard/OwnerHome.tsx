@@ -43,8 +43,8 @@ function ClientBookingsCard({ automation }: { automation: OwnerOverview["automat
     </Panel>;
 }
 
-export default function OwnerHome({ businessId, onAction, section = "home" }: {
-    businessId: number; onAction: (section: OwnerDestination) => void;
+export default function OwnerHome({ businessId, ownerId, onAction, section = "home" }: {
+    businessId: number; ownerId: number; onAction: (section: OwnerDestination) => void;
     section?: "home" | "statistics" | "subscription";
 }) {
     const today = calendarDate(new Date());
@@ -53,6 +53,8 @@ export default function OwnerHome({ businessId, onAction, section = "home" }: {
     // En pantalla el último día se incluye; la API espera el día siguiente como límite.
     const to = until ? new Date(Date.parse(`${until}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) : "";
     const [retry, setRetry] = useState(0);
+    // Refreshes the figures without hiding them: an open appointment stays open.
+    const [refresh, setRefresh] = useState(0);
     // Una consulta anterior no debe llenar las tarjetas de otro negocio o de otro rango.
     const key = `${businessId}:${from}:${to}:${retry}`;
     const [result, setResult] = useState<{ key: string; data?: OwnerOverview; error?: string } | null>(null);
@@ -60,9 +62,9 @@ export default function OwnerHome({ businessId, onAction, section = "home" }: {
     useEffect(() => {
         let active = true;
         apiGet<OwnerOverview>(`/api/v1/owner/overview?${new URLSearchParams({ businessId: String(businessId), from, to })}`)
-            .then(response => { if (active) setResult(response.ok ? { key, data: response.data } : { key, error: response.message }); });
+            .then(response => { if (active) setResult(previous => response.ok ? { key, data: response.data } : previous?.key === key && previous.data ? previous : { key, error: response.message }); });
         return () => { active = false; };
-    }, [businessId, from, to, key]);
+    }, [businessId, from, to, key, refresh]);
 
     const filters = <div className="flex min-w-0 flex-wrap gap-3"><Input label="Desde" type="date" value={from} onChange={event => setFrom(event.target.value)} /><Input label="Hasta" type="date" value={until} onChange={event => setUntil(event.target.value)} /></div>;
     if (!current?.data) return <div className={`${card} space-y-4 p-5`}>{section === "statistics" && filters}<RequestFeedback loading="Consultando tu negocio…" error={current?.error} onRetry={() => setRetry(value => value + 1)} /></div>;
@@ -79,7 +81,7 @@ export default function OwnerHome({ businessId, onAction, section = "home" }: {
     ] as const;
 
     const paused = !data.canAcceptBookings && <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.</p>;
-    if (section === "home") return <div className="space-y-4">{paused}<OwnerToday businessId={businessId} data={data} onAction={onAction} /></div>;
+    if (section === "home") return <div className="space-y-4">{paused}<OwnerToday businessId={businessId} ownerId={ownerId} data={data} onChanged={() => setRefresh(value => value + 1)} onAction={onAction} /></div>;
 
     return <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
         {paused}

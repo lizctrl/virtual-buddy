@@ -4,11 +4,14 @@ import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
+import ClientBlock, { useClientBlocks } from "./ClientBlock";
+import RescheduleAppointment from "./RescheduleAppointment";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
-import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type Block } from "./agenda-events";
+import type { BookingSlot } from "@/app/lib/flexible-schedule";
+import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -21,7 +24,7 @@ interface Props {
     saving: number | null;
     personal: boolean;
     filtered?: boolean;
-    updateStatus?: (appointment: Appointment, status: string) => Promise<StatusUpdate>;
+    updateStatus?: UpdateStatus;
     calendar: ReactNode;
 }
 
@@ -89,6 +92,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const headingId = useId();
     const cancellationId = useId();
     const [cancelling, setCancelling] = useState<Appointment | null>(null);
+    const [moving, setMoving] = useState<Appointment | null>(null);
+    const [reason, setReason] = useState("");
+    const [reasonError, setReasonError] = useState("");
+    const reasonField = useRef<HTMLTextAreaElement>(null);
     const [notice, setNotice] = useState("");
     const cancellationTrigger = useRef<HTMLButtonElement | null>(null);
     const keepButton = useRef<HTMLButtonElement>(null);
@@ -96,7 +103,9 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const submitting = useRef(false);
 
     useEffect(() => {
-        if (cancelling) keepButton.current?.focus();
+        if (!cancelling) return;
+        keepButton.current?.focus();
+        keepButton.current?.closest("section")?.scrollIntoView?.({ block: "nearest" });
     }, [cancelling]);
     useEffect(() => {
         if (actionError) actionErrorRef.current?.focus();
@@ -104,12 +113,15 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
 
     function requestCancellation(row: Appointment, trigger: HTMLButtonElement) {
         setNotice("");
+        setReason("");
+        setReasonError("");
         cancellationTrigger.current = trigger;
         setCancelling(row);
     }
     function keepReservation() {
         if (submitting.current || saving !== null) return;
         setCancelling(null);
+        setMoving(null);
         requestAnimationFrame(() => {
             if (cancellationTrigger.current?.isConnected) cancellationTrigger.current.focus();
             else closeButton.current?.focus();
@@ -117,9 +129,15 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     }
     async function confirmCancellation() {
         if (!cancelling || !updateStatus || submitting.current || saving !== null) return;
+        const text = reason.trim();
+        if (!personal && !text) {
+            setReasonError("Escribe el motivo para que el cliente sepa qué pasó.");
+            reasonField.current?.focus();
+            return;
+        }
         submitting.current = true;
         try {
-            const success = await updateStatus(cancelling, "cancelled");
+            const success = personal ? await updateStatus(cancelling, "cancelled") : await updateStatus(cancelling, "cancelled", { reason: text });
             if (success) {
                 setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`)
                     + cancellationEmailNotice(success, personal));
@@ -128,11 +146,37 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             }
         } finally { submitting.current = false; }
     }
+    async function reschedule(slot: BookingSlot, text: string) {
+        if (!moving || !updateStatus || submitting.current || saving !== null) return;
+        submitting.current = true;
+        try {
+            const success = await updateStatus(moving, moving.status, { slot, reason: text });
+            if (success) {
+                setNotice(rescheduleNotice(moving, slot, success));
+                setMoving(null);
+                requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
+            }
+        } finally { submitting.current = false; }
+    }
+    function requestReschedule(row: Appointment, trigger: HTMLButtonElement) {
+        setNotice("");
+        cancellationTrigger.current = trigger;
+        setMoving(row);
+    }
     function dismiss() {
         if (submitting.current || saving !== null) return;
-        if (cancelling) keepReservation();
+        if (cancelling || moving) keepReservation();
         else close();
     }
+    const busy = saving !== null || cancelling !== null || moving !== null;
+    const upcoming = new Date(appointment.dueDate) > new Date() && ["confirmed", "pending"].includes(appointment.status);
+    const businessId = personal ? undefined : (appointment.group?.participants[0] ?? appointment).service?.catalog?.business.id;
+    const clientBlocked = useClientBlocks(businessId);
+    const blockButton = (row: Appointment) => {
+        const initiallyBlocked = clientBlocked(row.userId);
+        return businessId !== undefined && initiallyBlocked !== undefined
+            && <ClientBlock key={row.userId} businessId={businessId} userId={row.userId} name={clientName(row)} disabled={busy} initiallyBlocked={initiallyBlocked} />;
+    };
     const tone = toneFor(appointment.status);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
     const capacity = groupCapacity(appointment);
@@ -185,9 +229,11 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                {row.status === "pending" && <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-control bg-brand px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
-                                <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
+                                {row.status === "pending" && <button type="button" disabled={busy} onClick={() => updateStatus(row, "confirmed")} className="min-h-11 max-w-full break-words rounded-control bg-brand px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Confirmar reserva de {clientName(row)}</button>}
+                                <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
+                                <button type="button" disabled={busy} onClick={event => requestReschedule(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-line bg-white px-3 text-xs font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Reprogramar a {clientName(row)}</button>
                             </div>}
+                            {blockButton(row)}
                         </li>)}
                     </ul>
                 </section>}
@@ -201,6 +247,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         </dd>}
                         {!personal && appointment.user?.email && <dd className="break-all text-xs text-neutral-600">{appointment.user.email}</dd>}
                         {!personal && appointment.user?.phone && <dd className="break-words text-xs text-neutral-600">{appointment.user.phone}</dd>}
+                        {!personal && <dd>{blockButton(appointment)}</dd>}
                     </div>}
                     {appointment.venue && <div className="rounded-xl bg-neutral-50 p-3">
                         <dt className="text-xs font-semibold text-neutral-600">Lugar de atención</dt>
@@ -226,16 +273,19 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                 {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
                 {!personal && !appointment.group && updateStatus && appointment.status === "pending" && (
                     <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "confirmed")}
-                            className="rounded-control bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
-                        <button type="button" disabled={saving !== null || cancelling !== null} onClick={() => updateStatus(appointment, "rejected")}
-                            className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>
+                        <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "confirmed")}
+                            className="min-h-11 rounded-control bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirmar</button>
+                        {!upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
+                            className="min-h-11 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Rechazar</button>}
                     </div>
                 )}
-                {!appointment.group && updateStatus && (appointment.status === "confirmed" || (personal && appointment.status === "pending")) && new Date(appointment.dueDate) > new Date() && (
-                    <button type="button" disabled={saving !== null || cancelling !== null} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className="mt-3 min-h-11 rounded-lg border border-danger-200 px-3 py-2 text-sm font-semibold text-danger-800 hover:bg-danger-50 disabled:opacity-50">Cancelar cita</button>
-                )}
+                {!appointment.group && updateStatus && upcoming && <div className="mt-3 flex flex-wrap gap-2">
+                    {!personal && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
+                        className="min-h-11 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 disabled:opacity-50">Reprogramar</button>}
+                    <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
+                        className="min-h-11 rounded-lg border border-danger-200 px-3 py-2 text-sm font-semibold text-danger-800 hover:bg-danger-50 disabled:opacity-50">Cancelar cita</button>
+                </div>}
+                {moving && <RescheduleAppointment key={moving.id} appointment={moving} saving={saving !== null} onSave={reschedule} onClose={keepReservation} />}
                 {cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
                     className="mt-4 space-y-3 rounded-xl border border-danger-200 bg-danger-50 p-3">
                     <h5 id={cancellationId} className="font-bold text-danger-950">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
@@ -246,6 +296,14 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         : appointment.group
                         ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
                         : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
+                    {!personal && <div>
+                        <label htmlFor={`${cancellationId}-reason`} className="block text-sm font-semibold text-danger-950">Motivo de la cancelación</label>
+                        <textarea ref={reasonField} id={`${cancellationId}-reason`} rows={2} maxLength={500} required value={reason} disabled={saving !== null}
+                            aria-invalid={reasonError ? true : undefined} aria-describedby={`${cancellationId}-help`}
+                            onChange={event => { setReason(event.target.value); setReasonError(""); }} placeholder="Ej. Tuvimos una emergencia"
+                            className="mt-1 w-full rounded-control border border-field bg-white p-3 text-sm" />
+                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`text-xs ${reasonError ? "font-semibold text-danger-800" : "text-danger-900"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
+                    </div>}
                     <div className="flex flex-wrap gap-2">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
                             className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-semibold text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
@@ -264,6 +322,10 @@ function cancellationEmailNotice(result: StatusUpdate, personal: boolean) {
     if (result === "accepted") return " El aviso por correo está en camino para ti y para " + (personal ? "el negocio." : "el cliente.");
     return personal ? " No pudimos enviar el correo, pero el negocio verá el aviso en Virtual Buddy."
         : " No pudimos enviar el correo. Avísale al cliente por otro medio.";
+}
+
+export function rescheduleNotice(appointment: Appointment, slot: BookingSlot, result: StatusUpdate) {
+    return `La cita de ${clientName(appointment)} pasó a ${formatAppointment(slot.startsAt)} El cliente verá el aviso en Virtual Buddy.${cancellationEmailNotice(result, false)}`;
 }
 
 /** Aggregate counts only; participant identities belong exclusively to the owner detail. */

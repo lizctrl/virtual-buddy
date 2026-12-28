@@ -35,6 +35,7 @@ const presentations = new Map<string, { title: string; kind: NotificationKind }>
     ["cita cancelada", { title: "Cita cancelada", kind: "cancelled" }],
     ["appointment cancelled", { title: "Cita cancelada", kind: "cancelled" }],
     ["appointment rejected", { title: "Cita rechazada", kind: "cancelled" }],
+    ["cita reprogramada", { title: "Cita reprogramada", kind: "updated" }],
     ["cita actualizada", { title: "Cita actualizada", kind: "updated" }]
 ]);
 

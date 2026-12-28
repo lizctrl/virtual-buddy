@@ -43,10 +43,20 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
   // Cada moneda conserva su total; una cita antigua sin precio no se convierte en cero.
   return { totals: totals.map(row => ({ currency: row.currency!, amount: row._sum.priceAmount!.toString() })).sort((a,b) => a.currency.localeCompare(b.currency)), bookings, missingPrices };
  }
+ const summary={id:true,dueDate:true,endsAt:true,status:true,service:{select:{name:true}},user:{select:{name:true,last_name:true}}} as const;
+ const listOrder=[{dueDate:'asc' as const},{id:'asc' as const}];
+ // El próximo día con citas puede ser mañana o dentro de varias semanas.
+ const nextDayPromise=prisma.appointment.findFirst({where:{...active,dueDate:{gte:calendarInstant(tomorrow,'00:00')}},orderBy:listOrder,select:{dueDate:true}}).then(async first=>{
+  if(!first)return null;
+  const date=calendarDate(first.dueDate);
+  const where={...active,dueDate:{gte:calendarInstant(date,'00:00'),lt:calendarInstant(dayKey(new Date(+parseDay(date)!+86400000)),'00:00')}};
+  const [total,rows]=await Promise.all([prisma.appointment.count({where}),prisma.appointment.findMany({where,orderBy:listOrder,take:10,select:summary})]);
+  return {date,total,rows};
+ });
  const metricsPromise = Promise.all([clientCounts, revenue(windows.today), revenue(windows.month)]);
 
  // Los totales se cuentan en la base. Las listas cortas de abajo son solo una vista previa del calendario.
- const [todayCount,upcoming,reservations,cancelled,catalogs,services,clients,appointments,activity,subscription,eligible,autonomous,measured,unknown,todayAppointments,metrics]=await Promise.all([
+ const [todayCount,upcoming,reservations,cancelled,catalogs,services,clients,appointments,activity,subscription,eligible,autonomous,measured,unknown,todayAppointments,metrics,nextDay]=await Promise.all([
   prisma.appointment.count({where:{...active,dueDate:{gte:calendarInstant(today,'00:00'),lt:calendarInstant(tomorrow,'00:00')}}}),
   prisma.appointment.count({where:{...active,dueDate:{gte:now}}}),
   prisma.appointment.count({where:{...scope,dueDate:period}}),
@@ -54,22 +64,25 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
   prisma.catalog.count({where:{businessId,state:true}}),
   prisma.service.count({where:{state:true,catalog:{businessId,state:true}}}),
   prisma.appointment.groupBy({by:['userId'],where:{...scope,dueDate:period}}),
-  prisma.appointment.findMany({where:{...active,dueDate:{gte:now}},orderBy:[{dueDate:'asc'},{id:'asc'}],take:5,select:{id:true,dueDate:true,endsAt:true,status:true,service:{select:{name:true}},user:{select:{name:true,last_name:true}}}}),
+  prisma.appointment.findMany({where:{...active,dueDate:{gte:now}},orderBy:[{dueDate:'asc'},{id:'asc'}],take:5,select:summary}),
   prisma.appointment.findMany({where:{...scope,createdAt:period},orderBy:[{createdAt:'desc'},{id:'desc'}],take:5,select:{id:true,createdAt:true,status:true,service:{select:{name:true}}}}),
   prisma.subscription.findFirst({where:{businessId,state:true},orderBy:{id:'desc'}}),
   prisma.business.count({where:{id:businessId,AND:[commerceBusinessWhere(now)]}}),
   prisma.appointment.count({where:{...scope,createdAt:period,origin:'CLIENT_SELF_SERVICE'}}),
   prisma.appointment.count({where:{...scope,createdAt:period,origin:{in:['CLIENT_SELF_SERVICE','OWNER_MANUAL']}}}),
   prisma.appointment.count({where:{...scope,createdAt:period,origin:'LEGACY_UNKNOWN'}}),
-  prisma.appointment.findMany({where:{...active,dueDate:{gte:calendarInstant(today,'00:00'),lt:calendarInstant(tomorrow,'00:00')}},orderBy:[{dueDate:'asc'},{id:'asc'}],take:10,select:{id:true,dueDate:true,endsAt:true,status:true,service:{select:{name:true}},user:{select:{name:true,last_name:true}}}}),
-  metricsPromise
+  prisma.appointment.findMany({where:{...active,dueDate:{gte:calendarInstant(today,'00:00'),lt:calendarInstant(tomorrow,'00:00')}},orderBy:[{dueDate:'asc'},{id:'asc'}],take:100,select:summary}),
+  metricsPromise,
+  nextDayPromise
  ]);
  // Las citas antiguas sin origen conocido quedan fuera del porcentaje de automatización.
  // Si no hay datos medidos, devolvemos null en vez de inventar un porcentaje.
  const [[dayClients, weekClients, monthClients], dayRevenue, monthRevenue] = metrics;
+ const view=(row:typeof todayAppointments[number])=>({id:row.id,service:row.service.name,client:row.user.name+' '+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status});
  const data:OwnerOverview={metrics: { clients: { today: dayClients, week: weekClients, month: monthClients }, revenue: { today: dayRevenue, month: monthRevenue }, windows: Object.fromEntries(Object.entries(windows).map(([key, value]) => [key, { from: value.from, to: value.to }])) as OwnerOverview["metrics"]["windows"] },business,period:{from,to,timezone:'America/Costa_Rica'},counts:{today:todayCount,upcoming,reservations,cancelled,catalogs,services,clients:clients.length},
- todayAppointments:todayAppointments.map(row=>({id:row.id,service:row.service.name,client:row.user.name+" "+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status})),
- appointments:appointments.map(row=>({id:row.id,service:row.service.name,client:row.user.name+' '+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status})),
+ todayAppointments:todayAppointments.map(view),
+ appointments:appointments.map(view),
+ nextDay:nextDay&&{date:nextDay.date,total:nextDay.total,appointments:nextDay.rows.map(view)},
  activity:activity.map(row=>({id:row.id,service:row.service.name,createdAt:row.createdAt.toISOString(),status:row.status})),
  subscription:subscription?JSON.parse(JSON.stringify(subscription)) as SubscriptionView:null,canAcceptBookings:eligible>0,
  automation:{autonomous,measured,unknown,percentage:measured?Math.round(autonomous/measured*1000)/10:null},

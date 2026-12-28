@@ -5,7 +5,7 @@ import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
-import { sendBookingCancellation } from "@/app/lib/booking-email";
+import { sendBookingCancellation, sendBookingReschedule } from "@/app/lib/booking-email";
 import { findReservableSlot, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
 import { defaultDuration, formatAppointment } from "@/app/lib/calendar";
 import { validId } from "@/app/lib/flexible-schedule";
@@ -114,11 +114,11 @@ const appointmentStatuses = ["confirmed", "rejected", "cancelled"];
 
 async function handlePUT(req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
     const data = await req.json().catch(() => null);
-    return updateAppointment(context, data?.status, data?.dueDate, data?.slotId);
+    return updateAppointment(context, data?.status, data?.dueDate, data?.slotId, data?.reason);
 }
 
 async function handleDELETE(_req: NextRequest, context: RouteContext<"/api/v1/appointment/[appointmentId]">) {
-    return updateAppointment(context, "cancelled", undefined, undefined, true);
+    return updateAppointment(context, "cancelled", undefined, undefined, undefined, true);
 }
 
 async function updateAppointment(
@@ -126,6 +126,7 @@ async function updateAppointment(
     status: unknown,
     date?: unknown,
     slotId?: unknown,
+    reasonText?: unknown,
     clientMayCancel = false
 ) {
     const user = await getCurrentUser();
@@ -136,9 +137,13 @@ async function updateAppointment(
         (status !== undefined && (typeof status !== "string" || !appointmentStatuses.includes(status))) ||
         (date !== undefined && (!dueDate || !Number.isFinite(+dueDate) || dueDate <= new Date())) ||
         (slotId !== undefined && (!dueDate || !validId(slotId))) ||
+        (reasonText !== undefined && (typeof reasonText !== "string" || reasonText.length > 500)) ||
         (status === undefined && !dueDate)) {
         return Response.json(ApiResponse.invalidParameter("Cita, estado u horario inválido."), { status: 400 });
     }
+
+    // Written for the client: the same reason reaches both parties.
+    const reason = typeof reasonText === "string" && reasonText.trim() ? `\nMotivo: ${reasonText.trim()}` : "";
 
     const where = {
         id, state: true, service: { catalog: { business: { ownerId: user.id, state: true } } }
@@ -181,9 +186,14 @@ async function updateAppointment(
             return Response.json(ApiResponse.error("Ese horario ya no está disponible."), { status: 409 });
         }
 
-        const title = nextStatus === "cancelled" ? "Cita cancelada" : "Cita actualizada";
+        const cancelled = nextStatus === "cancelled";
         const details = cancellationDetails(appointment, current.dueDate);
-        const content = nextStatus === "cancelled" ? `El negocio canceló la reserva #${id}.\n${details}` : `Se actualizó la reserva #${id}.`;
+        const change = slot && dueDate
+            ? `${appointment.user.name} ${appointment.user.last_name} · ${appointment.service.name} · ${appointment.service.catalog.business.name}\nAntes: ${formatAppointment(current.dueDate)}\nAhora: ${formatAppointment(dueDate)} (hora de Costa Rica)${slot.venue ? `\nLugar: ${slot.venue.name}` : ""}`
+            : null;
+        const title = cancelled ? "Cita cancelada" : change ? "Cita reprogramada" : "Cita actualizada";
+        const content = cancelled ? `El negocio canceló la reserva #${id}.${reason}\n${details}`
+            : change ? `El negocio reprogramó la reserva #${id}.${reason}\n${change}` : `Se actualizó la reserva #${id}.`;
         const updated = await tx.appointment.update({
             where: { id },
             data: {
@@ -191,13 +201,20 @@ async function updateAppointment(
                 ...(slot && dueDate && { dueDate, endsAt: new Date(slot.endsAt), flexibleSlotId: slot.id, venueId: slot.venue?.id ?? null }),
                 notifications: { create: { title, content } }
             },
-            include: { notifications: true, service: true }
+            include: { notifications: { orderBy: { id: "asc" } }, service: true }
         });
-        return { appointment: updated, title, details: nextStatus === "cancelled" ? details : null };
+        return { appointment: updated, title, details: cancelled ? details : null, change };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     if (result instanceof Response) return result;
+    const recipients = [appointment.user.email, user.email];
+    if (result.change) {
+        // A booking can move several times: each notice has its own email.
+        const email = await sendBookingReschedule(id, result.appointment.notifications.at(-1)!.id, recipients,
+            `El negocio reprogramó la cita.${reason}\n\n${result.change}\nReserva #${id}`);
+        return Response.json(ApiResponse.success(result.title, { appointment: result.appointment, email }));
+    }
     if (!result.details) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
-    return cancelledResponse(result.appointment, "El negocio canceló la cita.", result.details, [appointment.user.email, user.email]);
+    return cancelledResponse(result.appointment, `El negocio canceló la cita.${reason}`, result.details, recipients);
 }
 
 /** The client may only cancel, only their own reservation, and only before it starts. */

@@ -1,7 +1,7 @@
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
-import type { AvailabilityEntry, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
+import type { AvailabilityEntry, BookingSlot, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
 
 export interface AppointmentSession {
     id: number;
@@ -15,6 +15,9 @@ export interface AppointmentSession {
 
 /** false: not saved. true: saved. An email outcome also means saved. */
 export type StatusUpdate = boolean | BookingEmailOutcome;
+/** slot moves the booking to another time; reason is shown to both parties. */
+export type AppointmentChange = { slot?: BookingSlot; reason?: string };
+export type UpdateStatus = (appointment: Appointment, status: string, change?: AppointmentChange) => Promise<StatusUpdate>;
 
 export interface Appointment {
     id: number;

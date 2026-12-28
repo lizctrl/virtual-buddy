@@ -85,7 +85,7 @@ describe("business contact form", () => {
 describe("where the contact appears", () => {
     const business = { id: 7, name: "Estudio Aurora", description: "Bienestar", location: null, acceptsBookings: false, catalogs: [] };
     it.each([["50688887777", 1], [null, 0]])("public page with %j", async (whatsapp, links) => {
-        vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { business: { ...business, whatsapp } }, message: "" });
+        vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { business: { ...business, whatsapp }, clients: [] }, message: "" });
         render(createElement(BusinessDetailPage));
         await screen.findByRole("heading", { name: "Estudio Aurora" });
         const found = screen.queryAllByRole("link", { name: /Escribir a Estudio Aurora por WhatsApp/ });

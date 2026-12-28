@@ -172,18 +172,53 @@ describe("PR 11 reservation cancellation interaction", () => {
         render(createElement(AppointmentDetail, { ...detailProps(group), updateStatus: update }));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva de Ana QA" }));
         expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" }).textContent).toContain("únicamente el cupo");
+        await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
         await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
         expect(update).toHaveBeenCalledTimes(1);
-        expect(update).toHaveBeenCalledWith(appointment, "cancelled");
+        expect(update).toHaveBeenCalledWith(appointment, "cancelled", { reason: "Emergencia" });
         await act(async () => finish(true));
         await waitFor(() => expect(screen.queryByRole("region", { name: "¿Cancelar esta reserva?" })).toBeNull());
         expect(screen.getByText("Reserva #31 de Ana QA cancelada.")).toBeTruthy();
         expect(screen.getByText("Beto QA")).toBeTruthy();
     });
+    it("moves a booking to a free slot with its reason and keeps the status", async () => {
+        const slot = { id: 9, startsAt: "2099-01-16T16:00:00.000Z", endsAt: "2099-01-16T16:30:00.000Z", durationMinutes: 30, venue: null, mode: "EXACT", remaining: 1, capacity: 1 };
+        vi.mocked(apiGet).mockResolvedValue(ok({ slots: [{ ...slot, id: null, startsAt: "2099-01-15T16:00:00.000Z", endsAt: "2099-01-15T16:30:00.000Z" }, slot] }));
+        const update = vi.fn().mockResolvedValue("accepted");
+        const pending = { ...appointment, status: "pending" };
+        render(createElement(AppointmentDetail, { ...detailProps(pending), updateStatus: update }));
+        await userEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
+        await userEvent.selectOptions(await screen.findByLabelText("Nuevo día"), "2099-01-16");
+        expect((screen.getByRole("button", { name: "Guardar nuevo horario" }) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(screen.getByRole("radio"));
+        await userEvent.type(screen.getByLabelText("Motivo (opcional)"), "Cerramos antes");
+        await userEvent.click(screen.getByRole("button", { name: "Guardar nuevo horario" }));
+        expect(update).toHaveBeenCalledExactlyOnceWith(pending, "pending", { slot, reason: "Cerramos antes" });
+        expect((await screen.findByRole("status")).textContent).toMatch(/pasó a .*16.*correo está en camino/);
+    });
+    it("blocks the client from the detail only with a reason", async () => {
+        const owned = { ...appointment, service: { name: "Consulta QA", catalog: { business: { id: 7, name: "QA" } } } };
+        vi.mocked(apiGet).mockResolvedValue(ok({ clients: [{ id: appointment.userId, block: null }] }));
+        vi.mocked(apiPost).mockResolvedValue(ok({ moderation: {} }));
+        render(createElement(AppointmentDetail, { ...detailProps(owned), updateStatus: vi.fn() }));
+        await userEvent.click(await screen.findByRole("button", { name: "Bloquear cliente: Ana QA" }));
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar bloqueo" }));
+        expect(apiPost).not.toHaveBeenCalled();
+        await userEvent.type(screen.getByLabelText("Motivo del bloqueo"), "No llega");
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar bloqueo" }));
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/moderation", { businessId: 7, userId: appointment.userId, status: "banned", reason: "No llega" });
+        expect(await screen.findByText("Cliente bloqueado")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Desbloquear cliente: Ana QA" })).toBeTruthy();
+    });
+    it("never offers the client to move or block anything", () => {
+        render(createElement(AppointmentDetail, { ...detailProps(appointment, true), updateStatus: vi.fn() }));
+        expect(screen.queryByRole("button", { name: /Reprogramar|Bloquear/ })).toBeNull();
+    });
     it("retains a failed confirmation and focuses its error", async () => {
         const props = detailProps(); const update = vi.fn().mockResolvedValue(false);
         const view = render(createElement(AppointmentDetail, { ...props, updateStatus: update }));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+        await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
         await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
         view.rerender(createElement(AppointmentDetail, { ...props, updateStatus: update, actionError: "No se pudo cancelar. Reintenta." }));
         const alert = screen.getByRole("alert");
@@ -211,6 +246,7 @@ describe("PR 11 reservation cancellation interaction", () => {
         "reports a saved cancellation with its email outcome (personal=%s, %s)", async (personal, outcome, text) => {
             render(createElement(AppointmentDetail, { ...detailProps(appointment, personal), updateStatus: vi.fn().mockResolvedValue(outcome) }));
             await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+            if (!personal) await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
             await userEvent.click(screen.getByRole("button", { name: /^Sí, cancelar/ }));
             const status = await screen.findByRole("status");
             expect(status.textContent).toMatch(/^(Cancelaste tu cita|Reserva #31 de Ana QA cancelada)/);

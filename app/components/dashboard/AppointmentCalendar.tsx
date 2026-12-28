@@ -8,23 +8,21 @@ import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { apiDelete, apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
+import { apiDelete, apiGet, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
-import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import AppIcon from "@/app/components/ui/AppIcon";
-import AgendaDay from "./AgendaDay";
+import AgendaDay, { rescheduleNotice } from "./AgendaDay";
+import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
 import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
+import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const weekLabel = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-type StatusResult = { appointment: { status: string }; email?: BookingEmailOutcome };
 
 async function loadAppointments(params: URLSearchParams) {
     const appointments: Appointment[] = [];
@@ -82,6 +80,13 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
     const mutating = useRef(false);
+    const [movedNotice, setMovedNotice] = useState("");
+    const movedNoticeRef = useRef<HTMLParagraphElement>(null);
+
+    // Moving a booking to another day removes it from this view and closes its detail.
+    useEffect(() => {
+        if (movedNotice && !document.querySelector("dialog[open]")) movedNoticeRef.current?.focus();
+    }, [movedNotice]);
 
     useEffect(() => {
         let active = true;
@@ -94,6 +99,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         } else {
             params.set("ownerId", String(ownerId));
             params.set("businessId", String(businessId));
+            params.set("business", "true");
         }
         const blockParams = new URLSearchParams({ businessId: String(businessId), from: calendarDate(new Date(from)), to: calendarDate(new Date(to)) });
         Promise.all([
@@ -166,27 +172,28 @@ export default function AppointmentCalendar(props: CalendarProps) {
         else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
-    async function updateStatus(appointment: Appointment, status: string) {
+    async function updateStatus(appointment: Appointment, status: string, change?: AppointmentChange) {
         // The client can only cancel; every other status belongs to the business.
         if ((personal && status !== "cancelled") || mutating.current || appointment.id <= 0) return false;
         mutating.current = true;
         setActionError(null);
+        setMovedNotice("");
         setSaving(appointment.id);
-        const url = `/api/v1/appointment/${appointment.id}`;
-        const result = personal ? await apiDelete<StatusResult>(url)
-            : await apiPut<StatusResult>(url, { status });
+        const result = personal ? await apiDelete<StatusResult>(`/api/v1/appointment/${appointment.id}`)
+            : await saveAppointmentChange(appointment, status, change);
         if (result.ok) {
             // A status filter would remove the cancelled appointment and close its detail without the result.
             if (personal && statusFilter !== "all" && statusFilter !== "cancelled") setStatusFilter("all");
             setSnapshot(previous => previous && ({
                 ...previous,
                 appointments: previous.appointments.map(item =>
-                    item.id === appointment.id ? { ...item, status: result.data.appointment.status } : item
+                    item.id === appointment.id ? applyAppointmentChange(item, result.data.appointment.status, change?.slot) : item
                 )
             }));
             // PUT returns the reservation, not refreshed aggregate session counts.
             // Reload the authorized calendar so every participant shares current metadata.
             setRetry(value => value + 1);
+            if (change?.slot) setMovedNotice(rescheduleNotice(appointment, change.slot, result.data.email ?? true));
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
         mutating.current = false;
@@ -286,6 +293,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
 
+                {movedNotice && <p ref={movedNoticeRef} tabIndex={-1} role="status" className="mb-3 rounded-lg bg-success-50 p-3 text-sm text-success-900 focus-visible:outline-2 focus-visible:outline-brand-600">{movedNotice}</p>}
                 {(loading || loadError) && <RequestFeedback loading="Cargando agenda…" error={loadError && `No se pudo cargar la agenda. ${loadError}`}
                     successFocusId={personal ? "personal-calendar-title" : "owner-calendar-title"}
                     onRetry={() => { setSnapshot(null); setFailure(null); setRetry(n => n + 1); }} />}

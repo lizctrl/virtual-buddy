@@ -54,3 +54,10 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - `PUT business-schedule/weekly` acepta ahora `24:00` como cierre (medianoche al final del día). Se guarda en `endTime` sin cambio de esquema y las lecturas devuelven `24:00`. Es una ampliación del contrato: German debe revisarla.
 - El inicio nunca puede ser `24:00`. Los endpoints anteriores (`workingHours`, `availability`) no cambian lo que aceptan.
 - La palabra «intervalo» se quitó de la interfaz. «Agregar un descanso» parte el horario (de 12 a 1 p. m. si cabe) y «Quitar descanso» lo vuelve a unir. Los datos que se guardan no cambian.
+
+## Citas desde Inicio — 2026-12-27
+
+- «Hoy» muestra las citas de hoy; la otra columna, el próximo día que tiene citas («Mañana» o la fecha exacta). Cada cita abre el mismo detalle de la agenda.
+- El detalle permite reprogramar, cancelar (motivo obligatorio en pantalla) y bloquear al cliente (motivo interno). Sirve igual en Agenda y Reservas. Una cita futura pendiente se confirma, se mueve o se cancela; «Rechazar» queda para las pasadas.
+- Bloquear impide reservas nuevas y no cancela las citas existentes.
+- Verificado: 323 pruebas de pantallas y 280 de servidor en bases desechables, y el recorrido completo en navegador con una cita temporal, ya borrada. Pendiente: celular real, Safari y envío real de correo.

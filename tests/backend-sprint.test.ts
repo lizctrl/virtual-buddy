@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { NextRequest } from "next/server";
 import { prisma } from "@/app/lib/db";
 import { authorizeFixtureBusiness } from "./helpers/commercial-fixtures";
+import { listBookingStarts } from "@/app/lib/booking";
 import { comparePassword, generateToken, getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import * as forgotPassword from "@/app/api/v1/auth/forgot-password/route";
 import * as resetPassword from "@/app/api/v1/auth/reset-password/route";
@@ -410,6 +411,39 @@ describe("group booking participant contract", () => {
             expect(await cancel(failing.id)).toMatchObject({ status: 200, data: { email: "failed", appointment: { status: "cancelled" } } });
             expect(Object.values(status)).toEqual(["cancelled", "cancelled", "cancelled", "cancelled"]);
         } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); log.mockRestore(); }
+    });
+
+    it("tells both parties the reason when the business cancels or moves a booking", async () => {
+        const make = () => prisma.appointment.create({ data: { userId: client.id, serviceId, status: "confirmed", dueDate: new Date(Date.now() + 86_400_000) } });
+        const put = async (id: number, body: object) => {
+            const response = await appointmentDetail.PUT(request("/appointment", "PUT", body), context("appointmentId", id));
+            return { status: response.status, data: (await response.json()).data };
+        };
+        const cancelled = await make(), moved = await make();
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => { void args; return new Response(null, { status: 200 }); });
+        vi.stubEnv("RESEND_API_KEY", "test-key");
+        vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+        vi.stubGlobal("fetch", mail);
+        try {
+            signIn(owner);
+            expect((await put(cancelled.id, { status: "cancelled", reason: "x".repeat(501) })).status).toBe(400);
+            expect(await put(cancelled.id, { status: "cancelled", reason: " Emergencia " })).toMatchObject({ status: 200, data: { email: "accepted" } });
+            const free = (await listBookingStarts(serviceId))!.slots[0];
+            signIn(client);
+            expect((await put(moved.id, { dueDate: free.startsAt, slotId: free.id ?? undefined })).status).toBe(404);
+            signIn(owner);
+            expect(await put(moved.id, { dueDate: free.startsAt, slotId: free.id ?? undefined, reason: "Cerramos antes" }))
+                .toMatchObject({ status: 200, data: { email: "accepted", appointment: { status: "confirmed", dueDate: free.startsAt } } });
+            const [first, second] = mail.mock.calls.map(call => ({ key: new Headers(call[1]?.headers).get("Idempotency-Key"), body: JSON.parse(String(call[1]?.body)) as { to: string[]; text: string }[] }));
+            expect(mail).toHaveBeenCalledTimes(2);
+            expect(first.body[0].text).toContain("Motivo: Emergencia\n");
+            expect(second.key).toMatch(new RegExp(`^booking-reschedule/${moved.id}/\\d+$`));
+            expect(second.body.map(row => row.to[0]).sort()).toEqual([client.email, owner.email].sort());
+            expect(second.body[0].text).toMatch(/Motivo: Cerramos antes[\s\S]*Antes: [\s\S]*Ahora: /);
+            const notice = await prisma.notification.findFirstOrThrow({ where: { appointmentId: moved.id } });
+            expect(notice.title).toBe("Cita reprogramada");
+            expect(notice.content).toContain("Motivo: Cerramos antes");
+        } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
     });
 
     it("serves only the owner of a private calendar link and stops at once when it is replaced or removed", async () => {
