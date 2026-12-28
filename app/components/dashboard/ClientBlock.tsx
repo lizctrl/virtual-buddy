@@ -60,8 +60,8 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
         requestAnimationFrame(() => trigger.current?.focus());
     }
 
-    return <div className="mt-2 space-y-2">
-        <div className="flex flex-wrap items-center gap-2 in-[dl]:justify-center">
+    return <div className="mt-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
         {blocked && <span className="inline-flex rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Cliente bloqueado</span>}
         {!open && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
             onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}

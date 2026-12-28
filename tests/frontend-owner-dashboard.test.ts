@@ -94,11 +94,11 @@ describe('simple owner home',()=>{
   for(const text of ['ana@qa.test','8888-0000','Alergia al tinte'])expect(within(dialog).getByText(text)).toBeTruthy();
   await within(dialog).findByRole('button',{name:'Bloquear cliente: Ana QA'});
   await userEvent.click(within(dialog).getByRole('button',{name:'Cancelar cita'}));
-  await userEvent.click(within(dialog).getByRole('button',{name:'Sí, cancelar reserva'}));
+  await userEvent.click(within(dialog).getByRole('button',{name:'Sí, cancelar cita'}));
   expect(apiPut).not.toHaveBeenCalled(); expect(within(dialog).getByRole('alert').textContent).toContain('Escribe el motivo');
   await userEvent.type(within(dialog).getByLabelText('Motivo de la cancelación'),'  Emergencia ');
-  await userEvent.click(within(dialog).getByRole('button',{name:'Sí, cancelar reserva'}));
-  await within(dialog).findByText(/Reserva #3 de Ana QA cancelada/);
+  await userEvent.click(within(dialog).getByRole('button',{name:'Sí, cancelar cita'}));
+  await within(dialog).findByText(/Cancelaste la cita de Ana QA/);
   expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/v1/appointment/3',{status:'cancelled',reason:'Emergencia'});
   await screen.findByText(/Aún no hay más citas/);
   await userEvent.click(within(dialog).getByRole('button',{name:'Cerrar detalle'}));

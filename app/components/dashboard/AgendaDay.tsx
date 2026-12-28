@@ -2,6 +2,7 @@
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
+import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
@@ -10,9 +11,9 @@ import RescheduleAppointment from "./RescheduleAppointment";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
+import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { clockTime, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -78,7 +79,26 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
     );
 }
 
-const alertButton = "min-h-11 rounded-control px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+const alertBase = "min-h-12 flex-1 basis-36 rounded-control px-4 py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+const alertButton = `${alertBase} text-white`;
+const alertSecondary = `${alertBase} border border-field bg-white text-ink hover:bg-neutral-50 focus-visible:outline-brand-700`;
+const alertDanger = `${alertBase} border border-danger-700 bg-white text-danger-800 hover:bg-danger-50 focus-visible:outline-danger-700`;
+const contactLink = "inline-flex min-h-8 items-center text-base text-brand-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [overflow-wrap:anywhere]";
+const dayInYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
+const dayWithYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
+
+/** The year only helps when it is not the current one. */
+function longDate(value: string) {
+    const date = new Date(value);
+    return (calendarDate(date).slice(0, 4) === calendarDate(new Date()).slice(0, 4) ? dayInYear : dayWithYear).format(date);
+}
+
+function DetailRow({ icon, label, children }: { icon: AppIconName; label: string; children: ReactNode }) {
+    return <div className="relative min-w-0 py-3 pl-9">
+        <dt className="text-sm text-neutral-600"><span className="absolute top-3 left-0 text-brand-700"><AppIcon name={icon} /></span>{label}</dt>
+        {children}
+    </div>;
+}
 
 export function AppointmentDetail({ appointment, anchor, trigger, close, saving, actionError, personal, updateStatus }: {
     appointment: Appointment;
@@ -142,7 +162,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
         try {
             const success = personal ? await updateStatus(cancelling, "cancelled") : await updateStatus(cancelling, "cancelled", { reason: text });
             if (success) {
-                setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Reserva #${cancelling.id} de ${clientName(cancelling)} cancelada.`)
+                setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Cancelaste la cita de ${clientName(cancelling)}.`)
                     + cancellationEmailNotice(success, personal));
                 setCancelling(null);
                 requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
@@ -211,17 +231,37 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     className="absolute top-2 right-2 min-h-11 min-w-11 rounded-lg text-2xl leading-tight text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-600">×</button>
                 {/* Each step replaces the detail; hiding it keeps the button that gets the focus back. */}
                 <div hidden={cancelling !== null || moving !== null}>
-                <AlertIcon look={notice ? "success" : appointment.status === "pending" ? "warning" : appointment.status === "confirmed" ? "info" : "muted"} />
-                <header className="mt-4">
-                        <p className="text-xs font-medium text-neutral-500">{appointment.group ? `Sesión grupal · Turno #${appointment.group.slotId}` : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}Reserva #${appointment.id}`}</p>
-                        <h4 id={headingId} tabIndex={-1} className="mt-1 break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
+                <AlertIcon small look={notice ? "success" : ["confirmed", "pending"].includes(appointment.status) ? "info" : "muted"} />
+                <header className="mt-3">
+                    <h4 id={headingId} tabIndex={-1} className="break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
+                    <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}${tone.label}`}</p>
                 </header>
-                {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-sm text-success-900">{notice}</p>}
-                <div className="mt-3 rounded-xl bg-neutral-50 p-3">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : tone.label}</span>
-                    <p className="mt-2 text-sm font-semibold">{formatAppointment(appointment.dueDate)}</p>
-                    <p className="text-xs text-neutral-600">{appointmentHours(appointment)} · {duration} min{!appointment.endsAt && !appointment.session?.endsAt && " aprox."} · Hora de Costa Rica</p>
-                </div>
+                {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-base text-success-900">{notice}</p>}
+                <dl className="mt-4 divide-y divide-line border-y border-line text-left">
+                    <DetailRow icon="calendar" label="Cuándo">
+                        <dd className="text-lg leading-snug font-bold text-ink first-letter:uppercase">{longDate(appointment.dueDate)}</dd>
+                        <dd className="text-base font-semibold text-brand-800">{appointmentHours(appointment)}</dd>
+                        <dd className="text-sm text-neutral-600">{duration} minutos{!appointment.endsAt && !appointment.session?.endsAt && " aprox."} · Hora de Costa Rica</dd>
+                    </DetailRow>
+                    {(personal || !appointment.group) && <DetailRow icon={personal ? "business" : "profile"} label={personal ? "Negocio" : "Cliente"}>
+                        <dd className="text-lg leading-snug font-bold break-words text-ink">{personal ? businessName(appointment) : clientName(appointment)}</dd>
+                        {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-1">
+                            <p className="mb-2 text-sm text-neutral-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
+                            <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
+                        </dd>}
+                        {!personal && appointment.user?.phone && <dd><a href={`tel:${appointment.user.phone.replace(/[^\d+]/g, "")}`} className={contactLink}>{appointment.user.phone}</a></dd>}
+                        {!personal && appointment.user?.email && <dd><a href={`mailto:${appointment.user.email}`} className={contactLink}>{appointment.user.email}</a></dd>}
+                        {!personal && <dd>{blockButton(appointment)}</dd>}
+                    </DetailRow>}
+                    {appointment.venue && <DetailRow icon="location" label="Lugar">
+                        <dd className="text-base font-semibold break-words text-ink">{appointment.venue.name}</dd>
+                        {appointment.venue.address && <dd className="text-sm break-words text-neutral-700">{appointment.venue.address}</dd>}
+                        {appointment.venue.information && <dd className="text-sm break-words text-neutral-700">{appointment.venue.information}</dd>}
+                    </DetailRow>}
+                    {(personal || !appointment.group) && appointment.description && <DetailRow icon="note" label={personal ? "Tu nota" : "Nota del cliente"}>
+                        <dd className="text-base break-words whitespace-pre-wrap text-ink">{appointment.description}</dd>
+                    </DetailRow>}
+                </dl>
                 {capacity && <SessionCapacity appointment={appointment} />}
                 {!personal && appointment.group && <section aria-label="Participantes" className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-950">
                     <h5 className="mt-3 font-bold">Participantes</h5>
@@ -234,36 +274,13 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
-                                <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar reserva de ${clientName(row)}`}</button>
+                                <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar cita de ${clientName(row)}`}</button>
                                 <button type="button" disabled={busy} onClick={event => requestReschedule(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-line bg-white px-3 text-xs font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Reprogramar a {clientName(row)}</button>
                             </div>}
                             {blockButton(row)}
                         </li>)}
                     </ul>
                 </section>}
-                <dl className="mt-3 space-y-2 text-sm">
-                    {(personal || !appointment.group) && <div className="rounded-xl bg-neutral-50 p-3">
-                        <dt className="text-xs font-semibold text-neutral-600">{personal ? "Negocio" : "Cliente"}</dt>
-                        <dd className="mt-0.5 break-words font-semibold">{personal ? businessName(appointment) : clientName(appointment)}</dd>
-                        {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-2">
-                            <p className="mb-2 text-xs text-neutral-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
-                            <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
-                        </dd>}
-                        {!personal && appointment.user?.email && <dd className="break-all text-xs text-neutral-600">{appointment.user.email}</dd>}
-                        {!personal && appointment.user?.phone && <dd className="break-words text-xs text-neutral-600">{appointment.user.phone}</dd>}
-                        {!personal && <dd>{blockButton(appointment)}</dd>}
-                    </div>}
-                    {appointment.venue && <div className="rounded-xl bg-neutral-50 p-3">
-                        <dt className="text-xs font-semibold text-neutral-600">Lugar de atención</dt>
-                        <dd className="break-words font-semibold">{appointment.venue.name}</dd>
-                        {appointment.venue.address && <dd className="break-words">{appointment.venue.address}</dd>}
-                        {appointment.venue.information && <dd className="break-words">{appointment.venue.information}</dd>}
-                    </div>}
-                    {(personal || !appointment.group) && <div className="rounded-xl bg-neutral-50 p-3">
-                        <dt className="text-xs font-semibold text-neutral-600">Descripción de la cita</dt>
-                        <dd className="mt-0.5 break-words whitespace-pre-wrap">{appointment.description || "Sin descripción."}</dd>
-                    </div>}
-                </dl>
                 {personal && (
                     <Link href={`/services/${appointment.serviceId}`} className="mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
                         Ver servicio
@@ -273,40 +290,44 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
-                {!appointment.group && updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {!appointment.group && updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <div className="mt-5 flex flex-wrap gap-3">
                     {!personal && !upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
-                        className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>Rechazar</button>}
+                        className={alertSecondary}>Rechazar</button>}
                     {!personal && upcoming && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
-                        className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>Reprogramar</button>}
+                        className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`}>Reprogramar</button>}
                     {upcoming && <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className={`${alertButton} bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700`}>Cancelar cita</button>}
+                        className={alertDanger}>Cancelar cita</button>}
                 </div>}
+                <p className="mt-4 text-xs text-neutral-600">{appointment.group ? `Turno #${appointment.group.slotId}` : `Reserva #${appointment.id}`}</p>
                 </div>
                 {moving && <RescheduleAppointment key={moving.id} appointment={moving} saving={saving !== null} onSave={reschedule} onClose={keepReservation} />}
                 {cancelling && <section aria-labelledby={cancellationId} aria-busy={saving !== null}
                     className="space-y-3">
                     <AlertIcon look="warning" />
-                    <h5 id={cancellationId} className="text-2xl font-bold text-ink">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta reserva?"}</h5>
-                    <p className="break-words text-sm font-semibold text-ink">{personal ? businessName(cancelling) : clientName(cancelling)} · {serviceName(cancelling)} · Reserva #{cancelling.id}</p>
-                    <p className="text-sm text-neutral-700">{formatAppointment(cancelling.dueDate)} · Hora de Costa Rica</p>
-                    <p className="text-sm text-neutral-700">{personal
-                        ? "Tu lugar quedará libre para otra persona y el negocio verá el aviso. Si cambias de idea, tendrás que reservar de nuevo."
+                    <h5 id={cancellationId} className="text-2xl font-bold text-ink">{personal ? "¿Cancelar tu cita?" : "¿Cancelar esta cita?"}</h5>
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                        <p className="text-lg font-bold break-words text-ink">{personal ? businessName(cancelling) : clientName(cancelling)}</p>
+                        <p className="text-base break-words text-neutral-700">{serviceName(cancelling)}</p>
+                        <p className="text-base text-neutral-700"><span className="inline-block first-letter:uppercase">{longDate(cancelling.dueDate)}</span>, {clockTime.format(new Date(cancelling.dueDate))}</p>
+                    </div>
+                    <p className="text-base text-neutral-700">{personal
+                        ? "Tu lugar quedará libre y avisaremos al negocio. Si cambias de idea, tendrás que reservar de nuevo."
                         : appointment.group
-                        ? "Se liberará únicamente el cupo de esta persona. La sesión y las demás reservas se conservarán."
-                        : "Se liberará el horario de esta cita. Esta acción no se puede deshacer desde el calendario."}</p>
+                        ? "Se liberará únicamente el cupo de esta persona. Las demás reservas siguen igual."
+                        : "La hora quedará libre y no podrás deshacerlo."}</p>
                     {!personal && <div className="text-left">
-                        <label htmlFor={`${cancellationId}-reason`} className="block text-sm font-semibold text-ink">Motivo de la cancelación</label>
+                        <label htmlFor={`${cancellationId}-reason`} className="block text-base font-semibold text-ink">Motivo de la cancelación</label>
                         <textarea ref={reasonField} id={`${cancellationId}-reason`} rows={2} maxLength={500} required value={reason} disabled={saving !== null}
                             aria-invalid={reasonError ? true : undefined} aria-describedby={`${cancellationId}-help`}
                             onChange={event => { setReason(event.target.value); setReasonError(""); }} placeholder="Ej. Tuvimos una emergencia"
-                            className="mt-1 w-full rounded-control border border-field bg-white p-3 text-sm" />
-                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`text-xs ${reasonError ? "font-semibold text-danger-800" : "text-neutral-600"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
+                            className="mt-1 w-full rounded-control border border-field bg-white p-3 text-base" />
+                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`mt-1 text-sm ${reasonError ? "font-semibold text-danger-800" : "text-neutral-600"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
                     </div>}
-                    <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <div className="flex flex-wrap gap-3 pt-1">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
-                            className={`${alertButton} bg-neutral-600 hover:bg-neutral-700 focus-visible:outline-neutral-700`}>{personal ? "Conservar mi cita" : "Conservar reserva"}</button>
+                            className={alertSecondary}>{personal ? "Conservar mi cita" : "Conservar cita"}</button>
                         <button type="button" disabled={saving !== null} onClick={confirmCancellation}
-                            className={`${alertButton} bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700`}>{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar reserva"}</button>
+                            className={`${alertButton} bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700`}>{saving !== null ? "Cancelando…" : personal ? "Sí, cancelar mi cita" : "Sí, cancelar cita"}</button>
                     </div>
                 </section>}
                 {actionError && <p ref={actionErrorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}

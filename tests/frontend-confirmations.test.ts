@@ -159,9 +159,9 @@ describe("PR 11 reservation cancellation interaction", () => {
         const button = screen.getByRole("button", { name: "Cancelar cita" });
         await userEvent.click(button);
         expect(update).not.toHaveBeenCalled();
-        expect(document.activeElement?.textContent).toBe("Conservar reserva");
+        expect(document.activeElement?.textContent).toBe("Conservar cita");
         fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
-        expect(screen.queryByRole("region", { name: "¿Cancelar esta reserva?" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "¿Cancelar esta cita?" })).toBeNull();
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
     it("cancels only the selected real participant and prevents a double submission", async () => {
@@ -170,15 +170,15 @@ describe("PR 11 reservation cancellation interaction", () => {
         let finish!: (value: boolean) => void;
         const update = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
         render(createElement(AppointmentDetail, { ...detailProps(group), updateStatus: update }));
-        await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva de Ana QA" }));
-        expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" }).textContent).toContain("únicamente el cupo");
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita de Ana QA" }));
+        expect(screen.getByRole("region", { name: "¿Cancelar esta cita?" }).textContent).toContain("únicamente el cupo");
         await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
-        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
+        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar cita" }));
         expect(update).toHaveBeenCalledTimes(1);
         expect(update).toHaveBeenCalledWith(appointment, "cancelled", { reason: "Emergencia" });
         await act(async () => finish(true));
-        await waitFor(() => expect(screen.queryByRole("region", { name: "¿Cancelar esta reserva?" })).toBeNull());
-        expect(screen.getByText("Reserva #31 de Ana QA cancelada.")).toBeTruthy();
+        await waitFor(() => expect(screen.queryByRole("region", { name: "¿Cancelar esta cita?" })).toBeNull());
+        expect(screen.getByText("Cancelaste la cita de Ana QA.")).toBeTruthy();
         expect(screen.getByText("Beto QA")).toBeTruthy();
     });
     it("moves a booking to a free slot with its reason and keeps the status", async () => {
@@ -220,11 +220,11 @@ describe("PR 11 reservation cancellation interaction", () => {
         const view = render(createElement(AppointmentDetail, { ...props, updateStatus: update }));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
         await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
-        await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
+        await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar cita" }));
         view.rerender(createElement(AppointmentDetail, { ...props, updateStatus: update, actionError: "No se pudo cancelar. Reintenta." }));
         const alert = screen.getByRole("alert");
         await waitFor(() => expect(document.activeElement).toBe(alert));
-        expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" })).toBeTruthy();
+        expect(screen.getByRole("region", { name: "¿Cancelar esta cita?" })).toBeTruthy();
     });
     it.each(["confirmed", "pending"])("lets the client cancel a future %s appointment once", async status => {
         let finish!: (value: boolean) => void;
@@ -250,7 +250,7 @@ describe("PR 11 reservation cancellation interaction", () => {
             if (!personal) await userEvent.type(screen.getByLabelText("Motivo de la cancelación"), "Emergencia");
             await userEvent.click(screen.getByRole("button", { name: /^Sí, cancelar/ }));
             const status = await screen.findByRole("status");
-            expect(status.textContent).toMatch(/^(Cancelaste tu cita|Reserva #31 de Ana QA cancelada)/);
+            expect(status.textContent).toMatch(/^(Cancelaste tu cita|Cancelaste la cita de Ana QA)/);
             expect(status.textContent).toContain(text);
         });
     it.each([["past", { dueDate: "2020-01-15T15:00:00Z", endsAt: "2020-01-15T15:30:00Z" }], ["cancelled", { status: "cancelled" }], ["rejected", { status: "rejected" }]])(
