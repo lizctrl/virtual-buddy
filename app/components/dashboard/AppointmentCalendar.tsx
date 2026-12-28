@@ -5,13 +5,12 @@ import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
 import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
-import MonthGrid from "@/app/components/calendar/MonthGrid";
+import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
-import AppIcon from "@/app/components/ui/AppIcon";
 import AgendaDay, { rescheduleNotice } from "./AgendaDay";
 import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
@@ -38,7 +37,7 @@ async function loadAppointments(params: URLSearchParams) {
 
 type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; title?: string }) & { initialView?: "month" | "week" | "day" | "list" };
+    | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
@@ -48,7 +47,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const businessId = personal ? undefined : props.businessId;
     const title = personal ? "Mis citas" : props.title ?? "Agenda";
     const today = calendarDate(new Date());
-    const [selected, setSelected] = useState(today);
+    const [selected, setSelected] = useState(props.initialDay ?? today);
     const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
     const [choosingDate, setChoosingDate] = useState(false);
     const dateTrigger = useRef<HTMLButtonElement>(null);
@@ -56,13 +55,14 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
-    const backButton = useRef<HTMLButtonElement>(null);
+    const gridHelp = useId();
 
     useEffect(() => {
         if (!moveFocus.current) return;
         moveFocus.current = false;
-        const target = view === "month" ? selectedDayButton.current : backButton.current;
-        target?.focus({ preventScroll: true });
+        if (view === "month") selectedDayButton.current?.focus({ preventScroll: true });
+        // The day or week that was pressed is gone; the switcher keeps its own focus.
+        else if (document.activeElement === document.body) dateTrigger.current?.focus({ preventScroll: true });
     }, [view]);
 
     const monthKey = selected.slice(0, 7);
@@ -204,7 +204,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const monthGrid = (
         <>
-            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-neutral-100 bg-neutral-100">
+            <MonthGrid keyboardHelpId={gridHelp} className="gap-px overflow-hidden rounded-xl border border-neutral-100 bg-neutral-100">
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -251,6 +251,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     );
                 })}
             </MonthGrid>
+            <CalendarKeyboardHelp hidden id={gridHelp} />
         </>
     );
 
@@ -277,25 +278,24 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
-                    requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
+                    requestAnimationFrame(() => dateTrigger.current?.focus({ preventScroll: true }));
                 }} /></div>}
                 <CalendarToolbar label={<CalendarDateTrigger ref={dateTrigger} open={choosingDate} onToggle={() => setChoosingDate(open => !open)}
                     label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month)} />}
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} />
+                    {(personal || view !== "list") && <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} list={personal} />}
                 </CalendarToolbar>
                 {choosingDate && <CalendarDateNavigation selected={selected} trigger={dateTrigger} onCancel={restoreFocus => {
                     setChoosingDate(false);
                     if (restoreFocus) dateTrigger.current?.focus();
                 }} onSelect={day => {
                     setChoosingDate(false);
+                    if (!personal && view === "list" && props.onOpenDay) return props.onOpenDay(day);
                     selectDay(day);
                     // A month or a list would not show which day was picked.
                     if (view === "month" || view === "list") changeView("day");
                     else dateTrigger.current?.focus();
                 }} />}
-                {view === "day" && <button ref={backButton} type="button" onClick={() => changeView("month")}
-                    className={`${control} mb-3 min-h-11 gap-1.5`}><AppIcon name="back" className="size-4 shrink-0" />Volver al calendario</button>}
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
 

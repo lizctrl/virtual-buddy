@@ -199,8 +199,12 @@ message is rejected at `git commit` time. Bypass deliberately with
   description and client contact details. Restart a running Next dev server
   after generating the Prisma client for a schema change.
 
-- Day view exposes a labeled return button. Returning to the month keeps
+- Day view has no return button: "Mes" in the view switcher goes back, keeps
   the selected date and restores focus to that day in the grid.
+- Agenda is the calendar (Día, Semana, Mes) and Reservas is only the list.
+  A date picked in Reservas opens in Agenda. Mis citas keeps the four views.
+- The business is switched from its card in the sidebar (`SidebarBusinessIdentity`);
+  more than eight businesses add the searchable `BusinessSelector` below it.
 
 - The Catalogs and Services panel uses the agenda's indigo and lavender
   palette. Keep the catalog filter and service list scoped to the selected
@@ -609,7 +613,7 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 
 ### VB-63 — Teclado, nombres y foco, 2026-12-02
 
-- La lista diaria debe mostrar estado en texto; el botón de timeline incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
+- La vista de día ya no repite las citas en una lista: el timeline escribe el estado cuando no es confirmada y su botón incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
 - AppointmentDetail conserva diálogo nativo y contiene Tab/Shift+Tab en controles visibles habilitados; no interceptar atajos modificados de navegador. Escape cierra y devuelve foco al disparador conectado. Reprobar variante personal y owner al cambiar controles o estados disabled.
 - Evidencia en docs/frontend/VB-63.md:45 tests frontend,5 casos nuevos, build/tipos/lint y teclado real. Tres muestras de contraste pasan4.5:1; lector de pantalla, zoom y contraste completo siguen pendientes. No declarar WCAG o Done con SSR ni cerrar VB-62 automáticamente.
 

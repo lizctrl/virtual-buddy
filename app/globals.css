@@ -158,7 +158,10 @@
 .app-sidebar .app-navigation a { color: var(--app-sidebar-text); }
 .app-sidebar .app-navigation a:hover, .sidebar-section-navigation > :hover { background: #294957; color: white; }
 .app-sidebar .app-navigation a[aria-current="page"], .sidebar-section-navigation > button[aria-pressed="true"] { background: var(--app-sidebar-active); color: #13474C; box-shadow: inset 3px 0 #C9F4EA; font-weight: 650; }
-.sidebar-business-card { margin: 16px 16px 8px; padding: 14px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #48636D; background: #264652; border-radius: 14px; font-size: 14px; }
+.sidebar-business-card { position: relative; margin: 16px 16px 8px; padding: 14px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #48636D; background: #264652; border-radius: 14px; font-size: 14px; }
+.sidebar-business-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; color: #17333D; }
+.sidebar-business-card:has(> select:hover) { background: #2F5260; }
+.sidebar-business-card:has(> select:focus-visible) { outline: 2px solid white; outline-offset: 2px; }
 .sidebar-business-card p:last-child { color: var(--app-sidebar-muted); }
 .sidebar-business-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: #D1F0E6; color: #13474C; font-weight: 700; }
 .sidebar-management { padding: 16px 16px 0; }

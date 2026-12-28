@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
+import RowCircle from "@/app/components/ui/RowCircle";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, calendarTimeZone } from "@/app/lib/calendar";
@@ -35,10 +36,12 @@ function Row({ appointment, busy, onOpen }: { appointment: Appointment; busy: bo
     const pending = appointment.status === "pending";
     return <li className="border-t border-line py-1">
         <button type="button" aria-busy={busy} onClick={event => onOpen(appointment.id, event.currentTarget)}
-            className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand">
+            className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] min-w-0 items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-neutral-50 max-sm:flex-wrap max-sm:justify-between focus-visible:outline-2 focus-visible:outline-brand">
             <time dateTime={appointment.dueDate} className="w-20 shrink-0 text-sm font-semibold text-brand-700">{time.format(new Date(appointment.dueDate))}</time>
-            <span className="min-w-0 flex-1 basis-28"><span className="block text-sm font-semibold text-ink">{appointment.client}</span><span className="mt-0.5 block text-sm text-muted">{appointment.service}</span></span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${pending ? "bg-warning-100 text-warning-800" : "bg-success-100 text-success-800"}`}>{pending ? "Pendiente" : "Confirmada"}</span>
+            <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full"><RowCircle small icon="profile" name={appointment.client} />
+                <span className="min-w-0"><span className="block text-sm font-semibold text-ink">{appointment.client}</span><span className="mt-0.5 block text-sm text-muted">{appointment.service}</span></span></span>
+            {/* Confirmed is the normal case, as in the list. */}
+            {pending ? <span className="shrink-0 rounded-full bg-warning-100 px-2.5 py-1 text-xs font-medium text-warning-800">Pendiente</span> : <span className="sr-only">Confirmada</span>}
             <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">{busy ? "Abriendo…" : "Ver información completa"}</span>
         </button>
     </li>;

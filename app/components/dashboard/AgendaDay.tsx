@@ -16,7 +16,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -34,7 +34,6 @@ interface Props {
 }
 
 export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
-    const relatedName = (appointment: Appointment) => eventRelatedName(appointment, personal);
     const [detail, setDetail] = useState<{ id: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
     const activeAppointment = appointments.find(appointment => appointment.id === detail?.id);
     const midnight = +calendarInstant(day, "00:00");
@@ -45,34 +44,17 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
     }
 
     return (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr]">
-                <section aria-label="Citas del día" className="min-w-0 rounded-xl border border-neutral-100 bg-white p-3 lg:col-start-2 lg:row-start-2 lg:self-start">
-                    <h4 className="text-sm font-bold text-neutral-900">{personal ? "Citas del día" : "Sesiones y citas del día"} <span className="font-medium text-neutral-500">· {appointments.length}</span></h4>
-                    {loading && <p role="status" className="mt-2 text-xs text-neutral-600">Cargando agenda…</p>}
-                    {!loading && !loadError && !appointments.length && <p className="mt-2 text-xs text-neutral-600">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
-                    <ul className="mt-2 divide-y divide-neutral-100">
-                        {appointments.map(appointment => (
-                            <li key={appointment.id}>
-                                <button type="button" onClick={event => showDetail(appointment, event.currentTarget)}
-                                    className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600">
-                                    <span className={`mt-1.5 size-2 shrink-0 rounded-full ${toneFor(appointment.status).dot}`} />
-                                    <span className="min-w-0 break-words">
-                                        <span className="block text-xs font-semibold text-neutral-900">{serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</span>
-                                        <span className="block text-xs text-neutral-600">{appointmentHours(appointment)} · {relatedName(appointment)}</span>
-                                        <span className="block text-xs font-medium text-neutral-700">{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : toneFor(appointment.status).label}</span>
-                                    </span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-neutral-100 bg-white lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-neutral-100 bg-white">
                 <h3 className="sr-only">{title}</h3>
                 {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
+                {loading && <p role="status" className="px-4 py-3 text-sm text-muted">Cargando agenda…</p>}
+                {!loading && !loadError && !wholeDay && !appointments.length && <p className="border-b border-line px-4 py-3 text-sm text-muted">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
                 <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
             </section>
 
-            <aside aria-label="Calendario del mes" className="min-w-0 lg:col-start-2 lg:row-start-1">
+            {/* On a phone the date at the top already opens the month. */}
+            <aside aria-label="Calendario del mes" className="hidden min-w-0 lg:block">
                 {calendar}
             </aside>
 

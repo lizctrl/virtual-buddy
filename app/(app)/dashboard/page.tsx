@@ -66,6 +66,7 @@ export default function DashboardPage() {
     const [error, setError] = useState<string | null>(null);
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
+    const [agendaDay, setAgendaDay] = useState<string>();
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
@@ -103,6 +104,7 @@ export default function DashboardPage() {
     function selectBusiness(id: number) {
         if (!user || !businesses.some(item => item.id === id)) return;
         setNavigationError("");
+        setAgendaDay(undefined);
         setSelectedBusiness(id);
         rememberBusinessSelection(user.id, id);
         pendingFocus.current = "business-title";
@@ -132,7 +134,14 @@ export default function DashboardPage() {
     }
 
     function requestTabChange(id: Tab) {
+        setAgendaDay(undefined);
         if (id !== tab) requestAvailabilityExit({ kind: "tab", id });
+    }
+
+    function openAgendaDay(day: string) {
+        setAgendaDay(day);
+        setTab("appointments");
+        pendingFocus.current = "business-title";
     }
 
     function openCoverEditor() {
@@ -201,7 +210,8 @@ export default function DashboardPage() {
         businesses.find(b => b.id === selectedBusiness) ?? businesses[0];
     const current = tabs.find(item => item.id === tab) ?? tabs[0];
     const exitTarget = pendingExit?.target;
-    const selector = businesses.length > 1 && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />;
+    // A long list needs the search; up to eight, the card in the menu is enough.
+    const searchable = businesses.length > 8;
 
     return (
         <>
@@ -221,11 +231,14 @@ export default function DashboardPage() {
             {creating && <BusinessActivation onCancel={cancelCreate} />}
             {/* The appointment detail paints the client's initials with this color. */}
             <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor) } as CSSProperties}>
-            {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor} />}
+            {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor}
+                businesses={searchable ? [] : businesses} selected={business.id} onSelect={requestBusinessChange}>
+                {searchable && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />}
+            </SidebarBusinessIdentity>}
             {tab === "overview" ? <div className="mb-4"><BusinessCover name={business.name} cover={business}
                 title={<h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">{business.name}</h1>}
                 bandAction={<button type="button" onClick={openCoverEditor} className={panelSecondary}>Personalizar</button>}
-                actions={<>{selector}<Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button></>}>
+                actions={<Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>}>
                 <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
             </BusinessCover></div>
                 : <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -233,14 +246,16 @@ export default function DashboardPage() {
                         <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
                             {current.label}<span className="sr-only"> · {business.name}</span>
                         </h1>
+                        {/* On a phone the menu that names the business is closed. */}
+                        {businesses.length > 1 && <p aria-hidden="true" className="mt-0.5 text-sm font-semibold break-words text-brand-700 md:hidden">{business.name}</p>}
                         <p className="mt-1 max-w-2xl text-sm break-words text-muted">{current.hint}</p>
                     </div>
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
-                        {selector}
-                        {tab === "location" && <Button id="new-business-button" type="button" variant="ghost" className="max-sm:-ml-4" onClick={openCreate}>
-                            Solicitar otro negocio
-                        </Button>}
-                    </div>
+                    {tab === "appointments" && <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
+                        <AppIcon name="hours" className="size-4 shrink-0" />Modificar horario
+                    </button>}
+                    {tab === "location" && <Button id="new-business-button" type="button" variant="ghost" className="max-sm:-ml-4" onClick={openCreate}>
+                        Solicitar otro negocio
+                    </Button>}
                 </div>}
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
@@ -288,6 +303,8 @@ export default function DashboardPage() {
                     key={`${business.id}:${tab}`}
                     title={current.label}
                     initialView={tab === "reservations" ? "list" : "day"}
+                    initialDay={tab === "appointments" ? agendaDay : undefined}
+                    onOpenDay={openAgendaDay}
                     ownerId={user.id}
                     businessId={business.id}
                 />

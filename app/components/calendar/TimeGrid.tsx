@@ -56,6 +56,8 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                             })}
                             {events.map(({ appointment, start, end, lane, lanes }) => {
                                 const tone = toneFor(appointment.status);
+                                // Same order as the list: the owner looks for the client, who must not be cut off on a phone.
+                                const clientFirst = !personal && !appointment.group && !isGroupSession(appointment);
                                 return (
                                     <article key={appointment.id}
                                         onClick={event => {
@@ -67,8 +69,8 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                                             height: Math.max(2, (end - start) * minuteHeight),
                                             left: `calc(${lane / lanes * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}>
                                         <div className="max-h-full min-w-0 flex-1 overflow-hidden">
-                                            <p className="truncate text-xs font-bold">{serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</p>
-                                            <p className="truncate text-[11px] leading-tight">{appointmentHours(appointment)} · {relatedName(appointment)}</p>
+                                            <p className="truncate text-xs font-bold">{clientFirst ? relatedName(appointment) : serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</p>
+                                            <p className="truncate text-[11px] leading-tight">{!appointment.group && appointment.status !== "confirmed" && <strong>{tone.label} · </strong>}{appointmentHours(appointment)} · {clientFirst ? serviceName(appointment) : relatedName(appointment)}</p>
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
                                         <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${formatAppointment(appointment.dueDate)}, ${appointmentHours(appointment)}, ${appointment.group ? appointment.group.blocked ? "Sesión grupal, Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal, " : ""}${tone.label}`}`}

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { ChevronsUpDown } from "lucide-react";
+import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { businessInitials, coverHex } from "@/app/lib/business-cover";
 
@@ -11,11 +12,26 @@ export const SidebarSlotsContext = createContext<{
     collapseMenu: () => void;
 }>({ navigation: null, identity: null, collapseMenu: () => {} });
 
-export function SidebarBusinessIdentity({ name, color }: { name: string; color?: string | null }) {
-    const { identity } = useContext(SidebarSlotsContext);
-    if (!identity) return null;
-    return createPortal(<div className="sidebar-business-card">
+export function SidebarBusinessIdentity({ name, color, businesses = [], selected, onSelect, children }: {
+    name: string; color?: string | null; /** With several, the card itself switches business. */ businesses?: { id: number; name: string }[];
+    selected?: number; onSelect?: (id: number) => void; children?: ReactNode;
+}) {
+    const { identity, collapseMenu } = useContext(SidebarSlotsContext);
+    const canSwitch = businesses.length > 1 && onSelect;
+    const card = <><div className="sidebar-business-card">
         <span aria-hidden="true" className="sidebar-business-avatar" style={{ backgroundColor: coverHex(color), color: "white" }}>{businessInitials(name)}</span>
-        <div className="min-w-0"><p className="font-semibold break-words">{name}</p><p className="mt-1 text-xs">Mi negocio</p></div>
-    </div>, identity);
+        <div className="min-w-0 flex-1"><p className="font-semibold break-words">{name}</p><p className="mt-1 text-xs">{canSwitch ? "Cambiar de negocio" : "Mi negocio"}</p></div>
+        {canSwitch && <>
+            <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0" />
+            {/* The native list covers the whole card: same behavior with mouse, keyboard and on a phone. */}
+            <select aria-label="Seleccionar negocio" value={selected} className="sidebar-business-select" onChange={event => {
+                const id = Number(event.target.value);
+                collapseMenu();
+                onSelect(id);
+            }}>{businesses.map(business => <option key={business.id} value={business.id}>{business.name}</option>)}</select>
+        </>}
+    </div>{children}</>;
+    if (identity) return createPortal(card, identity);
+    // Outside the shell the switch must remain reachable.
+    return canSwitch || children ? card : null;
 }

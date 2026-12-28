@@ -52,11 +52,11 @@ describe("accessible names, field errors and non-color states", () => {
         // eslint-disable-next-line react/no-children-prop -- The typed createElement overload requires this component's children prop.
         expect(renderToStaticMarkup(createElement(MonthGrid, { label: "Fecha de reserva", children: "Días" }))).toContain('role="group" aria-label="Fecha de reserva"');
     });
-    it("includes textual status in daily list and in timeline action names", () => {
+    it("includes textual status in the timeline and in its action names", () => {
         const appointment: Appointment = { id: 1, serviceId: 1, userId: 1, dueDate: "2027-01-07T15:00:00Z", endsAt: "2027-01-07T16:00:00Z", status: "pending" };
         const html = renderToStaticMarkup(createElement(AgendaDay, { day: "2027-01-07", title: "7 de enero", appointments: [appointment], blocks: [], loading: false, loadError: "", actionError: null, saving: null, personal: true, calendar: null }));
         expect(html).toMatch(/aria-label="Ver detalles de [^"]*, Pendiente"/);
-        expect(html).toContain('text-neutral-700">Pendiente</span>');
+        expect(html).toContain("<strong>Pendiente · </strong>");
         expect(html).not.toContain("Cancelar cita");
     });
 });
