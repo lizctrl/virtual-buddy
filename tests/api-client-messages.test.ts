@@ -93,6 +93,16 @@ describe("VB-22 Spanish API presentation", () => {
         expect(network).toMatchObject({ ok: false, status: 0, code: null });
         expect(network.message).toContain("Revisa tu conexión");
     });
+    it("announces a missing session except for auth routes", async () => {
+        const dispatchEvent = vi.fn();
+        vi.stubGlobal("window", { dispatchEvent });
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+        await apiPost("/api/v1/auth/login", {});
+        await apiGet("/api/v1/auth/me");
+        expect(dispatchEvent).not.toHaveBeenCalled();
+        await apiGet("/api/v1/catalog");
+        expect(dispatchEvent).toHaveBeenCalledOnce();
+    });
     it("does not alter success payloads or bare authenticated account responses", async () => {
         vi.stubGlobal("fetch", vi.fn()
             .mockResolvedValueOnce(new Response(JSON.stringify({ code: "Success", message: "Created", data: { appointment: { id: 7 } } })))

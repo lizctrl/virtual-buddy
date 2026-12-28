@@ -5,6 +5,8 @@ export type User = {
     capabilities?: CommerceCapabilities,
     /** Only in /auth/me: current legal texts still to accept. */
     legalPending?: LegalDocumentKey[],
+    /** Only in /auth/me: seconds until the session expires. */
+    sessionSeconds?: number | null,
     id: number,
     name: string,
     email: string,

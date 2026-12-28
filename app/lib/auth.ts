@@ -28,6 +28,13 @@ export async function verifyToken(token: string): Promise<{ userId: number; }> {
     return decoded;
 }
 
+/** Seconds until the session cookie expires, for the shell to leave on time. Never proves identity. */
+export function sessionSecondsLeft(token: string | undefined) {
+    const claims = token ? jwt.decode(token) : null;
+    const expires = claims && typeof claims === "object" ? claims.exp : undefined;
+    return typeof expires === "number" ? Math.max(0, Math.ceil(expires - Date.now() / 1000)) : null;
+}
+
 export async function getCurrentUser(): Promise<User | null> {
     const token = (await cookies()).get("token")?.value;
     if (!token) return null;

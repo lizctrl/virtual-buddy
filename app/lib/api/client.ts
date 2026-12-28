@@ -1,5 +1,6 @@
 import type { ApiResponseCode } from "./responses";
 import { apiErrorMessage } from "./error-messages";
+import { announceUnauthenticated } from "@/app/lib/session-ended";
 
 /** Mirrors the `pagination` block every list route returns. */
 export interface Pagination {
@@ -80,6 +81,8 @@ async function request<T>(
     const payload = await res.json().catch(() => null);
 
     if (!res.ok) {
+        // Auth routes answer 401 for wrong credentials and for the shell's own check.
+        if (res.status === 401 && !url.startsWith("/api/v1/auth/")) announceUnauthenticated();
         return {
             ok: false,
             data: null,

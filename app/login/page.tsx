@@ -7,7 +7,7 @@ import LoginForm from "@/app/components/auth/LoginForm";
 export const metadata: Metadata = { title: "Iniciar sesión", alternates: { canonical: "/login" } };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-    const { next, intent } = await searchParams;
+    const { next, intent, session } = await searchParams;
     const navigation = authNavigation(next, intent);
     return (
         <main
@@ -42,6 +42,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                     </p>
                 </div>
 
+                {session === "ended" && <p role="status" className="mb-4 rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-900">Tu sesión terminó por seguridad. Vuelve a entrar para continuar.</p>}
                 <LoginForm navigation={navigation} />
             </div>
         </main>

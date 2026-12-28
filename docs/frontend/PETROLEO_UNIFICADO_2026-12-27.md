@@ -86,3 +86,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Disponibilidad ya no tiene tarjetas al entrar: la barra de cuatro opciones es fija, también después de guardar o bloquear.
 - «Agregar fechas» tiene tres pasos (servicio y lugar, días, horas): el actual en petróleo y los terminados con check. Los períodos muestran sus fechas exactas y siguen el mes en curso. La barra dice primero lo que sigue.
 - Cada paso de «Agregar fechas» y «Crear evento grupal» es una sección con su tono (celeste petróleo, arena y menta); la que toca lleva borde petróleo.
+- Al vencer la sesión la app sale sola a «Iniciar sesión», con un aviso, y oculta el contenido privado. Las páginas privadas sin sesión van directo al login.

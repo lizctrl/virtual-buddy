@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { createElement, useState, type ReactNode } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
 import AppLayout from "@/app/components/layout/AppLayout";
 import { apiGet, apiPost } from "@/app/lib/api/client";
+import { announceUnauthenticated } from "@/app/lib/session-ended";
+import { sessionLoginHref } from "@/app/lib/auth-navigation";
 import { acceptedLegal } from "./helpers/legal";
 
 const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }));
@@ -179,5 +181,56 @@ describe("VB-67 legal acceptance for earlier accounts", () => {
         await screen.findByRole("link", { name: "Abrir mi perfil" });
         expect(screen.getByRole("heading", { name: "Texto QA" })).toBeTruthy();
         expect(screen.queryByText("Antes de continuar")).toBeNull();
+    });
+});
+
+describe("leaving when the session ends", () => {
+    const none = { ok: false as const, status: 401, code: null, data: null, message: "Inicia sesión para continuar." };
+    const content = () => shell(createElement("h1", null, "Agenda QA"));
+
+    it("goes to login at the exact time the session expires, hiding private content", async () => {
+        vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+        try {
+            vi.mocked(apiGet).mockResolvedValueOnce({ ok: true, data: { ...owner, sessionSeconds: 60 }, message: "" }).mockResolvedValue(none);
+            render(content());
+            await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+            expect(navigation.replace).not.toHaveBeenCalled();
+            expect(screen.getByRole("heading", { name: "Agenda QA" })).toBeTruthy();
+            await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
+            expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/login?intent=business&session=ended");
+            expect(screen.queryByText("Agenda QA")).toBeNull();
+            expect(screen.queryByText(owner.email)).toBeNull();
+        } finally { vi.useRealTimers(); }
+    });
+    it("leaves as soon as any request finds no session", async () => {
+        render(content());
+        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        vi.mocked(apiGet).mockResolvedValue(none);
+        await act(async () => { announceUnauthenticated(); announceUnauthenticated(); });
+        await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/login?intent=business&session=ended"));
+        expect(apiGet).toHaveBeenCalledTimes(2);
+    });
+    it("stays when the session was renewed in another tab or the server cannot answer", async () => {
+        render(content());
+        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await act(async () => { announceUnauthenticated(); });
+        vi.mocked(apiGet).mockResolvedValue({ ...none, status: 503 });
+        await act(async () => { announceUnauthenticated(); });
+        expect(apiGet).toHaveBeenCalledTimes(3);
+        expect(navigation.replace).not.toHaveBeenCalled();
+        expect(screen.getByRole("heading", { name: "Agenda QA" })).toBeTruthy();
+    });
+    it("sends a private page without a session straight to login, never a public one", async () => {
+        vi.mocked(apiGet).mockResolvedValue(none);
+        navigation.path = "/explore";
+        const { unmount } = render(content());
+        await screen.findAllByRole("link", { name: "Iniciar sesión" });
+        expect(navigation.replace).not.toHaveBeenCalled();
+        unmount();
+        navigation.path = "/profile";
+        render(content());
+        await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/login"));
+        expect(sessionLoginHref("/services/9301", true)).toBe("/login?intent=booking&next=%2Fservices%2F9301&session=ended");
+        expect(sessionLoginHref("/my-appointments", true)).toBe("/login?session=ended");
     });
 });

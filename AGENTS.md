@@ -89,6 +89,10 @@ Gotcha: the project is CJS (no `"type": "module"` in package.json), so
 - `getCurrentUser()` reads the JWT from the `token` cookie (not an `Authorization` header)
 - Login sets an httpOnly cookie with `secure: process.env.NODE_ENV === "production"`
 
+- The session lasts 1 hour from login, not from the last activity. `AppLayout` leaves
+  for `/login` when `sessionSeconds` (from `/auth/me`) runs out, or when any `client.ts`
+  request gets a 401 (`app/lib/session-ended.ts`); it confirms with `/auth/me` first
+
 ## API Routes
 
 - All routes live under `app/api/v1/<resource>/route.ts` (versioned)

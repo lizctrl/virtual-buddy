@@ -4,7 +4,7 @@ import type { User } from "@/app/types/types";
 import { prisma } from "@/app/lib/db";
 import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 import { toTimeOfDay } from "@/app/lib/api/times";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { generateToken, getCurrentUser, hashPassword } from "@/app/lib/auth";
 import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentById from "@/app/api/v1/appointment/[appointmentId]/route";
 import * as login from "@/app/api/v1/auth/login/route";
@@ -273,6 +273,10 @@ describe("account data", () => {
             { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
 
         expect(await signInAs("OLD@TEST.COM")).toBe(200);
+        const token = await generateToken(client.id);
+        const timed = await (await call(me.GET, new NextRequest("http://test/me", { headers: { cookie: `token=${token}` } }))).json();
+        expect(timed.sessionSeconds).toBeGreaterThan(3590);
+        expect(timed.sessionSeconds).toBeLessThanOrEqual(3600);
         expect(await signUp("Old@test.com")).toBe(400);
         expect(await signInAs("a%@test.com")).toBe(401);
         expect(await signInAs("aXb@test.com")).toBe(401);

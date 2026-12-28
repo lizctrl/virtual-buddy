@@ -2,12 +2,13 @@
 
 import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
 import Brand from "@/app/components/ui/Brand";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { apiGet, apiPost } from "@/app/lib/api/client";
-import { loginHrefForPath } from "@/app/lib/auth-navigation";
+import { isPrivatePath, loginHrefForPath, sessionLoginHref } from "@/app/lib/auth-navigation";
+import { onUnauthenticated } from "@/app/lib/session-ended";
 import LegalGate from "@/app/components/legal/LegalGate";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { User } from "@/app/types/types";
@@ -26,6 +27,9 @@ const openWithoutAcceptance = ["/privacy", "/terms", "/help"];
 
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
 export const useAppAccount = () => useContext(AccountContext);
+
+/** Un segundo de margen, para preguntar cuando la sesión ya venció. */
+const deadlineFrom = (account: User) => typeof account.sessionSeconds === "number" ? Date.now() + account.sessionSeconds * 1000 + 1000 : null;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     const [sidebarNavigation, setSidebarNavigation] = useState<HTMLDivElement | null>(null);
@@ -57,6 +61,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const [logoutError, setLogoutError] = useState("");
     const [loggingOut, setLoggingOut] = useState(false);
     const [loading, setLoading] = useState(true);
+    /** Momento en que vence la sesión, según el servidor. */
+    const [deadline, setDeadline] = useState<number | null>(null);
+    const [ended, setEnded] = useState(false);
+    const checking = useRef(false);
 
     useEffect(() => {
         let active = true;
@@ -64,11 +72,45 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             .then(result => {
                 if (!active) return;
                 setUser(result.ok ? result.data : null);
+                setDeadline(result.ok ? deadlineFrom(result.data) : null);
                 setSessionError(!result.ok && result.status !== 401 ? result.message : "");
             })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
     }, [retry]);
+
+    // Antes de salir se confirma con el servidor: en otra pestaña se pudo haber iniciado sesión de nuevo.
+    const signedIn = Boolean(user);
+    const confirmSession = useCallback(async () => {
+        if (checking.current) return;
+        checking.current = true;
+        try {
+            const result = await apiGet<User>("/api/v1/auth/me");
+            if (result.ok) { setUser(result.data); setDeadline(deadlineFrom(result.data)); }
+            else if (result.status === 401) setEnded(true);
+        } finally { checking.current = false; }
+    }, []);
+    useEffect(() => {
+        if (!signedIn || ended) return;
+        const stopListening = onUnauthenticated(confirmSession);
+        const timer = deadline === null ? undefined : window.setTimeout(confirmSession, Math.max(1000, deadline - Date.now()));
+        // Con la computadora dormida el reloj se detiene: se revisa al volver a la pestaña.
+        const returned = () => { if (document.visibilityState === "visible" && deadline !== null && Date.now() >= deadline) confirmSession(); };
+        document.addEventListener("visibilitychange", returned);
+        window.addEventListener("focus", returned);
+        return () => {
+            stopListening();
+            window.clearTimeout(timer);
+            document.removeEventListener("visibilitychange", returned);
+            window.removeEventListener("focus", returned);
+        };
+    }, [signedIn, ended, deadline, confirmSession]);
+    const leaving = ended || (!loading && !signedIn && !sessionError && isPrivatePath(pathname));
+    useEffect(() => {
+        if (!leaving) return;
+        router.replace(sessionLoginHref(pathname, ended));
+        router.refresh();
+    }, [leaving, ended, pathname, router]);
 
     function goBack() {
         setMenuOpen(false);
@@ -86,9 +128,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         router.refresh();
     }
 
-    const displayedUser = user;
+    const displayedUser = leaving ? null : user;
     const mustAccept = Boolean(user?.legalPending?.length) && !openWithoutAcceptance.includes(pathname);
-    const items = user ? [...(user.capabilities?.superAdmin ? [{ href: "/admin", label: "Administración", icon: "panel" as const }] : []), ...navItems] : navItems.filter(item => item.href === "/explore" || item.href === "/help");
+    const items = displayedUser ? [...(displayedUser.capabilities?.superAdmin ? [{ href: "/admin", label: "Administración", icon: "panel" as const }] : []), ...navItems] : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
     return (
@@ -188,7 +230,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </header>
             <main ref={main} id="main-content" tabIndex={-1} className="app-main outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
                 {sessionError && <div role="alert" className="mb-4 rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
-                {mustAccept ? <LegalGate onAccepted={() => {
+                {leaving ? <p role="status" className="text-sm text-neutral-600">Te llevamos a iniciar sesión…</p> : mustAccept ? <LegalGate onAccepted={() => {
                     setUser(current => current && { ...current, legalPending: [] });
                     main.current?.focus({ preventScroll: true });
                 }} /> : children}
