@@ -48,6 +48,8 @@ Colecciones paginadas: page desde 1; limit 1–100 (por defecto 10); offset máx
 | GET /business/[businessId] | Detalle público con la misma condición de publicación. Incluye `whatsapp` (dígitos internacionales sin + o null); el directorio no lo expone |
 | GET /service | Público por defecto; solo servicios de catálogo, negocio y dueño activos; la clave heredada de la lista es **data.catalogs**, aunque contiene servicios |
 | GET /service/[serviceId] | Detalle publicado; expansions privadas sujetas a sesión/propiedad |
+| PUT /service/[serviceId] | Dueño: `durationMinutes` obligatorio; `name` (1 a 100) y precio opcionales |
+| DELETE /service/[serviceId] | Dueño: lo desactiva y conserva el historial; 409 si tiene citas próximas confirmadas o pendientes |
 | GET /service/[serviceId]/slots | Disponibilidad pública efectiva, no el horario interno bruto |
 | GET /business y /catalog | Privados, solo negocios/catálogos del dueño autenticado |
 | /availability y /workingHours | Horarios internos; acceso del dueño, no del directorio público |

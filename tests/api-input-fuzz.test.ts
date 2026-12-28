@@ -160,6 +160,10 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "GET /v1/schedule-block": return { query: scope, body: undefined };
         case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00` } };
         case "DELETE /v1/schedule-block": return { query: `${scope}&id=${fx.blockId}`, body: undefined };
+        case "DELETE /v1/service/[serviceId]":
+            // A service with upcoming appointments answers 409.
+            await prisma.appointment.updateMany({ where: { serviceId: fx.serviceId }, data: { status: "cancelled" } });
+            return { query: "", body: undefined };
         case "GET /v1/availability": return { query: `?serviceId=${fx.serviceId}`, body: undefined };
         case "POST /v1/appointment": return body({ serviceId: fx.serviceId, ...await freeSlot(true) });
         case "PUT /v1/appointment/[appointmentId]": return body(await freeSlot(false));

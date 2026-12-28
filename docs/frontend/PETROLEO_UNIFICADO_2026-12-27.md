@@ -87,3 +87,5 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - «Agregar fechas» tiene tres pasos (servicio y lugar, días, horas): el actual en petróleo y los terminados con check. Los períodos muestran sus fechas exactas y siguen el mes en curso. La barra dice primero lo que sigue.
 - Cada paso de «Agregar fechas» y «Crear evento grupal» es una sección con su tono (celeste petróleo, arena y menta); la que toca lleva borde petróleo.
 - Al vencer la sesión la app sale sola a «Iniciar sesión», con un aviso, y oculta el contenido privado. Las páginas privadas sin sesión van directo al login.
+- Servicios: catálogos como filtros arriba, una sección pastel por catálogo y una tarjeta por servicio con un solo «Editar» (duración y precio). Sin monto no hay precio; colones es la moneda inicial.
+- Servicios: «Editar» incluye el nombre y hay un botón para eliminar con confirmación. Con citas próximas no se elimina. `ConfirmDialog` es la confirmación común de esta acción y de los bloqueos.

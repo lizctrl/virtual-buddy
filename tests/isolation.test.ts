@@ -100,7 +100,41 @@ describe("owner A cannot touch business B", () => {
     it("business and service", async () => {
         expect((await call(businessById.PATCH, req("/b", "PATCH", { cantonCode: null }), ctx("businessId", bizB))).status).toBe(404);
         expect((await call(serviceById.PUT, req("/s", "PUT", { durationMinutes: 60 }), ctx("serviceId", serviceB))).status).toBe(404);
-        expect((await prisma.service.findUnique({ where: { id: serviceB } }))?.durationMinutes).toBe(30);
+        expect((await call(serviceById.DELETE, req("/s", "DELETE"), ctx("serviceId", serviceB))).status).toBe(404);
+        expect(await prisma.service.findUnique({ where: { id: serviceB } })).toMatchObject({ durationMinutes: 30, state: true, name: "Uñas" });
+    });
+
+    it("renames and deletes only its own service, never one with upcoming appointments", async () => {
+        const catalogA = await prisma.catalog.create({ data: { name: "Temporal", businessId: bizA } });
+        const own = await prisma.service.create({ data: { name: "Antes", catalogId: catalogA.id, durationMinutes: 30 } });
+        const put = (body: unknown) => call(serviceById.PUT, req("/s", "PUT", body), ctx("serviceId", own.id));
+        const remove = () => call(serviceById.DELETE, req("/s", "DELETE"), ctx("serviceId", own.id));
+        const stored = () => prisma.service.findUniqueOrThrow({ where: { id: own.id } });
+        expect((await put({ name: "  Después ", durationMinutes: 45 })).status).toBe(200);
+        expect(await stored()).toMatchObject({ name: "Después", durationMinutes: 45 });
+        expect((await put({ durationMinutes: 30 })).status).toBe(200);
+        expect((await stored()).name).toBe("Después");
+        for (const name of ["   ", "x".repeat(101), 5, null]) expect((await put({ name, durationMinutes: 30 })).status).toBe(400);
+        const book = (status: string, days: number) => prisma.appointment.create({ data: {
+            userId: client.id, serviceId: own.id, status, dueDate: new Date(Date.now() + days * 864e5)
+        } });
+        const past = await book("confirmed", -5);
+        const next = await book("pending", 5);
+        const refused = await remove();
+        expect(refused.status).toBe(409);
+        expect((await refused.json()).message).toContain("citas próximas");
+        expect((await stored()).state).toBe(true);
+        await prisma.appointment.update({ where: { id: next.id }, data: { status: "cancelled" } });
+        signIn(null);
+        expect((await remove()).status).toBe(401);
+        signIn(ownerA);
+        const replies = await Promise.all([remove(), remove()]);
+        expect(replies.map(reply => reply.status).sort()).toEqual([200, 404]);
+        expect((await stored()).state).toBe(false);
+        expect(await prisma.appointment.findUnique({ where: { id: past.id } })).toMatchObject({ state: true, status: "confirmed" });
+        await prisma.appointment.deleteMany({ where: { serviceId: own.id } });
+        await prisma.service.delete({ where: { id: own.id } });
+        await prisma.catalog.delete({ where: { id: catalogA.id } });
     });
 
     it("business contact: only its owner edits it and only the public detail shows it", async () => {
@@ -239,6 +273,10 @@ describe("account data", () => {
     });
 
     it("an earlier account accepts the current legal versions once, for itself only", async () => {
+        const token = await generateToken(client.id);
+        const timed = await (await call(me.GET, new NextRequest("http://test/me", { headers: { cookie: `token=${token}` } }))).json();
+        expect(timed.sessionSeconds).toBeGreaterThan(3590);
+        expect(timed.sessionSeconds).toBeLessThanOrEqual(3600);
         const pending = async () => (await (await call(me.GET, req("/me"))).json()).legalPending;
         const accept = (body: unknown) => call(legal.POST, req("/legal", "POST", body));
         const rows = (userId: number) => prisma.legalAcceptance.findMany({ where: { userId }, orderBy: { id: "asc" } });
@@ -273,10 +311,6 @@ describe("account data", () => {
             { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
 
         expect(await signInAs("OLD@TEST.COM")).toBe(200);
-        const token = await generateToken(client.id);
-        const timed = await (await call(me.GET, new NextRequest("http://test/me", { headers: { cookie: `token=${token}` } }))).json();
-        expect(timed.sessionSeconds).toBeGreaterThan(3590);
-        expect(timed.sessionSeconds).toBeLessThanOrEqual(3600);
         expect(await signUp("Old@test.com")).toBe(400);
         expect(await signInAs("a%@test.com")).toBe(401);
         expect(await signInAs("aXb@test.com")).toBe(401);

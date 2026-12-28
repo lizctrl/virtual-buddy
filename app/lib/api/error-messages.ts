@@ -7,6 +7,8 @@ const publicMessages = new Set([
     "Cita no encontrada.",
     "Negocio no encontrado.",
     "Servicio no encontrado.",
+    "Este servicio tiene citas próximas. Cancélalas o espera a que pasen antes de eliminarlo.",
+    "Escribe el nombre del servicio.",
     "Bloqueo no encontrado.",
     "Disponibilidad no encontrada.",
     "Emprendimiento no encontrado.",

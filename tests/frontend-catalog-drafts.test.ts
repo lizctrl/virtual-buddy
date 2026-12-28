@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
-import { apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
+import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 
 // Only transport is mocked; these are frontend interactions, not server permission tests.
-vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn() }));
+vi.mock("@/app/lib/api/client", () => ({ apiDelete: vi.fn(), apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn() }));
 const service = { id: 10, name: "Consulta QA", catalogId: 2, durationMinutes: 30, state: true };
 const catalogs = [{ id: 2, name: "Bienestar", services: [service] }, { id: 3, name: "Talleres", services: [] }];
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
@@ -89,14 +89,14 @@ describe("VB-63 catalog and service draft protection", () => {
     });
     it("discards only the duration draft and restores the stored duration", async () => {
         await setup();
-        await userEvent.click(screen.getByRole("button", { name: "Editar duración de Consulta QA" }));
+        await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
         fireEvent.change(screen.getByLabelText("Duración (min)"), { target: { value: "45" } });
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
         const dialog = screen.getByRole("alertdialog");
         expect(dialog.textContent).toContain("se conservarán los valores anteriores");
         await userEvent.click(within(dialog).getByRole("button", { name: "Descartar y salir" }));
         expect(apiPut).not.toHaveBeenCalled();
-        await userEvent.click(screen.getByRole("button", { name: "Editar duración de Consulta QA" }));
+        await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
         expect((screen.getByLabelText("Duración (min)") as HTMLInputElement).value).toBe("30");
     });
     it("preserves dirty values on API error and saves exactly once on deliberate double click", async () => {
@@ -135,11 +135,61 @@ describe("VB-63 catalog and service draft protection", () => {
 
 it("edits service price and currency through the existing protected form", async () => {
     await setup();
-    await userEvent.click(screen.getByRole("button", { name: "Editar precio de Consulta QA" }));
+    await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
     await userEvent.type(screen.getByLabelText("Precio del servicio"), "12500.50");
-    await userEvent.selectOptions(screen.getByLabelText("Moneda del precio"), "CRC");
+    expect((screen.getByLabelText("Moneda del precio") as HTMLSelectElement).value).toBe("CRC");
     vi.mocked(apiPut).mockResolvedValueOnce(ok({ service: { ...service, priceAmount: "12500.50", currency: "CRC" } }));
     await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
-    await waitFor(() => expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/v1/service/10', {durationMinutes:30,priceAmount:'12500.50',currency:'CRC'}));
+    await waitFor(() => expect(apiPut).toHaveBeenCalledExactlyOnceWith('/api/v1/service/10', {name:'Consulta QA',durationMinutes:30,priceAmount:'12500.50',currency:'CRC'}));
     expect(screen.getByText(/^₡12\s500,50$/)).toBeTruthy();
+});
+it("treats an empty amount as no price, whatever the currency says", async () => {
+    vi.mocked(apiGet).mockResolvedValue(ok({ catalogs: [{ ...catalogs[0], services: [{ ...service, priceAmount: "9000", currency: "USD" }] }], pagination: { hasNextPage: false } }));
+    vi.mocked(apiPut).mockResolvedValue(ok({ service }));
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
+    expect((screen.getByLabelText("Moneda del precio") as HTMLSelectElement).value).toBe("USD");
+    await userEvent.clear(screen.getByLabelText("Precio del servicio"));
+    await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    await waitFor(() => expect(apiPut).toHaveBeenLastCalledWith("/api/v1/service/10", { name: "Consulta QA", durationMinutes: 30, priceAmount: null, currency: null }));
+    expect(screen.getByText("Sin precio")).toBeTruthy();
+    // Sin precio anterior, guardar solo la duración no envía precio.
+    await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    await waitFor(() => expect(apiPut).toHaveBeenLastCalledWith("/api/v1/service/10", { name: "Consulta QA", durationMinutes: 30 }));
+});
+it("renames a service and rejects an empty name before any request", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: "Editar Consulta QA" }));
+    const name = screen.getByLabelText("Nombre del servicio");
+    expect(document.activeElement).toBe(name);
+    await userEvent.clear(name);
+    await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    expect(screen.getByText("Escribe el nombre del servicio.")).toBeTruthy();
+    expect(apiPut).not.toHaveBeenCalled();
+    await userEvent.type(name, "  Consulta larga ");
+    vi.mocked(apiPut).mockResolvedValueOnce(ok({ service: { ...service, name: "Consulta larga" } }));
+    await userEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    await screen.findByRole("button", { name: "Editar Consulta larga" });
+    expect(apiPut).toHaveBeenCalledExactlyOnceWith("/api/v1/service/10", { name: "Consulta larga", durationMinutes: 30 });
+});
+it("deletes a service only after confirming and keeps it when the server refuses", async () => {
+    await setup();
+    const remove = () => userEvent.click(screen.getByRole("button", { name: "Eliminar Consulta QA" }));
+    await remove();
+    let dialog = screen.getByRole("alertdialog", { name: "¿Eliminar este servicio?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(apiDelete).not.toHaveBeenCalled();
+    await remove();
+    dialog = screen.getByRole("alertdialog");
+    vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, data: null, code: null, status: 409, message: "Tiene citas próximas" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Tiene citas próximas");
+    expect(screen.getByRole("button", { name: "Editar Consulta QA" })).toBeTruthy();
+    vi.mocked(apiDelete).mockResolvedValueOnce(ok(null));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    await screen.findByText("Servicio eliminado: Consulta QA.");
+    expect(apiDelete).toHaveBeenLastCalledWith("/api/v1/service/10");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar Consulta QA" })).toBeNull();
 });
