@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { clockTime, timeUntil, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -214,6 +214,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     </>;
     const tone = toneFor(appointment.status);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
+    const price = agreedPrice(appointment);
     const until = (appointment.group || ["confirmed", "pending"].includes(appointment.status))
         && timeUntil(new Date(appointment.dueDate), appointmentEnd(appointment), new Date());
     const capacity = groupCapacity(appointment);
@@ -273,6 +274,9 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
                         </dd>}
                     </DetailRow>}
+                    {!appointment.group && (price || !personal) && <DetailRow icon="income" label="Precio">
+                        <dd className={price ? "text-lg leading-snug font-bold text-ink" : "text-base text-neutral-600"}>{price || "Sin precio guardado"}</dd>
+                    </DetailRow>}
                     {appointment.venue && <DetailRow icon="location" label="Lugar">
                         <dd className="text-base font-semibold break-words text-ink">{appointment.venue.name}</dd>
                         {appointment.venue.address && <dd className="text-sm break-words text-neutral-700">{appointment.venue.address}</dd>}
@@ -289,7 +293,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     <ul className="mt-2 space-y-2 text-left">
                         {appointment.group.participants.map(row => <li key={row.id} className="rounded-lg bg-white p-3">
                             <p className="break-words font-semibold">{clientName(row)}</p>
-                            <p className="text-xs">{toneFor(row.status).label} · Reserva #{row.id}</p>
+                            <p className="text-xs">{toneFor(row.status).label} · Reserva #{row.id}{agreedPrice(row) && ` · ${agreedPrice(row)}`}</p>
                             {row.user?.email && <p className="break-all text-xs">{row.user.email}</p>}
                             {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}

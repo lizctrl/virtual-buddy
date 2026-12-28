@@ -213,3 +213,4 @@ Ampliación local pedida por la PO; German debe revisarla antes de publicar. Sin
 
 - `PUT /appointment/{id}` acepta `reason` opcional (texto, hasta 500). Al cancelar o mover (`dueDate` + `slotId`), el motivo va en la notificación y en el correo de ambas partes. Mover crea el aviso «Cita reprogramada» con el horario anterior y el nuevo, y la respuesta añade `email`.
 - `GET /owner/overview` añade `nextDay`: `{date,total,appointments}` del primer día posterior a hoy con citas confirmadas o pendientes (hasta 10), o `null`. `todayAppointments` devuelve ahora hasta 100.
+- `GET /appointment` y `GET /appointment/{id}` añaden `priceAmount` (texto) y `currency`: el precio acordado al reservar, o `null` en citas sin precio guardado. No cambia quién puede ver cada cita.

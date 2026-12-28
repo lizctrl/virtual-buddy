@@ -401,5 +401,13 @@ describe('owner client and estimated income periods',()=>{
   expect((await pricedService.PUT(request('PUT',{durationMinutes:30,priceAmount:'20.25',currency:'USD'}),context)).status).toBe(200);
   const stored=await prisma.appointment.findUniqueOrThrow({where:{id:appointment.id}});
   expect(stored.priceAmount?.toString()).toBe('15000'); expect(stored.currency).toBe('CRC');
+  const agreed={priceAmount:'15000',currency:'CRC'};
+  const detailContext={params:Promise.resolve({appointmentId:String(appointment.id)})};
+  const listed=await appointments.GET(request('GET',undefined,`?ownerId=${owner}&businessId=${business.id}&business=true&state=true`));
+  expect((await listed.json()).data.appointments).toEqual([expect.objectContaining({id:appointment.id,...agreed})]);
+  expect((await (await appointmentDetail.GET(request('GET'),detailContext)).json()).data.appointment).toMatchObject(agreed);
+  await signIn(other);
+  const mine=await appointments.GET(request('GET',undefined,`?mine=true&business=true&state=true&idFrom=${appointment.id}&idTo=${appointment.id}`));
+  expect((await mine.json()).data.appointments).toEqual([expect.objectContaining({id:appointment.id,...agreed})]);
  });
 });

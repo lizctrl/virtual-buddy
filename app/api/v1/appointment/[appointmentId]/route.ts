@@ -86,6 +86,8 @@ async function getAppointment(
             dueDate: true,
             endsAt: true,
             flexibleSlotId: true,
+            priceAmount: true,
+            currency: true,
             venue: { select: venueSummary },
             state: true,
             notifications: true,

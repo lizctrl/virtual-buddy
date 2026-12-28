@@ -101,4 +101,15 @@ describe("where the contact appears", () => {
         render(createElement(AppointmentDetail, { appointment, anchor: new DOMRect(), trigger: document.body, close: vi.fn(), saving: null, actionError: "", personal, updateStatus: undefined }));
         expect(screen.queryAllByRole("link", { name: /por WhatsApp/ })).toHaveLength(links);
     });
+    it.each([
+        ["18000", "CRC", false, "₡18"], ["0", "CRC", true, "Gratis"],
+        [null, null, false, "Sin precio guardado"], [null, null, true, null]
+    ])("agreed price %s %s with personal=%s", (priceAmount, currency, personal, text) => {
+        const appointment = { id: 5, serviceId: 2, status: "confirmed", dueDate: "2027-01-10T15:00:00Z", endsAt: "2027-01-10T15:30:00Z",
+            priceAmount, currency, service: { name: "Corte" } } as Appointment;
+        render(createElement(AppointmentDetail, { appointment, anchor: new DOMRect(), trigger: document.body, close: vi.fn(), saving: null, actionError: "", personal, updateStatus: undefined }));
+        const label = screen.queryByText("Precio");
+        if (text === null) expect(label).toBeNull();
+        else expect(label?.parentElement?.textContent).toContain(text);
+    });
 });

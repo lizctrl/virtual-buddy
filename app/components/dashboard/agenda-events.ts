@@ -1,6 +1,7 @@
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarDate, calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
+import { displayMoney } from "@/app/lib/service-pricing";
 import type { AvailabilityEntry, BookingSlot, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
 
 export interface AppointmentSession {
@@ -33,6 +34,9 @@ export interface Appointment {
     endsAt: string | null;
     venue?: VenueSummary | null;
     description?: string | null;
+    /** Agreed when booking; later changes to the service price never alter it. */
+    priceAmount?: string | null;
+    currency?: string | null;
 }
 
 export interface Block {
@@ -160,4 +164,10 @@ export function timeUntil(start: Date, end: Date, now: Date) {
     const hours = Math.floor(minutes / 60), rest = minutes % 60;
     if (!hours) return `Hoy, en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
     return rest ? `Hoy, en ${hours} h ${rest} min` : `Hoy, en ${hours} ${hours === 1 ? "hora" : "horas"}`;
+}
+
+/** The agreed price, or an empty text when the booking never stored one. */
+export function agreedPrice({ priceAmount, currency }: Appointment) {
+    if (priceAmount == null || !currency) return "";
+    return Number(priceAmount) === 0 ? "Gratis" : displayMoney(priceAmount, currency);
 }

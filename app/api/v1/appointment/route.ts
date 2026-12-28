@@ -200,6 +200,8 @@ async function handleGET(req: NextRequest) {
                 dueDate: true,
                 endsAt: true,
                 flexibleSlotId: true,
+                priceAmount: true,
+                currency: true,
                 description: ownerAgenda || mine,
                 venue: { select: venueSummary },
                 state: true,
