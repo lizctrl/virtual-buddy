@@ -326,11 +326,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         {monthGrid}
                     </>
                 ))}
-                    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-neutral-700">
+                    {/* The list writes the status on every row, so it needs no color key. */}
+                    {view !== "list" && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-neutral-700">
                         {[tones.confirmed, tones.pending, { ...tones.cancelled, label: "Cancelada o rechazada" }, ...(!personal ? [tones.block] : [])].map(tone => (
                             <span key={tone.label} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${tone.dot}`} />{tone.label}</span>
                         ))}
-                    </div>
+                    </div>}
             </div>
         </section>
     );
