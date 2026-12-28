@@ -14,34 +14,32 @@ const business = { id: 7, name: "Estudio Aurora", description: "Bienestar y cuid
 beforeEach(() => { vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { business }, message: "Correcto" }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 describe("public business selection", () => {
-    it("routes one selected service through its real public booking URL and keeps duration coherent", async () => {
+    it("opens the real booking page of each service in one step, grouped by category", async () => {
         render(createElement(BusinessDetailPage));
-        const summary = await screen.findByRole("complementary", { name: "Tu reserva" });
-        expect(within(summary).getByRole("link", { name: "Ver horarios de Manicura" }).getAttribute("href")).toBe("/services/11");
-        await userEvent.click(screen.getByRole("radio", { name: /Pedicura/ }));
-        expect(within(summary).getByText("60 minutos · Cuidado")).toBeTruthy();
-        expect(within(summary).getByRole("link", { name: "Ver horarios de Pedicura" }).getAttribute("href")).toBe("/services/12");
-        expect(screen.getAllByRole("link", { name: /Ver horarios de/ })).toHaveLength(1);
+        const care = await screen.findByRole("region", { name: "Cuidado" });
+        expect(within(care).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/services/11", "/services/12"]);
+        const pedicure = within(care).getByRole("link", { name: /Pedicura.*60 min.*Ver horarios/ });
+        expect(pedicure.getAttribute("href")).toBe("/services/12");
+        expect(within(screen.getByRole("region", { name: "Bienestar" })).getByRole("link", { name: /Masaje/ }).getAttribute("href")).toBe("/services/13");
+        expect(screen.queryByRole("radio")).toBeNull();
     });
-    it("filters categories and updates an excluded selection without inventing slots or posting bookings", async () => {
+    it("filters categories without another request", async () => {
         render(createElement(BusinessDetailPage));
         await screen.findByRole("heading", { name: "Estudio Aurora" });
         await userEvent.click(screen.getByRole("button", { name: "Bienestar" }));
-        expect(screen.queryByRole("radio", { name: /Manicura/ })).toBeNull();
-        expect((screen.getByRole("radio", { name: /Masaje/ }) as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole("link", { name: "Ver horarios de Masaje" }).getAttribute("href")).toBe("/services/13");
+        expect(screen.getByRole("button", { name: "Bienestar" }).getAttribute("aria-pressed")).toBe("true");
+        expect(screen.queryByRole("link", { name: /Manicura/ })).toBeNull();
+        expect(screen.getByRole("link", { name: /Masaje/ })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Todos" }));
-        expect(screen.getAllByRole("radio")).toHaveLength(3);
-        expect((screen.getByRole("radio", { name: /Masaje/ }) as HTMLInputElement).checked).toBe(true);
+        expect(screen.getAllByRole("link", { name: /Ver horarios/ })).toHaveLength(3);
         expect(apiGet).toHaveBeenCalledTimes(1);
     });
-    it("does not offer a booking for unpublished booking capability", async () => {
+    it("shows services without a booking link when the business takes none", async () => {
         vi.mocked(apiGet).mockResolvedValue({ ok: true, data: { business: { ...business, acceptsBookings: false } }, message: "Correcto" });
         render(createElement(BusinessDetailPage));
         await screen.findByText("Este emprendimiento todavía no ofrece reservas en línea.");
-        expect(screen.queryByRole("complementary", { name: "Tu reserva" })).toBeNull();
-        for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).disabled).toBe(true);
-        expect(screen.queryByRole("link", { name: /Ver horarios de/ })).toBeNull();
+        expect(screen.getByText("Manicura")).toBeTruthy();
+        expect(screen.queryByRole("link", { name: /Ver horarios/ })).toBeNull();
     });
     it("keeps sharing actions secondary and closes the disclosure with Escape", async () => {
         render(createElement(PublicShare, { kind: "business", id: 7, name: "Estudio Aurora" }));

@@ -94,3 +94,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Estadísticas: ingresos, citas y clientes de ahora arriba; abajo un período con botones (semana, mes, mes pasado u otras fechas). «Este mes» cubre el mes completo, igual que las tarjetas.
 - Suscripción y Mi perfil usan `PanelSection`. El perfil ya no repite nombre y correo: una sección de datos y otra de foto.
 - Reservar un servicio: el mes y las horas del día elegido se ven a la vez, separadas en mañana, tarde y noche, con el resumen al lado. Reemplaza las vistas Día, Semana, Mes y Lista de esa página; las agendas las conservan.
+- Página pública del negocio: cada servicio abre sus horarios con un toque, agrupado por categoría. Ya no hay servicio preseleccionado ni resumen lateral.

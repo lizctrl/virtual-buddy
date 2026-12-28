@@ -4,6 +4,8 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import PanelSection from "@/app/components/dashboard/PanelSection";
+import { panelFilter } from "@/app/components/dashboard/panel-styles";
 import BusinessCover from "@/app/components/directory/BusinessCover";
 import PublicShare from "@/app/components/directory/PublicShare";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
@@ -18,7 +20,6 @@ export default function BusinessDetailPage() {
 
 function BusinessDetail({ id }: { id: string }) {
     const [catalogId, setCatalogId] = useState<number | null>(null);
-    const [serviceId, setServiceId] = useState<number | null>(null);
     const [business, setBusiness] = useState<PublicBusiness | null>(null);
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
@@ -54,14 +55,13 @@ function BusinessDetail({ id }: { id: string }) {
 
     const catalogs = business?.catalogs.filter(catalog => catalog.services.length > 0) ?? [];
 
-    const services = catalogs.flatMap(catalog => catalog.services.map(service => ({ ...service, catalogName: catalog.name, catalogId: catalog.id })));
-    const visible = catalogId === null ? services : services.filter(service => service.catalogId === catalogId);
-    const selected = services.find(service => service.id === serviceId) ?? services[0];
+    const visible = catalogId === null ? catalogs : catalogs.filter(catalog => catalog.id === catalogId);
+    const serviceCard = "flex h-full min-h-18 min-w-0 items-center gap-3 rounded-xl border border-line bg-white p-4";
 
     return (
         <>
             <div lang="es" className="mx-auto max-w-[90rem]">
-                <Link href="/explore" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-200 bg-white px-3 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
+                <Link href="/explore" className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
                     <AppIcon name="back" className="size-4 shrink-0" /> Volver a Explorar
                 </Link>
 
@@ -83,47 +83,33 @@ function BusinessDetail({ id }: { id: string }) {
                                 {business.whatsapp && <div className="mt-3"><WhatsappLink number={business.whatsapp} business={business.name} /></div>}
                             </BusinessCover>
                         </header>
-                        <div className="grid min-w-0 gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-8">
-                            <div className="min-w-0">
-                                <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-                                    <div><h2 className="text-xl font-semibold tracking-tight text-neutral-950">Elige tu servicio</h2>
-                                        <p className="mt-1 text-sm text-neutral-600">{business.acceptsBookings ? "Después verás las fechas y los horarios disponibles." : "Conoce los servicios de este negocio."}</p></div>
-                                    {services.length > 0 && <span className="text-xs text-neutral-500">{services.length} {services.length === 1 ? "servicio" : "servicios"}</span>}
-                                </div>
-                                {catalogs.length > 1 && <div aria-label="Categorías de servicios" className="mb-4 flex flex-wrap gap-2">
-                                    {[{ id: null, name: "Todos" }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id}
-                                        onClick={() => {
-                                            setCatalogId(catalog.id);
-                                            if (catalog.id !== null && selected?.catalogId !== catalog.id) setServiceId(services.find(service => service.catalogId === catalog.id)?.id ?? null);
-                                        }} className="min-h-11 max-w-full rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-medium break-words text-neutral-600 transition-colors hover:border-brand-300 aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">{catalog.name}</button>)}
+                        {catalogs.length === 0
+                            ? <p role="status" className="mt-4 rounded-card border border-line bg-white p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>
+                            : <PanelSection id="business-services" icon="services" tone="petrol" className="mt-4"
+                                title={business.acceptsBookings ? "Elige tu servicio" : "Servicios"}
+                                text={business.acceptsBookings ? "Toca uno para ver sus días y horas." : "Este emprendimiento todavía no ofrece reservas en línea."}>
+                                {catalogs.length > 1 && <div role="group" aria-label="Categorías de servicios" className="mb-5 flex flex-wrap gap-2">
+                                    {[{ id: null, name: "Todos" }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id} onClick={() => setCatalogId(catalog.id)}
+                                        className={`${panelFilter} max-w-full [overflow-wrap:anywhere] ${catalogId === catalog.id ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>{catalog.name}</button>)}
                                 </div>}
-                                {!business.acceptsBookings && catalogs.length > 0 && <p className="mb-4 rounded-xl bg-neutral-100 p-4 text-sm text-neutral-700">Este emprendimiento todavía no ofrece reservas en línea.</p>}
-                                {catalogs.length === 0 && <p role="status" className="rounded-xl bg-white p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>}
-                                <fieldset className="min-w-0 space-y-2">
-                                    <legend className="sr-only">Servicio para tu reserva</legend>
-                                    {visible.map(service => <label key={service.id} className="block min-w-0 cursor-pointer">
-                                        <input type="radio" name="public-business-service" value={service.id} checked={selected?.id === service.id} disabled={!business.acceptsBookings}
-                                            onChange={() => setServiceId(service.id)} className="peer sr-only" />
-                                        <span className="flex min-h-24 min-w-0 items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 transition-colors peer-checked:border-brand-400 peer-checked:bg-brand-50/60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 peer-disabled:cursor-default">
-                                            <span className="min-w-0 flex-1"><span className="block text-base font-semibold break-words text-neutral-900">{service.name}</span>
-                                                <span className="mt-1 block text-sm break-words text-neutral-500">{service.catalogName} · {service.durationMinutes} min</span></span>
-                                            <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${selected?.id === service.id ? "border-brand-700 bg-brand-700 text-white" : "border-neutral-300 text-transparent"}`}>✓</span>
-                                        </span>
-                                    </label>)}
-                                </fieldset>
-                                {selected && business.acceptsBookings && <Link href={`/services/${selected.id}`} className="sticky bottom-3 z-20 mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 py-3 shadow-lg text-center text-sm font-semibold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"><span className="min-w-0 break-words">Continuar con {selected.name}</span><AppIcon name="forward" className="size-4 shrink-0" /></Link>}
-                            </div>
-                            {selected && business.acceptsBookings && <aside aria-label="Tu reserva" className="hidden min-w-0 self-start rounded-2xl border border-neutral-200 bg-white p-5 lg:sticky lg:block lg:top-0">
-                                <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">Paso 1 de 3 · Servicio</p>
-                                <h2 className="mt-2 text-lg font-semibold text-neutral-950">Tu próxima cita</h2>
-                                <div aria-live="polite" aria-atomic="true" className="my-5 border-y border-neutral-100 py-4">
-                                    <p className="text-xs text-neutral-500">Servicio seleccionado</p><p className="mt-1 font-semibold break-words text-neutral-900">{selected.name}</p>
-                                    <p className="mt-1 text-sm break-words text-neutral-600">{selected.durationMinutes} minutos · {selected.catalogName}</p>
+                                <div className="space-y-6">
+                                    {visible.map(catalog => <section key={catalog.id} aria-labelledby={`catalog-${catalog.id}`} className="min-w-0">
+                                        <h3 id={`catalog-${catalog.id}`} className="mb-2 font-semibold text-ink [overflow-wrap:anywhere]">{catalog.name}</h3>
+                                        <ul className="grid min-w-0 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                                            {catalog.services.map(service => {
+                                                const details = <span className="min-w-0 flex-1">
+                                                    <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{service.name}</span>
+                                                    <span className="mt-0.5 flex items-center gap-1.5 text-sm text-neutral-600"><AppIcon name="hours" className="size-4 shrink-0" />{service.durationMinutes} min</span>
+                                                </span>;
+                                                return <li key={service.id} className="min-w-0">{business.acceptsBookings
+                                                    ? <Link href={`/services/${service.id}`} className={`${serviceCard} group transition-colors hover:border-brand hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>{details}
+                                                        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-800">Ver horarios<AppIcon name="forward" className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" /></span></Link>
+                                                    : <div className={serviceCard}>{details}</div>}</li>;
+                                            })}
+                                        </ul>
+                                    </section>)}
                                 </div>
-                                <Link href={`/services/${selected.id}`} aria-label={`Ver horarios de ${selected.name}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-brand px-4 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">Elegir fecha y hora <AppIcon name="forward" className="size-4 shrink-0" /></Link>
-                                <p className="mt-3 text-xs leading-relaxed text-neutral-500">Verás la disponibilidad antes de confirmar. Elegir un servicio todavía no reserva un horario.</p>
-                            </aside>}
-                        </div>
+                            </PanelSection>}
                     </section>
                 )}
                 </div>
