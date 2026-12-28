@@ -284,13 +284,15 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
                     <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} />
                 </CalendarToolbar>
-                {choosingDate && <CalendarDateNavigation key={selected} selected={selected} onCancel={() => {
+                {choosingDate && <CalendarDateNavigation selected={selected} trigger={dateTrigger} onCancel={restoreFocus => {
                     setChoosingDate(false);
-                    dateTrigger.current?.focus();
+                    if (restoreFocus) dateTrigger.current?.focus();
                 }} onSelect={day => {
                     setChoosingDate(false);
                     selectDay(day);
-                    requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
+                    // A month or a list would not show which day was picked.
+                    if (view === "month" || view === "list") changeView("day");
+                    else dateTrigger.current?.focus();
                 }} />}
                 {view === "day" && <button ref={backButton} type="button" onClick={() => changeView("month")}
                     className={`${control} mb-3 min-h-11 gap-1.5`}><AppIcon name="back" className="size-4 shrink-0" />Volver al calendario</button>}

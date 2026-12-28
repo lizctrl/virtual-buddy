@@ -45,7 +45,7 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
 
     const dayBox = ({ date, key, appointments, blocks }: (typeof sections)[number]) => <section key={key} aria-label={dateLabel.format(date)}
             className={`min-w-0 overflow-hidden rounded-xl border bg-white ${key === today ? "border-brand-300" : "border-line"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 bg-brand-50 px-4 py-2.5 text-brand-950">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-line bg-brand-50 px-4 py-2.5 text-brand-950">
                 <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 text-base font-bold">
                     {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-white">Hoy</span>{" "}</>}
                     {key === tomorrow && <><span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm text-brand-800">Mañana</span>{" "}</>}
@@ -60,21 +60,27 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                 return <p key={block.id} className="calendar-blocked px-4 py-3 text-sm break-words text-neutral-800">Horario bloqueado · {start === midnight && end === midnight + dayLength ? "Todo el día" : `${clockTime.format(start)} – ${clockTime.format(end)}`}</p>;
             })}
             <ul className="divide-y divide-line">
-                {appointments.map(row => <li key={row.id}>
+                {appointments.map(row => {
+                    const service = <span className={closed(row) ? "line-through" : undefined}>{serviceName(row)}</span>;
+                    const related = eventRelatedName(row, personal);
+                    // The owner looks for who is coming; a client or a group session, for the service.
+                    const [first, second] = personal || row.group || isGroupSession(row) ? [service, related] : [related, service];
+                    return <li key={row.id}>
                     <button type="button" onClick={event => {
                         setDetail({ id: row.id, trigger: event.currentTarget, anchor: event.currentTarget.getBoundingClientRect() });
-                    }} className="flex min-h-14 w-full items-center gap-x-3 gap-y-1 px-4 max-sm:flex-wrap max-sm:justify-between py-3 text-left hover:bg-brand-50 sm:gap-x-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
+                    }} className="flex min-h-14 w-full items-center gap-x-3 gap-y-1 px-4 max-sm:flex-wrap max-sm:justify-between py-3 text-left hover:bg-neutral-50 sm:gap-x-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
                         <span className="shrink-0 text-sm font-semibold text-brand-700 sm:w-44">{clockTime.format(new Date(row.dueDate))}<span className="font-normal text-muted max-[360px]:sr-only"> – {clockTime.format(appointmentEnd(row))}</span></span>
                         <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full">
                             <RowCircle small icon={row.group ? "clients" : personal ? "business" : "profile"} name={row.group ? undefined : personal ? row.service?.catalog && businessName(row) : row.user && clientName(row)} />
                             <span className="min-w-0 break-words">
-                            <span className={`block text-base font-semibold ${closed(row) ? "text-muted line-through" : "text-ink"}`}>{serviceName(row)}</span>
-                            <span className="block text-sm text-muted">{eventRelatedName(row, personal)}</span></span>
+                                <span className={`block text-base font-semibold ${closed(row) ? "text-muted" : "text-ink"}`}>{first}</span>
+                                <span className="block text-sm text-muted">{second}</span>
+                            </span>
                         </span>
                         <StatusChip row={row} personal={personal} />
                         <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">Ver detalles</span>
                     </button>
-                </li>)}
+                </li>; })}
             </ul>
         </section>;
 

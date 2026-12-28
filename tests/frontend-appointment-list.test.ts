@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import type { Appointment } from "@/app/components/dashboard/agenda-events";
 
@@ -12,6 +14,22 @@ function show(rows: Appointment[], filtered = false, personal = false) {
     for (const item of rows) byDay.set(item.dueDate.slice(0, 10), [...(byDay.get(item.dueDate.slice(0, 10)) ?? []), item]);
     render(createElement(AppointmentList, { days, byDay, personal, filtered, saving: null, actionError: null, updateStatus: undefined } as never));
 }
+
+describe("going to another date", () => {
+    afterEach(cleanup);
+    it("goes to the picked day at once and closes with Escape or a click outside", async () => {
+        const onSelect = vi.fn(), onCancel = vi.fn();
+        render(createElement(CalendarDateNavigation, { selected: "2026-12-27", trigger: { current: null }, onSelect, onCancel }));
+        expect(document.activeElement?.getAttribute("data-calendar-day")).toBe("2026-12-27");
+        await userEvent.click(screen.getByRole("button", { name: /miércoles, 9 de diciembre/ }));
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith("2026-12-09");
+        expect(onCancel).not.toHaveBeenCalled();
+        await userEvent.keyboard("{Escape}");
+        expect(onCancel).toHaveBeenLastCalledWith(true);
+        await userEvent.click(document.body);
+        expect(onCancel).toHaveBeenLastCalledWith(false);
+    });
+});
 
 describe("appointment list by day", () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime("2026-12-27T18:00:00Z"); });
@@ -30,6 +48,14 @@ describe("appointment list by day", () => {
         const tomorrow = screen.getByRole("region", { name: /lunes, 28 de diciembre/ });
         expect(within(tomorrow).getByText("1 cita")).toBeTruthy();
         expect(within(tomorrow).getByText("Cancelada")).toBeTruthy();
+    });
+    it("leads with the client for the owner and with the service for the client", () => {
+        const named = [{ ...row(2, "2026-12-27T20:00:00Z"), user: { name: "Ana", last_name: "QA" } } as unknown as Appointment];
+        show(named);
+        expect(screen.getByRole("button").textContent).toMatch(/Ana QA.*Servicio 2/);
+        cleanup();
+        show(named, false, true);
+        expect(screen.getByRole("button").textContent).toMatch(/Servicio 2.*Negocio/);
     });
     it("marks only what needs the owner's attention, and always tells the client the status", () => {
         const pending = [row(2, "2026-12-27T20:00:00Z"), row(3, "2026-12-28T18:00:00Z", "pending")];

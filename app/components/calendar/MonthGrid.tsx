@@ -47,9 +47,13 @@ export default function MonthGrid({ children, className = "", label = "Calendari
     </div>;
 }
 
-export function CalendarKeyboardHelp({ id }: { id: string }) {
+const keyboardHelp = "Usa las flechas para recorrer fechas, Inicio y Fin para ir a los extremos de la semana y Enter o Espacio para elegir. Tab sale del calendario. Para cambiar de mes, usa los botones anterior y siguiente.";
+
+/** `hidden` keeps the help for screen readers only. */
+export function CalendarKeyboardHelp({ id, hidden = false }: { id: string; hidden?: boolean }) {
+    if (hidden) return <p id={id} className="sr-only">{keyboardHelp}</p>;
     return <details className="px-1 py-2 text-xs text-neutral-600">
         <summary className="min-h-11 cursor-pointer rounded py-3 font-semibold focus-visible:outline-2 focus-visible:outline-brand-600">Ayuda de teclado del calendario</summary>
-        <p id={id} className="pb-2">Usa las flechas para recorrer fechas, Inicio y Fin para ir a los extremos de la semana y Enter o Espacio para elegir. Tab sale del calendario. Para cambiar de mes, usa los botones anterior y siguiente.</p>
+        <p id={id} className="pb-2">{keyboardHelp}</p>
     </details>;
 }

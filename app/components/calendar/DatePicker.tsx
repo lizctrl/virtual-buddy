@@ -4,14 +4,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import { manualDateError, manualDateSelectionError } from "@/app/lib/calendar-validation";
 import CalendarToolbar from "./CalendarToolbar";
-import MonthGrid from "./MonthGrid";
+import MonthGrid, { CalendarKeyboardHelp } from "./MonthGrid";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
 
-export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId }: {
+export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId, bare = false }: {
     value: string; onChange: (day: string) => void; label: string; availableDays?: readonly string[];
     disabled?: boolean; name?: string; required?: boolean; range?: { start: string; end: string }; keyboardHelpId?: string;
+    /** Only the month: no frame, visible title, help or typed date. */ bare?: boolean;
 }) {
     const today = calendarDate(new Date());
     const id = useId();
@@ -40,10 +41,10 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
     function move(offset: number) {
         setMonth(dayKey(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1))).slice(0, 7));
     }
-    return <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-brand-100 bg-white p-2 text-neutral-900">
-        <legend className="px-1 text-sm font-semibold">{label}</legend>
-        <CalendarToolbar label={monthLabel.format(first)} onMove={move} onToday={() => setMonth(today.slice(0, 7))} />
-        <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={keyboardHelpId}>
+    return <fieldset disabled={disabled} className={`min-w-0 text-neutral-900 ${bare ? "" : "rounded-xl border border-brand-100 bg-white p-2"}`}>
+        <legend className={bare ? "sr-only" : "px-1 text-sm font-semibold"}>{label}</legend>
+        <CalendarToolbar label={monthLabel.format(first)} onMove={move} onToday={bare ? undefined : () => setMonth(today.slice(0, 7))} />
+        <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
             {monthDays(first).map(date => {
                 const key = dayKey(date);
                 const available = !availableDays || availableDays.includes(key);
@@ -58,8 +59,9 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                 </button>;
             })}
         </MonthGrid>
+        {bare && <CalendarKeyboardHelp hidden id={`${id}-help`} />}
         {availableDays && <p id={`${id}-hint`} className="mt-2 text-xs text-neutral-600">Los días con punto tienen horarios disponibles. Hora de Costa Rica.</p>}
-        <details className="mt-2 text-xs text-neutral-600">
+        {!bare && <details className="mt-2 text-xs text-neutral-600">
             <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-brand-600">Escribir fecha manualmente</summary>
             <label htmlFor={id} className="mt-1 block">Fecha exacta</label>
             <input ref={manualInput} id={id} type="date" name={name} value={draft} required={required}
@@ -77,6 +79,6 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                 }}
                 className="mt-1 min-h-11 max-w-full rounded-lg border border-neutral-500 bg-white p-2 text-sm text-neutral-900" />
             {error && <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-danger-800">{error}</p>}
-        </details>
+        </details>}
     </fieldset>;
 }

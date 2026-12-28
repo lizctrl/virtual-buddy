@@ -1,10 +1,8 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useEffectEvent, useRef, type Ref, type RefObject } from "react";
 import DatePicker from "./DatePicker";
-import { calendarControl } from "./CalendarToolbar";
-import { parseDay } from "@/app/lib/calendar";
 
 /** The period name opens the date picker. */
 export function CalendarDateTrigger({ label, open, onToggle, ref }: { label: string; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
@@ -15,28 +13,26 @@ export function CalendarDateTrigger({ label, open, onToggle, ref }: { label: str
     </button>;
 }
 
-/** Local navigation only: choosing a draft date never writes or fetches data. */
-export default function CalendarDateNavigation({ selected, onSelect, onCancel }: {
-    selected: string; onSelect: (day: string) => void; onCancel: () => void;
+/** Local navigation only: floats over the calendar and picking a day goes there at once. */
+export default function CalendarDateNavigation({ selected, trigger, onSelect, onCancel }: {
+    selected: string; trigger: RefObject<HTMLButtonElement | null>; onSelect: (day: string) => void; onCancel: (restoreFocus: boolean) => void;
 }) {
-    const [draft, setDraft] = useState(selected);
-    const root = useRef<HTMLFormElement>(null);
+    const root = useRef<HTMLDivElement>(null);
+    const cancel = useEffectEvent(onCancel);
     useEffect(() => {
         root.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"][data-calendar-day]')?.focus();
-    }, []);
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (parseDay(draft)) onSelect(draft);
-    }
-    return <form ref={root} aria-label="Elegir fecha del calendario" onSubmit={submit}
+        function outside(event: PointerEvent) {
+            const target = event.target as Node;
+            // The trigger closes it by itself.
+            if (!root.current?.contains(target) && !trigger.current?.contains(target)) cancel(false);
+        }
+        document.addEventListener("pointerdown", outside);
+        return () => document.removeEventListener("pointerdown", outside);
+    }, [trigger]);
+    return <div className="relative"><div ref={root} role="group" aria-label="Elegir fecha del calendario"
         onKeyDown={event => {
-            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); }
-        }} className="mb-3 max-w-md space-y-3 rounded-xl border border-brand-100 bg-white p-3 text-neutral-900">
-        <p className="text-sm text-neutral-600">Elige una fecha o escríbela manualmente. Se conservarán la vista y los filtros actuales.</p>
-        <DatePicker label="Fecha de destino" name="calendarDate" value={draft} onChange={setDraft} required />
-        <div className="flex flex-wrap gap-2">
-            <button className={`${calendarControl} border-brand-200 text-brand-800`} disabled={!parseDay(draft)}>Ver fecha</button>
-            <button type="button" className={calendarControl} onClick={onCancel}>Cancelar</button>
-        </div>
-    </form>;
+            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(true); }
+        }} className="absolute -top-2 left-0 z-30 w-80 max-w-full rounded-xl border border-line bg-white px-3 pb-3 shadow-xl">
+        <DatePicker bare label="Ir a otra fecha" value={selected} onChange={onSelect} />
+    </div></div>;
 }
