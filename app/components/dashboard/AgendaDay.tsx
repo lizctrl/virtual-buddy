@@ -6,14 +6,14 @@ import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
-import ClientBlock, { useClientBlocks } from "./ClientBlock";
+import ClientBlock, { BlockedChip, quietButton, useClientBlocks } from "./ClientBlock";
 import RescheduleAppointment from "./RescheduleAppointment";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { clockTime, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { clockTime, timeUntil, groupCapacity, isGroupSession, eventRelatedName, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -82,9 +82,7 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
 const alertBase = "min-h-12 flex-1 basis-36 rounded-control px-4 py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 const alertButton = `${alertBase} text-white`;
 const alertSecondary = `${alertBase} border border-field bg-white text-ink hover:bg-neutral-50 focus-visible:outline-brand-700`;
-/** Actions under the detail stay quiet so the information is read first. */
-const quietButton = "min-h-11 rounded-control border border-line bg-white px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
-const contactLink = "inline-flex min-h-8 items-center text-base text-brand-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [overflow-wrap:anywhere]";
+const contactLink = "inline-flex min-h-8 min-w-0 items-center gap-1.5 text-sm text-brand-800 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [overflow-wrap:anywhere]";
 const dayInYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
 const dayWithYear = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
 
@@ -95,8 +93,8 @@ function longDate(value: string) {
 }
 
 function DetailRow({ icon, label, children }: { icon: AppIconName; label: string; children: ReactNode }) {
-    return <div className="relative min-w-0 py-3 pl-16">
-        <dt className="text-sm text-neutral-600"><span className="absolute top-1/2 left-0 flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-brand-50 text-brand-700"><AppIcon name={icon} className="size-7" /></span>{label}</dt>
+    return <div className="relative min-w-0 py-3 pl-16 max-[360px]:pl-12">
+        <dt className="text-sm text-neutral-600"><span className="absolute top-1/2 left-0 flex size-12 max-[360px]:size-10 -translate-y-1/2 items-center justify-center rounded-full bg-brand-50 text-brand-700"><AppIcon name={icon} className="size-7 max-[360px]:size-6" /></span>{label}</dt>
         {children}
     </div>;
 }
@@ -196,13 +194,28 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const upcoming = new Date(appointment.dueDate) > new Date() && ["confirmed", "pending"].includes(appointment.status);
     const businessId = personal ? undefined : (appointment.group?.participants[0] ?? appointment).service?.catalog?.business.id;
     const clientBlocked = useClientBlocks(businessId);
-    const blockButton = (row: Appointment) => {
+    const [blockChange, setBlockChange] = useState<{ userId: number; blocked: boolean } | null>(null);
+    const nowBlocked = blockChange && blockChange.userId === appointment.userId ? blockChange.blocked : clientBlocked(appointment.userId);
+    const blockButton = (row: Appointment, actions?: ReactNode) => {
+        // The shared line stays mounted while the list loads, so its buttons keep the focus.
         const initiallyBlocked = clientBlocked(row.userId);
-        return businessId !== undefined && initiallyBlocked !== undefined
-            && <ClientBlock key={row.userId} businessId={businessId} userId={row.userId} name={clientName(row)} disabled={busy} initiallyBlocked={initiallyBlocked} />;
+        return businessId !== undefined && (actions !== undefined || initiallyBlocked !== undefined)
+            && <ClientBlock key={row.userId} businessId={businessId} userId={row.userId} name={clientName(row)} disabled={busy} initiallyBlocked={initiallyBlocked}
+                actions={actions} onChange={blocked => setBlockChange({ userId: row.userId, blocked })} />;
     };
+    const { phone, email } = appointment.user ?? {};
+    const actions = updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <>
+            {!personal && !upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
+                className={`${quietButton} text-ink hover:bg-neutral-50`}>Rechazar</button>}
+            {!personal && upcoming && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
+                className={`${quietButton} text-brand-800 hover:bg-brand-50`}>Reprogramar</button>}
+            {upcoming && <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
+                className={`${quietButton} text-danger-800 hover:bg-danger-50`}>Cancelar cita</button>}
+    </>;
     const tone = toneFor(appointment.status);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
+    const until = (appointment.group || ["confirmed", "pending"].includes(appointment.status))
+        && timeUntil(new Date(appointment.dueDate), appointmentEnd(appointment), new Date());
     const capacity = groupCapacity(appointment);
     const panelWidth = 352;
     const [placement] = useState(() => {
@@ -233,27 +246,32 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-lg bg-red-600 text-white shadow-md transition-transform hover:scale-110 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"><AppIcon name="close" className="size-6 stroke-[3]" /></button>
                 {/* Each step replaces the detail; hiding it keeps the button that gets the focus back. */}
                 <div hidden={cancelling !== null || moving !== null}>
-                <AlertIcon small look={notice ? "success" : ["confirmed", "pending"].includes(appointment.status) ? "info" : "muted"} />
-                <header className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-                    <h4 id={headingId} tabIndex={-1} className="min-w-0 break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
-                    <p className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${tone.chip}`}>{appointment.group ? appointment.group.blocked ? "Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal · " : ""}${tone.label}`}</p>
+                {notice && <div className="mb-3"><AlertIcon small look="success" /></div>}
+                <header className="px-11">
+                    <h4 id={headingId} tabIndex={-1} className="break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
+                    {(appointment.group || isGroupSession(appointment)) && <p className="mt-1 text-sm text-neutral-600">Sesión grupal</p>}
+                    {(!appointment.group || appointment.group.blocked) && <p className="mt-1 text-base text-neutral-600">Estado: <span className={`font-semibold ${tone.chip} bg-transparent! bg-none!`}>{appointment.group ? "Horario bloqueado" : tone.label}</span></p>}
                 </header>
                 {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-base text-success-900">{notice}</p>}
                 <dl className="mt-4 divide-y divide-line border-y border-line text-left">
                     <DetailRow icon="calendar" label="Cuándo">
                         <dd className="text-lg leading-snug font-bold text-ink first-letter:uppercase">{longDate(appointment.dueDate)}</dd>
                         <dd className="text-base font-semibold text-brand-800">{appointmentHours(appointment)}</dd>
-                        <dd className="text-sm text-neutral-600">{duration} minutos{!appointment.endsAt && !appointment.session?.endsAt && " aprox."} · Hora de Costa Rica</dd>
+                        <dd className="text-sm text-neutral-600">{until && <><span className="font-semibold text-ink">{until}</span> · </>}{duration} minutos{!appointment.endsAt && !appointment.session?.endsAt && " aprox."}{personal && " · Hora de Costa Rica"}</dd>
                     </DetailRow>
                     {(personal || !appointment.group) && <DetailRow icon={personal ? "business" : "profile"} label={personal ? "Negocio" : "Cliente"}>
-                        <dd className="text-lg leading-snug font-bold break-words text-ink">{personal ? businessName(appointment) : clientName(appointment)}</dd>
+                        {personal ? <dd className="text-lg leading-snug font-bold break-words text-ink">{businessName(appointment)}</dd>
+                            : <>
+                                <dd className="flex flex-wrap items-center gap-x-2"><span className="min-w-0 text-lg leading-snug font-bold break-words text-ink">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</dd>
+                                {(phone || email) && <dd className="flex flex-wrap gap-x-5">
+                                    {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={contactLink}><AppIcon name="phone" className="size-4 shrink-0" />{phone}</a>}
+                                    {email && <a href={`mailto:${email}`} className={contactLink}><AppIcon name="email" className="size-4 shrink-0" />{email}</a>}
+                                </dd>}
+                            </>}
                         {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-1">
                             <p className="mb-2 text-sm text-neutral-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
                             <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
                         </dd>}
-                        {!personal && appointment.user?.phone && <dd><a href={`tel:${appointment.user.phone.replace(/[^\d+]/g, "")}`} className={contactLink}>{appointment.user.phone}</a></dd>}
-                        {!personal && appointment.user?.email && <dd><a href={`mailto:${appointment.user.email}`} className={contactLink}>{appointment.user.email}</a></dd>}
-                        {!personal && <dd>{blockButton(appointment)}</dd>}
                     </DetailRow>}
                     {appointment.venue && <DetailRow icon="location" label="Lugar">
                         <dd className="text-base font-semibold break-words text-ink">{appointment.venue.name}</dd>
@@ -292,14 +310,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     id: appointment.id, serviceName: serviceName(appointment), businessName: businessName(appointment),
                     startsAt: appointment.dueDate, endsAt: appointment.endsAt ?? appointment.session?.endsAt ?? null, status: appointment.status
                 }} />}
-                {!appointment.group && updateStatus && (upcoming || (!personal && appointment.status === "pending")) && <div className="mt-4 flex flex-wrap justify-center gap-2">
-                    {!personal && !upcoming && <button type="button" disabled={busy} onClick={() => updateStatus(appointment, "rejected")}
-                        className={`${quietButton} text-ink hover:bg-neutral-50`}>Rechazar</button>}
-                    {!personal && upcoming && <button type="button" disabled={busy} onClick={event => requestReschedule(appointment, event.currentTarget)}
-                        className={`${quietButton} text-brand-800 hover:bg-brand-50`}>Reprogramar</button>}
-                    {upcoming && <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
-                        className={`${quietButton} text-danger-800 hover:bg-danger-50`}>Cancelar cita</button>}
-                </div>}
+                {!appointment.group && (!personal && blockButton(appointment, actions ?? null) || actions && <div className="mt-4 flex justify-center gap-1.5 sm:gap-2">{actions}</div>)}
                 <p className="mt-4 text-xs text-neutral-600">{appointment.group ? `Turno #${appointment.group.slotId}` : `Reserva #${appointment.id}`}</p>
                 </div>
                 {moving && <RescheduleAppointment key={moving.id} appointment={moving} saving={saving !== null} onSave={reschedule} onClose={keepReservation} />}

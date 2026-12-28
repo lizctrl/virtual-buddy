@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { panelSecondary } from "./panel-styles";
 
@@ -19,12 +19,21 @@ export function useClientBlocks(businessId: number | undefined) {
     return (userId: number) => blocks === "unknown" ? false : blocks?.get(userId);
 }
 
-/** Blocks a client from the appointment itself, with the same rules as the Clientes section. */
-export default function ClientBlock({ businessId, userId, name, disabled, initiallyBlocked }: {
-    businessId: number; userId: number; name: string; disabled: boolean; initiallyBlocked: boolean;
+/** Quiet actions under the detail: three fit in one line even on a narrow phone. */
+export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control border border-line bg-white px-1 text-sm font-medium max-[380px]:text-xs sm:flex-none sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
+
+export function BlockedChip() {
+    return <span className="inline-flex rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Cliente bloqueado</span>;
+}
+
+/** Blocks a client from the appointment itself, with the same rules as the Clientes section.
+ * With `actions`, the button shares one line with them and the reason form takes their place. */
+export default function ClientBlock({ businessId, userId, name, disabled, initiallyBlocked, actions, onChange }: {
+    businessId: number; userId: number; name: string; disabled: boolean; /** Undefined while loading, or when the person cannot be blocked: no button. */ initiallyBlocked: boolean | undefined; actions?: ReactNode; onChange?: (blocked: boolean) => void;
 }) {
     const fieldId = useId();
-    const [blocked, setBlocked] = useState(initiallyBlocked);
+    const [changed, setChanged] = useState<boolean | null>(null);
+    const blocked = changed ?? initiallyBlocked;
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState("");
     const [error, setError] = useState("");
@@ -53,20 +62,23 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
         submitting.current = false;
         setSaving(false);
         if (!result.ok) { setError(result.message); return; }
-        setBlocked(status === "banned");
+        setChanged(status === "banned");
+        onChange?.(status === "banned");
         setNotice(status === "banned" ? `${name} ya no podrá reservar en tu negocio. Sus citas actuales siguen en pie.` : `${name} puede volver a reservar.`);
         setOpen(false);
         setReason("");
         requestAnimationFrame(() => trigger.current?.focus());
     }
 
-    return <div className="mt-1 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-        {blocked && <span className="inline-flex rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Cliente bloqueado</span>}
-        {!open && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
-            onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}
-            className={`${panelSecondary} ${blocked ? "" : "border-danger-200 text-danger-800 hover:bg-danger-50"}`}>{blocked ? saving ? "Guardando…" : "Desbloquear cliente" : "Bloquear cliente"}</button>}
-        </div>
+    const toolbar = actions !== undefined;
+    return <div className={toolbar ? "mt-4 space-y-2" : "mt-1 space-y-2"}>
+        {!(toolbar && open) && <div className={toolbar ? "flex justify-center gap-1.5 sm:gap-2" : "flex flex-wrap items-center gap-2"}>
+            {!toolbar && blocked && <BlockedChip />}
+            {!open && initiallyBlocked !== undefined && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
+                onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}
+                className={toolbar ? `${quietButton} text-neutral-700 hover:bg-neutral-50` : `${panelSecondary} ${blocked ? "" : "border-danger-200 text-danger-800 hover:bg-danger-50"}`}>{saving ? "Guardando…" : `${blocked ? "Desbloquear" : "Bloquear"}${toolbar ? "" : " cliente"}`}</button>}
+            {actions}
+        </div>}
         {open && <section aria-label={`Bloquear a ${name}`} aria-busy={saving} className="space-y-2 rounded-lg border border-danger-200 bg-danger-50 p-3 text-left">
             <label htmlFor={fieldId} className="block text-sm font-semibold text-neutral-900">Motivo del bloqueo</label>
             <textarea ref={field} id={fieldId} rows={2} maxLength={500} value={reason} disabled={saving} aria-describedby={`${fieldId}-help`}

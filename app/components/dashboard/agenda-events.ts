@@ -1,5 +1,5 @@
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
-import { calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
+import { calendarDate, calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
 import type { AvailabilityEntry, BookingSlot, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
 
@@ -147,4 +147,17 @@ export function calendarEvents(appointments: Appointment[], entries: Availabilit
     }
     return [...appointments.filter(row => !row.flexibleSlotId || !groups.has(row.flexibleSlotId)), ...groups.values()]
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id - b.id);
+}
+
+/** How soon an appointment is, by Costa Rica days. Empty once it has ended. */
+export function timeUntil(start: Date, end: Date, now: Date) {
+    if (now >= end) return "";
+    if (now >= start) return "En curso";
+    const days = Math.round((Date.parse(calendarDate(start)) - Date.parse(calendarDate(now))) / 86_400_000);
+    if (days > 1) return `En ${days} días`;
+    if (days === 1) return "Mañana";
+    const minutes = Math.ceil((+start - +now) / 60_000);
+    const hours = Math.floor(minutes / 60), rest = minutes % 60;
+    if (!hours) return `Hoy, en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
+    return rest ? `Hoy, en ${hours} h ${rest} min` : `Hoy, en ${hours} ${hours === 1 ? "hora" : "horas"}`;
 }
