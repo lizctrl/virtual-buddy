@@ -87,7 +87,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
         vi.mocked(apiGet).mockImplementation(url => url.startsWith("/api/v1/business-schedule?") ? pending.promise : url.startsWith("/api/v1/catalog?") ? new Promise(() => {}) : original(url));
         await addVenue(form);
         expect(within(form).getByRole("checkbox", { name: service.name })).toHaveProperty("checked", true);
-        expect(screen.queryByText("Agrega un servicio en Catálogos y servicios.")).toBeNull();
+        expect(screen.queryByText("Agrega un servicio en Servicios.")).toBeNull();
         await userEvent.dblClick(within(form).getByRole("button", { name: "Guardar horario" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1));
         expect(apiPut).toHaveBeenCalledWith("/api/v1/business-schedule/weekly?businessId=7", expect.objectContaining({ venueId: 5, serviceIds: [2] }));
@@ -144,7 +144,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
         const open = screen.getByRole("button", { name: "Agregar fechas" });
         await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
-        expect(screen.getByText("Agrega un servicio en Catálogos y servicios.", { exact: true })).toBeTruthy();
+        expect(screen.getByText("Agrega un servicio en Servicios.", { exact: true })).toBeTruthy();
         expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(true);
         expect(screen.queryByRole("alert")).toBeNull();
         expect(apiPut).not.toHaveBeenCalled();

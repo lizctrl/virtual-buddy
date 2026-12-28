@@ -27,6 +27,17 @@ export function datedRangeSelection(start: string, end: string, now = new Date()
 
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", timeZone: "UTC" });
 
+const shortDay = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const shortMonth = new Intl.DateTimeFormat("es-CR", { month: "short", timeZone: "UTC" });
+
+/** "lun 28 dic", "28 – 31 dic" o "28 dic – 3 ene": las fechas exactas de un período. */
+export function shortRange(start: string, end: string) {
+    const from = parseDay(start)!, to = parseDay(end)!;
+    const month = (date: Date) => shortMonth.format(date).replace(".", "");
+    if (start === end) return `${shortDay.formatToParts(from).find(part => part.type === "weekday")!.value.replace(".", "")} ${from.getUTCDate()} ${month(from)}`;
+    return `${from.getUTCDate()}${start.slice(0, 7) === end.slice(0, 7) ? "" : ` ${month(from)}`} – ${to.getUTCDate()} ${month(to)}`;
+}
+
 /** Períodos de un toque. Si hoy ya no quedan horas, empiezan mañana. */
 export function periodPresets(today: string, skipToday: boolean) {
     const base = parseDay(today)!;

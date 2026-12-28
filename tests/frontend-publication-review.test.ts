@@ -184,11 +184,11 @@ describe("VB-40 dated publication review", () => {
         expect(button("Seguir con las horas").disabled).toBe(true);
         await userEvent.click(button("2099-01-04"));
         await userEvent.click(button("Seguir con las horas"));
-        await waitFor(() => expect(document.activeElement?.textContent).toBe("2. Marca las horas"));
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("3. Marca las horas"));
         expect(screen.queryByRole("button", { name: "Seguir con las horas" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: /17:00–18:00/ }));
         await userEvent.click(button("Cambiar días"));
-        await waitFor(() => expect(document.activeElement?.textContent).toBe("1. Elige los días"));
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("2. Elige los días"));
         expect(button("2099-01-04").getAttribute("aria-pressed")).toBe("true");
         expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9 a. m. a 6 p. m.");
         expect(screen.getByRole("status").textContent).toContain("18 turnos previstos de 30 min");

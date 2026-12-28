@@ -13,9 +13,9 @@ import LegacyHours from "./LegacyHours";
 import BlockDialog, { type BlockRequest } from "./BlockDialog";
 import { blockText, scheduleBlockRange } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
-import { panelPrimary, panelSecondary } from "./panel-styles";
+import { panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
-import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
+import { choice, DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import WeeklyHoursGrid, { type ScheduleColumn } from "./WeeklyHoursGrid";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
@@ -44,7 +44,7 @@ const dots = {
     individual: "max-sm:bg-brand-500", group: "max-sm:bg-brand-600",
     weekly: "max-sm:bg-success-500", block: "max-sm:bg-danger-500"
 };
-const tab = "min-h-11 min-w-0 flex-1 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 aria-pressed:bg-brand-100 aria-pressed:text-brand-800";
+const tab = "flex min-h-11 items-center gap-2 text-left sm:justify-center min-w-0 flex-1 rounded-xl px-3 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 aria-pressed:bg-brand-100 aria-pressed:text-brand-800";
 const compactDot = { individual: "bg-brand-500", group: "bg-brand-600", weekly: "bg-neutral-500", block: "bg-danger-500" };
 const marks: Partial<Record<keyof typeof color, "success" | "close">> = { weekly: "success", block: "close" };
 function Mark({ tone }: { tone: keyof typeof color }) {
@@ -165,8 +165,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
     const managedServices = new Set(managed.map(row => row.service.id));
     const weekly = data?.weekly.filter(row => row.venueId === null ? !managedServices.has(row.service.id) :
         venues.some(venue => venue.id === row.venueId && venue.state)) ?? [];
-    const habitual = weeklyDays(managed);
-    const common = Object.values(habitual)[0];
     // El calendario parte del horario que ya rige cuando todos los servicios comparten el mismo.
     const shared = (() => {
         const rows = (data?.weekly ?? []).filter(row => services?.some(service => service.id === row.service.id))
@@ -175,11 +173,6 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         const same = byService.every(value => daysOfWeek.every(([day]) => JSON.stringify(value[day]) === JSON.stringify(byService[0][day])));
         return same && byService.length && Object.values(byService[0]).every(hours => hours.length <= 2) ? rows : [];
     })();
-    const commonHours = common && Object.values(habitual).every(hours => JSON.stringify(hours) === JSON.stringify(common));
-    const weekdays = daysOfWeek.filter(([key]) => habitual[key]).map(([, label]) => label.toLowerCase());
-    const summary = managed.length
-        ? `${weekdays.length === 5 && weekdays[0] === "lunes" && weekdays[4] === "viernes" ? "Lunes a viernes" : weekdays.join(", ")} · ${commonHours ? common.map(hour => `${hour.start} a ${hour.end}`).join(" y ") : "horarios por día"}`
-        : data?.weekly.length ? "Ya tienes horarios semanales por servicio." : "";
 
     function itemsFor(day: string) {
         const date = parseDay(day)!;
@@ -356,8 +349,8 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
 
     function renderCalendar(selection: string[], onSelect: (day: string) => void, picking?: "publish" | "block") {
         const selecting = Boolean(picking);
-        // Junto a las horas el calendario es pequeño: las etiquetas pasan a puntos, como en el celular.
-        const compact = picking === "publish";
+        // Al elegir fechas el calendario es pequeño: las etiquetas pasan a puntos, como en el celular.
+        const compact = Boolean(picking);
         const seen = new Map<string, Marker["tone"]>();
         return (
             <div className={`overflow-hidden border border-line bg-white ${compact ? "rounded-2xl" : "rounded-card"}`}>
@@ -385,7 +378,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                             onClick={() => onSelect(day)}
                             className={`relative min-w-0 p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 ${compact ? "flex min-h-11 flex-col items-center justify-center rounded-xl lg:min-h-10" : "min-h-12 text-left align-top sm:min-h-22 sm:p-1.5"} ${picking && selection.includes(day) ? picking === "block" ? "bg-danger-100 hover:bg-danger-200" : "bg-success-200 hover:bg-success-300" : "bg-white hover:bg-brand-50"} ${picking ? "" : "aria-pressed:bg-brand-50 aria-pressed:ring-2 aria-pressed:ring-brand-500 aria-pressed:ring-inset"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
                             {picking && selection.includes(day) && <span className={`absolute ${compact ? "top-1 right-1" : "top-1.5 right-1 max-[22rem]:top-1 max-[22rem]:right-0.5 sm:right-1.5"} ${picking === "block" ? "text-danger-600" : "text-success-700"}`}><AppIcon name={picking === "block" ? "close" : "success"} className={compact ? "size-3 stroke-[3]" : "size-4 stroke-[2.5] max-[22rem]:size-3"} /></span>}
-                            <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "bg-brand-700 text-white" : ""}`}>{date.getUTCDate()}</span>
+                            <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day !== today ? "" : picking ? "text-brand-800 ring-1 ring-brand-700 ring-inset" : "bg-brand-700 text-white"}`}>{date.getUTCDate()}</span>
                             <span className={compact ? "absolute bottom-1 flex gap-0.5" : "mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5"}>
                                 {shown.slice(0, 3).map((marker, i) => <span key={i} title={marker.text} className={`block size-1.5 rounded-full ${compact ? compactDot[marker.tone] : `sm:h-auto sm:w-full sm:rounded sm:px-1 sm:break-words ${color[marker.tone]} ${dots[marker.tone]}`}`}>
                                     {!compact && <span className="hidden sm:inline"><Mark tone={marker.tone} />{marker.text}</span>}
@@ -461,36 +454,19 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                     <button type="button" className={`${panelSecondary} min-h-11`} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
                 </div>
             </section>}
-            {/* Con un editor abierto, las tarjetas se reducen a una barra con los mismos botones. */}
-            <div className={editor ? "grid grid-cols-2 gap-1 rounded-card border border-line bg-white p-1.5 lg:flex" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
-                <div className={editor ? "contents" : `${card} flex flex-col items-start`}>
-                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Horario habitual</h3>
-                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Configura los días y horas en los que atiendes normalmente.</p>
-                    {summary && !loadError && !editor && <p className="mt-2 mb-3 text-sm font-semibold first-letter:uppercase">{summary}</p>}
-                    <button type="button" className={editor ? tab : `${panelPrimary} mt-auto max-md:mt-3`} aria-pressed={editor ? editor.kind === "weekly" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
-                        {loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? editor ? "Editar horario" : "Editar" : "Configurar horario"}
-                    </button>
-                </div>
-                <div className={editor ? "contents" : `${card} flex flex-col items-start`}>
-                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Horario personalizado</h3>
-                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Agrega fechas y horarios especiales cuando los necesites.</p>
-                    <div className={editor ? "contents" : "mt-auto flex flex-wrap gap-2 pt-3"}>
-                        <button type="button" className={editor ? tab : panelSecondary} aria-pressed={editor ? editor.kind === "dated" && editor.mode !== "GROUP" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}>Agregar fechas</button>
-                        <button type="button" className={editor ? tab : panelSecondary} aria-pressed={editor ? editor.kind === "dated" && editor.mode === "GROUP" : undefined} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}>Crear evento grupal</button>
-                    </div>
-                </div>
-                <div className={editor ? "contents" : `${card} flex flex-col items-start md:max-xl:col-span-2`}>
-                    <h3 hidden={Boolean(editor)} className="text-lg font-semibold">Tiempo libre</h3>
-                    <p hidden={Boolean(editor)} className="mt-1 text-sm text-neutral-600">Cierra unas horas, un feriado o tus vacaciones.</p>
-                    <button type="button" className={editor ? tab : `${panelSecondary} mt-auto max-xl:mt-3`} aria-pressed={blocking} disabled={!data || removing !== null} onClick={startBlocking}>Bloquear tiempo</button>
-                </div>
+            {/* La misma barra al entrar, al editar y al bloquear: la pantalla no cambia de forma. */}
+            <div role="group" aria-label="Qué quieres hacer" className="grid grid-cols-2 gap-1 rounded-card border border-line bg-white p-1.5 lg:flex">
+                <button type="button" className={tab} aria-pressed={editor?.kind === "weekly"} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>
+                    <AppIcon name="hours" className="size-4 shrink-0" />{loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? "Editar horario" : "Configurar horario"}</button>
+                <button type="button" className={tab} aria-pressed={editor?.kind === "dated" && editor.mode !== "GROUP"} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "INTERVALS", edit: false })}><AppIcon name="add" className="size-4 shrink-0" />Agregar fechas</button>
+                <button type="button" className={tab} aria-pressed={editor?.kind === "dated" && editor.mode === "GROUP"} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "dated", mode: "GROUP", edit: false })}><AppIcon name="clients" className="size-4 shrink-0" />Crear evento grupal</button>
+                <button type="button" className={tab} aria-pressed={blocking} disabled={!data || removing !== null} onClick={startBlocking}><AppIcon name="block" className="size-4 shrink-0" />Bloquear tiempo</button>
             </div>
             {(loadError || !data || !services) && <RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" />}
-            {notice && <p role="status" className="text-sm font-semibold text-success-800">{notice}</p>}
+            {notice && <p role="status" className="flex items-center gap-2 rounded-2xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="scroll-mt-4 focus:outline-none">
-                {editor.kind === "weekly" && !managed.length && Boolean(data?.weekly.length) && <p className="mb-3 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-950">Al guardar, este horario reemplazará el horario semanal de los servicios que elijas. Hasta entonces, sigue vigente el actual. Revisa el calendario, los servicios y el lugar.</p>}
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
+                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
@@ -499,31 +475,33 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
                         calendar={(dates, onDay) => renderCalendar(dates, day => { setSelected(day); onDay(day); }, "publish")} />}
             </div>}
             {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockSaved} />}
-            {!editor && <div className="min-w-0 max-w-full space-y-3" aria-busy={!data && !loadError}
+            {!editor && <div className={`min-w-0 max-w-full space-y-3 ${blocking ? card : ""}`} aria-busy={!data && !loadError}
                 onKeyDown={event => { if (blocking && event.key === "Escape") { event.preventDefault(); stopBlocking(); } }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 ref={calendarHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-brand-600">{blocking ? "¿Qué tiempo quieres bloquear?" : "Calendario de disponibilidad"}</h3>
+                    <h3 ref={calendarHeading} tabIndex={-1} className={`font-semibold focus-visible:outline-2 focus-visible:outline-brand-600 ${blocking ? "scroll-mt-9 text-xl tracking-tight" : "scroll-mt-24 text-lg"}`}>{blocking ? "¿Qué tiempo quieres bloquear?" : "Calendario de disponibilidad"}</h3>
                     {blocking ? <button type="button" className={panelSecondary} onClick={stopBlocking}>Cancelar</button> : <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                         {onViewAgenda && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand max-sm:order-last" onClick={onViewAgenda}>Ver ocupación en Agenda <AppIcon name="forward" className="size-4 shrink-0" /></button>}
                         <ViewSwitcher label="Vista de disponibilidad" value={calendarView} onChange={setCalendarView} list={false} />
                     </div>}
                 </div>
-                {blocking && <div role="group" aria-label="Qué bloquear" className="grid gap-2 sm:inline-grid sm:grid-cols-2">
+                {blocking && <div role="group" aria-label="Qué bloquear" className="flex flex-wrap gap-2">
                     {([["week", "Unas horas o un día"], ["month", "Varios días o vacaciones"]] as const).map(([view, label]) => <button key={view} type="button"
                         aria-pressed={(calendarView === "month") === (view === "month")} onClick={() => { setCalendarView(view); setFirstDay(""); setBlockError(""); }}
-                        className="min-h-12 rounded-control border border-line bg-white px-4 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 aria-pressed:border-brand-500 aria-pressed:bg-brand-50 aria-pressed:text-brand-900">{label}</button>)}
+                        className={`${choice} sm:flex-none`}>{label}</button>)}
                 </div>}
                 {blockError && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{blockError}</p>}
-                {blocking && calendarView === "month" && <p role="status" className={`rounded-lg p-3 text-sm ${firstDay ? "bg-brand-50 font-semibold text-brand-900" : "bg-neutral-50 text-neutral-700"}`}>
-                    {firstDay ? `Desde el ${dateName.format(parseDay(firstDay)!).replace(",", "")}. Ahora toca el último día, o toca el mismo para bloquear solo ese.` : "Toca el primer día que no atiendes y luego el último."}</p>}
-                {calendarView === "day" || calendarView === "week" ? <div className={`${card} !pt-1`}>
-                    <CalendarToolbar label={calendarView === "day" ? removalDateName.format(selectedDay) : `${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
+                {calendarView === "day" || calendarView === "week" ? <div className={blocking ? "" : `${card} !pt-1`}>
+                    <CalendarToolbar compact={blocking} label={calendarView === "day" ? removalDateName.format(selectedDay) : `${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit={calendarView === "day" ? "día" : "semana"} onMove={moveHours} onToday={() => { setSelected(today); setMonth(parseDay(`${today.slice(0, 7)}-01`)!); }} />
                     {/* Reserva el alto mientras carga otra semana, para que la página no salte. */}
                     {!data && !loadError && <div className="min-h-[38rem]" />}
                     {data && !loadError && blocking && <WeeklyHoursGrid key={`block-${visibleDates[0]}-${calendarView}`} columns={blockColumns} label="Elige las horas que quieres bloquear" onSelect={blockHours} onBlock={askUnblock} />}
                     {data && !loadError && !blocking && <WeeklyHoursGrid columns={hourColumns} onBlock={askUnblock} label={calendarView === "day" ? "Configuración del día" : "Configuración de la semana"} />}
                     {!blocking && <button type="button" className={`${panelSecondary} mt-3 min-h-11`} disabled={!data || !services || removing !== null} onClick={() => start({ kind: "weekly" })}>Editar horario habitual</button>}
-                </div> : blocking ? renderCalendar(firstDay ? [firstDay] : [], pickBlockDay, "block") : renderCalendar([selected], day => {
+                </div> : blocking ? <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
+                    <p role="status" className={`rounded-2xl p-4 text-sm lg:order-last ${firstDay ? "bg-danger-50 font-semibold text-danger-900" : "bg-neutral-50 text-neutral-700"}`}>
+                        {firstDay ? `Desde el ${dateName.format(parseDay(firstDay)!).replace(",", "")}. Ahora toca el último día, o toca el mismo para bloquear solo ese.` : "Toca el primer día que no atiendes y luego el último."}</p>
+                    {renderCalendar(firstDay ? [firstDay] : [], pickBlockDay, "block")}
+                </div> : renderCalendar([selected], day => {
                     setSelected(day);
                     const { blocks } = itemsFor(day);
                     if (blocks.length === 1) askUnblock(blocks[0].id);

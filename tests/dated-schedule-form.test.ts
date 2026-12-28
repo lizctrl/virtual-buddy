@@ -5,7 +5,7 @@ import TimePicker from "@/app/components/calendar/TimePicker";
 import { HoursFields } from "@/app/components/dashboard/schedule-controls";
 import { generateSlots, scheduleInput } from "@/app/lib/flexible-schedule";
 import { weeklyHoursError } from "@/app/components/dashboard/weekly-schedule-form";
-import { datedRangeSelection as range, datedSchedulePreview as preview, periodPresets as presets } from "@/app/components/dashboard/dated-schedule-form";
+import { datedRangeSelection as range, datedSchedulePreview as preview, periodPresets as presets, shortRange } from "@/app/components/dashboard/dated-schedule-form";
 import { DatedEditor } from "@/app/components/dashboard/schedule-editors";
 const now = new Date("2026-12-03T18:00:00Z");
 const dates = ["2026-12-07", "2026-12-08"];
@@ -125,6 +125,11 @@ describe("VB-40 continuous date selection", () => {
         expect(html(false, "INTERVALS")).toContain("Próximos 15 días");
         expect(html(true, "INTERVALS")).not.toContain("Próximos 15 días");
         expect(html(false, "GROUP")).not.toContain("Próximos 15 días");
+    });
+    it("shows the exact dates of each period", () => {
+        expect(shortRange("2026-12-28", "2026-12-28")).toBe("lun 28 dic");
+        expect(shortRange("2027-01-01", "2027-01-31")).toBe("1 – 31 ene");
+        expect(shortRange("2026-12-28", "2027-01-03")).toBe("28 dic – 3 ene");
     });
     it("builds one-tap periods across the year, starting tomorrow when today is over", () => {
         const labels = (today: string, skip: boolean) => presets(today, skip).map(row => row.periods.map(item => item.label));

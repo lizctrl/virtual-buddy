@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { weekSummary } from "@/app/components/dashboard/weekly-schedule-form";
 import { createElement, useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -131,6 +132,17 @@ describe("weekly form integration with the existing API", () => {
         const lunch = [{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }];
         expect(payload.days.find(day => day.weekDay === "Monday")?.hours).toEqual(lunch);
         expect(payload.days.find(day => day.weekDay === "Sunday")?.hours).toEqual(lunch);
+    });
+    it("reads the week back in words, joining consecutive days", async () => {
+        const day = (range: string) => [{ start: range.slice(0, 5), end: range.slice(6) }];
+        expect(weekSummary({ Monday: day("09:00-17:00"), Tuesday: day("09:00-17:00"), Wednesday: day("09:00-17:00"), Friday: day("09:00-17:00"), Saturday: [...day("08:30-12:00"), ...day("13:00-24:00")], Sunday: [] }))
+            .toBe("Lunes a miércoles, 9 a. m. a 5 p. m. · Viernes, 9 a. m. a 5 p. m. · Sábado, 8:30 a. m. a 12 p. m. y 1 p. m. a 12 a. m.");
+        expect(weekSummary({ Saturday: day("09:00-12:00"), Sunday: day("09:00-12:00") })).toBe("Sábado y domingo, 9 a. m. a 12 p. m.");
+        expect(weekSummary({})).toBe("");
+        render(createElement(WeeklyEditor, { ...props, rows: [], replaces: true }));
+        const form = screen.getByRole("form", { name: "Configurar horario habitual" });
+        expect(form.textContent!.replaceAll("\u00a0", " ")).toContain("Lunes a viernes, 9 a. m. a 5 p. m.");
+        expect(form.textContent).toContain("reemplaza el horario actual");
     });
     it("has no hour fields and cannot save an empty week", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));

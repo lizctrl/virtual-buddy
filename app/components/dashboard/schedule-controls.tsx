@@ -4,15 +4,12 @@ import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
 import { alertButton, alertSecondary } from "./panel-styles";
+export { daysOfWeek } from "./week-days";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
 export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
 export const card = "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
 export const action = "rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
-export const daysOfWeek = [
-    ["Monday", "Lunes"], ["Tuesday", "Martes"], ["Wednesday", "Miércoles"], ["Thursday", "Jueves"],
-    ["Friday", "Viernes"], ["Saturday", "Sábado"], ["Sunday", "Domingo"]
-];
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
 /** Horas de inicio exactas: la de un evento grupal o las de una configuración anterior. */

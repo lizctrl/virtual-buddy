@@ -81,3 +81,8 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - «Agregar fechas» y «Crear evento grupal» muestran días y horas lado a lado, con calendario compacto (puntos con leyenda) y una barra fija con el resumen y Guardar. En pantallas angostas son dos pasos: «Seguir con las horas» y «Cambiar días», sin perder el borrador.
 - «Nuevo lugar» y «Editar lugar» se abren en una ventana, sin mover el formulario de atrás. Tocar afuera solo la cierra si no hay nada escrito.
 - Limpieza visual de «Agregar fechas»: con un editor abierto las tarjetas son una barra de pestañas con los mismos botones; el calendario no lleva cuadrícula ni puntos de horario habitual; cada tramo de horas es un bloque con su horario; reemplazar el horario habitual es una casilla bajo las horas.
+- «Configurar horario» comparte el estilo de «Agregar fechas»: servicios como botones, semana sin cuadrícula con un bloque por tramo, y barra fija con el horario en palabras, lo que falta y Guardar. El aviso de reemplazo está en esa barra.
+- «Bloquear tiempo» y el calendario de consulta usan el mismo estilo: barra de pestañas, sin cuadrícula, un bloque verde por tramo con sus minutos exactos y uno rojo «Bloqueado» por bloqueo. Las vacaciones se eligen en el calendario pequeño.
+- Disponibilidad ya no tiene tarjetas al entrar: la barra de cuatro opciones es fija, también después de guardar o bloquear.
+- «Agregar fechas» tiene tres pasos (servicio y lugar, días, horas): el actual en petróleo y los terminados con check. Los períodos muestran sus fechas exactas y siguen el mes en curso. La barra dice primero lo que sigue.
+- Cada paso de «Agregar fechas» y «Crear evento grupal» es una sección con su tono (celeste petróleo, arena y menta); la que toca lleva borde petróleo.

@@ -37,7 +37,7 @@ describe("VB-23 owner read states", () => {
         expect(html).toContain("Cargando disponibilidad…");
         expect(html).not.toContain("Sin horarios configurados para este día.");
         expect(html).toContain('aria-busy="true"');
-        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Agregar fechas/);
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg.*?<\/svg>)?Agregar fechas/);
     });
     it("does not offer a false first-catalog onboarding during loading", () => {
         const html = renderToStaticMarkup(createElement(CatalogsServices, { businessId: 22 }));

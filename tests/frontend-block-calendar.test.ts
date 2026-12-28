@@ -114,7 +114,7 @@ describe("blocking time on the calendar", () => {
         await open(false);
         const striped = await screen.findAllByRole("button", { name: /^Quitar bloqueo\. miércoles, 6 de enero/ });
         expect(striped).toHaveLength(3);
-        expect(striped[0].closest("td")!.className).toContain("bg-danger-100");
+        expect(striped[0].closest("td")!.querySelector(".bg-danger-100")).toBeTruthy();
         expect(striped[0].closest("td")!.querySelector("svg.lucide-x")).toBeTruthy();
         expect(striped.filter(item => item.tabIndex === 0)).toHaveLength(1);
         vi.mocked(apiDelete).mockResolvedValueOnce(failure("Fallo QA"));
