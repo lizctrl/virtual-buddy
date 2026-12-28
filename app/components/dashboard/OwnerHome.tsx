@@ -1,28 +1,19 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiGet } from "@/app/lib/api/client";
 import { formatAppointment } from "@/app/lib/calendar";
 import type { OwnerOverview } from "@/app/lib/owner-overview-types";
 import OwnerToday, { type OwnerDestination } from "./OwnerToday";
 import OwnerStatistics, { statisticsPeriods, type Period } from "./OwnerStatistics";
+import AppIcon from "@/app/components/ui/AppIcon";
+import { displayMoney } from "@/app/lib/service-pricing";
+import PanelSection, { PublishedChip } from "./PanelSection";
 import { panelSecondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 const card = "min-w-0 rounded-card border border-line bg-white shadow-card";
-function Panel({ title, detail, children, action, className = "" }: {
-    title: string; detail?: string; children: ReactNode; action?: ReactNode; className?: string;
-}) {
-    return <section className={`${card} p-5 ${className}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0"><h3 className="text-lg font-semibold text-ink">{title}</h3>{detail && <p className="mt-1 text-sm text-muted">{detail}</p>}</div>
-            {action}
-        </div>
-        <div className="mt-4">{children}</div>
-    </section>;
-}
-
 function PausedNotice() {
     return <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.</p>;
 }
@@ -71,12 +62,19 @@ export default function OwnerHome({ businessId, ownerId, onAction, section = "ho
     const paused = !data.canAcceptBookings && <PausedNotice />;
     if (section === "home") return <div className="space-y-4">{paused}<OwnerToday businessId={businessId} ownerId={ownerId} data={data} onChanged={() => setRefresh(value => value + 1)} onAction={onAction} /></div>;
 
-    return <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+    const { subscription, business } = data;
+    return <div className="min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]">
         {paused}
-
-        <Panel title={subscriptionStatus} className="max-w-3xl">
-            {data.subscription ? <dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-sm text-muted">Importe contratado</dt><dd className="mt-2 text-xl font-semibold">{data.subscription.currency} {data.subscription.amount} / {data.subscription.intervalMonths} meses</dd></div><div><dt className="text-sm text-muted">Vencimiento</dt><dd className="mt-2 font-semibold">{formatAppointment(data.subscription.periodEnd)}</dd></div></dl> : <p className="text-sm text-muted">{data.business.pilotAccess ? "Tu negocio está en etapa de prueba hasta que el equipo de Virtual Buddy lo revise. Todavía no tiene plan ni precio." : "TI debe verificar el pago y activar el plan. No se habilitan permisos desde esta pantalla."}</p>}
-            <Link href="/help" className={`${panelSecondary} mt-4`}>Contactar con soporte</Link>
-        </Panel>
+        <PanelSection id="subscription-title" icon="subscription" tone={business.pilotAccess ? "petrol" : data.canAcceptBookings ? "green" : "sand"} title={subscriptionStatus} text={business.name}
+            aside={<PublishedChip on={data.canAcceptBookings} yes="Recibe reservas" no="Reservas en pausa" />}>
+            {subscription ? <dl className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">{subscription.intervalMonths === 1 ? "Cada mes" : `Cada ${subscription.intervalMonths} meses`}</dt><dd className="mb-0.5 text-2xl font-bold tracking-tight text-ink tabular-nums">{displayMoney(subscription.amount, subscription.currency)}</dd></div>
+                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">Vencimiento</dt><dd className="mb-0.5 text-lg font-bold text-ink">{formatAppointment(subscription.periodEnd)}</dd></div>
+            </dl> : <p className="text-sm text-neutral-700">{business.pilotAccess ? "Tu negocio está en etapa de prueba hasta que el equipo de Virtual Buddy lo revise. Todavía no tiene plan ni precio." : "El equipo de Virtual Buddy activa tu plan cuando confirma el pago."}</p>}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
+                <p className="text-sm text-neutral-600">¿Tienes dudas sobre tu plan?</p>
+                <Link href="/help" className={panelSecondary}><AppIcon name="help" className="size-4 shrink-0" />Contactar con soporte</Link>
+            </div>
+        </PanelSection>
     </div>;
 }

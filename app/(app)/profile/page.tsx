@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppAccount } from "@/app/components/layout/AppLayout";
-import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
+import PanelSection, { failedNotice, savedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
 import { profileFields } from "@/app/lib/profile-form";
@@ -16,7 +16,7 @@ function ProfileAvatar({ picture, initials }: { picture: string; initials: strin
     const [failed, setFailed] = useState(false);
 
     return (
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white bg-brand-100 text-xl font-bold text-brand-800 shadow-sm sm:size-24">
+        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-xl font-bold text-brand-800">
             {picture && !failed ? (
                 // User-supplied image URLs are loaded directly by the browser.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -70,58 +70,43 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
             }
             onSave(result.data.user);
             setEditing(false);
-            setNotice("Datos de la cuenta guardados.");
+            setNotice("Datos guardados.");
             requestAnimationFrame(() => editButton.current?.focus());
         } finally { setSaving(false); submitting.current = false; }
     }
 
     return (
-        <section aria-labelledby="account-details-title" className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="account-details-title" className="font-bold text-neutral-900">Datos de la cuenta</h3>
-                {!editing && (
-                    <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}>Editar datos</button>
-                )}
-            </div>
+        <PanelSection id="account-details-title" icon="profile" tone="petrol" title="Tus datos" text="Los negocios los usan para tus citas."
+            aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}>Editar datos</button>}>
             {editing ? (
-                <form ref={form} onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="mt-3 space-y-3">
-                    <Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
+                <form ref={form} onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2"><Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
                         error={fieldErrors.name} onChange={() => setFieldErrors(previous => ({ ...previous, name: undefined }))}
                         autoComplete="given-name" autoFocus required maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
                     <Input id="account-last-name" name="last_name" label="Apellidos" defaultValue={user.last_name}
                         error={fieldErrors.last_name} onChange={() => setFieldErrors(previous => ({ ...previous, last_name: undefined }))}
-                        autoComplete="family-name" maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
+                        autoComplete="family-name" maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" /></div>
                     <Input id="account-phone" name="phone" label="Teléfono" defaultValue={user.phone}
                         error={fieldErrors.phone} onChange={() => setFieldErrors(previous => ({ ...previous, phone: undefined }))}
                         type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
-                    <div className="text-sm">
-                        <p className="text-xs font-medium text-neutral-600">Correo de inicio de sesión</p>
-                        <p className="mt-1 break-all text-neutral-900">{user.email}</p>
-                    </div>
-                    {error && <p id="account-save-error" ref={errorAlert} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error}</p>}
+                    <p className="text-sm text-neutral-600">Entras con <strong className="font-semibold break-all text-ink">{user.email}</strong>. El correo no se cambia aquí.</p>
+                    {error && <p id="account-save-error" ref={errorAlert} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
                     <div className="flex flex-wrap gap-2">
                         <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
                         <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>Cancelar edición</button>
                     </div>
                 </form>
             ) : (
-                <dl className="mt-3 divide-y divide-neutral-100 text-sm">
-                    <div className="pb-3">
-                        <dt className="text-xs font-medium text-neutral-600">Nombre completo</dt>
-                        <dd className="mt-1 font-semibold break-words text-neutral-900">{user.name} {user.last_name}</dd>
-                    </div>
-                    <div className="py-3">
-                        <dt className="text-xs font-medium text-neutral-600">Correo electrónico</dt>
-                        <dd className="mt-1 font-semibold break-all text-neutral-900">{user.email}</dd>
-                    </div>
-                    <div className="pt-3">
-                        <dt className="text-xs font-medium text-neutral-600">Teléfono</dt>
-                        <dd className="mt-1 font-semibold break-words text-neutral-900">{user.phone || "Sin registrar"}</dd>
-                    </div>
+                <dl className="divide-y divide-line">
+                    {[["Nombre", `${user.name} ${user.last_name}`.trim()], ["Correo para entrar", user.email], ["Teléfono", user.phone || "Sin registrar"]].map(([label, value]) =>
+                        <div key={label} className="py-3 first:pt-0 last:pb-0">
+                            <dt className="text-sm text-neutral-600">{label}</dt>
+                            <dd className="mt-0.5 font-semibold text-ink [overflow-wrap:anywhere]">{value}</dd>
+                        </div>)}
                 </dl>
             )}
-            {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-sm text-success-800">{notice}</p>}
-        </section>
+            {notice && <p role="status" className={`mt-4 ${savedNotice}`}>{notice}</p>}
+        </PanelSection>
     );
 }
 
@@ -198,7 +183,7 @@ export default function ProfilePage() {
             if (result.ok) {
                 setSavedPicture(result.data.profile.picture);
                 setPicture(result.data.profile.picture);
-                setNotice("Perfil guardado.");
+                setNotice("Foto guardada.");
             } else {
                 setSaveError(result.message);
                 requestAnimationFrame(() => pictureError.current?.focus());
@@ -214,66 +199,51 @@ export default function ProfilePage() {
     const preview = parseProfilePicture(picture) ?? (parseProfilePicture(savedPicture) || "");
 
     return (
-        <>
-            <section lang="es" aria-labelledby="profile-title" className="mx-auto max-w-5xl rounded-2xl border border-line bg-white shadow-card">
-                <header className="flex items-center gap-3 rounded-t-2xl border-b border-line bg-white px-4 py-4 sm:px-6">
-                    <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700"><AppIcon name="profile" /></span>
-                    <div>
-                        <h1 id="profile-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Mi perfil</h1>
-                        <p className="mt-0.5 text-xs text-neutral-600">Edita tus datos y personaliza tu foto.</p>
+        <section lang="es" aria-labelledby="profile-title" className="space-y-4">
+            <header className="mb-5">
+                <h1 id="profile-title" tabIndex={-1} className="text-2xl font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Mi perfil</h1>
+                <p className="mt-1 text-sm text-muted">Tus datos y tu foto.</p>
+            </header>
+            {(loading || error) && <RequestFeedback loading="Cargando tu perfil…"
+                error={error && (error.status === 401 ? "Inicia sesión para ver tu perfil." : `No se pudo cargar tu perfil. ${error.message}`)}
+                onRetry={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} successFocusId="profile-title" />}
+            {error?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
+
+            {user && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+                <AccountDetails user={user} onSave={account => { setUser(account); updateAccount(account); }} />
+
+                <PanelSection id="profile-picture-title" icon="photo" tone="sand" title="Tu foto" text="Si no pones una, se ven tus iniciales.">
+                    <div className="flex min-w-0 flex-wrap items-center gap-4">
+                        <ProfileAvatar key={preview} picture={preview} initials={initials} />
+                        <div className="min-w-0 flex-1 basis-40">
+                            <p className="text-lg font-bold text-ink [overflow-wrap:anywhere]">{name}</p>
+                            <p role="status" className="text-sm text-neutral-600">{pictureDirty ? "Vista previa: todavía no está guardada." : "Así se ve en tu perfil."}</p>
+                        </div>
                     </div>
-                </header>
-
-                <div className="space-y-4 p-3 sm:p-5">
-                    {(loading || error) && <RequestFeedback loading="Cargando tu perfil…"
-                        error={error && (error.status === 401 ? "Inicia sesión para ver tu perfil." : `No se pudo cargar tu perfil. ${error.message}`)}
-                        onRetry={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} successFocusId="profile-title" />}
-                    {error?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
-
-                    {user && (
-                        <>
-                            <div className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl bg-neutral-50 px-4 py-5 text-neutral-900 sm:px-6">
-                                <ProfileAvatar key={preview} picture={preview} initials={initials} />
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold tracking-widest text-brand-700 uppercase">Mi cuenta</p>
-                                    <h2 className="mt-1 text-xl font-bold break-words">{name}</h2>
-                                    <p className="mt-1 text-sm break-all text-neutral-600">{user.email}</p>
-                                </div>
-                            </div>
-
-                            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-                                <AccountDetails user={user} onSave={account => { setUser(account); updateAccount(account); }} />
-
-                                <section className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
-                                    <h3 className="font-bold text-neutral-900">Foto de perfil</h3>
-                                    <p id="profile-picture-hint" className="mt-1 text-sm text-neutral-600">Pega el enlace de una imagen para previsualizarla en tu tarjeta.</p>
-
-                                    <form ref={pictureForm} onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3">
-                                        <Input id="picture" name="picture" type="url" label="Enlace de la imagen" placeholder="https://…"
-                                            aria-invalid={invalidPicture || undefined} maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
-                                            aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
-                                        <div className="flex flex-wrap gap-2">
-                                            <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
-                                                {saving ? "Guardando…" : "Guardar foto"}
-                                            </button>
-                                            {!!picture && (
-                                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>
-                                                    Usar iniciales
-                                                </button>
-                                            )}
-                                            {pictureDirty && <button type="button" className={panelSecondary} disabled={saving}
-                                                onClick={() => { editPicture(savedPicture); focusPicture(); }}>Restaurar foto guardada</button>}
-                                        </div>
-                                        {pictureDirty && <p role="status" className="text-xs text-brand-900">Vista previa sin guardar. Guarda la foto para aplicar el cambio a tu perfil.</p>}
-                                        {notice && <p role="status" className="rounded-lg bg-success-50 px-3 py-2 text-sm text-success-800">{notice}</p>}
-                                        {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{saveError}</p>}
-                                    </form>
-                                </section>
-                            </div>
-                        </>
-                    )}
-                </div>
-            </section>
-        </>
+                    <form ref={pictureForm} onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3 border-t border-line pt-4">
+                        <div>
+                            <Input id="picture" name="picture" type="url" label="Enlace de la imagen" placeholder="https://…"
+                                aria-invalid={invalidPicture || undefined} maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
+                                aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
+                            <p id="profile-picture-hint" className="mt-1 text-xs text-neutral-600">Pega el enlace de una imagen que ya esté en internet.</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
+                                {saving ? "Guardando…" : "Guardar foto"}
+                            </button>
+                            {!!picture && (
+                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>
+                                    Usar iniciales
+                                </button>
+                            )}
+                            {pictureDirty && <button type="button" className={panelSecondary} disabled={saving}
+                                onClick={() => { editPicture(savedPicture); focusPicture(); }}>Deshacer</button>}
+                        </div>
+                        {notice && <p role="status" className={savedNotice}>{notice}</p>}
+                        {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className={failedNotice}>{saveError}</p>}
+                    </form>
+                </PanelSection>
+            </div>}
+        </section>
     );
 }

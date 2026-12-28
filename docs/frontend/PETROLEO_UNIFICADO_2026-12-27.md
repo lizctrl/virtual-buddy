@@ -92,3 +92,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Clientes: filtros «Todos» y «Bloqueados», búsqueda sin acentos y una tarjeta por persona. Bloquear pide el motivo en `ConfirmDialog`.
 - Mi negocio: tres secciones pastel (`PanelSection`) para portada, ubicación y WhatsApp, con su estado a la vista y un enlace a la página pública.
 - Estadísticas: ingresos, citas y clientes de ahora arriba; abajo un período con botones (semana, mes, mes pasado u otras fechas). «Este mes» cubre el mes completo, igual que las tarjetas.
+- Suscripción y Mi perfil usan `PanelSection`. El perfil ya no repite nombre y correo: una sección de datos y otra de foto.
