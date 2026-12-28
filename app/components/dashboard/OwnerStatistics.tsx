@@ -1,0 +1,106 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Input from "@/app/components/ui/Input";
+import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import { dayKey, formatAppointment, parseDay } from "@/app/lib/calendar";
+import { ownerMetricWindows } from "@/app/lib/owner-metric-windows";
+import type { OwnerOverview, RevenueEstimate } from "@/app/lib/owner-overview-types";
+import { displayMoney } from "@/app/lib/service-pricing";
+import { toneFor } from "./agenda-events";
+import PanelSection from "./PanelSection";
+import { panelFilter } from "./panel-styles";
+
+export type Period = { from: string; until: string };
+
+const dayBefore = (key: string) => dayKey(new Date(+parseDay(key)! - 86_400_000));
+/** Todos incluyen su último día. La semana y el mes son los mismos de las tarjetas de arriba. */
+export function statisticsPeriods(now = new Date()) {
+    const { week, month } = ownerMetricWindows(now);
+    const lastMonthEnd = dayBefore(month.from);
+    return [
+        { label: "Esta semana", from: week.from, until: dayBefore(week.to) },
+        { label: "Este mes", from: month.from, until: dayBefore(month.to) },
+        { label: "Mes pasado", from: lastMonthEnd.slice(0, 8) + "01", until: lastMonthEnd }
+    ];
+}
+const rangeText = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+function Figure({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
+    // El valor se ve primero; en el orden de lectura el nombre va antes.
+    return <div className="flex min-w-0 flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">{label}{note}</dt><dd className="mb-0.5 text-2xl font-bold tracking-tight text-ink tabular-nums">{children}</dd></div>;
+}
+
+function Income({ label, revenue }: { label: string; revenue: RevenueEstimate }) {
+    return <Figure label={label} note={revenue.missingPrices > 0 && <span className="mt-1 block text-xs text-warning-800">{revenue.missingPrices === 1 ? "Falta el precio de 1 cita" : `Faltan los precios de ${revenue.missingPrices} citas`}</span>}>
+        {revenue.totals.length ? revenue.totals.map(total => <span key={total.currency} className="block">{displayMoney(total.amount, total.currency)}</span>)
+            : <span className="text-sm tracking-normal">{revenue.bookings ? "Sin precios registrados" : "Sin citas confirmadas"}</span>}
+    </Figure>;
+}
+
+/** `now` no depende de las fechas elegidas; `data` y `error` sí. Sin ninguno de los dos, el período está cargando. */
+export default function OwnerStatistics({ now, data, error, period, onPeriod, onRetry }: {
+    now: OwnerOverview | null; data?: OwnerOverview; error?: string; period: Period; onPeriod: (period: Period) => void; onRetry: () => void;
+}) {
+    const [custom, setCustom] = useState(false);
+    const periods = statisticsPeriods();
+    const start = parseDay(period.from), end = parseDay(period.until);
+    const automation = data?.automation;
+    // El porcentaje solo dice algo cuando también hay reservas creadas por el negocio.
+    const compare = !!automation && automation.percentage !== null && automation.percentage < 100;
+
+    return <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+        {now && <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[2fr_1.5fr_2fr]">
+            <PanelSection id="statistics-income" icon="income" tone="green" title="Ingresos estimados" text="Según el precio de tus citas.">
+                <dl className="grid grid-cols-2 gap-4"><Income label="Hoy" revenue={now.metrics.revenue.today} /><Income label="Este mes" revenue={now.metrics.revenue.month} /></dl>
+            </PanelSection>
+            <PanelSection id="statistics-appointments" icon="calendar" tone="petrol" title="Citas" text="Las que tienes por atender.">
+                <dl className="grid grid-cols-2 gap-4"><Figure label="Hoy">{now.counts.today}</Figure><Figure label="Próximas">{now.counts.upcoming}</Figure></dl>
+            </PanelSection>
+            <PanelSection id="statistics-clients" icon="clients" tone="petrol" title="Clientes con cita" text="Cada persona cuenta una vez." className="md:max-xl:col-span-2">
+                <dl className="grid grid-cols-3 gap-4"><Figure label="Hoy">{now.metrics.clients.today}</Figure><Figure label="Esta semana">{now.metrics.clients.week}</Figure><Figure label="Este mes">{now.metrics.clients.month}</Figure></dl>
+            </PanelSection>
+        </div>}
+
+        <PanelSection id="statistics-period" icon="statistics" tone="sand" title="Revisa un período" text={start && end && +start <= +end ? rangeText.formatRange(start, end) : "Elige las fechas."}>
+            <div role="group" aria-label="Período" className="flex flex-wrap gap-2">
+                {[...periods, null].map(item => {
+                    const active = item ? !custom && item.from === period.from && item.until === period.until : custom;
+                    return <button key={item?.label ?? "custom"} type="button" aria-pressed={active}
+                        onClick={() => { setCustom(!item); if (item) onPeriod({ from: item.from, until: item.until }); }}
+                        className={`${panelFilter} ${active ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>{item?.label ?? "Otras fechas"}</button>;
+                })}
+            </div>
+            {custom && <div className="mt-3 flex min-w-0 flex-wrap gap-3"><Input label="Desde" type="date" value={period.from} onChange={event => onPeriod({ ...period, from: event.target.value })} /><Input label="Hasta" type="date" value={period.until} onChange={event => onPeriod({ ...period, until: event.target.value })} /></div>}
+            {!data ? <div className="mt-4 min-h-60"><RequestFeedback loading="Consultando tu negocio…" error={error} onRetry={onRetry} /></div> : <>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-4 lg:grid-cols-4">
+                    <Figure label="Citas en total">{data.counts.reservations}</Figure>
+                    <Figure label="Canceladas o rechazadas">{data.counts.cancelled}</Figure>
+                    <Figure label="Clientes">{data.counts.clients}</Figure>
+                    <Figure label="Reservas hechas por tus clientes" note={<>
+                        {compare && <span className="mt-1 block text-xs"><strong className="font-semibold text-brand-700">{`${data.automation.percentage}%`}</strong> de {data.automation.measured} reservas</span>}
+                        {data.automation.unknown > 0 && <span className="mt-1 block text-xs">Sin contar <span>{data.automation.unknown}</span> {data.automation.unknown === 1 ? "antigua" : "antiguas"}</span>}
+                    </>}>{data.automation.autonomous}</Figure>
+                </dl>
+                <h3 className="mt-5 border-t border-line pt-4 font-semibold text-ink">Últimas reservas recibidas</h3>
+                {data.activity.length ? <ul className="mt-1 divide-y divide-line">{data.activity.map(item => {
+                    const look = toneFor(item.status);
+                    return <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+                        <span className="min-w-0 flex-1 basis-40 font-medium text-ink">{item.service}</span>
+                        <time dateTime={item.createdAt} className="text-neutral-600">{formatAppointment(item.createdAt)}</time>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium sm:min-w-24 sm:text-center ${look.chip}`}>{look.label}</span>
+                    </li>;
+                })}</ul> : <p className="mt-1 text-sm text-neutral-600">No se hicieron reservas en estas fechas.</p>}
+            </>}
+        </PanelSection>
+
+        {now && <details className="rounded-card border border-line bg-white px-5 py-1 text-sm"><summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">Cómo se calculan estos números</summary>
+            <div className="max-w-4xl space-y-2 pb-3 text-neutral-600">
+                <p><strong className="font-semibold text-ink">Ingresos estimados:</strong> suma del precio guardado al reservar en las citas confirmadas de hoy y de todo el mes, incluidas las futuras. Cada moneda va por separado. Es una estimación, no dinero cobrado ni ganancia neta.</p>
+                <p><strong className="font-semibold text-ink">Clientes con cita:</strong> cada persona cuenta una vez por período, aunque tenga varias citas. Incluye confirmadas y pendientes, no canceladas ni rechazadas. La semana va de lunes a domingo.</p>
+                <p><strong className="font-semibold text-ink">El período que eliges:</strong> las citas y los clientes se cuentan por la fecha de la cita, incluidas las canceladas. Las reservas de tus clientes y las últimas recibidas, por el día en que se hicieron. Las reservas antiguas no indican quién las hizo.</p>
+                <h3 className="pt-2 font-semibold text-ink">Lo que todavía no medimos</h3>
+                <dl className="space-y-2">{now.unavailable.map(metric => <div key={metric.label}><dt className="inline font-medium text-ink">{metric.label}: </dt><dd className="inline">{metric.reason}</dd></div>)}</dl>
+            </div></details>}
+    </div>;
+}

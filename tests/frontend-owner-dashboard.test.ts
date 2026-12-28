@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import OwnerHome from '@/app/components/dashboard/OwnerHome';
+import { statisticsPeriods } from '@/app/components/dashboard/OwnerStatistics';
 import BusinessActivation from '@/app/components/dashboard/BusinessActivation';
 import { apiGet, apiPost, apiPut } from '@/app/lib/api/client';
 import type { OwnerOverview } from '@/app/lib/owner-overview-types';
@@ -29,7 +30,7 @@ describe('Owner P0 dashboards with simulated transport',()=>{
  it('offers editable date filters after an API range error',async()=>{
   vi.mocked(apiGet).mockResolvedValueOnce({ok:false,status:400,message:'Rango inválido',code:null,data:null});
   render(createElement(OwnerHome,{businessId:7,ownerId:1,section:'statistics',onAction:vi.fn()}));
-  await screen.findByText('Rango inválido');expect(screen.getByLabelText('Desde')).toBeTruthy();await userEvent.click(screen.getByRole('button',{name:'Reintentar'}));await screen.findByText('321');
+  await screen.findByText('Rango inválido');expect(screen.queryByLabelText('Desde')).toBeNull();await userEvent.click(screen.getByRole('button',{name:'Otras fechas'}));expect(screen.getByLabelText('Desde')).toBeTruthy();await userEvent.click(screen.getByRole('button',{name:'Reintentar'}));await screen.findByText('321');
  });
  it('requests activation without creating a business or granting itself permissions',async()=>{
   vi.mocked(apiGet).mockResolvedValue(ok({capabilities:{superAdmin:false,owner:false,authorizedBusinessIds:[]},requests:[]}));
@@ -41,15 +42,14 @@ describe('Owner P0 dashboards with simulated transport',()=>{
 
 it('shows unique clients for each current period and separate estimated currencies without implying collection',async()=>{
  render(createElement(OwnerHome,{businessId:7,ownerId:1,section:'statistics',onAction:vi.fn()}));
- await screen.findByText('Clientes con cita esta semana');
- expect(screen.getByText('Clientes con cita hoy').nextElementSibling?.textContent).toBe('2');
- expect(screen.getByText('Clientes con cita esta semana').nextElementSibling?.textContent).toBe('4');
- expect(screen.getByText('Clientes con cita este mes').nextElementSibling?.textContent).toBe('12');
- const today=screen.getByRole('region',{name:'Ingresos estimados hoy'});
- expect(within(today).getByText(/^₡/)).toBeTruthy(); expect(within(today).getByText(/^USD /)).toBeTruthy();
- expect(within(today).getByText(/1 cita confirmada sin precio/)).toBeTruthy();
+ const clients=await screen.findByRole('region',{name:'Clientes con cita'}), income=screen.getByRole('region',{name:'Ingresos estimados'});
+ const value=(region:HTMLElement,label:string|RegExp)=>within(region).getByText(label,{selector:'dt'}).nextElementSibling?.textContent;
+ expect([value(clients,'Hoy'),value(clients,'Esta semana'),value(clients,'Este mes')]).toEqual(['2','4','12']);
+ expect(within(income).getByText(/^₡/)).toBeTruthy(); expect(within(income).getByText(/^USD /)).toBeTruthy();
+ expect(within(income).getByText('Falta el precio de 1 cita')).toBeTruthy();
+ expect(within(income).getByText('Faltan los precios de 2 citas')).toBeTruthy();
+ expect(within(income).getByText('Sin precios registrados')).toBeTruthy();
  expect(screen.getByText(/no dinero cobrado ni ganancia neta/)).toBeTruthy();
- expect(within(screen.getByRole('region',{name:'Ingresos estimados este mes'})).getByText('Sin precios registrados')).toBeTruthy();
 });
 
 describe('simple owner home',()=>{
@@ -110,5 +110,26 @@ describe('simple owner home',()=>{
   render(createElement(OwnerHome,{businessId:7,ownerId:1,onAction:vi.fn()}));
   await userEvent.click(await screen.findByRole('button',{name:/Servicio 1/}));
   expect((await screen.findByRole('alert')).textContent).toBe('Sin servicio'); expect(screen.queryByRole('dialog')).toBeNull();
+ });
+});
+
+describe('statistics period',()=>{
+ it('uses whole weeks and months in Costa Rica, across a year change',()=>{
+  expect(statisticsPeriods(new Date('2027-01-01T05:30:00Z'))).toEqual([
+   {label:'Esta semana',from:'2026-12-28',until:'2027-01-03'},{label:'Este mes',from:'2026-12-01',until:'2026-12-31'},{label:'Mes pasado',from:'2026-11-01',until:'2026-11-30'}]);
+  expect(statisticsPeriods(new Date('2027-01-15T18:00:00Z'))[2]).toEqual({label:'Mes pasado',from:'2026-12-01',until:'2026-12-31'});
+ });
+ it('keeps the current figures while another period loads and never shows the old period under the new dates',async()=>{
+  render(createElement(OwnerHome,{businessId:7,ownerId:1,section:'statistics',onAction:vi.fn()}));
+  await screen.findByText('321');
+  let answer!:(value:unknown)=>void;
+  vi.mocked(apiGet).mockImplementationOnce(()=>new Promise(resolve=>{answer=resolve as typeof answer;}));
+  await userEvent.click(screen.getByRole('button',{name:'Mes pasado'}));
+  expect(screen.getByRole('button',{name:'Mes pasado'}).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByText('321')).toBeNull(); expect(screen.getByRole('region',{name:'Clientes con cita'})).toBeTruthy();
+  const last=statisticsPeriods()[2], next=new Date(Date.parse(last.until)+86400000).toISOString().slice(0,10);
+  expect(vi.mocked(apiGet).mock.lastCall?.[0]).toContain(`from=${last.from}&to=${next}`);
+  await act(async()=>answer(ok({...data,counts:{...data.counts,reservations:45}})));
+  expect(screen.getByText('45')).toBeTruthy();
  });
 });

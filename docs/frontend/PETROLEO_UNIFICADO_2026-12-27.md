@@ -91,3 +91,4 @@ Crítica independiente sobre capturas de las nueve secciones, correcciones y seg
 - Servicios: «Editar» incluye el nombre y hay un botón para eliminar con confirmación. Con citas próximas no se elimina. `ConfirmDialog` es la confirmación común de esta acción y de los bloqueos.
 - Clientes: filtros «Todos» y «Bloqueados», búsqueda sin acentos y una tarjeta por persona. Bloquear pide el motivo en `ConfirmDialog`.
 - Mi negocio: tres secciones pastel (`PanelSection`) para portada, ubicación y WhatsApp, con su estado a la vista y un enlace a la página pública.
+- Estadísticas: ingresos, citas y clientes de ahora arriba; abajo un período con botones (semana, mes, mes pasado u otras fechas). «Este mes» cubre el mes completo, igual que las tarjetas.

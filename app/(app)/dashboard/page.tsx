@@ -48,7 +48,7 @@ const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que han reservado contigo." },
     { id: "catalogs", label: "Servicios", icon: "services", hint: "Lo que tus clientes pueden reservar, ordenado por catálogo." },
     { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Los días y las horas en que atiendes, en hora de Costa Rica." },
-    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Clientes, ingresos estimados y actividad, en hora de Costa Rica." },
+    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Cómo va tu negocio, en hora de Costa Rica." },
     { id: "location", label: "Mi negocio", icon: "business", hint: "Cómo te ven y te encuentran tus clientes." },
     { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
 ];
