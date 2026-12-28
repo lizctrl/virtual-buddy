@@ -23,7 +23,7 @@ export function useClientBlocks(businessId: number | undefined) {
 export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control border border-line bg-white px-1 text-sm font-medium max-[380px]:text-xs sm:flex-none sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
 
 export function BlockedChip() {
-    return <span className="inline-flex whitespace-nowrap rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Cliente bloqueado</span>;
+    return <span className="inline-flex whitespace-nowrap rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>;
 }
 
 /** Blocks a client from the appointment itself, with the same rules as the Clientes section.

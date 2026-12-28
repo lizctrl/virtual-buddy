@@ -101,15 +101,17 @@ describe("where the contact appears", () => {
         render(createElement(AppointmentDetail, { appointment, anchor: new DOMRect(), trigger: document.body, close: vi.fn(), saving: null, actionError: "", personal, updateStatus: undefined }));
         expect(screen.queryAllByRole("link", { name: /por WhatsApp/ })).toHaveLength(links);
     });
-    it.each([["8888 7777", false, "https://wa.me/50688887777"], ["+1 305 555 0100", false, "https://wa.me/13055550100"], ["5550002", false, null], ["8888 7777", true, null]])(
+    it.each([["8888 7777", false, "https://wa.me/50688887777"], ["+1 305 555 0100", false, "https://wa.me/13055550100"], ["5550002", false, "tel:5550002"], ["8888 7777", true, null]])(
         "client phone %s with personal=%s", (phone, personal, href) => {
         const appointment = { id: 5, userId: 9, serviceId: 2, status: "confirmed", dueDate: "2027-01-10T15:00:00Z", endsAt: "2027-01-10T15:30:00Z",
             service: { name: "Corte" }, user: { name: "Ana", last_name: "QA", phone } } as Appointment;
         render(createElement(AppointmentDetail, { appointment, anchor: new DOMRect(), trigger: document.body, close: vi.fn(), saving: null, actionError: "", personal, updateStatus: undefined }));
-        const link = screen.queryByRole("link", { name: /^WhatsApp: escribir a Ana QA/ });
+        const link = screen.queryByRole("link", { name: name => name.startsWith(phone) });
         expect(link?.getAttribute("href") ?? null).toBe(href);
-        if (link) expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-        expect(!!screen.queryByText("Teléfono incompleto para WhatsApp.")).toBe(!personal && !href);
+        if (href?.startsWith("https")) {
+            expect(link?.getAttribute("aria-label")).toContain("escribir a Ana QA por WhatsApp");
+            expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+        }
     });
     it.each([
         ["18000", "CRC", false, "₡18"], ["0", "CRC", true, "Gratis"],

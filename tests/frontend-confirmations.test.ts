@@ -208,7 +208,7 @@ describe("PR 11 reservation cancellation interaction", () => {
         await userEvent.type(screen.getByLabelText("Motivo del bloqueo"), "No llega");
         await userEvent.click(screen.getByRole("button", { name: "Confirmar bloqueo" }));
         expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/moderation", { businessId: 7, userId: appointment.userId, status: "banned", reason: "No llega" });
-        expect(await screen.findByText("Cliente bloqueado")).toBeTruthy();
+        expect(await screen.findByText("Bloqueado")).toBeTruthy();
         expect(screen.getByRole("button", { name: "Desbloquear cliente: Ana QA" })).toBeTruthy();
     });
     it("never offers the client to move or block anything", () => {

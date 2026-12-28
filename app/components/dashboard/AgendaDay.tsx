@@ -4,8 +4,7 @@ import TimeGrid from "@/app/components/calendar/TimeGrid";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
-import WhatsappLink, { ClientWhatsapp } from "@/app/components/ui/WhatsappLink";
-import { whatsappDigits } from "@/app/lib/whatsapp";
+import WhatsappLink, { ClientPhone } from "@/app/components/ui/WhatsappLink";
 import Link from "next/link";
 import ClientBlock, { BlockedChip, quietButton, useClientBlocks } from "./ClientBlock";
 import RescheduleAppointment from "./RescheduleAppointment";
@@ -93,9 +92,12 @@ function longDate(value: string) {
     return (calendarDate(date).slice(0, 4) === calendarDate(new Date()).slice(0, 4) ? dayInYear : dayWithYear).format(date);
 }
 
-function DetailRow({ icon, label, children }: { icon: AppIconName; label: string; children: ReactNode }) {
-    return <div className="relative min-w-0 py-3 pl-16 max-[360px]:pl-12">
-        <dt className="text-sm text-neutral-600"><span className="absolute top-1/2 left-0 flex size-12 max-[360px]:size-10 -translate-y-1/2 items-center justify-center rounded-full bg-brand-50 text-brand-700"><AppIcon name={icon} className="size-7 max-[360px]:size-6" /></span>{label}</dt>
+/** `highlight` gives the date its own soft panel; `inline` keeps a short value on the label's line. */
+function DetailRow({ icon, label, highlight = false, inline = false, children }: { icon: AppIconName; label: string; highlight?: boolean; inline?: boolean; children: ReactNode }) {
+    return <div className={`relative min-w-0 py-3 pr-3 pl-18 max-[360px]:pr-0 max-[360px]:pl-13 ${highlight ? "rounded-xl bg-brand-50" : "border-b border-line"} ${inline ? "flex min-h-13 flex-wrap items-center justify-between gap-x-3" : ""}`}>
+        <dt className={`text-sm ${highlight ? "text-neutral-700" : "text-neutral-600"}`}>
+            <span className={`absolute top-1/2 left-3 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-brand-700 max-[360px]:left-1.5 max-[360px]:size-10 ${highlight ? "bg-white" : ""}`}><AppIcon name={icon} className="size-7 max-[360px]:size-6" /></span>{label}
+        </dt>
         {children}
     </div>;
 }
@@ -252,35 +254,31 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                 <header className="px-11">
                     <h4 id={headingId} tabIndex={-1} className="break-words text-2xl font-bold focus-visible:outline-2 focus-visible:outline-brand-600">{serviceName(appointment)}</h4>
                     {(appointment.group || isGroupSession(appointment)) && <p className="mt-1 text-sm text-neutral-600">Sesión grupal</p>}
-                    {(!appointment.group || appointment.group.blocked) && <p className="mt-1 text-base text-neutral-600">Estado: <span className={`font-semibold ${tone.chip} bg-transparent! bg-none!`}>{appointment.group ? "Horario bloqueado" : tone.label}</span></p>}
+                    {(!appointment.group || appointment.group.blocked) && <p className={`mt-2 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${tone.chip}`}>Estado: {appointment.group ? "horario bloqueado" : tone.label}</p>}
                 </header>
                 {notice && <p role="status" className="mt-3 rounded-lg bg-success-50 p-3 text-base text-success-900">{notice}</p>}
-                <dl className="mt-4 divide-y divide-line border-y border-line text-left">
-                    <DetailRow icon="calendar" label="Cuándo">
-                        <dd className="text-lg leading-snug font-bold text-ink first-letter:uppercase">{longDate(appointment.dueDate)}</dd>
-                        <dd className="text-base font-semibold text-brand-800">{appointmentHours(appointment)}</dd>
-                        <dd className="text-sm text-neutral-600">{until && <><span className="font-semibold text-ink">{until}</span> · </>}{duration} minutos{!appointment.endsAt && !appointment.session?.endsAt && " aprox."}{personal && " · Hora de Costa Rica"}</dd>
+                <dl className="mt-4 text-left">
+                    <DetailRow icon="calendar" label="Cuándo" highlight>
+                        <dd className="text-base leading-snug font-semibold text-ink first-letter:uppercase">{longDate(appointment.dueDate)}</dd>
+                        <dd className="text-lg leading-snug font-bold text-brand-800 tabular-nums max-[360px]:text-base sm:text-xl">{appointmentHours(appointment)}</dd>
+                        <dd className="text-sm text-neutral-700">{until && <><span className="font-semibold text-ink">{until}</span> · </>}{duration} minutos{!appointment.endsAt && !appointment.session?.endsAt && " aprox."}{personal && " · Hora de Costa Rica"}</dd>
                     </DetailRow>
                     {(personal || !appointment.group) && <DetailRow icon={personal ? "business" : "profile"} label={personal ? "Negocio" : "Cliente"}>
                         {personal ? <dd className="text-lg leading-snug font-bold break-words text-ink">{businessName(appointment)}</dd>
                             : <>
-                                <dd className="flex items-start justify-between gap-2">
-                                    <span className="flex min-w-0 flex-wrap items-center gap-x-2"><span className="min-w-0 text-lg leading-snug font-bold break-words text-ink">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</span>
-                                    <ClientWhatsapp phone={phone} name={clientName(appointment)} className="-mt-2.5 -mb-1" />
-                                </dd>
+                                <dd className="flex flex-wrap items-center gap-x-2"><span className="min-w-0 text-lg leading-snug font-bold break-words text-ink">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</dd>
                                 {(phone || email) && <dd className="flex flex-wrap gap-x-5">
-                                    {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={contactLink}><AppIcon name="phone" className="size-4 shrink-0" />{phone}</a>}
+                                    {phone && <ClientPhone phone={phone} name={clientName(appointment)} className={contactLink} />}
                                     {email && <a href={`mailto:${email}`} className={contactLink}><AppIcon name="email" className="size-4 shrink-0" />{email}</a>}
                                 </dd>}
-                                {phone && whatsappDigits(phone) === undefined && <dd className="text-sm text-neutral-600">Teléfono incompleto para WhatsApp.</dd>}
                             </>}
                         {personal && appointment.service?.catalog?.business.whatsapp && <dd className="mt-1">
                             <p className="mb-2 text-sm text-neutral-600">¿Tienes una consulta o necesitas otro horario? Escríbele al negocio.</p>
                             <WhatsappLink number={appointment.service.catalog.business.whatsapp} business={businessName(appointment)} />
                         </dd>}
                     </DetailRow>}
-                    {!appointment.group && (price || !personal) && <DetailRow icon="income" label="Precio">
-                        <dd className={price ? "text-lg leading-snug font-bold text-ink" : "text-base text-neutral-600"}>{price || "Sin precio guardado"}</dd>
+                    {!appointment.group && (price || !personal) && <DetailRow icon="income" label="Precio" inline>
+                        <dd className={price ? "text-lg leading-snug font-bold text-ink" : "text-xs text-neutral-600"}>{price || "Sin precio guardado"}</dd>
                     </DetailRow>}
                     {appointment.venue && <DetailRow icon="location" label="Lugar">
                         <dd className="text-base font-semibold break-words text-ink">{appointment.venue.name}</dd>
@@ -300,8 +298,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             <p className="break-words font-semibold">{clientName(row)}</p>
                             <p className="text-xs">{toneFor(row.status).label} · Reserva #{row.id}{agreedPrice(row) && ` · ${agreedPrice(row)}`}</p>
                             {row.user?.email && <p className="break-all text-xs">{row.user.email}</p>}
-                            {row.user?.phone && <p className="break-words text-xs">{row.user.phone}</p>}
-                            <ClientWhatsapp phone={row.user?.phone} name={clientName(row)} className="mt-2" />
+                            {row.user?.phone && <ClientPhone phone={row.user.phone} name={clientName(row)} className={contactLink} />}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
                                 <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar cita de ${clientName(row)}`}</button>
