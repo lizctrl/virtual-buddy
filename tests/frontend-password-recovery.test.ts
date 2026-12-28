@@ -11,10 +11,13 @@ vi.mock("@/app/lib/api/client", () => ({ apiPost: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.location.hash = ""; });
 
 it.each([["requested", /Si hay una cuenta con ese correo/], ["unconfigured", /Todavía no podemos enviar correos/]])("explains the %s outcome without confirming the account", async (email, text) => {
-    vi.mocked(apiPost).mockResolvedValue({ ok: true, data: { email } } as never);
+    // Answer after the double click: a late second click would take the focus away from the result.
+    let answer!: (value: never) => void;
+    vi.mocked(apiPost).mockImplementation(() => new Promise<never>(resolve => { answer = resolve; }));
     render(createElement(ForgotPasswordForm, { loginHref: "/login?intent=booking" }));
     await userEvent.type(screen.getByLabelText("Correo electrónico"), "ana@example.test");
     await userEvent.dblClick(screen.getByRole("button", { name: "Enviar enlace" }));
+    answer({ ok: true, data: { email } } as never);
     const status = await screen.findByRole("status");
     expect(status.textContent).toMatch(text);
     await waitFor(() => expect(document.activeElement).toBe(status));
