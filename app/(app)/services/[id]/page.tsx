@@ -203,7 +203,7 @@ function Booking({ id }: { id: string }) {
                                     <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting}
                                         onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
                                         onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
-                                    <aside aria-label="Tu reserva" className={`-mx-4 -mb-4 min-w-0 space-y-2 rounded-b-card border-t border-line bg-white p-4 lg:static! lg:col-start-2 lg:row-start-3 lg:m-0 lg:rounded-none lg:px-0 lg:pb-0 lg:shadow-none ${selectedSlot ? "z-20 shadow-[0_-12px_24px_-16px_rgb(13_59_64/35%)] [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-0 md:[@media(min-height:36rem)]:-bottom-6" : ""}`}>
+                                    <aside aria-label="Tu reserva" className={`-mx-4 -mb-4 min-w-0 space-y-2 rounded-b-card border-t border-line bg-white p-4 lg:static! lg:col-start-2 lg:row-start-3 lg:m-0 lg:rounded-none lg:px-0 lg:pb-0 lg:shadow-none ${selectedSlot ? "z-20 shadow-bar [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-0 md:[@media(min-height:36rem)]:-bottom-6" : ""}`}>
                                         <section aria-label="Resumen de reserva" aria-live="polite" className="text-sm text-neutral-700 [overflow-wrap:anywhere]">
                                             {selectedSlot ? <>
                                                 <p className="text-base font-semibold text-ink first-letter:uppercase">{slotDay.format(new Date(selected))}</p>

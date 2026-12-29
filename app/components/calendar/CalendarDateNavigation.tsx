@@ -33,7 +33,7 @@ export default function CalendarDateNavigation({ selected, trigger, onSelect, on
     return <div className="relative"><div ref={root} role="group" aria-label="Elegir fecha del calendario"
         onKeyDown={event => {
             if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(true); }
-        }} className="absolute -top-2 left-0 z-30 w-80 max-w-full rounded-xl border border-line bg-white px-3 pb-3 shadow-xl">
+        }} className="absolute -top-2 left-0 z-30 w-80 max-w-full rounded-card border border-line bg-white px-3 pb-3 shadow-popover">
         <DatePicker bare label="Ir a otra fecha" value={selected} onChange={onSelect} />
     </div></div>;
 }

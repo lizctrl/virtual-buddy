@@ -37,10 +37,10 @@ describe("VB-62 selected weekday scroll geometry", () => {
     it("reveals a column obscured by the sticky hour rail", () => {
         const view = geometry(30, 158, 400);
         revealWeekDay(view, selected);
-        expect(view.scrollLeft).toBe(371); // visible left is 10 + 1 + 48
+        expect(view.scrollLeft).toBe(363); // visible left is 10 + 1 + 56
     });
     it("does not move a fully visible selected day or an unknown date", () => {
-        const view = geometry(60, 188, 200);
+        const view = geometry(70, 198, 200);
         revealWeekDay(view, selected);
         expect(view.scrollLeft).toBe(200);
         revealWeekDay(view, "2099-01-12");

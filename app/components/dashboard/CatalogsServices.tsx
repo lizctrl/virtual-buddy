@@ -1,5 +1,6 @@
 "use client";
 
+import { cardIcon, cardTones } from "./PanelSection";
 import { PageActions, PageFooter, PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -11,14 +12,14 @@ import { apiDelete, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client
 import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
-import { panelFilter, panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
+import { panelCount, panelFilter, panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import ConfirmDialog from "./ConfirmDialog";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { catalogDurationError, catalogNameError, serviceFormFields } from "./catalog-form";
 
 /** Un tono pastel por catálogo, siempre el mismo aunque se filtre. */
-const tones = ["bg-brand-50", "bg-warning-50/60", "bg-success-50"];
+const tones = Object.values(cardTones);
 const formPanel = "space-y-4 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
 
 // Colones y dólares primero; el resto de monedas sigue disponible.
@@ -224,9 +225,9 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     <li key={item.id ?? "all"} className="min-w-0">
                                         <button type="button" aria-pressed={selectedId === item.id} disabled={saving}
                                             onClick={() => navigate(null, item.id)}
-                                            className={`${panelFilter} ${selectedId === item.id ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
+                                            className={panelFilter}>
                                             <span className="min-w-0 break-words">{item.name}</span>
-                                            <span className={`shrink-0 rounded-full px-2 text-xs leading-5 tabular-nums ${selectedId === item.id ? "bg-white text-brand-800" : "bg-neutral-100 text-neutral-700"}`}>{item.count}</span>
+                                            <span className={panelCount}>{item.count}</span>
                                         </button>
                                     </li>
                                 ))}
@@ -276,9 +277,9 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                         )}
 
                         {visible.map(catalog => (
-                            <section key={catalog.id} aria-label={catalog.name} className={`min-w-0 rounded-card border border-line/70 p-3 sm:p-5 ${tones[catalogs.indexOf(catalog) % tones.length]}`}>
-                                <div className="mb-3 flex items-center gap-3">
-                                    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white text-brand"><AppIcon name="services" className="size-5" /></span>
+                            <section key={catalog.id} aria-label={catalog.name} className="min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5">
+                                <div className="mb-4 flex items-center gap-3">
+                                    <span className={`${cardIcon} ${tones[catalogs.indexOf(catalog) % tones.length]}`}><AppIcon name="services" className="size-[1.125rem]" /></span>
                                     <div className="min-w-0"><h3 className="text-lg leading-tight font-bold break-words text-ink">{catalog.name}</h3>
                                         <p className="text-sm text-neutral-600">{catalog.services.length} {catalog.services.length === 1 ? "servicio" : "servicios"}</p></div>
                                 </div>

@@ -4,22 +4,22 @@ Esta actualización sustituye las decisiones cromáticas anteriores. Referencia:
 
 | Token | Valor |
 |---|---|
-| Primario | #08777C |
-| Primario oscuro | #065B60 |
+| Primario | #087D83 |
+| Primario oscuro | #066B70 |
 | Petróleo | #13474C |
-| Turquesa suave | #E1F2F1 |
-| Fondo | #F5F9F8 |
+| Turquesa suave | #DDF2EF |
+| Fondo | #F5F7F8 |
 | Superficie | #FFFFFF |
-| Texto principal | #183238 |
-| Texto secundario | #53696D |
-| Bordes | #DCE7E6 |
+| Texto principal | #18343B |
+| Texto secundario | #5A6D73 |
+| Bordes | #E2E8EB |
 | Éxito | #187A64 |
 | Advertencia | #95600B |
 | Error | #B33D56 |
 
 Inter variable se sirve localmente desde @fontsource-variable/inter. No hay descarga de fuentes durante build ni solicitudes a Google del cliente. AppIcon y NotificationIcon utilizan Lucide. Tokens y escalas semánticas viven en app/globals.css; no reintroducir clases indigo/violet/purple/fuchsia. Texto pequeño sobre fondos suaves usa tonos contrastados; los colores de estado acompañan etiquetas.
 
-Controles de 44px como referencia, radio de control 10px, tarjetas 16–18px, espaciado base 4px, sombras petróleo suaves. Brand y SectionNavigation se comparten; Button/Input/Select/Badge/RequestFeedback y componentes de calendario existentes conservan sus responsabilidades. La navegación de gestión se desplaza horizontalmente en móvil y mantiene visible la selección al redimensionar; sidebar y navbar permanecen presentes desde 768px. Las imágenes de marca se generan desde design/brand/teal-*.svg mediante render-teal.mjs; los JSON anteriores quedan como historia del diseño previo.
+Controles de 44px como referencia, radio de control 8px, tarjetas 12px, espaciado base 4px, sombras petróleo suaves. Brand y SectionNavigation se comparten; Button/Input/Select/Badge/RequestFeedback y componentes de calendario existentes conservan sus responsabilidades. La navegación de gestión se desplaza horizontalmente en móvil y mantiene visible la selección al redimensionar; sidebar y navbar permanecen presentes desde 768px. Las imágenes de marca se generan desde design/brand/teal-*.svg mediante render-teal.mjs; los JSON anteriores quedan como historia del diseño previo.
 
 ## Reglas funcionales conservadas
 
@@ -133,7 +133,7 @@ Usar un lienzo gris frío tenue, tarjetas blancas con borde y sombra suaves, esq
 
 ## Shell de navegación del prototipo
 
-El lateral usa #182F3B, texto #E1EEEF, secundarios #B6CDCE y selección menta #91D9CF con texto #13474C. Mantener tarjetas/formularios claros y el primario #08777C. Gestión se renderiza una vez en el lateral; Cuenta conserva Explorar, Mis citas, avisos, perfil y ayuda. En tablet/escritorio el lateral y navbar permanecen visibles; en móvil se usa Menú. Conservar las acciones, IDs, permisos, borradores y foco; no copiar cifras del prototipo.
+El lateral usa #16343E, texto #E1EEEF, secundarios #B6CDCE y selección menta #91D9CF con texto #13474C. Mantener tarjetas/formularios claros y el primario #087D83. Gestión se renderiza una vez en el lateral; Cuenta conserva Explorar, Mis citas, avisos, perfil y ayuda. En tablet/escritorio el lateral y navbar permanecen visibles; en móvil se usa Menú. Conservar las acciones, IDs, permisos, borradores y foco; no copiar cifras del prototipo.
 
 ## Estructura común de las pantallas — 2026-12-29
 
@@ -145,3 +145,15 @@ Todas las pantallas con menú usan `app/components/layout/PageLayout.tsx`. No cr
 - **`PageFooter`**: solo guardar, confirmar o descartar. Estado a la izquierda; Cancelar y luego Guardar a la derecha. `sticky` en editores largos; sin él, cierra un formulario corto.
 - Espacios: página 16 / 24 / 32 px, 24 px entre bloques. Radio de tarjeta 12 px y de botón 8 px dentro de `.app-shell`.
 - «Mis citas» solo comparte el marco: su diseño se conserva por decisión de la propietaria.
+
+## Refinamiento visual — 2026-12-29
+
+Los valores viven en `app/globals.css`; esta sección sustituye cualquier color anterior de este documento. No repetir valores por página.
+
+- **Color**: primario #087D83, hover #066B70, menta #DDF2EF, fondo #F5F7F8, superficie #FFFFFF, línea #E2E8EB, texto #18343B, secundario #5A6D73 (el #64777D pedido no llega a 4.5:1 sobre el fondo), lateral #16343E. Sin degradados; el rayado de un día cerrado es una señal, no decoración.
+- **Letra**: Inter. Página 28/600, sección 18/600, tarjeta 16/600, texto 14, etiqueta 13/500 (`text-label`), nota 12. Dentro de `.app-shell`, `font-bold` equivale a 600. Mínimo 12 px, salvo el nombre corto de las pestañas de Disponibilidad en celular y los meses de la vista Año.
+- **Sombras**: `shadow-card` (casi plana), `shadow-popover`, `shadow-dialog` y `shadow-bar`. No escribir sombras sueltas.
+- **Selección**: menta con texto petróleo en `SegmentedControl` y `panelFilter` (usa `aria-pressed`; contador con `panelCount`). El petróleo sólido queda para la acción principal.
+- **Tarjetas**: `PanelSection` es blanca, con encabezado, línea y contenido; `tone` solo pinta el icono.
+- **Barra de herramientas**: 56 px o más. Desde 1024 px el centro queda en medio de toda la barra si los lados caben.
+- **Agenda**: columna del mes de 280 px desde 1280 px; desde 1024 px la línea de tiempo usa el alto libre (`--timeline-height`, `--week-height` en `.agenda-body`). Cada estado lleva su color en el borde izquierdo (`tones.edge`). La altura de una cita sigue saliendo de su duración: 84 px por hora.

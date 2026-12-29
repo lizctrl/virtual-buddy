@@ -1,5 +1,6 @@
 "use client";
 
+import { cardIcon, cardTones } from "./PanelSection";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PageToolbar } from "@/app/components/layout/PageLayout";
@@ -10,7 +11,7 @@ import RowCircle from "@/app/components/ui/RowCircle";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { BlockedChip } from "./ClientBlock";
 import ConfirmDialog from "./ConfirmDialog";
-import { panelFilter, panelSecondary } from "./panel-styles";
+import { panelCount, panelFilter, panelSecondary } from "./panel-styles";
 
 interface Client {
     id: number;
@@ -102,8 +103,8 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                     {[{ blocked: false, name: "Todos", count: clients.length }, { blocked: true, name: "Bloqueados", count: blockedCount }].map(item => {
                         const active = onlyBlocked === item.blocked;
                         return <li key={item.name}><button type="button" aria-pressed={active} onClick={() => { setNotice(""); setOnlyBlocked(item.blocked); }}
-                            className={`${panelFilter} ${active ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
-                            {item.name}<span className={`shrink-0 rounded-full px-2 text-xs leading-5 tabular-nums ${active ? "bg-white text-brand-800" : "bg-neutral-100 text-neutral-700"}`}>{item.count}</span>
+                            className={panelFilter}>
+                            {item.name}<span className={panelCount}>{item.count}</span>
                         </button></li>;
                     })}
                 </ul>} end={<div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o correo"
@@ -111,9 +112,9 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
             {error && <p ref={errorRef} role="alert" tabIndex={-1} className="rounded-xl bg-danger-50 px-4 py-2.5 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
             {notice && <p role="status" className="flex items-center gap-2 rounded-xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
 
-            {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line/70 bg-brand-50 p-3 sm:p-5">
-                <div className="mb-3 flex items-center gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white text-brand"><AppIcon name={onlyBlocked ? "block" : "clients"} className="size-5" /></span>
+            {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5">
+                <div className="mb-4 flex items-center gap-3">
+                    <span className={`${cardIcon} ${cardTones.petrol}`}><AppIcon name={onlyBlocked ? "block" : "clients"} className="size-[1.125rem]" /></span>
                     <div className="min-w-0"><h3 id="moderation-list-title" className="text-lg leading-tight font-bold text-ink">{onlyBlocked ? "Clientes bloqueados" : "Tus clientes"}</h3>
                         <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? "persona" : "personas"}</p></div>
                 </div>

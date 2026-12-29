@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { hourLabels } from "@/app/components/dashboard/agenda-events";
 
 const hourHeight = 84;
-const railWidth = 48;
+const railWidth = 56;
 
 /** Reveal only the selected column; never scroll the page, time axis or keyboard focus. */
 export function revealWeekDay(viewport: HTMLElement, selected: string) {
@@ -35,11 +35,11 @@ export default function WeekViewport({ label, selected, start, children }: {
     }, [selected, start]);
 
     return <div ref={scroll} role="region" tabIndex={0} aria-label={label}
-        className="max-h-[36rem] overflow-auto rounded-xl border border-brand-200 bg-white focus-visible:outline-2 focus-visible:outline-brand-600">
-        <div className="relative flex min-w-[59rem]">
-            <div aria-hidden="true" className="sticky left-0 z-30 w-12 shrink-0 border-r border-neutral-200 bg-white">
-                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-neutral-200 bg-white text-[11px] font-medium text-neutral-600">Hora CR</div>
-                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-neutral-100 pr-1 pt-1 text-right text-[11px] tracking-tight font-medium whitespace-nowrap text-neutral-500" style={{ height: hourHeight }}>
+        className="max-h-(--week-height,36rem) overflow-auto rounded-xl border border-line bg-white focus-visible:outline-2 focus-visible:outline-brand-600">
+        <div className="relative flex min-w-[59.5rem]">
+            <div aria-hidden="true" className="sticky left-0 z-30 w-14 shrink-0 border-r border-line bg-white">
+                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-line bg-white text-xs font-medium text-neutral-600">Hora CR</div>
+                {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-line pr-1.5 pt-1 text-right text-xs tracking-tight tabular-nums font-medium whitespace-nowrap text-muted" style={{ height: hourHeight }}>
                     {hourLabels[hour]}
                 </div>)}
             </div>

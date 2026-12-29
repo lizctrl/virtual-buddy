@@ -57,17 +57,17 @@ export const hourLabels = Array.from({ length: 24 }, (_, hour) => `${hour % 12 |
 
 /** Colores de estado de toda la aplicación (CONSTITUTION.md): verde, amarillo, naranja y rojo. */
 export const tones = {
-    confirmed: { label: "Confirmada", chip: "bg-[#E7F5EE] text-[#187A64]", frame: "border-[#A9D4C4]", dot: "bg-success-600" },
-    pending: { label: "Pendiente", chip: "bg-pending-100 text-pending-900", frame: "border-pending-300", dot: "bg-pending-500" },
-    cancelled: { label: "Cancelada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500" },
-    rejected: { label: "Rechazada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500" },
-    block: { label: "Bloqueo", chip: "bg-blocked-100 text-blocked-900", frame: "border-blocked-200", dot: "bg-blocked-500" }
+    confirmed: { label: "Confirmada", chip: "bg-success-100 text-success-700", frame: "border-success-200", dot: "bg-success-600", edge: "border-l-success-600" },
+    pending: { label: "Pendiente", chip: "bg-pending-100 text-pending-900", frame: "border-pending-300", dot: "bg-pending-500", edge: "border-l-pending-500" },
+    cancelled: { label: "Cancelada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
+    rejected: { label: "Rechazada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
+    block: { label: "Bloqueo", chip: "bg-blocked-100 text-blocked-900", frame: "border-blocked-200", dot: "bg-blocked-500", edge: "border-l-blocked-500" }
 };
 
 export function toneFor(status: string) {
     return Object.hasOwn(tones, status)
         ? tones[status as keyof typeof tones]
-        : { label: status, chip: "bg-neutral-100 text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" };
+        : { label: status, chip: "bg-neutral-100 text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500", edge: "border-l-neutral-500" };
 }
 
 /** Una sesión grupal bloqueada se ve roja aunque tenga reservas confirmadas. */

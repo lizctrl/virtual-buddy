@@ -29,7 +29,7 @@ export default function SectionNavigation({ label, activeKey, children, classNam
         return () => observer.disconnect();
     }, [activeKey, destination]);
     if (destination) return createPortal(<div className="sidebar-management">
-        <p className="sidebar-group-label px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em]">Gestión</p>
+        <p className="sidebar-group-label px-3 pb-2 text-xs font-medium">Gestión</p>
         <nav aria-label={label} onClick={slots.collapseMenu} className="sidebar-section-navigation">{children}</nav>
     </div>, destination);
     return <nav ref={navigation} aria-label={label} className={`dashboard-tabs flex flex-wrap ${className}`}>{children}</nav>;

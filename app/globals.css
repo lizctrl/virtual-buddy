@@ -2,17 +2,17 @@
 
 :root {
   color-scheme: light;
-  --background: #F5F9F8;
-  --foreground: #183238;
-  --app-canvas: #F5F9F8;
+  --background: #F5F7F8;
+  --foreground: #18343B;
+  --app-canvas: #F5F7F8;
   --app-surface: #FFFFFF;
-  --app-ink: #183238;
-  --app-muted: #53696D;
-  --app-line: #DCE7E6;
-  --app-brand: #08777C;
-  --app-brand-strong: #065B60;
+  --app-ink: #18343B;
+  --app-muted: #5A6D73;
+  --app-line: #E2E8EB;
+  --app-brand: #087D83;
+  --app-brand-strong: #066B70;
   --app-brand-deep: #13474C;
-  --app-brand-soft: #E1F2F1;
+  --app-brand-soft: #DDF2EF;
   --app-success: #187A64;
   --app-warning: #95600B;
   --app-danger: #B33D56;
@@ -21,7 +21,10 @@
   --app-danger-soft: #FBEFF2;
   --app-radius-control: 0.625rem;
   --app-radius-card: 1rem;
-  --app-shadow-card: 0 2px 6px rgb(19 71 76 / 3%), 0 8px 28px rgb(19 71 76 / 3%);
+  --app-shadow-card: 0 1px 2px rgb(24 52 59 / 4%);
+  --app-shadow-popover: 0 8px 24px -6px rgb(24 52 59 / 16%), 0 2px 6px rgb(24 52 59 / 6%);
+  --app-shadow-dialog: 0 20px 48px -8px rgb(24 52 59 / 28%);
+  --app-shadow-bar: 0 -8px 20px -18px rgb(24 52 59 / 30%);
   --app-space-unit: 0.25rem;
   --app-control: 2.75rem;
 }
@@ -41,28 +44,28 @@
   --color-success: var(--app-success);
   --color-warning: var(--app-warning);
   --color-danger: var(--app-danger);
-  --color-field: #6F8E90;
-  --color-brand-50: #F0F9F8;
-  --color-brand-100: #E1F2F1;
-  --color-brand-200: #B9DAD7;
+  --color-field: #7A8F96;
+  --color-brand-50: #F0F8F7;
+  --color-brand-100: var(--app-brand-soft);
+  --color-brand-200: #B5DBD7;
   --color-brand-300: #8DBDB9;
   --color-brand-400: #559D9D;
-  --color-brand-500: #08777C;
-  --color-brand-600: #08777C;
-  --color-brand-700: #065B60;
-  --color-brand-800: #13474C;
-  --color-brand-900: #183238;
+  --color-brand-500: var(--app-brand);
+  --color-brand-600: var(--app-brand);
+  --color-brand-700: var(--app-brand-strong);
+  --color-brand-800: var(--app-brand-deep);
+  --color-brand-900: var(--app-ink);
   --color-brand-950: #10282D;
-  --color-neutral-50: #F5F9F8;
-  --color-neutral-100: #EDF3F2;
-  --color-neutral-200: #DCE7E6;
-  --color-neutral-300: #BDCFCD;
-  --color-neutral-400: #53696D;
-  --color-neutral-500: #53696D;
-  --color-neutral-600: #53696D;
-  --color-neutral-700: #38545A;
-  --color-neutral-800: #254248;
-  --color-neutral-900: #183238;
+  --color-neutral-50: var(--app-canvas);
+  --color-neutral-100: #EDF1F3;
+  --color-neutral-200: var(--app-line);
+  --color-neutral-300: #C3CED3;
+  --color-neutral-400: var(--app-muted);
+  --color-neutral-500: var(--app-muted);
+  --color-neutral-600: var(--app-muted);
+  --color-neutral-700: #3E555C;
+  --color-neutral-800: #294249;
+  --color-neutral-900: var(--app-ink);
   --color-neutral-950: #10282D;
   --color-success-50: #EFF9F4;
   --color-success-100: #E7F5EE;
@@ -116,13 +119,22 @@
   --radius-control: var(--app-radius-control);
   --radius-card: var(--app-radius-card);
   --shadow-card: var(--app-shadow-card);
+  --shadow-popover: var(--app-shadow-popover);
+  --shadow-dialog: var(--app-shadow-dialog);
+  --shadow-bar: var(--app-shadow-bar);
+  --text-label: .8125rem;
+  --text-label--line-height: 1.125rem;
   --font-sans: "Inter Variable", Inter, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-  h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
+  h1 { letter-spacing: -0.025em; }
+  h2, h3 { letter-spacing: -0.012em; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, a, summary, input, select, textarea { transition: background-color .15s, border-color .15s, color .15s; }
+  time, dd { font-variant-numeric: tabular-nums; }
   h1 { font-weight: 700; }
   button, input, select, textarea { font: inherit; }
   button:not(:disabled), summary, select { cursor: pointer; }
@@ -137,11 +149,12 @@
 }
 
 /* These are shared shell styles, not page-specific layout overrides. */
-.app-brand-mark { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: var(--app-brand); color: white; font-size: 18px; letter-spacing: -2px; font-weight: 800; box-shadow: 0 3px 8px rgb(8 119 124 / 12%); }
+.app-brand-mark { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: var(--app-brand); color: white; font-size: 18px; letter-spacing: -2px; font-weight: 800;  }
 .app-navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--app-brand); }
 .app-main { scrollbar-gutter: stable; }
 /* Medidas del panel. En pantallas táctiles los controles conservan 44 px; las páginas públicas no cambian. */
-.app-shell { --app-radius-card: .75rem; --app-radius-control: .5rem; }
+/* Títulos y cifras en 600: una sola fuerza para todo el panel. */
+.app-shell { --app-radius-card: .75rem; --app-radius-control: .5rem; --font-weight-bold: 600; }
 @media (min-width: 64rem) { .app-shell { --app-control: 2.5rem; } }
 .page-title { font-size: 1.5rem; line-height: 1.2; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; }
 @media (min-width: 40rem) { .page-title { font-size: 1.75rem; } }
@@ -151,6 +164,8 @@
 .dashboard-tabs { border: 1px solid var(--app-line); border-radius: 14px; background: white; padding: 6px; gap: 4px; }
 .dashboard-tabs button { border: 0; border-radius: 10px; }
 .dashboard-tabs button[aria-pressed="true"] { background: var(--app-brand-soft); color: var(--app-brand-strong); }
+/* En pantallas altas la línea de tiempo usa el alto libre, para que la página no tenga otro desplazamiento. */
+@media (min-width: 64rem) { .agenda-body { --timeline-height: max(24rem, calc(100dvh - 22.5rem)); --week-height: max(24rem, calc(100dvh - 26rem)); } }
 .calendar-timeline-event { border-left-width: 3px; }
 .calendar-timeline-event:is(:hover, :focus-within) { min-height: 3.25rem; overflow: visible; z-index: 30; }
 .calendar-timeline-event:is(:hover, :focus-within) > span { height: auto; min-height: 100%; overflow: visible; }
@@ -194,9 +209,9 @@
 }
 
 /* Navegación petróleo: el fondo oscuro pertenece al shell, no a los formularios. */
-:root { --app-sidebar: #182F3B; --app-sidebar-text: #E1EEEF; --app-sidebar-muted: #B6CDCE; --app-sidebar-active: #91D9CF; }
-.app-sidebar { background: var(--app-sidebar); color: var(--app-sidebar-text); border-color: #304B57; scrollbar-width: thin; scrollbar-color: #587480 transparent; }
-.app-sidebar > div:first-child { border-color: #304B57; }
+:root { --app-sidebar: #16343E; --app-sidebar-text: #E1EEEF; --app-sidebar-muted: #B6CDCE; --app-sidebar-active: #91D9CF; }
+.app-sidebar { background: var(--app-sidebar); color: var(--app-sidebar-text); border-color: #2C4A55; scrollbar-width: thin; scrollbar-color: #587480 transparent; }
+.app-sidebar > div:first-child { border-color: #2C4A55; }
 .app-sidebar > div:first-child a { color: #FFFFFF; }
 .app-sidebar .app-brand-mark { background: var(--app-sidebar-active); color: #13474C; box-shadow: none; }
 .app-sidebar button[aria-controls="application-navigation"] { color: var(--app-sidebar-text); border-color: #587480; }
@@ -204,22 +219,22 @@
 .app-sidebar .app-navigation a { color: var(--app-sidebar-text); }
 .app-sidebar .app-navigation a:hover, .sidebar-section-navigation > :hover { background: #294957; color: white; }
 .app-sidebar .app-navigation a[aria-current="page"], .sidebar-section-navigation > button[aria-pressed="true"] { background: var(--app-sidebar-active); color: #13474C; box-shadow: inset 3px 0 #C9F4EA; font-weight: 650; }
-.sidebar-business-card { position: relative; margin: 16px 16px 8px; padding: 14px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #48636D; background: #264652; border-radius: 14px; font-size: 14px; }
+.sidebar-business-card { position: relative; margin: 16px 16px 4px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid #3B5963; background: #21424D; border-radius: 12px; font-size: 14px; }
 .sidebar-business-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; color: #17333D; }
 .sidebar-business-card:has(> select:hover) { background: #2F5260; }
 .sidebar-business-card:has(> select:focus-visible) { outline: 2px solid white; outline-offset: 2px; }
 .sidebar-business-card p:last-child { color: var(--app-sidebar-muted); }
-.sidebar-business-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: #D1F0E6; color: #13474C; font-weight: 700; }
+.sidebar-business-avatar { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: #D1F0E6; color: #13474C; font-weight: 700; }
 .sidebar-management { padding: 16px 16px 0; }
-.sidebar-section-navigation { display: flex; flex-direction: column; gap: 4px; }
-.sidebar-section-navigation > button, .sidebar-section-navigation > a { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px; color: var(--app-sidebar-text); font-size: 14px; text-align: left; white-space: normal; }
+.sidebar-section-navigation { display: flex; flex-direction: column; gap: 2px; }
+.sidebar-section-navigation > button, .sidebar-section-navigation > a { display: flex; align-items: center; width: 100%; min-height: var(--app-control); padding: 8px 12px; border: 0; border-radius: 8px; color: var(--app-sidebar-text); font-size: 14px; text-align: left; white-space: normal; }
 .app-sidebar:has(.sidebar-management) .app-navigation a[href="/dashboard"] { display: none; }
-.sidebar-account { border-color: #304B57; }
+.sidebar-account { border-color: #2C4A55; }
 .sidebar-account a, .sidebar-account p, .sidebar-account button { color: var(--app-sidebar-text); }
 .sidebar-account button { color: #FFD1DB; }
 .app-sidebar :focus-visible { outline-color: #C9F4EA; }
 /* Una sola flecha para todos los desplegables, separada del borde. */
-select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353696D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
+select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6D73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
 @media (forced-colors: active) { select:not([multiple]) { appearance: auto; background-image: none; } }
 /* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
 [data-calendar-day]:focus-visible { outline-offset: -3px; }

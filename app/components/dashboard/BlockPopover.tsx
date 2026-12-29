@@ -36,7 +36,7 @@ export default function BlockPopover({ title, anchor, onClose, children }: { tit
     return <>
         <div aria-hidden="true" className="fixed inset-0 z-40 bg-brand-900/40 sm:bg-transparent" onClick={onClose} />
         <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}
-            className="detail-in fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] space-y-3 overflow-y-auto rounded-t-2xl border border-line bg-white p-4 text-sm text-ink shadow-[0_12px_32px_rgb(16_40_45/0.18)] focus:outline-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:w-80 sm:rounded-xl">
+            className="detail-in fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] space-y-3 overflow-y-auto rounded-t-2xl border border-line bg-white p-4 text-sm text-ink shadow-popover focus:outline-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:w-80 sm:rounded-xl">
             <div className="flex items-start justify-between gap-2">
                 <h4 id={titleId} className="min-w-0 pt-2 text-base font-semibold break-words first-letter:uppercase">{title}</h4>
                 <button type="button" aria-label="Cerrar" title="Cerrar" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 sm:size-9"><AppIcon name="close" className="size-5" /></button>

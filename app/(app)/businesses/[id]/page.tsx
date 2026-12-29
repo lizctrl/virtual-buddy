@@ -92,7 +92,7 @@ function BusinessDetail({ id }: { id: string }) {
                                 text={business.acceptsBookings ? "Toca uno para ver sus días y horas." : "Este emprendimiento todavía no ofrece reservas en línea."}>
                                 {catalogs.length > 1 && <div role="group" aria-label="Categorías de servicios" className="mb-5 flex flex-wrap gap-2">
                                     {[{ id: null, name: "Todos" }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id} onClick={() => setCatalogId(catalog.id)}
-                                        className={`${panelFilter} max-w-full [overflow-wrap:anywhere] ${catalogId === catalog.id ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>{catalog.name}</button>)}
+                                        className={`${panelFilter} max-w-full [overflow-wrap:anywhere]`}>{catalog.name}</button>)}
                                 </div>}
                                 <div className="space-y-6">
                                     {visible.map(catalog => <section key={catalog.id} aria-labelledby={`catalog-${catalog.id}`} className="min-w-0">

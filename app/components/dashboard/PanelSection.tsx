@@ -1,22 +1,24 @@
 import type { ReactNode } from "react";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 
-const tones = { petrol: "bg-brand-50", sand: "bg-warning-50/60", green: "bg-success-50" };
+/** El tono solo pinta el icono: la tarjeta siempre es blanca. */
+export const cardTones = { petrol: "bg-brand-soft text-brand-strong", sand: "bg-warning-100 text-warning-800", green: "bg-success-100 text-success-700" };
+export const cardIcon = "grid size-9 shrink-0 place-items-center rounded-control";
 
-/** Sección pastel con icono, título y una tarjeta blanca dentro. `aside` va a la derecha del título. */
+/** Tarjeta blanca: encabezado con icono y título, una línea y el contenido. `aside` va a la derecha del título. */
 export default function PanelSection({ id, icon, title, text, textId, tone, aside, className = "", children }: {
-    id: string; icon: AppIconName; title: string; text: string; textId?: string; tone: keyof typeof tones; aside?: ReactNode; className?: string; children: ReactNode;
+    id: string; icon: AppIconName; title: string; text: string; textId?: string; tone: keyof typeof cardTones; aside?: ReactNode; className?: string; children: ReactNode;
 }) {
-    return <section aria-labelledby={id} className={`flex min-w-0 flex-col rounded-card border border-line/70 p-3 sm:p-5 ${tones[tone]} ${className}`}>
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white text-brand"><AppIcon name={icon} className="size-5" /></span>
+    return <section aria-labelledby={id} className={`flex min-w-0 flex-col rounded-card border border-line bg-white shadow-card ${className}`}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
+            <span className={`${cardIcon} ${cardTones[tone]}`}><AppIcon name={icon} className="size-[1.125rem]" /></span>
             <div className="min-w-0 flex-1 basis-40">
                 <h2 id={id} tabIndex={-1} className="text-lg leading-tight font-bold break-words text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">{title}</h2>
-                <p id={textId} className="text-sm text-neutral-600">{text}</p>
+                <p id={textId} className="mt-0.5 text-sm text-muted">{text}</p>
             </div>
             {aside}
         </div>
-        <div className="min-w-0 flex-1 rounded-xl border border-line bg-white p-4 sm:p-5">{children}</div>
+        <div className="min-w-0 flex-1 p-4 sm:p-5">{children}</div>
     </section>;
 }
 

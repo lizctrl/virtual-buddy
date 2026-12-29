@@ -32,7 +32,7 @@ export default function MonthGrid({ children, className = "", label = "Calendari
         if (target !== null) buttons[target].focus();
     }
     return <div role="group" aria-label={label} aria-describedby={helpId} className="min-w-0 text-neutral-900">
-        <div className="grid grid-cols-7 py-2 text-center text-[10px] font-semibold text-neutral-600 sm:text-xs" aria-hidden="true">
+        <div className="grid grid-cols-7 py-2 text-center text-xs font-medium text-muted" aria-hidden="true">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(day => <span key={day}>{day}</span>)}
         </div>
         <div onKeyDown={navigate} onFocusCapture={event => {

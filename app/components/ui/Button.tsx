@@ -13,9 +13,9 @@ export default function Button({
 }: ButtonProps) {
 
     const variants = {
-        primary: "border border-transparent bg-brand hover:bg-brand-strong text-white shadow-xs",
-        secondary: "border border-line bg-surface hover:border-brand-200 hover:bg-brand-soft text-ink",
-        ghost: "border border-transparent text-muted hover:bg-brand-soft hover:text-brand-strong",
+        primary: "border border-transparent bg-brand hover:bg-brand-strong active:bg-brand-deep text-white",
+        secondary: "border border-line bg-surface hover:border-neutral-300 hover:bg-neutral-50 active:bg-neutral-100 text-ink",
+        ghost: "border border-transparent text-muted hover:bg-neutral-100 hover:text-ink",
         danger: "border border-transparent bg-danger-700 hover:bg-danger-800 text-white"
     };
 

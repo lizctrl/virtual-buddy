@@ -176,8 +176,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
                 <div ref={setSidebarIdentity} />
                 <div ref={setSidebarNavigation} />
-                <p className="sidebar-group-label px-7 pt-5 text-[11px] font-semibold uppercase tracking-[0.08em]">Tu cuenta</p>
-                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-1 px-4 py-3">
+                <p className="sidebar-group-label px-7 pt-5 text-xs font-medium">Tu cuenta</p>
+                <nav aria-label="Menú principal" className="app-navigation flex flex-col gap-0.5 px-4 py-2">
                     {items.map(item => (
                         <Link
                             key={item.href}
@@ -185,7 +185,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             aria-current={isActive(item.href) ? "page" : undefined}
                             onClick={closeNavigation}
                             className={`
-                                flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand-700
+                                flex min-h-(--app-control) items-center gap-3 rounded-control px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-700
                                 ${isActive(item.href)
                                     ? "bg-brand-soft font-semibold text-brand-strong"
                                     : "text-muted hover:bg-neutral-50 hover:text-ink"}
@@ -218,10 +218,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <header aria-label="Barra superior" className={`sticky top-0 z-40 ${pathname === "/dashboard" ? "hidden md:flex" : "flex"} h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6 md:relative lg:px-8`}>
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
                         {pathname !== "/dashboard" && <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
-                            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-                            <AppIcon name="back" className="size-5" /> Volver
+                            className="-ml-2 inline-flex min-h-(--app-control) shrink-0 items-center gap-2 rounded-control px-2 text-sm font-medium text-brand-strong hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+                            <AppIcon name="back" className="size-[1.125rem]" /> Volver
                         </button>}
                         <nav aria-label="Ruta" className={`hidden min-w-0 items-center gap-1.5 text-sm sm:flex ${pathname === "/dashboard" ? "" : "md:hidden lg:flex"}`}>
                             {trail.map((step, index) => <CrumbItem key={step.label} first={!index} current={index > 0}>{step.href ? <Link href={step.href} className="rounded hover:text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">{step.label}</Link> : step.label}</CrumbItem>)}
@@ -229,11 +229,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                         </nav>
                     </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
-                        {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-semibold text-brand-deep hover:bg-brand-soft sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-4" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
+                        {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-(--app-control) items-center gap-2 rounded-control border border-line px-3 text-sm font-medium text-ink hover:border-neutral-300 hover:bg-neutral-50 sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-[1.125rem]" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
                         {displayedUser ? <>
                             <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"
-                                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
-                                <AppIcon name="notifications" className="size-5" />
+                                className="inline-flex min-h-(--app-control) min-w-(--app-control) items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-700">
+                                <AppIcon name="notifications" className="size-[1.125rem]" />
                             </Link>
                             <AccountMenu name={displayedUser.name} email={displayedUser.email} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
                         </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">

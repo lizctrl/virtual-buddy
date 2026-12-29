@@ -169,7 +169,7 @@ function ConfirmChange({ confirmation, busy, error, onCancel, onConfirm }: { con
         return () => { if (confirmation.trigger?.isConnected) confirmation.trigger.focus(); };
     }, [confirmation]);
     return <dialog ref={dialog} aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-text" aria-busy={busy} onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}
-        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-center text-ink shadow-[0_24px_64px_rgb(16_40_45/0.35)] backdrop:bg-brand-900/60">
+        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-center text-ink shadow-dialog backdrop:bg-brand-900/60">
         <AlertIcon look="warning" small />
         <h2 id="admin-confirm-title" className="mt-4 text-xl font-bold">{confirmation.title}</h2>
         <p id="admin-confirm-text" className="mt-3 text-base text-neutral-700 [overflow-wrap:anywhere]">{confirmation.detail}</p>

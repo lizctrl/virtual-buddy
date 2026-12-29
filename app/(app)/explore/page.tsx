@@ -5,7 +5,7 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PanelSection from "@/app/components/dashboard/PanelSection";
-import { panelFilter, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { panelCount, panelFilter, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { CoverArtIcon } from "@/app/components/directory/BusinessCover";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import Select from "@/app/components/ui/Select";
@@ -111,8 +111,8 @@ export default function ExplorePage() {
                                     {(["businesses", "services"] as const).map(mode => (
                                         <button type="button" key={mode} aria-pressed={tab === mode}
                                             onClick={() => { setTab(mode); setLimit(pageSize); }}
-                                            className={`${panelFilter} ${tab === mode ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>
-                                            {mode === "businesses" ? "Emprendimientos" : "Servicios"} <span className="font-normal tabular-nums">{totals[mode]}</span>
+                                            className={panelFilter}>
+                                            {mode === "businesses" ? "Emprendimientos" : "Servicios"} <span className={panelCount}>{totals[mode]}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -132,7 +132,6 @@ export default function ExplorePage() {
                                         <li key={business.id} className="min-w-0">
                                             <Link href={`/businesses/${business.id}`} className={`${card} flex-col`}>
                                                 <span aria-hidden="true" className="relative block h-14 shrink-0 overflow-hidden text-white" style={{ backgroundColor: coverHex(business.coverColor) }}>
-                                                    <span className="absolute inset-0 bg-linear-to-r from-black/10 via-transparent to-white/10" />
                                                     {isCoverArt(business.coverArt) && <CoverArtIcon art={business.coverArt} className="absolute right-4 -bottom-4 size-20 -rotate-12 opacity-30" />}
                                                 </span>
                                                 <div className="flex flex-1 flex-col px-4 pb-4 sm:px-5">

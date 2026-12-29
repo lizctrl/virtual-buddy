@@ -37,7 +37,7 @@ type CalendarProps = (
         onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
 const card = "rounded-card border border-line bg-white shadow-card";
-const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-lg text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700";
+const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-700";
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
 export default function AppointmentCalendar(props: CalendarProps) {
@@ -208,9 +208,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
         return result.ok && (result.data.email ?? true);
     }
 
+    /** El mes al lado del día: solo números y puntos, sin cuadrícula. */
+    const mini = view === "day" && !personal;
     const monthGrid = (
         <>
-            <MonthGrid keyboardHelpId={gridHelp} className="gap-px overflow-hidden rounded-xl border border-neutral-100 bg-neutral-100">
+            <MonthGrid keyboardHelpId={gridHelp} className={mini ? "gap-0.5" : "gap-px overflow-hidden rounded-xl border border-line bg-line"}>
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
@@ -234,21 +236,21 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             aria-current={key === today ? "date" : undefined}
                             aria-pressed={key === selected}
                             aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayPending ? `, ${dayPending} ${dayPending === 1 ? "pendiente" : "pendientes"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}${open.length ? `, atiendes ${open.join(" y ")}` : ""}`}
-                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
-                                ? "border-brand-100 bg-brand-50/40 ring-1 ring-inset ring-brand-200"
-                                : currentMonth ? "border-white bg-white hover:bg-brand-50/70" : "border-transparent bg-neutral-50/50 text-neutral-500 hover:border-brand-200"}`}>
-                            <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${view === "month" ? "sm:self-end" : ""} ${key === today ? "bg-brand-700 text-white" : ""}`}>
+                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-700 ${mini ? "min-h-11 justify-center gap-0.5! rounded-control" : view === "day" ? "min-h-8 justify-center" : personal ? "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5" : "min-h-20 p-1.5 lg:min-h-28 lg:items-stretch lg:p-2.5"} ${key === selected
+                                ? "border-brand-100 bg-brand-50 ring-1 ring-inset ring-brand-200"
+                                : currentMonth ? "border-white bg-white hover:bg-brand-50/70" : `border-transparent text-neutral-500 ${mini ? "bg-white hover:bg-brand-50/70" : "bg-neutral-50 hover:border-brand-200"}`}`}>
+                            <span className={`flex items-center justify-center rounded-full tabular-nums ${mini ? "size-7 text-sm font-medium" : "size-6 text-xs font-semibold"} ${view !== "month" ? "" : personal ? "sm:self-end" : "lg:self-end"} ${key === today ? "bg-brand-700 text-white" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
-                            <span className={`flex max-w-full items-center gap-0.5 ${view === "month" ? "sm:hidden" : ""}`} aria-hidden="true">
+                            <span className={`flex max-w-full items-center gap-0.5 ${view !== "month" ? "" : personal ? "sm:hidden" : "lg:hidden"}`} aria-hidden="true">
                                 {entries.slice(0, 3).map(entry => <span key={entry.key} className={`${view === "day" ? "size-1.5" : "size-2"} rounded-full ${toneFor(entry.status).dot}`} />)}
                             </span>
-                            {open.length > 0 && view === "month" && <span className="h-1 w-5 rounded-full bg-brand-300 sm:hidden" aria-hidden="true" />}
-                            <span className={view === "month" ? "hidden min-w-0 space-y-1 sm:block" : "hidden"} aria-hidden="true">
-                                {open.slice(0, 2).map(hours => <span key={hours} className="block rounded bg-brand-50 px-1.5 py-0.5 text-[11px] leading-tight text-brand-800">{hours}</span>)}
-                                {open.length > 2 && <span className="block px-1.5 text-[11px] text-brand-800">y {open.length - 2} más</span>}
+                            {open.length > 0 && view === "month" && <span className={`h-1 w-5 rounded-full bg-brand-300 ${personal ? "sm:hidden" : "lg:hidden"}`} aria-hidden="true" />}
+                            <span className={view !== "month" ? "hidden" : `hidden min-w-0 space-y-1 ${personal ? "sm:block" : "lg:block"}`} aria-hidden="true">
+                                {open.slice(0, 2).map(hours => <span key={hours} className="block rounded bg-brand-50 px-1.5 py-0.5 text-xs leading-tight text-brand-800">{hours}</span>)}
+                                {open.length > 2 && <span className="block px-1.5 text-xs text-brand-800">y {open.length - 2} más</span>}
                                 {entries.slice(0, 2).map(entry => (
-                                    <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
+                                    <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-xs font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
                                         {entry.status === "pending" && <span className="block truncate font-semibold">Pendiente</span>}
                                         {entry.status === "block" && <AppIcon name="block" className="mr-1 inline size-3 shrink-0 stroke-[2.5] align-[-2px]" />}
                                         {entry.subtitle ? (
@@ -256,7 +258,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                                         ) : entry.text}
                                     </span>
                                 ))}
-                                {entries.length > 2 && <span className="block px-1 text-[11px] font-semibold text-neutral-600">+{entries.length - 2} más</span>}
+                                {entries.length > 2 && <span className="block px-1 text-xs font-semibold text-neutral-600">+{entries.length - 2} más</span>}
                             </span>
                         </button>
                     );
@@ -282,7 +284,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 }} />;
     const bare = !personal && props.bare;
     const businessToolbar = !personal && <div>
-        <PageToolbar label={view === "list" ? "Buscar y filtrar reservas" : "Fecha y vista del calendario"}
+        <PageToolbar wide={view === "week"} label={view === "list" ? "Buscar y filtrar reservas" : "Fecha y vista del calendario"}
             start={<div className="flex min-w-0 items-center">
                 <button type="button" className={step} aria-label={`${unit} anterior`} onClick={() => movePeriod(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
                 <p aria-live="polite" className="min-w-0 text-base font-semibold text-ink">{dateTriggerButton}</p>
@@ -315,7 +317,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
             </header>}
 
             {!personal && !bare && businessToolbar}
-            <div className={`px-3 pb-4 sm:px-5 sm:pb-5 ${!personal && !bare ? `${card} pt-4 sm:pt-5` : ""}`}>
+            <div className={`px-3 pb-4 sm:px-5 sm:pb-5 ${personal ? "" : "agenda-body"} ${!personal && !bare ? `${card} pt-4 sm:pt-5` : ""}`}>
                 {personal && <div className="pt-4"><PersonalAppointmentNavigation onSelect={appointment => {
                     clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
@@ -347,12 +349,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError} actionError={actionError}
                         saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus}
                         calendar={
-                            <section aria-label="Calendario mensual" className="rounded-xl border border-neutral-200 bg-white p-3">
-                                <div className="mb-2 flex items-center justify-between gap-1">
-                                    <h4 className="text-xs font-bold text-neutral-900 first-letter:uppercase">{monthLabel.format(month)}</h4>
+                            <section aria-label="Calendario mensual" className="rounded-xl border border-line bg-white p-3">
+                                <div className="flex items-center justify-between gap-1">
+                                    <h4 className={`font-bold text-neutral-900 first-letter:uppercase ${personal ? "text-xs" : "text-sm xl:pl-2"}`}>{monthLabel.format(month)}</h4>
                                     <div className="flex text-sm text-neutral-700">
-                                        <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-lg hover:bg-brand-50">‹</button>
-                                        <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-lg hover:bg-brand-50">›</button>
+                                        <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className={step}><ChevronLeft aria-hidden="true" className="size-[1.125rem]" /></button>
+                                        <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className={step}><ChevronRight aria-hidden="true" className="size-[1.125rem]" /></button>
                                     </div>
                                 </div>
                                 {monthGrid}
@@ -365,8 +367,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     </>
                 ))}
                     {/* The list writes the status on every row, so it needs no color key. */}
-                    {view !== "list" && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-neutral-700">
-                        {!personal && <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-brand-100 ring-1 ring-brand-300" />Horario de atención</span>}
+                    {view !== "list" && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 px-1 text-xs text-neutral-700">
+                        {!personal && <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-brand-50 ring-1 ring-brand-300" />Horario de atención</span>}
                         {[tones.confirmed, tones.pending, { ...tones.cancelled, label: "Cancelada o rechazada" }, ...(!personal ? [tones.block] : [])].map(tone => (
                             <span key={tone.label} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${tone.dot}`} />{tone.label}</span>
                         ))}

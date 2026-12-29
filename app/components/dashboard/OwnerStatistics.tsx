@@ -57,7 +57,7 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
                     const active = item ? !custom && item.from === period.from && item.until === period.until : custom;
                     return <button key={item?.label ?? "custom"} type="button" aria-pressed={active}
                         onClick={() => { setCustom(!item); if (item) onPeriod({ from: item.from, until: item.until }); }}
-                        className={`${panelFilter} ${active ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>{item?.label ?? "Otras fechas"}</button>;
+                        className={panelFilter}>{item?.label ?? "Otras fechas"}</button>;
                 })}
             </div>} end={custom && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-sm:w-full"><Input aria-label="Desde" type="date" value={period.from} onChange={event => onPeriod({ ...period, from: event.target.value })} /><span className="text-sm text-muted">a</span><Input aria-label="Hasta" type="date" value={period.until} onChange={event => onPeriod({ ...period, until: event.target.value })} /></div>} />
         <PanelSection id="statistics-period" icon="statistics" tone="petrol" title="Resultados del período" text={start && end && +start <= +end ? rangeText.formatRange(start, end) : "Elige las fechas."}>

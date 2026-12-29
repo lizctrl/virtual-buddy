@@ -17,7 +17,7 @@ function contrast(a: string, b: string) {
 }
 describe("SaaS theme contrast and complete presentation coverage", () => {
     it.each([
-        ["app-ink", "app-canvas"], ["app-muted", "app-surface"],
+        ["app-ink", "app-canvas"], ["app-muted", "app-surface"], ["app-muted", "app-canvas"], ["app-muted", "app-brand-soft"],
         ["app-surface", "app-brand"], ["app-surface", "app-brand-strong"],
         ["app-success", "app-success-soft"], ["app-warning", "app-warning-soft"],
         ["app-danger", "app-danger-soft"], ["app-brand-strong", "app-brand-soft"],

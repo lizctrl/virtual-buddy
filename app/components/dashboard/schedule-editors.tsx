@@ -29,7 +29,7 @@ export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-
 const panel = (tone: string, active: boolean, space = "p-3 sm:p-4 xl:p-5") => `relative min-w-0 rounded-xl max-sm:-mx-2 ${space} ${tone} ${active ? "ring-2 ring-brand" : "ring-1 ring-line/60"}`;
 const pressed = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
 const periodChoice = `inline-flex min-h-11 items-center rounded-full border border-line bg-white px-3.5 text-sm font-medium text-neutral-800 hover:border-brand-300 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white xl:min-h-9 xl:w-full xl:justify-between xl:gap-2 xl:rounded-none xl:border-0 xl:px-3 ${pressed} xl:focus-visible:-outline-offset-2`;
-const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-neutral-700 hover:text-ink aria-pressed:bg-white aria-pressed:text-brand-800 aria-pressed:shadow-sm xl:min-h-9 ${pressed}`;
+const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-neutral-700 hover:text-ink aria-pressed:bg-brand-soft aria-pressed:text-brand-strong xl:min-h-9 ${pressed}`;
 /** Desde y Hasta: la casilla con borde petróleo es la que llena el próximo toque. */
 const rangeEnd = (next: boolean) => `flex min-h-14 min-w-0 flex-col justify-center rounded-xl border bg-white px-3 py-1.5 text-left leading-tight disabled:cursor-default ${pressed} ${next ? "border-brand ring-1 ring-brand" : "border-line enabled:hover:border-brand-300"}`;
 /** El borde y el fondo los pone el panel de la pestaña. */

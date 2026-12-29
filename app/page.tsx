@@ -46,7 +46,7 @@ function Feature({ title, text, span, order = 0, children }: { title: string; te
 }
 
 export default function Home() {
-    return <div className="relative min-h-screen bg-[#F5F9F8] text-neutral-900">
+    return <div className="relative min-h-screen bg-canvas text-neutral-900">
         <a href="#home-content" className={`sr-only fixed left-3 top-3 z-50 rounded-lg bg-white p-3 font-semibold focus:not-sr-only ${focus}`}>Saltar al contenido</a>
         <header className="absolute inset-x-0 top-0 z-20 text-brand-deep">
             <div className={`${styles.edge} flex items-center justify-between gap-2 py-4`}>

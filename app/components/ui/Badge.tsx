@@ -28,8 +28,8 @@ export default function Badge({
         <span
             className={`
                 inline-flex
-                px-2
-                py-1
+                px-2.5
+                py-0.5
                 text-xs
                 font-medium
                 rounded-full

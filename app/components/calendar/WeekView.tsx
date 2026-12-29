@@ -29,11 +29,11 @@ export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selec
                 {days.map(date => {
                     const day = dayKey(date);
                     const blocks = blocksForDay(day);
-                    return <div key={day} className="relative min-w-0 border-r border-neutral-100 last:border-r-0">
+                    return <div key={day} className="relative min-w-0 border-r border-line last:border-r-0">
                         <button data-week-day={day} type="button" aria-pressed={day === selected} onClick={() => onSelect(day)}
-                            className="sticky top-0 z-20 h-14 w-full border-b border-neutral-100 bg-white px-2 text-sm font-semibold text-neutral-700 first-letter:uppercase aria-pressed:bg-brand-50 aria-pressed:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600">
+                            className="sticky top-0 z-20 h-14 w-full border-b border-line bg-white px-2 text-sm font-semibold text-neutral-700 first-letter:uppercase aria-pressed:bg-brand-50 aria-pressed:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600">
                             {dateLabel.format(date)}
-                            {blocks.length > 0 && <span className="block text-[11px] font-normal text-neutral-600">Contiene bloqueos</span>}
+                            {blocks.length > 0 && <span className="block text-xs font-normal text-neutral-600">Contiene bloqueos</span>}
                         </button>
                         <TimeGrid day={day} appointments={byDay.get(day) ?? []} blocks={blocks} hours={hoursForDay?.(day)} personal={personal}
                             showDetail={showDetail} showHours={false} scrollable={false} />

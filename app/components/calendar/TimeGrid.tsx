@@ -39,23 +39,23 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
     }, [day, initialHour, scrollable]);
 
     return (
-                <div ref={scroll} tabIndex={0} aria-label={`Línea de tiempo de ${day}`} className={`relative focus-visible:outline-2 focus-visible:outline-brand-600 ${scrollable ? "max-h-[31rem] overflow-y-auto overscroll-contain" : ""}`}>
+                <div ref={scroll} tabIndex={0} aria-label={`Línea de tiempo de ${day}`} className={`relative focus-visible:outline-2 focus-visible:outline-brand-600 ${scrollable ? "max-h-(--timeline-height,31rem) overflow-y-auto overscroll-contain" : ""}`}>
                     <div className="relative" style={{ height: hourLabels.length * hourHeight }}>
                         <CurrentTimeLine day={day} minuteHeight={minuteHeight} />
                         {hourLabels.map(hour => (
-                            <div key={hour} className="flex border-t border-neutral-100 first:border-0" style={{ height: hourHeight }}>
-                                <span aria-hidden={!showHours} className={`${showHours ? "w-14 pr-2 sm:w-18 sm:pr-3" : "w-0 overflow-hidden"} shrink-0 pt-1 text-right text-[11px] whitespace-nowrap font-medium tabular-nums text-neutral-500`}>{hour}</span>
-                                <span className="mt-[41px] flex-1 border-t border-neutral-100/60" aria-hidden="true" />
+                            <div key={hour} className="flex border-t border-line first:border-0" style={{ height: hourHeight }}>
+                                <span aria-hidden={!showHours} className={`${showHours ? "w-14 pr-2 sm:w-18 sm:pr-3" : "w-0 overflow-hidden"} shrink-0 pt-1 text-right text-xs whitespace-nowrap font-medium tabular-nums text-muted`}>{hour}</span>
+                                <span className="mt-[41px] flex-1 border-t border-neutral-100/70" aria-hidden="true" />
                             </div>
                         ))}
-                        <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-neutral-100 ${showHours ? "left-14 sm:left-18" : "left-0"}`}>
-                            {open.map(([start, end]) => <div key={start} aria-hidden="true" className="absolute right-0 left-0 rounded-md bg-brand-100/50 ring-1 ring-brand-200 ring-inset"
+                        <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-line ${showHours ? "left-14 sm:left-18" : "left-0"}`}>
+                            {open.map(([start, end]) => <div key={start} aria-hidden="true" className="absolute right-0 left-0 rounded-md bg-brand-50"
                                 style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }} />)}
                             {timedBlocks.map(block => {
                                 const start = Math.max(0, minute(block.startsAt));
                                 const end = Math.min(minutesPerDay, minute(block.endsAt));
                                 return <div key={block.id}
-                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-blocked-200 bg-blocked-100 px-2 py-1 text-xs font-semibold text-blocked-900"
+                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-l-3 border-blocked-200 border-l-blocked-500 bg-blocked-100 px-2.5 py-1 text-xs font-semibold text-blocked-900"
                                     style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }}>
                                     <AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />{block.reason || "Horario bloqueado"} · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
                                 </div>;
@@ -63,6 +63,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                             {events.map(({ appointment, start, end, lane, lanes }) => {
                                 const tone = eventTone(appointment);
                                 // Same order as the list: the owner looks for the client, who must not be cut off on a phone.
+                                // En la semana cada cita es angosta: el botón la cubre entera y el nombre usa todo el ancho.
                                 const clientFirst = !personal && !appointment.group && !isGroupSession(appointment);
                                 return (
                                     <article key={appointment.id}
@@ -70,17 +71,17 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                                             const card = event.currentTarget;
                                             showDetail(appointment, card, card.querySelector("button") ?? card);
                                         }}
-                                        className={`calendar-timeline-event pointer-events-auto absolute flex min-w-0 cursor-pointer items-start gap-1 ${end - start >= 30 ? "overflow-visible" : "overflow-hidden"} rounded-md border px-2 py-1 ${tone.frame} ${tone.chip}`}
+                                        className={`calendar-timeline-event pointer-events-auto absolute flex min-w-0 cursor-pointer items-start gap-1 ${end - start >= 30 ? "overflow-visible" : "overflow-hidden"} rounded-md border px-2.5 py-1 ${tone.frame} ${tone.edge} ${tone.chip}`}
                                         style={{ top: start * minuteHeight,
                                             height: Math.max(2, (end - start) * minuteHeight),
                                             left: `calc(${lane / lanes * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}>
                                         <div className="max-h-full min-w-0 flex-1 overflow-hidden">
-                                            <p className="truncate text-xs font-bold">{clientFirst ? relatedName(appointment) : serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</p>
-                                            <p className="truncate text-[11px] leading-tight">{!appointment.group && appointment.status !== "confirmed" && <strong>{tone.label} · </strong>}{appointmentHours(appointment)} · {clientFirst ? serviceName(appointment) : relatedName(appointment)}</p>
+                                            <p className="truncate text-sm leading-tight font-semibold">{clientFirst ? relatedName(appointment) : serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</p>
+                                            <p className="truncate text-xs leading-tight tabular-nums">{!appointment.group && appointment.status !== "confirmed" && <strong>{tone.label} · </strong>}{appointmentHours(appointment)} · {clientFirst ? serviceName(appointment) : relatedName(appointment)}</p>
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
                                         <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${formatAppointment(appointment.dueDate)}, ${appointmentHours(appointment)}, ${appointment.group ? appointment.group.blocked ? "Sesión grupal, Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal, " : ""}${tone.label}`}`}
-                                            title="Ver detalles" className="shrink-0 self-center rounded px-1.5 py-0.5 min-h-11 min-w-11 text-sm font-bold hover:bg-white/70 focus-visible:outline-2"
+                                            title="Ver detalles" className={showHours || personal ? "shrink-0 self-center rounded px-1.5 py-0.5 min-h-11 min-w-11 text-sm font-bold hover:bg-white/70 focus-visible:outline-2" : "absolute inset-0 rounded-md text-transparent focus-visible:outline-2"}
                                             onClick={event => { event.stopPropagation(); showDetail(appointment, event.currentTarget.closest("article") ?? event.currentTarget, event.currentTarget); }}>···</button>
                                     </article>
                                 );

@@ -14,7 +14,7 @@ const ActionsContext = createContext<{ slot: HTMLDivElement | null; setSlot: (el
 export default function PageLayout({ children, className = "" }: { children: ReactNode; className?: string }) {
     const [slot, setSlot] = useState<HTMLDivElement | null>(null);
     return <ActionsContext.Provider value={{ slot, setSlot }}>
-        <div lang="es" className={`mx-auto w-full min-w-0 max-w-[90rem] space-y-6 ${className}`}>{children}</div>
+        <div lang="es" className={`mx-auto w-full min-w-0 max-w-[120rem] space-y-6 ${className}`}>{children}</div>
     </ActionsContext.Provider>;
 }
 
@@ -48,14 +48,16 @@ export function PageActions({ children }: { children: ReactNode }) {
 }
 
 /** Navegación, vistas y filtros. Nunca acciones de crear. `attached`: pegada al panel que controla. */
-export function PageToolbar({ label, start, center, end, attached = false, className = "" }: {
-    label: string; start?: ReactNode; center?: ReactNode; end?: ReactNode; attached?: boolean; className?: string;
+export function PageToolbar({ label, start, center, end, attached = false, wide = false, className = "" }: {
+    label: string; start?: ReactNode; center?: ReactNode; end?: ReactNode; attached?: boolean; /** El inicio es largo: hasta 1280 px el centro baja a otra fila. */ wide?: boolean; className?: string;
 }) {
     if (!start && !center && !end) return null;
-    return <div role="group" aria-label={label} className={`page-toolbar flex min-h-12 min-w-0 flex-wrap items-center justify-between gap-2 bg-white ${attached ? "border-b border-line" : "rounded-control border border-line p-1"} ${className}`}>
-        {start && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-1">{start}</div>}
-        {center && <div className="flex min-w-0 flex-wrap items-center gap-2 max-lg:order-last max-lg:w-full">{center}</div>}
-        {end && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:has-[input]:w-full">{end}</div>}
+    // El centro queda en medio de toda la barra mientras los lados quepan; si no, cede espacio sin encimarse.
+    const centered = center && !attached;
+    return <div role="group" aria-label={label} className={`page-toolbar flex min-w-0 flex-wrap items-center justify-between gap-2 bg-white ${attached ? "border-b border-line" : "min-h-14 rounded-card border border-line p-2 sm:px-3"} ${!centered ? "" : wide ? "xl:grid xl:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]" : "lg:grid lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]"} ${className}`}>
+        {(start || centered) && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-1">{start}</div>}
+        {center && <div className={`flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap ${wide ? "max-xl:order-last max-xl:w-full" : "max-lg:order-last max-lg:w-full"}`}>{center}</div>}
+        {end && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:has-[input]:w-full lg:justify-self-end">{end}</div>}
     </div>;
 }
 
@@ -63,7 +65,7 @@ export function PageToolbar({ label, start, center, end, attached = false, class
 export function PageFooter({ status, notice, children, sticky = false, className = "" }: {
     status?: ReactNode; /** Un error o aviso que ocupa todo el ancho. */ notice?: ReactNode; children?: ReactNode; sticky?: boolean; className?: string;
 }) {
-    return <div className={`space-y-3 border-t border-line ${sticky ? "sticky bottom-0 z-20 -mx-4 -mb-4 min-h-16 rounded-b-card bg-white px-4 py-3 shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)] sm:-mx-5 sm:-mb-5 sm:px-5 md:-bottom-6" : "pt-4"} ${className}`}>
+    return <div className={`space-y-3 border-t border-line ${sticky ? "sticky bottom-0 z-20 -mx-4 -mb-4 min-h-16 rounded-b-card bg-white px-4 py-3 shadow-bar sm:-mx-5 sm:-mb-5 sm:px-5 md:-bottom-6" : "pt-4"} ${className}`}>
         {notice}
         {(status || children) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             {status}

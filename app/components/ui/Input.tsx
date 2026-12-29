@@ -23,11 +23,11 @@ export default function Input({
     const errorId = fieldId + "-error";
     const describedBy = [props["aria-describedby"], error ? errorId : null].filter(Boolean).join(" ") || undefined;
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
             {label && (
                 <label
                     htmlFor={fieldId}
-                    className="text-sm font-medium text-neutral-700"
+                    className="text-label font-medium text-neutral-700"
                 >
                     {label}
                 </label>
@@ -44,8 +44,10 @@ export default function Input({
                         px-3
                         py-2
                         outline-none
-                        focus:ring-2
-                        focus:ring-brand-600
+                        hover:border-neutral-500
+                        focus:border-brand
+                        focus:ring-3
+                        focus:ring-brand/20
                         ${error ? "border-danger-500" : "border-field"}
                         ${isPassword ? "pr-12" : ""}
                         ${className}

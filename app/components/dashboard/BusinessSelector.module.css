@@ -20,10 +20,10 @@
 }
 .search input { padding-left: 2.25rem; padding-right: 2.75rem; }
 .search input::-webkit-search-cancel-button { display: none; }
-.selection { min-width: 0; border-top: 1px solid #DCE7E6; }
+.selection { min-width: 0; border-top: 1px solid var(--app-line); }
 .selection select { text-overflow: ellipsis; }
-.icon { pointer-events: none; position: absolute; top: 14px; left: 12px; width: 16px; height: 16px; color: #53696D; }
-.clear { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #53696D; border-radius: 999px; }
+.icon { pointer-events: none; position: absolute; top: 14px; left: 12px; width: 16px; height: 16px; color: var(--app-muted); }
+.clear { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: var(--app-muted); border-radius: 999px; }
 .clear svg { width: 16px; height: 16px; }
-.clear:hover { color: #08777C; background: #E1F2F1; }
-.clear:focus-visible { outline: 2px solid #08777C; outline-offset: -3px; }
+.clear:hover { color: var(--app-brand); background: var(--app-brand-soft); }
+.clear:focus-visible { outline: 2px solid var(--app-brand); outline-offset: -3px; }

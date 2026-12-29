@@ -46,8 +46,8 @@ export default function AgendaDay({ day, title, appointments, blocks, hours = []
     }
 
     return (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-neutral-100 bg-white">
+        <div className={`grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] ${personal ? "" : "xl:grid-cols-[minmax(0,1fr)_17.5rem] xl:gap-6"}`}>
+            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-line bg-white">
                 <h3 className="sr-only">{title}</h3>
                 {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
                 {loading && <p role="status" className="px-4 py-3 text-sm text-muted">Cargando agenda…</p>}
@@ -239,7 +239,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             onKeyDown={trapDialogFocus}
             onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
-            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-white p-0 text-center text-ink shadow-[0_24px_64px_rgb(16_40_45/0.35)] backdrop:bg-brand-900/60 sm:max-h-[calc(100dvh-48px)]">
+            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-white p-0 text-center text-ink shadow-dialog backdrop:bg-brand-900/60 sm:max-h-[calc(100dvh-48px)]">
             <div className="relative p-5 sm:p-7">
                 <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label={cancelling || moving ? "Volver al detalle" : "Cerrar detalle"}
                     title={cancelling || moving ? "Volver" : "Cerrar"}

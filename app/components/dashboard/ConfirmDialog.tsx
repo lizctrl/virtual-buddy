@@ -44,7 +44,7 @@ export default function ConfirmDialog({ look, title, action, icon, busyAction, d
     }
 
     return <dialog ref={dialog} role={role} aria-labelledby={titleId} aria-describedby={textId} aria-busy={busy}
-        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-center text-ink shadow-[0_24px_64px_rgb(16_40_45/0.35)] backdrop:bg-brand-900/60"
+        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-center text-ink shadow-dialog backdrop:bg-brand-900/60"
         onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); close(); }}
         onClick={event => { if (event.target === event.currentTarget) close(); }}>
         <AlertIcon look={look} small />
