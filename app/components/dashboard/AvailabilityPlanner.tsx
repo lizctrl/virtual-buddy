@@ -432,7 +432,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             {notice && <p role="status" className="mx-4 mt-4 flex items-center gap-2 rounded-2xl bg-success-100 px-4 sm:mx-5 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado. Se repite todas las semanas, en todos los meses.")} /> :
+                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved("Horario habitual eliminado. Tus citas, fechas agregadas y bloqueos se conservan.")} onSave={() => saved("Horario habitual guardado. Se repite todas las semanas, en todos los meses.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}

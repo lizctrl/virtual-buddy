@@ -1,3 +1,4 @@
+import { mergeRanges, subtractRanges, totalLength, type Range } from "@/app/lib/block-ranges";
 import { clock, closingClock, generateSlots, type Hours } from "@/app/lib/flexible-schedule";
 import { maxDuration } from "@/app/lib/calendar";
 import { spokenTime } from "./schedule-block-form";
@@ -16,16 +17,19 @@ export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], du
     return "";
 }
 
-/** "Lunes a viernes, 9:00 am a 5:00 pm · Sábado, 9:00 am a 12:00 pm": une los días seguidos con las mismas horas. */
-export function weekSummary(days: Record<string, Hours[]>): string {
-    const spoken = (value = "") => spokenTime(Number(value.slice(0, 2)) * 60 + Number(value.slice(3)));
-    const groups: { first: string; last: string; count: number; hours: string; next: number }[] = [];
-    daysOfWeek.forEach(([day, label], index) => {
-        const hours = (days[day] ?? []).map(hour => `${spoken(hour.start)} a ${spoken(hour.end)}`).join(" y ");
-        const group = groups.at(-1);
-        if (!hours) return;
-        if (group?.hours === hours && group.next === index) { group.last = label.toLowerCase(); group.count++; group.next++; }
-        else groups.push({ first: label, last: "", count: 1, hours, next: index + 1 });
+/** La semana ya calculada: la usan el resumen lateral, la barra de guardar y la validación. */
+export function describeWeek(days: Record<string, Hours[]>) {
+    const minutes = (time = "") => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    const span = ({ start, end }: Range) => `${spokenTime(start)} – ${end === 1440 ? "medianoche" : spokenTime(end)}`;
+    const list = daysOfWeek.map(([key, label]) => {
+        const open = mergeRanges((days[key] ?? []).map(hour => ({ start: minutes(hour.start), end: minutes(hour.end) })));
+        const whole = { start: open[0]?.start ?? 0, end: open.at(-1)?.end ?? 0 };
+        return { key, label, minutes: totalLength(open), hours: open.length ? span(whole) : "", breaks: subtractRanges([whole], open).map(span) };
     });
-    return groups.map(group => `${group.first}${group.count > 1 ? ` ${group.count === 2 ? "y" : "a"} ${group.last}` : ""}, ${group.hours}`).join(" · ");
+    const total = list.reduce((sum, day) => sum + day.minutes, 0), rest = total % 60;
+    return {
+        days: list, openDays: list.filter(day => day.minutes > 0).length,
+        /** Horas de atención de la semana, sin contar las pausas: "37 h 30 min". */
+        hours: [total >= 60 || !rest ? `${Math.floor(total / 60)} h` : "", rest ? `${rest} min` : ""].filter(Boolean).join(" ")
+    };
 }

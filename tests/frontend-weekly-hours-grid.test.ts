@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { weekSummary } from "@/app/components/dashboard/weekly-schedule-form";
+import { describeWeek } from "@/app/components/dashboard/weekly-schedule-form";
 import { createElement, useState } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WeeklyHoursGrid, { paintHours, weeklyColumns } from "@/app/components/dashboard/WeeklyHoursGrid";
@@ -20,7 +20,10 @@ vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 const endpoint = "/api/v1/business-schedule/weekly?businessId=7";
 const save = vi.fn();
-const props = { endpoint, venueEndpoint: "/api/v1/business-schedule/venues?businessId=7", services: [{ id: 2, name: "Servicio QA", catalogId: 3, durationMinutes: 30, state: true }], venues: [{ id: 4, name: "Sede QA", address: null, information: null, state: true }], onAddVenue: vi.fn(), onSave: save, onClose: vi.fn() };
+const props = { endpoint, venueEndpoint: "/api/v1/business-schedule/venues?businessId=7", services: [{ id: 2, name: "Servicio QA", catalogId: 3, durationMinutes: 30, state: true }], venues: [{ id: 4, name: "Sede QA", address: null, information: null, state: true }], onAddVenue: vi.fn(), onSave: save, onRemove: vi.fn(), onClose: vi.fn() };
+const dialogs = HTMLDialogElement.prototype;
+dialogs.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+dialogs.close ??= function (this: HTMLDialogElement) { this.open = false; };
 // jsdom no desplaza la página.
 HTMLElement.prototype.scrollIntoView = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiPut).mockResolvedValue({ ok: true, data: {}, message: "Correcto" }); });
@@ -155,17 +158,60 @@ describe("weekly form integration with the existing API", () => {
         expect(payload.days.find(day => day.weekDay === "Monday")?.hours).toEqual(lunch);
         expect(payload.days.find(day => day.weekDay === "Sunday")?.hours).toEqual(lunch);
     });
-    it("reads the week back in words, joining consecutive days", async () => {
-        const day = (range: string) => [{ start: range.slice(0, 5), end: range.slice(6) }];
-        expect(weekSummary({ Monday: day("09:00-17:00"), Tuesday: day("09:00-17:00"), Wednesday: day("09:00-17:00"), Friday: day("09:00-17:00"), Saturday: [...day("08:30-12:00"), ...day("13:00-24:00")], Sunday: [] }).replaceAll("\u00a0", " "))
-            .toBe("Lunes a miércoles, 9:00 am a 5:00 pm · Viernes, 9:00 am a 5:00 pm · Sábado, 8:30 am a 12:00 pm y 1:00 pm a 12:00 am");
-        expect(weekSummary({ Saturday: day("09:00-12:00"), Sunday: day("09:00-12:00") }).replaceAll("\u00a0", " ")).toBe("Sábado y domingo, 9:00 am a 12:00 pm");
-        expect(weekSummary({})).toBe("");
+    it("calculates the week once, without counting breaks", () => {
+        const day = (...ranges: string[]) => ranges.map(range => ({ start: range.slice(0, 5), end: range.slice(6) }));
+        const week = describeWeek({ Monday: day("09:00-12:00", "13:00-17:15"), Saturday: day("20:00-24:00"), Sunday: [] });
+        expect([week.hours, week.openDays, week.days.length]).toEqual(["11 h 15 min", 2, 7]);
+        const words = week.days.map(({ label, hours, breaks }) => [label, hours, ...breaks].join("|").replaceAll("\u00a0", " "));
+        expect(words[0]).toBe("Lunes|9:00 am – 5:15 pm|12:00 pm – 1:00 pm");
+        expect(words[5]).toBe("Sábado|8:00 pm – medianoche");
+        expect(words[6]).toBe("Domingo|");
+        expect(describeWeek({})).toMatchObject({ hours: "0 h", openDays: 0 });
+        expect(describeWeek({ Monday: day("09:00-09:30") }).hours).toBe("30 min");
+    });
+    it("shows the hours in the summary and only totals in the save bar", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [], replaces: true }));
-        const form = screen.getByRole("form", { name: "Configurar horario habitual" });
-        expect(form.textContent!.replaceAll("\u00a0", " ")).toContain("Lunes a viernes, 9:00 am a 5:00 pm");
-        expect(form.textContent).toContain("reemplaza el horario actual");
-        expect(form.textContent).toContain("Se repite todas las semanas, en todos los meses");
+        const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
+        const summary = screen.getByRole("complementary", { name: "Resumen semanal" });
+        const bar = screen.getByRole("button", { name: "Guardar horario" }).closest(".sticky")!;
+        expect(words(summary)).toContain("40 h");
+        expect(words(summary)).toContain("5 de 7");
+        expect(words(summary)).toContain("DomingoCerrado");
+        expect(words(bar)).toBe("5 días · 40 h por semanaCancelarGuardar horario");
+        const cell = screen.getByRole("button", { name: /^Lunes, 12:00/ });
+        await userEvent.click(cell);
+        expect(words(summary)).toContain("Lunes9:00 am – 5:00 pmPausa 12:00 pm – 12:30 pm");
+        expect(words(bar)).toBe("5 días · 39 h 30 min por semanaCambios sin guardarCancelarGuardar horario");
+        await userEvent.click(cell);
+        expect(words(bar)).not.toContain("Cambios sin guardar");
+        const form = words(screen.getByRole("form", { name: "Configurar horario habitual" }));
+        expect(form).toContain("reemplaza el horario actual");
+        expect(form).toContain("Se repite todas las semanas, en todos los meses");
+    });
+    it("removes the saved schedule only after confirming, and stays open if it fails", async () => {
+        const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }];
+        render(createElement(WeeklyEditor, { ...props, rows }));
+        await userEvent.click(screen.getByRole("button", { name: "Eliminar horario" }));
+        const dialog = () => within(screen.getByRole("alertdialog", { name: "¿Eliminar tu horario habitual?" }));
+        await userEvent.click(dialog().getByRole("button", { name: "Cancelar" }));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(apiDelete).not.toHaveBeenCalled();
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, data: null, code: null, status: 500, message: "Sin conexión" }).mockResolvedValueOnce({ ok: true, data: null, message: "" });
+        await userEvent.click(screen.getByRole("button", { name: "Eliminar horario" }));
+        await userEvent.click(dialog().getByRole("button", { name: "Eliminar horario" }));
+        expect((await dialog().findByRole("alert")).textContent).toBe("Sin conexión");
+        expect(props.onRemove).not.toHaveBeenCalled();
+        await userEvent.click(dialog().getByRole("button", { name: "Eliminar horario" }));
+        await waitFor(() => expect(props.onRemove).toHaveBeenCalledOnce());
+        expect(apiDelete).toHaveBeenLastCalledWith(endpoint);
+        expect(apiPut).not.toHaveBeenCalled();
+    });
+    it("only clears the draft when there is no saved schedule", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [] }));
+        await userEvent.click(screen.getByRole("button", { name: "Limpiar horas" }));
+        expect(screen.getAllByText("Cerrado")).toHaveLength(7);
+        expect((screen.getByRole("button", { name: "Limpiar horas" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(apiDelete).not.toHaveBeenCalled();
     });
     it("has no hour fields and cannot save an empty week", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
@@ -173,7 +219,7 @@ describe("weekly form integration with the existing API", () => {
         expect(screen.queryByText("Personalizar horario por día")).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Lunes" }));
         expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByText("Para guardar, marca al menos una hora en el calendario.")).toBeTruthy();
+        expect(screen.getByText("Para guardar, marca al menos una hora.")).toBeTruthy();
     });
     it("preserves existing non-hourly ranges on the original save contract", async () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }];
