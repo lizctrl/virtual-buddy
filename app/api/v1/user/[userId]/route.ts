@@ -2,6 +2,7 @@ import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
+import { privateAppointmentFields } from "@/app/lib/booking";
 import { prisma } from "@/app/lib/db"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -131,7 +132,7 @@ async function handlePUT(
             last_name: true,
             phone: true,
             state: true,
-            appointments: { where: { state: true } },
+            appointments: { where: { state: true }, omit: privateAppointmentFields },
             businesses: { where: { state: true } }
         }
     })
@@ -193,7 +194,7 @@ async function handleDELETE(
             last_name: true,
             phone: true,
             state: true,
-            appointments: { where: { state: true } },
+            appointments: { where: { state: true }, omit: privateAppointmentFields },
             businesses: { where: { state: true } }
         }
     })
@@ -215,7 +216,7 @@ async function getUser(
             id: true,
             name: true,
             email: true,
-            appointments: appointments ? { where: { state: true } } : false,
+            appointments: appointments ? { where: { state: true }, omit: privateAppointmentFields } : false,
             businesses: businesses ? { where: { state: true } } : false
         }
     });

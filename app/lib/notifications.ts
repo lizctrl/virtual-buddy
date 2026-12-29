@@ -1,8 +1,9 @@
+import { personName } from "./appointment-client";
 import { calendarDate, calendarTimeZone, parseDay } from "./calendar";
 
 /** Los tipos que el sistema realmente guarda. Agregar uno exige que alguna operación lo escriba. */
 export const notificationKinds = {
-    booking: "Nuevas reservas", confirmed: "Confirmadas", cancelled: "Canceladas", rescheduled: "Reprogramadas", updated: "Actualizadas", other: "Otras"
+    booking: "Nuevas reservas", scheduled: "Agendadas por el negocio", confirmed: "Confirmadas", cancelled: "Canceladas", rescheduled: "Reprogramadas", updated: "Actualizadas", other: "Otras"
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 export const notificationScopes = ["personal", "business"] as const;
@@ -11,6 +12,7 @@ export type NotificationScope = typeof notificationScopes[number];
 /** Título guardado de cada tipo; los que están en inglés son de versiones anteriores. */
 export const kindTitles: Record<Exclude<NotificationKind, "other">, string[]> = {
     booking: ["New appointment booked"],
+    scheduled: ["Cita agendada por el negocio"],
     confirmed: ["Cita confirmada", "Appointment confirmed"],
     cancelled: ["Cita cancelada", "Appointment cancelled", "Appointment rejected"],
     rescheduled: ["Cita reprogramada"],
@@ -28,9 +30,10 @@ export interface Notice {
     read: boolean;
     archived: boolean;
     appointment: {
-        id: number; userId: number; status: string; dueDate: string; endsAt: string | null; description: string | null;
+        id: number; userId: number | null; status: string; dueDate: string; endsAt: string | null; description: string | null;
         venue: { name: string } | null;
-        user: { name: string; last_name: string };
+        user: { name: string; last_name: string } | null;
+        externalClient?: { name: string } | null;
         service: { name: string; catalog: { business: { id: number; name: string; ownerId: number | null; coverColor: string | null; logoVersion: string | null } } };
     };
 }
@@ -52,6 +55,7 @@ export function describeNotice(notice: Notice, viewerId: number) {
     const rejected = plainText(notice.title.trim()) === "appointment rejected";
     const title = {
         booking: waiting ? personal ? "Tu reserva está por confirmar" : "Nueva reserva por confirmar" : personal ? "Hiciste una reserva" : "Nueva reserva",
+        scheduled: personal ? `${business.name} ha agendado una cita para ti` : "Agendaste una cita",
         confirmed: personal ? "Tu cita está confirmada" : "Cita confirmada",
         cancelled: rejected ? personal ? "Tu reserva fue rechazada" : "Reserva rechazada" : personal ? "Tu cita fue cancelada" : "Cita cancelada",
         rescheduled: personal ? "Tu cita cambió de horario" : "Cita reprogramada",
@@ -62,7 +66,7 @@ export function describeNotice(notice: Notice, viewerId: number) {
     const minutes = appointment.endsAt ? Math.round((+new Date(appointment.endsAt) - +new Date(appointment.dueDate)) / 60_000) : null;
     return {
         kind, title, personal, business, waiting,
-        client: `${appointment.user.name} ${appointment.user.last_name}`.trim(), service: appointment.service.name,
+        client: personName(appointment), service: appointment.service.name,
         duration: minutes && minutes > 0 ? `${minutes} min` : null,
         /** El aviso cuenta un momento; la cita pudo cambiar después. */
         later: kind !== "cancelled" && closed ? appointment.status === "rejected" ? "Después se rechazó" : "Después se canceló" : null,

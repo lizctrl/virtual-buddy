@@ -184,6 +184,9 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
             return { query: "", body: undefined };
         case "GET /v1/availability": return { query: `?serviceId=${fx.serviceId}`, body: undefined };
         case "POST /v1/appointment": return body({ serviceId: fx.serviceId, ...await freeSlot(true) });
+        case "POST /v1/business/[businessId]/appointments":
+            return body({ serviceId: fx.serviceId, ...await freeSlot(true), client: { type: "external", name: "Fuzz", phone: "88887777", email: "fuzz@example.test" }, source: "PHONE", internalNote: "Fuzz", notify: true });
+        case "POST /v1/business/[businessId]/client-lookup": return body({ email: "fuzz@example.test" });
         case "PUT /v1/appointment/[appointmentId]": return body(await freeSlot(false));
         case "POST /v1/moderation": return body({ businessId: fx.businessId, userId: client.id, status: "banned", reason: "Fuzz" });
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });

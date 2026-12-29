@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/app/lib/auth";
 import { sendBookingCancellation, sendBookingReschedule } from "@/app/lib/booking-email";
 import { findReservableSlot, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
 import { defaultDuration, formatAppointment } from "@/app/lib/calendar";
+import { personName } from "@/app/lib/appointment-client";
 import { validId } from "@/app/lib/flexible-schedule";
 import { venueSummary } from "@/app/lib/flexible-schedule";
 import { prisma } from "@/app/lib/db";
@@ -98,13 +99,14 @@ async function getAppointment(
 
 const cancellationContext = {
     user: { select: { name: true, last_name: true, email: true } },
+    externalClient: { select: { name: true } },
     service: { select: { name: true, catalog: { select: { businessId: true, business: { select: { name: true, owner: { select: { email: true } } } } } } } }
 } satisfies Prisma.AppointmentSelect;
 type CancellationContext = Prisma.AppointmentGetPayload<{ select: typeof cancellationContext }>;
 
 // No notes or contact details: the same text goes to both parties.
-const cancellationDetails = ({ user, service }: CancellationContext, dueDate: Date) =>
-    `${user.name} ${user.last_name} · ${service.name} · ${service.catalog.business.name}\n${formatAppointment(dueDate)} (hora de Costa Rica)`;
+const cancellationDetails = ({ service, ...person }: CancellationContext, dueDate: Date) =>
+    `${personName(person)} · ${service.name} · ${service.catalog.business.name}\n${formatAppointment(dueDate)} (hora de Costa Rica)`;
 
 /** Runs after the commit: a failed email never undoes the cancellation. */
 async function cancelledResponse(appointment: { id: number }, reason: string, details: string, recipients: string[]) {
@@ -182,7 +184,7 @@ async function updateAppointment(
             : defaultDuration;
         const slot = dueDate ? await findReservableSlot(tx, {
             businessId, serviceId: current.serviceId, dueDate, durationMinutes: duration,
-            slotId, userId: current.userId, excludedId: id
+            slotId, userId: current.userId, externalClientId: current.externalClientId, excludedId: id
         }) : null;
         if (dueDate && !slot) {
             return Response.json(ApiResponse.error("Ese horario ya no está disponible."), { status: 409 });
@@ -191,7 +193,7 @@ async function updateAppointment(
         const cancelled = nextStatus === "cancelled";
         const details = cancellationDetails(appointment, current.dueDate);
         const change = slot && dueDate
-            ? `${appointment.user.name} ${appointment.user.last_name} · ${appointment.service.name} · ${appointment.service.catalog.business.name}\nAntes: ${formatAppointment(current.dueDate)}\nAhora: ${formatAppointment(dueDate)} (hora de Costa Rica)${slot.venue ? `\nLugar: ${slot.venue.name}` : ""}`
+            ? `${personName(appointment)} · ${appointment.service.name} · ${appointment.service.catalog.business.name}\nAntes: ${formatAppointment(current.dueDate)}\nAhora: ${formatAppointment(dueDate)} (hora de Costa Rica)${slot.venue ? `\nLugar: ${slot.venue.name}` : ""}`
             : null;
         const title = cancelled ? "Cita cancelada" : change ? "Cita reprogramada" : "Cita actualizada";
         const content = cancelled ? `El negocio canceló la reserva #${id}.${reason}\n${details}`
@@ -199,7 +201,7 @@ async function updateAppointment(
         const updated = await tx.appointment.update({
             where: { id },
             data: {
-                status: nextStatus,
+                status: nextStatus, updatedById: user.id,
                 ...(slot && dueDate && { dueDate, endsAt: new Date(slot.endsAt), flexibleSlotId: slot.id, venueId: slot.venue?.id ?? null }),
                 notifications: { create: { title, content } }
             },
@@ -208,6 +210,8 @@ async function updateAppointment(
         return { appointment: updated, title, details: cancelled ? details : null, change };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     if (result instanceof Response) return result;
+    // Un cliente externo no recibe avisos: quien administra le confirma por su cuenta y la respuesta no habla de correos.
+    if (!appointment.user) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
     const recipients = [appointment.user.email, user.email];
     if (result.change) {
         // A booking can move several times: each notice has its own email.
@@ -248,7 +252,7 @@ async function cancelOwnAppointment(id: number, userId: number) {
         const appointment = await tx.appointment.update({
             where: { id },
             data: {
-                status: "cancelled",
+                status: "cancelled", updatedById: userId,
                 notifications: { create: { title: "Cita cancelada", content: `El cliente canceló la reserva #${id}.\n${details}` } }
             },
             select
@@ -257,7 +261,7 @@ async function cancelOwnAppointment(id: number, userId: number) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     if (result instanceof Response) return result;
     const owner = own.service.catalog.business.owner?.email;
-    return cancelledResponse(result.appointment, "El cliente canceló la cita.", result.details, [own.user.email, ...(owner ? [owner] : [])]);
+    return cancelledResponse(result.appointment, "El cliente canceló la cita.", result.details, [...(own.user ? [own.user.email] : []), ...(owner ? [owner] : [])]);
 }
 
 export const GET = apiEndpoint(handleGET, "appointment/[appointmentId]", "GET");

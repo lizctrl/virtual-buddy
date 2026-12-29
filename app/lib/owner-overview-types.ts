@@ -1,3 +1,4 @@
+import type { BookingSource } from './appointment-client';
 import type { SubscriptionView } from './commerce-types';
 export interface RevenueEstimate {
  totals: { currency: string; amount: string }[];
@@ -19,5 +20,7 @@ export interface OwnerOverview {
  subscription: SubscriptionView | null;
  canAcceptBookings: boolean;
  automation: { autonomous: number; measured: number; unknown: number; percentage: number | null };
+ /** Citas del período según por dónde llegaron; null: sin indicar. */
+ sources: { source: BookingSource | null; count: number }[];
  unavailable: { label: string; reason: string }[];
 }

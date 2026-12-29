@@ -21,7 +21,7 @@ const marked = (userId: number, field: "readAt" | "archivedAt"): Prisma.Notifica
     ({ states: { some: { userId, state: true, [field]: { not: null } } } });
 /** Cada aviso cae en un solo contexto: la cita propia es personal aunque el negocio también sea suyo. */
 const scoped = (userId: number, scope: NotificationScope): Prisma.NotificationWhereInput =>
-    ({ appointment: scope === "personal" ? { userId } : { userId: { not: userId }, service: { catalog: { business: { ownerId: userId } } } } });
+    ({ appointment: scope === "personal" ? { userId } : { OR: [{ userId: null }, { userId: { not: userId } }], service: { catalog: { business: { ownerId: userId } } } } });
 const byKind = (kind: NotificationKind): Prisma.NotificationWhereInput => {
     const match = (title: string) => ({ title: { equals: title, mode: "insensitive" as const } });
     return kind === "other" ? { NOT: { OR: Object.values(kindTitles).flat().map(match) } } : { OR: kindTitles[kind].map(match) };
@@ -60,12 +60,14 @@ async function matching(userId: number, search: string): Promise<Prisma.Notifica
     const words = searchWords(search);
     if (!words.length) return [];
     const appointments = { some: { state: true, ...visibleAppointments(userId) } };
-    const [people, services] = await Promise.all([
+    const [people, external, services] = await Promise.all([
         prisma.user.findMany({ where: { appointments }, select: { id: true, name: true, last_name: true } }),
+        prisma.externalClient.findMany({ where: { appointments }, select: { id: true, name: true } }),
         prisma.service.findMany({ where: { appointments }, select: { id: true, name: true, catalog: { select: { business: { select: { name: true } } } } } })
     ]);
     return words.map(word => ({ OR: [
         { appointment: { userId: { in: people.filter(person => plainText(`${person.name} ${person.last_name}`).includes(word)).map(person => person.id) } } },
+        { appointment: { externalClientId: { in: external.filter(person => plainText(person.name).includes(word)).map(person => person.id) } } },
         { appointment: { serviceId: { in: services.filter(service => plainText(`${service.name} ${service.catalog.business.name}`).includes(word)).map(service => service.id) } } },
         ...(Object.keys(kindTitles) as (keyof typeof kindTitles)[]).filter(kind => plainText(notificationKinds[kind]).includes(word)).map(byKind)
     ] }));
@@ -234,6 +236,7 @@ async function handleGET(req: NextRequest) {
                         venue: { select: { name: true } },
                         state: true,
                         user: { select: { name: true, last_name: true } },
+                        externalClient: { select: { name: true } },
                         service: { select: {
                             name: true,
                             catalog: { select: { business: { select: { id: true, name: true, ownerId: true, coverColor: true, logoVersion: true } } } }

@@ -19,6 +19,8 @@ model User {
 
   businesses   Business[]
   appointments Appointment[]
+  createdAppointments Appointment[] @relation("AppointmentCreator")
+  updatedAppointments Appointment[] @relation("AppointmentEditor")
   moderations  Moderation[]
   profiles     Profile[]
   legalAcceptances LegalAcceptance[]
@@ -161,6 +163,7 @@ model Business {
   scheduleBlocks ScheduleBlock[]
   venues Venue[]
   images BusinessImage[]
+  externalClients ExternalClient[]
   dashboards DashboardPreference[]
 
   @@unique([id, ownerId])
@@ -199,15 +202,41 @@ model DashboardPreference {
   @@map("dashboard_preferences")
 }
 
+/// A person without an account, registered by one business and visible only to it.
+model ExternalClient {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  name       String   @db.VarChar(100)
+  phone      String?  @db.VarChar(50)
+  email      String?  @db.VarChar(254)
+  createdAt  DateTime @default(now())
+  state      Boolean  @default(true)
+
+  business     Business      @relation(fields: [businessId], references: [id])
+  appointments Appointment[]
+
+  @@index([businessId])
+  @@map("external_clients")
+}
+
 model Appointment {
   // Precio acordado al reservar; cambiar la tarifa del servicio no cambia el historial.
   priceAmount Decimal? @db.Decimal(18, 4)
   currency String? @db.VarChar(3)
+  /// Who created it: CLIENT_SELF_SERVICE, OWNER_MANUAL or LEGACY_UNKNOWN.
   origin String @default("LEGACY_UNKNOWN")
+  /// How the request arrived: a key of app/lib/appointment-client.ts. Never a status.
+  bookingSource String? @db.VarChar(20)
+  createdById Int?
+  updatedById Int?
+  /// Private to the business. Never part of what the client can read.
+  internalNote String? @db.VarChar(1000)
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  userId    Int
+  /// Exactly one of userId and externalClientId (CHECK appointments_one_client).
+  userId    Int?
+  externalClientId Int?
   serviceId Int
   status    String
   dueDate   DateTime
@@ -222,10 +251,14 @@ model Appointment {
   notifications Notification[]
   reminders AppointmentReminder[]
 
-  user    User    @relation(fields: [userId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  externalClient ExternalClient? @relation(fields: [externalClientId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("AppointmentCreator", fields: [createdById], references: [id])
+  updatedBy User? @relation("AppointmentEditor", fields: [updatedById], references: [id])
   service Service @relation(fields: [serviceId], references: [id])
 
   @@index([flexibleSlotId])
+  @@index([externalClientId])
   @@map("appointments")
 }
 

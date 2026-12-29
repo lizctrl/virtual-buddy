@@ -22,6 +22,9 @@ export function ownedService(userId: number) {
     };
 }
 
+/** Solo para quien administra el negocio. Omitir donde también lee el cliente. */
+export const privateAppointmentFields = { internalNote: true, bookingSource: true, origin: true, createdById: true, updatedById: true } as const;
+
 export function visibleAppointments(userId: number) {
     return {
         OR: [
@@ -90,9 +93,13 @@ type BookingCandidate = Omit<BookingSlot, "startsAt" | "endsAt" | "remaining" | 
     startsAt: Date; endsAt: Date; capacity: number;
 };
 
+/** Una persona ocupa un solo cupo por sesión. Dos citas sin cuenta no son de la misma persona por eso. */
+const sameClient = (row: { userId: number | null; externalClientId: number | null }, client: { userId?: number | null; externalClientId?: number | null }) =>
+    row.userId !== null ? row.userId === client.userId : row.externalClientId !== null && row.externalClientId === client.externalClientId;
+
 async function availableSlots(
     db: Prisma.TransactionClient, serviceId: number, businessId: number, from: Date, days: number, durationMinutes: number,
-    request?: { slotId?: number; userId: number; excludedId?: number }
+    request?: { slotId?: number; userId?: number | null; externalClientId?: number | null; excludedId?: number }
 ) {
     const now = new Date();
     const today = parseDay(calendarDate(now))!;
@@ -119,7 +126,7 @@ async function availableSlots(
                 ...(request?.excludedId !== undefined && { id: { not: request.excludedId } }),
                 service: { catalog: { business: businesses } }
             },
-            select: { flexibleSlotId: true, userId: true, dueDate: true, endsAt: true }
+            select: { flexibleSlotId: true, userId: true, externalClientId: true, dueDate: true, endsAt: true }
         }),
         db.flexibleSlot.findMany({
             where: { ...range, availability: publishedSlots(businesses) },
@@ -203,7 +210,7 @@ async function availableSlots(
                 closed.some(row => overlaps(startsAt, endsAt, row.startsAt, row.endsAt)) ||
                 fixed.some(row => row.id !== slot.id && overlaps(startsAt, endsAt, row.startsAt, row.endsAt))) continue;
             const seats = slot.id === null ? [] : booked.filter(row => row.flexibleSlotId === slot.id);
-            if (seats.length >= capacity || seats.some(row => row.userId === request?.userId) ||
+            if (seats.length >= capacity || (request && seats.some(row => sameClient(row, request))) ||
                 booked.some(row => (slot.id === null || row.flexibleSlotId !== slot.id) &&
                     overlaps(startsAt, endsAt, row.dueDate, row.endsAt))) continue;
             result.set(+startsAt, {
@@ -260,7 +267,7 @@ export async function listFreeTime(businessId: number, days: number) {
 export async function findReservableSlot(
     db: Prisma.TransactionClient,
     booking: { businessId: number; serviceId: number; dueDate: Date; durationMinutes: number;
-        slotId?: number; venueId?: number | null; userId: number; excludedId?: number }
+        slotId?: number; venueId?: number | null; userId?: number | null; externalClientId?: number | null; excludedId?: number }
 ) {
     const { businessId, serviceId, dueDate, durationMinutes, venueId } = booking;
     const day = parseDay(calendarDate(dueDate));

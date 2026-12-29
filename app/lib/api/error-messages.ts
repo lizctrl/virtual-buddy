@@ -102,6 +102,14 @@ const publicMessages = new Set([
     "Tamaño de solicitud inválido.",
     "Usa una dirección de imagen que empiece con https:// o http://.",
     "Ya existe un registro con esos datos.",
+    "Bloqueaste a este cliente. Desbloquéalo para agendarle una cita.",
+    "No encontramos a ese cliente.",
+    "Revisa los datos del cliente.",
+    "Escribe el correo completo del cliente.",
+    "Elige por dónde llegó la cita.",
+    "La nota interna admite hasta 1000 caracteres.",
+    "Ya hay una persona con ese nombre en esta sesión. Si es otra, agrega su apellido.",
+    "Este negocio no tiene autorización y suscripción vigentes.",
     emailTaken,
 ]);
 

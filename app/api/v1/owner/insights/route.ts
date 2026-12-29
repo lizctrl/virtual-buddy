@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
+import { clientKey, personName } from "@/app/lib/appointment-client";
 import { getCurrentUser } from "@/app/lib/auth";
 import { listFreeTime } from "@/app/lib/booking";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
@@ -47,29 +48,29 @@ async function handleGET(request: Request) {
 
     async function awayClients(): Promise<OwnerInsights["awayClients"]> {
         // El dueño, las cuentas cerradas y los clientes bloqueados no son personas por recuperar.
-        const person = {
-            userId: { not: user!.id },
-            user: { state: true, moderations: { none: { businessId, status: "banned", state: true } } }
-        } satisfies Prisma.AppointmentWhereInput;
+        const person = { OR: [
+            { externalClientId: { not: null } },
+            { userId: { not: user!.id }, user: { state: true, moderations: { none: { businessId, status: "banned", state: true } } } }
+        ] } satisfies Prisma.AppointmentWhereInput;
         const [visits, upcoming] = await Promise.all([
             prisma.appointment.groupBy({
-                by: ["userId"], where: { ...scope, ...person, status: "confirmed", dueDate: { lt: now } }, _max: { dueDate: true }
+                by: ["userId", "externalClientId"], where: { ...scope, ...person, status: "confirmed", dueDate: { lt: now } }, _max: { dueDate: true }
             }),
             prisma.appointment.groupBy({
-                by: ["userId"], where: { ...scope, ...person, status: { in: ["confirmed", "pending"] }, dueDate: { gte: now } }
+                by: ["userId", "externalClientId"], where: { ...scope, ...person, status: { in: ["confirmed", "pending"] }, dueDate: { gte: now } }
             })
         ]);
-        const returning = new Set(upcoming.map(row => row.userId));
+        const returning = new Set(upcoming.map(clientKey));
         const limit = +calendarInstant(dayKey(new Date(+today - awayAfterDays * dayLength)), "00:00");
-        const away = visits.filter(row => +row._max.dueDate! < limit && !returning.has(row.userId))
-            .sort((a, b) => +b._max.dueDate! - +a._max.dueDate! || a.userId - b.userId);
+        const away = visits.filter(row => +row._max.dueDate! < limit && !returning.has(clientKey(row)))
+            .sort((a, b) => +b._max.dueDate! - +a._max.dueDate! || clientKey(a).localeCompare(clientKey(b)));
         const last = await prisma.appointment.findMany({
-            where: { ...scope, status: "confirmed", OR: away.slice(0, 5).map(row => ({ userId: row.userId, dueDate: row._max.dueDate! })) },
-            orderBy: [{ dueDate: "desc" }, { userId: "asc" }], distinct: ["userId"],
-            select: { userId: true, dueDate: true, service: { select: { name: true } }, user: { select: { name: true, last_name: true } } }
+            where: { ...scope, status: "confirmed", OR: away.slice(0, 5).map(row => ({ userId: row.userId, externalClientId: row.externalClientId, dueDate: row._max.dueDate! })) },
+            orderBy: [{ dueDate: "desc" }, { userId: "asc" }, { externalClientId: "asc" }], distinct: ["userId", "externalClientId"],
+            select: { userId: true, externalClientId: true, dueDate: true, service: { select: { name: true } }, user: { select: { name: true, last_name: true } }, externalClient: { select: { name: true } } }
         });
         return { total: away.length, rows: last.map(row => ({
-            id: row.userId, name: `${row.user.name} ${row.user.last_name}`, lastVisit: row.dueDate.toISOString(), service: row.service.name
+            id: clientKey(row), name: personName(row), lastVisit: row.dueDate.toISOString(), service: row.service.name
         })) };
     }
 

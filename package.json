@@ -13,7 +13,7 @@
     "db:seed": "npx tsx prisma/seed.ts",
     "prepare": "husky",
     "test": "vitest run",
-    "db:constraints": "npx prisma db execute --file prisma/sql/users-email-lowercase.sql --schema prisma/schema.prisma",
+    "db:constraints": "npx prisma db execute --file prisma/sql/users-email-lowercase.sql --schema prisma/schema.prisma && npx prisma db execute --file prisma/sql/appointment-client.sql --schema prisma/schema.prisma",
     "db:rate-limits": "npx prisma db execute --file prisma/sql/request-rate-limits.sql --schema prisma/schema.prisma",
     "db:rate-limits:inspect": "node --env-file=.env scripts/rate-limit-maintenance.mjs",
     "test:frontend": "vitest run --config vitest.frontend.config.mts"

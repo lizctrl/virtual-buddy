@@ -9,10 +9,10 @@ export class ApiInputError extends Error {
     }
 }
 
-const idFields = new Set(["id", "businessId", "ownerId", "userId", "catalogId", "serviceId", "inventoryId", "venueId", "slotId", "flexibleSlotId"]);
+const idFields = new Set(["id", "businessId", "ownerId", "userId", "catalogId", "serviceId", "inventoryId", "venueId", "slotId", "flexibleSlotId", "externalClientId"]);
 const textLimits: Record<string, number> = {
     name: 100, last_name: 100, email: 254, password: 100, phone: 50,
-    description: 1000, reason: 500, picture: 2048
+    description: 1000, reason: 500, internalNote: 1000, picture: 2048
 };
 const requiredFields: Record<string, string[]> = {
     "catalog:POST": ["name", "businessId"], "catalog/[catalogId]:PUT": ["name"],

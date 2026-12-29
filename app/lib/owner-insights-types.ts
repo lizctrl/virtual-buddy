@@ -9,7 +9,7 @@ export interface OwnerInsights {
     /** Tiempo que un cliente todavía puede reservar. No depende del período elegido. */
     freeTime: { date: string; minutes: number }[];
     /** No depende del período elegido. Los más recientes van primero. */
-    awayClients: { total: number; rows: { id: number; name: string; lastVisit: string; service: string }[] };
+    awayClients: { total: number; rows: { id: string; name: string; lastVisit: string; service: string }[] };
     cancellations: CancellationRate & { previous: CancellationRate; previousDays: number };
     /** Solo citas confirmadas con precio guardado; cada moneda va por separado. */
     services: { currency: string; total: number; rows: { id: number; name: string; bookings: number; amount: string }[] }[];

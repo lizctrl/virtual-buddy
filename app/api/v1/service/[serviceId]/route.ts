@@ -6,7 +6,7 @@ import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { parseBoolean } from "@/app/lib/api/boolean";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
-import { lockCalendar, ownedService, visibleAppointments } from "@/app/lib/booking";
+import { lockCalendar, ownedService, privateAppointmentFields, visibleAppointments } from "@/app/lib/booking";
 import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 import { activeReservation } from "@/app/lib/calendar-conflicts";
 import { publicBusinessWhere } from "@/app/lib/public-business";
@@ -111,7 +111,7 @@ async function getService(
             appointments: appointments ? { where: {
                 state: true,
                 ...visibleAppointments(userId)
-            } } : false,
+            }, omit: privateAppointmentFields } : false,
             availability: availability ? { where: { state: true } } : false,
             workingHours: workingHours ? { where: { state: true } } : false,
             catalog

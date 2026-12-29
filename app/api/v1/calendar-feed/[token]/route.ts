@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { createCalendarFeed, personalEvent, type CalendarFeedEvent } from "@/app/lib/appointment-ics";
+import { personName } from "@/app/lib/appointment-client";
 import { feedTokenHash, validFeedToken } from "@/app/lib/calendar-feed";
 import { ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { prisma } from "@/app/lib/db";
@@ -17,7 +18,7 @@ const activeAppointments = (scope: Prisma.AppointmentWhereInput) => prisma.appoi
     take: maxEvents,
     select: {
         id: true, status: true, dueDate: true, endsAt: true, flexibleSlotId: true,
-        user: { select: { name: true, last_name: true } },
+        user: { select: { name: true, last_name: true } }, externalClient: { select: { name: true } },
         flexibleSlot: { select: { availability: { select: { mode: true } } } },
         service: { select: { name: true, catalog: { select: { business: { select: { name: true } } } } } }
     }
@@ -33,7 +34,7 @@ function businessEvents(rows: Row[]): CalendarFeedEvent[] {
         const place = `${row.service.name} · ${row.service.catalog.business.name}`;
         if (row.flexibleSlotId && row.flexibleSlot?.availability.mode === "GROUP") {
             groups.set(row.flexibleSlotId, [...groups.get(row.flexibleSlotId) ?? [], row]);
-        } else events.push({ key: `appointment-${row.id}`, title: `${row.user.name} ${row.user.last_name} · ${place}`, ...schedule(row) });
+        } else events.push({ key: `appointment-${row.id}`, title: `${personName(row)} · ${place}`, ...schedule(row) });
     }
     for (const [slotId, seats] of groups) events.push({
         key: `session-${slotId}`, ...schedule(seats[0]),

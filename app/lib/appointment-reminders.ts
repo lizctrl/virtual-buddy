@@ -36,7 +36,8 @@ type Candidate = Prisma.AppointmentGetPayload<{ select: typeof details }>;
 
 /** The person accepted messages for one number. After changing it, they have to accept again. */
 function agreedPhone({ user }: Candidate) {
-    const phone = whatsappDigits(user.phone);
+    // `pendingWhere` ya exige una cuenta: un cliente externo no recibe recordatorios.
+    const phone = user && whatsappDigits(user.phone);
     return phone && user.whatsappConsents.some(consent => consent.phone === phone) ? phone : null;
 }
 
@@ -88,7 +89,7 @@ export async function sendAppointmentReminders(): Promise<ReminderRun> {
             continue;
         }
         const outcome = await sendWhatsappTemplate(phone, [
-            current.user.name, current.service.name, current.service.catalog.business.name, when.format(current.dueDate)
+            current.user!.name, current.service.name, current.service.catalog.business.name, when.format(current.dueDate)
         ]);
         if (outcome.result === "accepted") {
             await prisma.appointmentReminder.update({ where, data: { status: "SENT", messageId: outcome.messageId, errorCode: null } });

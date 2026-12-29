@@ -20,7 +20,7 @@ import { useUrlPlace } from "@/app/lib/url-place";
 const scopes = { all: "todas", personal: "personales", business: "negocios" };
 const scopeLabels = { all: "Todas", personal: "Personales", business: "Mis negocios" };
 const views = { inbox: "bandeja", unread: "sin-leer", archived: "archivadas" };
-const kindPlaces: Record<"all" | NotificationKind, string> = { all: "todos", booking: "nuevas", confirmed: "confirmadas", cancelled: "canceladas", rescheduled: "reprogramadas", updated: "actualizadas", other: "otras" };
+const kindPlaces: Record<"all" | NotificationKind, string> = { all: "todos", booking: "nuevas", scheduled: "agendadas", confirmed: "confirmadas", cancelled: "canceladas", rescheduled: "reprogramadas", updated: "actualizadas", other: "otras" };
 
 function Empty({ icon: Icon, title, text, children }: { icon: LucideIcon; title: string; text?: string; children?: ReactNode }) {
     return <div className="flex flex-col items-center rounded-card border border-line bg-white px-4 py-8 text-center">

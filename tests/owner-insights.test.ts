@@ -60,7 +60,7 @@ it("answers with the figures of the owned business only", async () => {
         expect(data.freeTime.filter(day => day.minutes)).toEqual([{ date: "2026-12-16", minutes: 240 }]);
 
         expect(data.awayClients.total).toBe(2);
-        expect(data.awayClients.rows.map(row => [row.id, row.service])).toEqual([[people.away, "Color"], [people.older, "Cut"]]);
+        expect(data.awayClients.rows.map(row => [row.id, row.service])).toEqual([[`account-${people.away}`, "Color"], [`account-${people.older}`, "Cut"]]);
 
         expect(data.cancellations).toEqual({ total: 5, cancelled: 1, percentage: 20, previousDays: 31,
             previous: { total: 2, cancelled: 1, percentage: 50 } });
