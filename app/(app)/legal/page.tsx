@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import LegalDocument from "@/app/components/legal/LegalDocument";
 import { legalDraft, legalTexts } from "@/app/lib/legal";
 
@@ -13,11 +14,12 @@ export const metadata: Metadata = {
 /** Los dos textos que se aceptan juntos al crear la cuenta. */
 export default function LegalPage() {
     const documents = ["privacy", "terms"] as const;
-    return <div className="space-y-6">
-        <header className="mx-auto max-w-3xl">
-            <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">Privacidad y condiciones de uso</h1>
-            <nav aria-label="Textos" className="mt-2 flex flex-wrap gap-x-6">{documents.map(key => <Link key={key} href={`#${key}`} className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline">{legalTexts[key].title}</Link>)}</nav>
+    return <div className="space-y-10">
+        <header className="mx-auto max-w-[72rem]">
+            <h1 className="text-2xl font-bold text-neutral-900">Privacidad y condiciones de uso</h1>
+            <nav aria-label="Textos" className="mt-4 grid gap-2 sm:grid-cols-2">{documents.map(key => <Link key={key} href={`#${key}`}
+                className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line bg-white px-4 text-base font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">{legalTexts[key].title}<ChevronDown aria-hidden="true" className="size-5 shrink-0" /></Link>)}</nav>
         </header>
-        {documents.map(key => <div key={key} id={key} className="scroll-mt-20"><LegalDocument document={key} nested /></div>)}
+        {documents.map(key => <div key={key} id={key} className="scroll-mt-20 md:scroll-mt-4"><LegalDocument document={key} nested /></div>)}
     </div>;
 }
