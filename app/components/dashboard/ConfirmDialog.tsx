@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
@@ -22,7 +22,8 @@ export default function ConfirmDialog({ look, title, action, icon, busyAction, d
     const [error, setError] = useState("");
     const titleId = useId(), textId = useId();
 
-    useEffect(() => {
+    // Se cierra antes de retirarse del documento, para que el navegador devuelva el foco.
+    useLayoutEffect(() => {
         const panel = dialog.current;
         panel?.showModal();
         return () => panel?.close();

@@ -46,6 +46,8 @@ async function open(start = true) {
     await userEvent.click(button);
     // Sin los bloqueos guardados todavía no se puede elegir.
     await waitFor(() => expect(screen.getByRole("region", { name: "Bloquear tiempo" }).querySelector("[data-zoom]")!.getAttribute("aria-busy")).toBe("false"));
+    // Al abrir, el foco pasa al calendario en el siguiente cuadro; antes de eso le quitaría el foco a la prueba.
+    await waitFor(() => expect(screen.getByRole("region", { name: "Bloquear tiempo" }).contains(document.activeElement)).toBe(true));
 }
 const cell = (name: RegExp) => screen.getByRole("button", { name });
 const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
