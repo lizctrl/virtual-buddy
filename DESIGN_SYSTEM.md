@@ -194,3 +194,9 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - El color de cada tipo va solo en NotificationIcon. Cancelada usa rojo suave aquí por pedido expreso; en la agenda sigue su color de siempre.
 - La fila completa abre los detalles; acción y menú ⋮ quedan encima. Detalles: columna de 22.5rem desde 1280px, panel encima en tableta y hoja inferior en celular.
 - Acciones en grupo solo cuando hay algo seleccionado, y siempre sobre lo que está a la vista. Archivar ofrece «Deshacer».
+
+## Centro de ayuda
+
+- Banner brand-strong de unos 185px con saludo, buscador e ilustración decorativa solo desde 1280px. Es el único encabezado de página con fondo de color, además de la portada del negocio.
+- Temas en tarjetas blancas; el color va solo en el icono. Preguntas en una sola superficie con separadores, sobre `details` nativo.
+- Al buscar, los resultados reemplazan temas y preguntas. Contacto y recursos: columna de 19.5rem desde 1280px y debajo en pantallas menores.

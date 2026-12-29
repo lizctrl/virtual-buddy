@@ -274,6 +274,18 @@ message is rejected at `git commit` time. Bypass deliberately with
   server scopes `mine` to the authenticated client even when an owner is
   signed in. Keep business blocks and owner controls in business mode.
 
+## Help center
+
+- `app/lib/help.ts` is the only source for the search, topics and questions.
+  Never write an answer elsewhere. Each answer describes what the app does today
+  and quotes its real button labels: change both together.
+- Empty topics never show. Routes must exist (tests/help.test.ts checks pages
+  and Panel sections). Keywords hold words people would type that the text lacks.
+- WhatsApp is the only support channel; its message is fixed and carries no
+  account data. Do not add email, tickets, hours or response times until real.
+- /help is public: it must read well without a session. The greeting uses
+  `useAppAccount().user`.
+
 ## Notification inbox
 
 - The page and the header bell share one store (`NotificationCenter`, mounted by

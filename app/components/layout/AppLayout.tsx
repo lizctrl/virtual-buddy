@@ -38,7 +38,7 @@ function trailFor(pathname: string): { label: string; href?: string }[] {
     return page ? [{ label: "Tu cuenta" }, { label: page }] : [{ label: "Virtual Buddy" }];
 }
 
-const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
+const AccountContext = createContext<{ user: User | null; updateAccount: (user: User) => void }>({ user: null, updateAccount: () => {} });
 export const useAppAccount = () => useContext(AccountContext);
 
 /** Un segundo de margen, para preguntar cuando la sesión ya venció. */
@@ -155,7 +155,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const trail = trailFor(pathname);
 
     return (
-        <AccountContext.Provider value={{ updateAccount: setUser }}>
+        <AccountContext.Provider value={{ user: displayedUser, updateAccount: setUser }}>
         <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, crumb, collapseMenu: closeNavigation }}>
         <NotificationCenter userId={displayedUser?.id ?? null} path={pathname}>
         <div className="app-shell flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
