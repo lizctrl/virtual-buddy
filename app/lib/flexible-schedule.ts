@@ -2,6 +2,9 @@ import { calendarInstant, dayKey, maxDuration, parseDay } from "./calendar";
 
 export type ScheduleMode = "INTERVALS" | "EXACT" | "GROUP";
 export type Hours = { start: string; end?: string };
+/** The business weekly schedule, as opposed to old hours of a single service. */
+export const isManaged = (row: { managed?: boolean; venueId: number | null }) => Boolean(row.managed) || row.venueId !== null;
+
 export const venueSummary = { id: true, name: true, address: true, information: true };
 export type VenueSummary = { id: number; name: string; address: string | null; information: string | null };
 export type Venue = VenueSummary & { state: boolean };

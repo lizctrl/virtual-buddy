@@ -62,7 +62,7 @@ async function handleGET(req: NextRequest) {
 
 
     // Dynamic WHERE
-    const where: Prisma.WorkingHoursWhereInput = { serviceId, state: true, venueId: null, service: ownedService(currentUser.id) };
+    const where: Prisma.WorkingHoursWhereInput = { serviceId, state: true, venueId: null, managed: false, service: ownedService(currentUser.id) };
 
 
     if (idFrom !== null || idTo !== null || excludedIds.length > 0) {

@@ -69,7 +69,7 @@ export function validateWriteBody(body: unknown, resource: string, method: strin
     const allowed = statuses[resource.split("/")[0]];
     if (body.status !== undefined && allowed && !allowed.includes(String(body.status))) invalid("status");
     if (body.dates !== undefined && (!Array.isArray(body.dates) || body.dates.length > 62 || !body.dates.every(parseDay))) invalid("dates");
-    if (body.serviceIds !== undefined && (!Array.isArray(body.serviceIds) || body.serviceIds.length > 100 || !body.serviceIds.every(positiveId))) invalid("serviceIds");
+    if (body.serviceIds !== undefined && !(body.serviceIds === null && resource === "business-schedule/weekly") && (!Array.isArray(body.serviceIds) || body.serviceIds.length > 100 || !body.serviceIds.every(positiveId))) invalid("serviceIds");
     if (body.days !== undefined && (!Array.isArray(body.days) || body.days.length > 7)) invalid("days");
     if (body.hours !== undefined && (!Array.isArray(body.hours) || body.hours.length > 1440)) invalid("hours");
     if (body.mode !== undefined && !["INTERVALS", "EXACT", "GROUP"].includes(String(body.mode))) invalid("mode");

@@ -143,7 +143,7 @@ session: null | {
 | PUT /business-schedule?businessId | Añade id de configuración y exactamente una fecha; 409 si tiene reservas activas |
 | DELETE /business-schedule?businessId&id | Baja lógica; 409 si tiene reservas activas |
 | POST/PUT /business-schedule/venues?businessId | Lugar del mismo negocio; cambios incompatibles con próximas reservas se rechazan |
-| PUT /business-schedule/weekly?businessId | venueId, serviceIds (hasta 100), days (hasta 7), cada día con weekDay y uno o dos intervalos start/end; sustituye horario habitual gestionado |
+| PUT /business-schedule/weekly?businessId | venueId (o `null`: sin lugar definido), serviceIds (hasta 100, o `null`: todos los servicios activos), days (hasta 7), cada día con weekDay y uno o dos intervalos start/end; sustituye horario habitual gestionado (`managed`). Con `serviceIds: null` basta que las horas alcancen para el servicio más corto |
 | /schedule-block | Bloqueos por negocio; prevalecen sobre disponibilidad, sin borrar reservas |
 | PATCH /business/[id] | Ubicación `cantonCode` contacto público `whatsapp` (null lo retira) o portada pública `coverColor`, `coverArt` (claves de `app/lib/business-cover.ts` o null) y `tagline` (hasta 80 caracteres; vacío lo retira); solo cambia los campos enviados. Requiere `prisma/proposals/0005_business-whatsapp.sql` y `0007_business-cover.sql` antes de desplegar; no equivale a edición completa de identidad comercial |
 | GET, POST, DELETE /calendar-feed | Enlace privado de calendario de la sesión. GET devuelve `active`; POST (201) devuelve `path` una sola vez y anula el anterior; DELETE lo desactiva. Requiere `prisma/proposals/0006_calendar-feeds.sql` |

@@ -10,10 +10,10 @@ async function handlePUT(request: Request) {
     const access = await scheduleAccess(request);
     if (access.response) return access.response;
     const data = await request.json().catch(() => null);
-    if (!data || !validId(data.venueId) || !Array.isArray(data.serviceIds) ||
-        !data.serviceIds.length || data.serviceIds.length > 100 || !data.serviceIds.every(validId) ||
+    if (!data || !(data.venueId === null || validId(data.venueId)) ||
+        !(data.serviceIds === null || (Array.isArray(data.serviceIds) && data.serviceIds.length && data.serviceIds.length <= 100 && data.serviceIds.every(validId))) ||
         !Array.isArray(data.days) || !data.days.length || data.days.length > 7) {
-        return scheduleError("Selecciona días, servicios y lugar.", 400);
+        return scheduleError("Revisa los días, servicios y lugar.", 400);
     }
     const days = new Map<string, Hours[]>();
     for (const day of data.days) {
@@ -25,15 +25,18 @@ async function handlePUT(request: Request) {
         }
         days.set(day.weekDay, day.hours);
     }
-    const serviceIds = [...new Set<number>(data.serviceIds)];
+    // Null means "not defined": every active service, and no venue.
+    const requested = data.serviceIds === null ? null : [...new Set<number>(data.serviceIds)];
     return changeSchedule(access, async tx => {
         const serviceScope = { state: true, catalog: { state: true, businessId: access.businessId } };
         const [venue, services] = await Promise.all([
-            tx.venue.findFirst({ where: { id: data.venueId, businessId: access.businessId, state: true } }),
-            tx.service.findMany({ where: { ...serviceScope, id: { in: serviceIds } } })
+            data.venueId === null ? null : tx.venue.findFirst({ where: { id: data.venueId, businessId: access.businessId, state: true } }),
+            tx.service.findMany({ where: { ...serviceScope, ...(requested && { id: { in: requested } }) } })
         ]);
-        if (!venue || services.length !== serviceIds.length) return scheduleError("Servicio o lugar no encontrado.", 404);
-        const duration = Math.max(...services.map(service => service.durationMinutes));
+        if ((data.venueId !== null && !venue) || !services.length || (requested && services.length !== requested.length)) return scheduleError("Servicio o lugar no encontrado.", 404);
+        // Chosen services must all fit; for the whole business it is enough that one does, as when adding dates.
+        const durations = services.map(service => service.durationMinutes);
+        const duration = requested ? Math.max(...durations) : Math.min(...durations);
         for (const hours of days.values()) {
             if (duration > maxDuration || !generateSlots(calendarDate(new Date()), "INTERVALS", hours, duration) ||
                 (hours.length === 2 && hours[0].start < hours[1].end! && hours[1].start < hours[0].end!)) {
@@ -42,12 +45,12 @@ async function handlePUT(request: Request) {
         }
 
         await tx.workingHours.updateMany({
-            where: { state: true, venueId: { not: null }, service: { catalog: { businessId: access.businessId } } },
+            where: { state: true, OR: [{ managed: true }, { venueId: { not: null } }], service: { catalog: { businessId: access.businessId } } },
             data: { state: false }
         });
         await tx.workingHours.createMany({
-            data: serviceIds.flatMap(serviceId => [...days].flatMap(([weekDay, hours]) => hours.map(hour => ({
-                serviceId, weekDay, venueId: venue.id, startTime: toTimeOfDay(hour.start)!, endTime: toClosingTime(hour.end!)!
+            data: services.flatMap(({ id: serviceId }) => [...days].flatMap(([weekDay, hours]) => hours.map(hour => ({
+                serviceId, weekDay, venueId: venue?.id ?? null, managed: true, startTime: toTimeOfDay(hour.start)!, endTime: toClosingTime(hour.end!)!
             }))))
         });
         return Response.json(ApiResponse.success("Horario habitual guardado.", null));

@@ -409,6 +409,40 @@ describe("unified business schedule", () => {
         expect((await schedule.GET(req(range()))).status).toBe(404);
     });
 
+    it("saves the weekly schedule without a service or venue for every service", async () => {
+        const fresh = await prisma.business.create({ data: { name: "Horario abierto", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, fresh.id);
+        const catalog = await prisma.catalog.create({ data: { name: "Abierto", businessId: fresh.id } });
+        const [short, long] = await Promise.all([30, 240].map(durationMinutes => prisma.service.create({ data: { name: `Servicio de ${durationMinutes}`, catalogId: catalog.id, durationMinutes } })));
+        const venue = await prisma.venue.create({ data: { name: "Limón", businessId: fresh.id } });
+        // Horas antiguas de un servicio: se conservan guardadas, pero el horario habitual manda.
+        const legacy = await prisma.workingHours.create({ data: { serviceId: short.id, weekDay: "Monday", startTime: new Date("1970-01-01T01:00:00Z"), endTime: new Date("1970-01-01T02:00:00Z") } });
+        const week = (start: string, end: string) => weekDays.map(weekDay => ({ weekDay, hours: [{ start, end }] }));
+        const put = (body: object) => weeklySchedule.PUT(req(`/weekly?businessId=${fresh.id}`, "PUT", body));
+        const starts = async (id: number) => (await options(id)).filter(slot => calendarDate(new Date(slot.startsAt)) === day(22));
+        const at = (hour: string) => calendarInstant(day(22), hour).toISOString();
+
+        for (const bad of [{ serviceIds: null, days: week("20:00", "22:00") }, { venueId: null, days: week("20:00", "22:00") },
+            { venueId: null, serviceIds: [], days: week("20:00", "22:00") }, { venueId: null, serviceIds: null, days: week("20:00", "20:10") }]) expect((await put(bad)).status).toBe(400);
+        // Al servicio largo no le alcanzan dos horas; no impide guardar y no ofrece turnos.
+        expect((await put({ venueId: null, serviceIds: null, days: week("20:00", "22:00") })).status).toBe(200);
+        expect((await starts(short.id)).map(slot => slot.startsAt)).toEqual(["20:00", "20:30", "21:00", "21:30"].map(at));
+        expect((await starts(short.id))[0]).toMatchObject({ id: null, venue: null });
+        expect(await starts(long.id)).toEqual([]);
+        expect((await prisma.workingHours.findUniqueOrThrow({ where: { id: legacy.id } })).state).toBe(true);
+
+        // Volver a guardar reemplaza todo, también para los servicios que ya no se eligen, con o sin lugar.
+        expect((await put({ venueId: null, serviceIds: [long.id], days: week("08:00", "12:00") })).status).toBe(200);
+        expect((await starts(long.id)).map(slot => slot.startsAt)).toEqual([at("08:00")]);
+        expect(await prisma.workingHours.count({ where: { state: true, managed: true, serviceId: short.id } })).toBe(0);
+        expect((await put({ venueId: venue.id, serviceIds: null, days: week("08:00", "12:00") })).status).toBe(200);
+        expect(await prisma.workingHours.count({ where: { state: true, managed: true, venueId: null, service: { catalogId: catalog.id } } })).toBe(0);
+        expect((await starts(short.id))[0]).toMatchObject({ venue: { name: "Limón" } });
+
+        signIn(ownerA);
+        expect((await put({ venueId: null, serviceIds: null, days: week("08:00", "12:00") })).status).toBe(404);
+    });
+
     it("opens dates without a defined service or venue for every service, and removes them together", async () => {
         const date = day(20), nextDate = day(21);
         const body = { serviceId: null, venueId: null, dates: [date, nextDate], mode: "INTERVALS", hours: [{ start: "19:00", end: "24:00" }], replacesWeekly: true };

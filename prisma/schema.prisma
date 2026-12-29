@@ -339,6 +339,8 @@ model WorkingHours {
   endTime   DateTime
   serviceId Int
   state     Boolean @default(true)
+  /// Part of the business weekly schedule. Rows with a venue always are, marked or not.
+  managed   Boolean @default(false)
 
   service Service @relation(fields: [serviceId], references: [id])
 

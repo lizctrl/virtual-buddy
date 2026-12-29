@@ -4,7 +4,7 @@ import { calendarDate, calendarDays, calendarInstant, defaultDuration, dayKey, p
 import { prisma } from "@/app/lib/db";
 
 import { activeReservation, calendarScope, overlappingAppointments, overlappingSlots, overlaps, publishedSlots } from "./calendar-conflicts";
-import { venueSummary, type BookingSlot } from "./flexible-schedule";
+import { isManaged, venueSummary, type BookingSlot } from "./flexible-schedule";
 import { commerceBusinessWhere, ownerAuthorizationWhere } from "./commerce";
 import { publicBusinessWhere } from "./public-business";
 
@@ -144,7 +144,7 @@ async function availableSlots(
         ...row, endsAt: row.endsAt ?? new Date(+row.dueDate + defaultDuration * 60_000)
     }));
     const replacesWeekly = new Set([...replacements, ...openReplacements].map(row => dayKey(row.date)));
-    const managed = hours.some(row => row.venueId !== null);
+    const managed = hours.some(isManaged);
     const length = durationMinutes * 60_000;
     const result = new Map<number, BookingSlot>();
 
@@ -167,7 +167,7 @@ async function availableSlots(
         if (!request || request.slotId === undefined) {
             const windows = [
                 ...hours.filter(row => !replacesWeekly.has(key) &&
-                    (managed ? row.venue?.state : row.venueId === null) &&
+                    (!managed || isManaged(row)) && row.venue?.state !== false &&
                     row.weekDay.toLowerCase() === weekDays[date.getUTCDay()].toLowerCase()),
                 ...dated.filter(row => row.status === "available" && row.venue?.state !== false)
             ];
