@@ -8,6 +8,9 @@ export const emailTaken = "Ya existe una cuenta con ese correo.";
  */
 const publicMessages = new Set([
     "Cita no encontrada.",
+    "Notificación no encontrada.",
+    "Revisa las notificaciones elegidas.",
+    "Revisa los filtros de tus notificaciones.",
     "Negocio no encontrado.",
     "Servicio no encontrado.",
     "Este servicio tiene citas próximas. Cancélalas o espera a que pasen antes de eliminarlo.",

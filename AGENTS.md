@@ -276,9 +276,19 @@ message is rejected at `git commit` time. Bypass deliberately with
 
 ## Notification inbox
 
-- The bell leads to the notification inbox. Its count is the total returned
-  by the API. Group notices by their creation date in Costa Rica time and
-  use the existing notification access rules for clients and owners.
+- The page and the header bell share one store (`NotificationCenter`, mounted by
+  AppLayout): one request, one copy of each notice. Never fetch notices apart.
+- Read and archive marks live in `notification_states`, one row per person and
+  notice. PATCH /api/v1/notification writes only the session user's marks and
+  never the notice or its appointment. No row means unread and not archived.
+- A notice has one context: an own appointment is personal even in an own
+  business; the rest is business. Titles come from `describeNotice`; its kinds
+  are the ones the server really writes (app/lib/notifications.ts).
+- Opening a notice marks it as read. Its links only navigate, never act.
+- Group by reception day in Costa Rica time. Keep reception time and
+  appointment date visibly apart.
+- Run prisma/proposals/0011_notification-states.sql before deploying.
+- Tailwind container variants are `@max-2xl:`; `max-@2xl:` compiles to nothing.
 
 ## Profile and navigation
 
@@ -342,7 +352,7 @@ message is rejected at `git commit` time. Bypass deliberately with
      `.env`.
   3. Deploy the code. The app host runs neither `db push` nor this SQL.
 - Notifications are written by the server inside booking transactions; the
-  notification API is read-only.
+  notification API never creates or edits them (PATCH stores personal marks).
 
 ## Unified business availability
 

@@ -15,6 +15,11 @@ import { acceptedLegal } from "./helpers/legal";
 const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.path, useRouter: () => navigation }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
+// The inbox has its own requests and its own tests (frontend-notifications).
+vi.mock("@/app/components/notifications/NotificationCenter", () => ({
+    default: ({ children }: { children: ReactNode }) => children,
+    useNotificationCenter: () => ({ viewerId: 1, rows: {}, inbox: { latest: [], unread: { total: 3, personal: 1, business: 2 } }, error: null, refresh: vi.fn(), change: vi.fn(), open: vi.fn() })
+}));
 const owner = { id: 1, name: "Lizbeth", last_name: "Montero", email: "qa@virtualbuddy.test", phone: "", state: true };
 function shell(children: ReactNode) {
     const props = { children };
@@ -33,7 +38,11 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         const header = screen.getByRole("banner", { name: "Barra superior" });
         const sidebar = screen.getByRole("complementary");
         await within(header).findByRole("button", { name: "Menú de tu cuenta" });
-        expect(within(header).getByRole("link", { name: "Abrir notificaciones" }).getAttribute("href")).toBe("/notifications");
+        const bell = within(header).getByRole("button", { name: "Notificaciones, 3 sin leer" });
+        await userEvent.click(bell);
+        expect(within(header).getByRole("link", { name: "Ver todas las notificaciones" }).getAttribute("href")).toBe("/notifications");
+        await userEvent.keyboard("{Escape}");
+        expect(document.activeElement).toBe(bell);
         const account = within(header).getByRole("button", { name: "Menú de tu cuenta" });
         await userEvent.click(account);
         expect(within(header).getByRole("link", { name: "Mi perfil" }).getAttribute("href")).toBe("/profile");
@@ -71,7 +80,7 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         const login = await within(header).findByRole("link", { name: "Iniciar sesión" });
         expect(login.getAttribute("href")).toBe("/login?intent=booking&next=%2Fservices%2F9301");
         expect(within(header).queryByRole("button", { name: "Menú de tu cuenta" })).toBeNull();
-        expect(within(header).queryByRole("link", { name: "Abrir notificaciones" })).toBeNull();
+        expect(within(header).queryByRole("button", { name: /^Notificaciones/ })).toBeNull();
         expect(screen.queryByRole("link", { name: "Panel" })).toBeNull();
     });
     it("retains the mobile menu control, Escape and the skip link to the content", async () => {

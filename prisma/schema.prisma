@@ -25,6 +25,7 @@ model User {
   calendarFeed CalendarFeed?
   whatsappConsents WhatsappConsent[]
   dashboards DashboardPreference[]
+  notificationStates NotificationState[]
 
   @@map("users")
 }
@@ -357,10 +358,28 @@ model Notification {
   appointmentId Int
 
   appointment Appointment @relation(fields: [appointmentId], references: [id])
+  states      NotificationState[]
 
+  @@index([appointmentId])
   @@map("notifications")
 }
 
+/// Read and archived marks belong to one person: client and owner share the notice, never its state. No row: unread.
+model NotificationState {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  notificationId Int
+  readAt         DateTime?
+  archivedAt     DateTime?
+  state          Boolean   @default(true)
+
+  user         User         @relation(fields: [userId], references: [id])
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationId])
+  @@index([notificationId])
+  @@map("notification_states")
+}
 
 model Profile {
   id         Int      @id @default(autoincrement())

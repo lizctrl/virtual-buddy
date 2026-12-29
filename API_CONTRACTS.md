@@ -55,7 +55,7 @@ Colecciones paginadas: page desde 1; limit 1–100 (por defecto 10); offset máx
 | /availability y /workingHours | Horarios internos; acceso del dueño, no del directorio público |
 | /inventory y /item | Privados, sujetos a negocio activo del dueño; sin pantalla nueva en este sprint |
 | /user y /profile | Solo usuario autenticado; no hay rol de administrador global |
-| /notification | Lectura según participación en la cita; no permite crear notificaciones desde frontend |
+| /notification | GET según participación en la cita, con filtros scope, businessId, kind, unread, archived, search y summary. PATCH guarda leído/archivado solo de la persona de la sesión: `{ids, read?, archived?}` o `{all:true, upToId, read:true}`; responde `{ids, unread}`. No crea ni edita avisos o citas |
 
 Desactivar dueño, negocio, catálogo o servicio retira su servicio público y sus slots. `state=false` no permite enumerar servicios privados públicamente. Se filtran relaciones activas en expansiones de catálogos, inventarios y perfiles. Inventory/item conservan default heredado state=false en colección: para activos enviar state=true. Catálogos ahora tienen default activo. Historial de citas personales y del dueño se conserva aunque se desactive su servicio: no se puede borrar el acceso a reservas previas por ocultar el catálogo.
 
@@ -192,7 +192,7 @@ Configuración y operación: ver BACKEND_SPRINT.md. Fuente para cabeceras de Ver
 | HU-003/004 | Login/register/me/logout | Recuperación implementada sin envío real comprobado; verificación de correo ausente |
 | HU-034/035 | Cancelación y reprogramación del dueño | Cancelación del cliente implementada con DELETE hasta la hora de inicio. Reprogramación del cliente pendiente |
 | HU-037/038 | Resultado email tras commit; notificaciones internas de cambios | Entrega real y reintentos durables; correo de cancelación con un intento inmediato y un reintento, sin cola durable; correo de reprogramación ausente. Separar enviado/aceptado/entregado/confirmado |
-| HU-040 | GET notification paginado y lectura por participación | No readAt ni escritura para marcar leído. Diseñar permiso propio y contador sin conceder creación arbitraria |
+| HU-040 | GET notification paginado y lectura por participación | PATCH con estado por persona en notification_states (SQL 0011) y contador `unread`. Los avisos los sigue creando solo el servidor |
 | HU-052/TECH-015 | Colecciones paginadas y resumen limitado | Endpoint/agregado por rango completo para métricas, sin usar primeras cien filas como total |
 
 Criterio común de coordinación: BE entrega ejemplo de request/response real, autenticación, campos obligatorios/opcionales, límites, paginación, semántica de fechas, errores 400/401/403/404/409/429/503 y pruebas. FE confirma integración por api client, carga/error/vacío/éxito y manejo de conflicto. La documentación de una propuesta no afirma que el endpoint exista. Mantener compatibilidad con consumers existentes y registrar cambios en el ticket/PR.

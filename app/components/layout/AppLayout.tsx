@@ -2,6 +2,8 @@
 
 import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
 import AccountMenu from "@/app/components/layout/AccountMenu";
+import NotificationBell from "@/app/components/notifications/NotificationBell";
+import NotificationCenter from "@/app/components/notifications/NotificationCenter";
 import { CrumbItem } from "@/app/components/layout/PageLayout";
 import Brand from "@/app/components/ui/Brand";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
@@ -155,6 +157,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     return (
         <AccountContext.Provider value={{ updateAccount: setUser }}>
         <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, crumb, collapseMenu: closeNavigation }}>
+        <NotificationCenter userId={displayedUser?.id ?? null} path={pathname}>
         <div className="app-shell flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
             <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Saltar al contenido</a>
             <aside onKeyDown={event => {
@@ -236,10 +239,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-(--app-control) items-center gap-2 rounded-control border border-line px-3 text-sm font-medium text-ink hover:border-neutral-300 hover:bg-neutral-50 sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-[1.125rem]" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
                         {displayedUser ? <>
-                            <Link href="/notifications" aria-label="Abrir notificaciones" title="Notificaciones"
-                                className="inline-flex min-h-(--app-control) min-w-(--app-control) items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-700">
-                                <AppIcon name="notifications" className="size-[1.125rem]" />
-                            </Link>
+                            <NotificationBell />
                             <AccountMenu name={displayedUser.name} email={displayedUser.email} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
                         </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
@@ -255,6 +255,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </main>
             </div>
         </div>
+        </NotificationCenter>
         </SidebarSlotsContext.Provider>
         </AccountContext.Provider>
     );

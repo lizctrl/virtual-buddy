@@ -187,3 +187,10 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - Al personalizar, las tarjetas se ven igual que siempre: el control de mover y los tres puntos flotan sobre el borde, sin marcos ni relleno extra. El tamaño se cambia solo ahí, no en el panel.
 - El panel empuja la página desde 1280 px. Por debajo sube como hoja inferior y no tapa el menú; el dashboard se puede seguir usando.
 - «Restablecer diseño» cambia solo preferencias personales. Logo, color de marca y banner tienen su propia restauración en Identidad.
+
+## Notificaciones
+
+- Lista agrupada por día en una sola tarjeta con separadores; sin tarjetas dentro de tarjetas. Sin leer: fondo brand-50, punto petróleo y título 600. Leída: blanco y título 500. El punto lleva texto para lector de pantalla.
+- El color de cada tipo va solo en NotificationIcon. Cancelada usa rojo suave aquí por pedido expreso; en la agenda sigue su color de siempre.
+- La fila completa abre los detalles; acción y menú ⋮ quedan encima. Detalles: columna de 22.5rem desde 1280px, panel encima en tableta y hoja inferior en celular.
+- Acciones en grupo solo cuando hay algo seleccionado, y siempre sobre lo que está a la vista. Archivar ofrece «Deshacer».

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import NotificationsPage from "@/app/(app)/notifications/page";
+import NotificationCenter from "@/app/components/notifications/NotificationCenter";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import { profileFields } from "@/app/lib/profile-form";
@@ -40,7 +41,7 @@ describe("VB-23 client recovery states", () => {
         expect(html).not.toContain("Horario del día");
     });
     it("does not present a zero-notification result while loading", () => {
-        const html = renderToStaticMarkup(createElement(NotificationsPage));
+        const html = renderToStaticMarkup(createElement(NotificationCenter, { userId: 1, path: "/notifications" }, createElement(NotificationsPage)));
         expect(html).toContain("Cargando notificaciones…");
         expect(html).not.toContain("Todavía no tienes avisos");
         expect(html).not.toContain("0 avisos");

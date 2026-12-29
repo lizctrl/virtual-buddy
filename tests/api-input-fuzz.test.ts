@@ -155,6 +155,7 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
             return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
         case "PUT /v1/reminders": return body({ active: false });
         case "GET /v1/reminders/send": return { query: "", body: undefined, headers: { Authorization: "Bearer fuzz-cron-secret" } };
+        case "PATCH /v1/notification": return body({ ids: [ids.notificationId], read: true });
         case "GET /v1/owner/insights":
         case "GET /v1/owner/overview": return { query: scope, body: undefined };
         case "GET /v1/owner/dashboard": return { query: scope, body: undefined };

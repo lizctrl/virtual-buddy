@@ -317,6 +317,7 @@ describe("account data", () => {
         expect(await signUp("a%@test.com")).toBe(201);
     });
 
+    // PATCH only stores the caller's own read and archive marks (tests/notification-api.test.ts).
     it("notifications cannot be written through the API", () => {
         expect(["POST", "PUT", "DELETE"].filter(m => m in notifications || m in notificationById)).toEqual([]);
     });
