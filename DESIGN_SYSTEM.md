@@ -157,3 +157,4 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - **Tarjetas**: `PanelSection` es blanca, con encabezado, línea y contenido; `tone` solo pinta el icono.
 - **Barra de herramientas**: 56 px o más. Desde 1024 px el centro queda en medio de toda la barra si los lados caben.
 - **Agenda**: columna del mes de 280 px desde 1280 px; desde 1024 px la línea de tiempo usa el alto libre (`--timeline-height`, `--week-height` en `.agenda-body`). Cada estado lleva su color en el borde izquierdo (`tones.edge`). La altura de una cita sigue saliendo de su duración: 84 px por hora.
+- **Reserva de un servicio**: cada hora es una fila de 56 px (`TimeSlotPicker`). La elegida se pinta de petróleo y muestra «Confirmar cita» (`Button` `inverse`, 40 px) a la derecha, sin cambiar de alto. El botón es hermano del radio, nunca va dentro. No repetir el botón ni la hora en el panel derecho. En Semana, tocar una hora la elige y la abre en Día, donde se confirma.

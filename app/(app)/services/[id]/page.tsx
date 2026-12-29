@@ -8,7 +8,6 @@ import { useParams } from "next/navigation";
 import BookingCalendar from "@/app/components/calendar/BookingCalendar";
 import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 import AppIcon from "@/app/components/ui/AppIcon";
-import Button from "@/app/components/ui/Button";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
@@ -20,7 +19,7 @@ import { calendarDate, calendarTimeZone, maxAppointmentDescription } from "@/app
 
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
-const slotDay = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
+const slotDay = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
 /** "9:30 a. m. a 10:00 a. m." */
 const slotHours = (startsAt: string, endsAt: string) => `${slotTime.format(new Date(startsAt))} a ${slotTime.format(new Date(endsAt))}`;
 
@@ -42,7 +41,6 @@ function Booking({ id }: { id: string }) {
     const [selectedDay, setSelectedDay] = useState("");
     const [selected, setSelected] = useState("");
     const [description, setDescription] = useState("");
-    const [noteOpen, setNoteOpen] = useState(false);
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [bookingError, setBookingError] = useState("");
     const [needsLogin, setNeedsLogin] = useState(false);
@@ -107,8 +105,7 @@ function Booking({ id }: { id: string }) {
         requestAnimationFrame(() => loadingRef.current?.focus());
     }
 
-    async function book(event: React.FormEvent) {
-        event.preventDefault();
+    async function book() {
         const slot = times.find(item => item.startsAt === selected);
         if (!slot || slot.remaining <= 0 || submittingRef.current || refreshingRef.current) return;
         submittingRef.current = true;
@@ -199,34 +196,23 @@ function Booking({ id }: { id: string }) {
                                     </p>
                                 </div>
                             ) : (<>
-                                <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-white p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
-                                    <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting}
+                                <div aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-white p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
+                                    <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting} onConfirm={book}
                                         onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
                                         onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
-                                    <aside aria-label="Tu reserva" className={`-mx-4 -mb-4 min-w-0 space-y-2 rounded-b-card border-t border-line bg-white p-4 lg:static! lg:col-start-2 lg:row-start-3 lg:m-0 lg:rounded-none lg:px-0 lg:pb-0 lg:shadow-none ${selectedSlot ? "z-20 shadow-bar [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-0 md:[@media(min-height:36rem)]:-bottom-6" : ""}`}>
-                                        <section aria-label="Resumen de reserva" aria-live="polite" className="text-sm text-neutral-700 [overflow-wrap:anywhere]">
-                                            {selectedSlot ? <>
-                                                <p className="text-base font-semibold text-ink first-letter:uppercase">{slotDay.format(new Date(selected))}</p>
-                                                <p className="flex flex-wrap justify-between gap-x-3"><span>{slotHours(selected, selectedSlot.endsAt)}</span>{price && <strong className="font-semibold text-ink">{price}</strong>}</p>
-                                                {selectedSlot.mode === "GROUP" && <p>Sesión grupal · {selectedSlot.remaining} de {selectedSlot.capacity} cupos disponibles</p>}
-                                                {selectedSlot.venue && <p>{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
-                                                {selectedSlot.venue?.information && <p>{selectedSlot.venue.information}</p>}
-                                            </> : <p>Todavía no has elegido la hora.</p>}
-                                        </section>
-                                        <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="min-h-12 w-full text-base!">
-                                            {submitting ? "Confirmando…" : "Confirmar cita"}
-                                        </Button>
-                                        <details open={noteOpen} onToggle={event => setNoteOpen(event.currentTarget.open)}>
-                                            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-lg text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">{noteOpen ? "Ocultar la nota" : description.trim() ? "Ver tu nota" : "Agregar una nota"}</summary>
-                                            <label htmlFor="booking-description" className="sr-only">Nota para el negocio (opcional)</label>
-                                            <textarea id="booking-description" aria-describedby="booking-description-help" rows={2} maxLength={maxAppointmentDescription}
-                                                value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
-                                                placeholder="Algo que el negocio deba saber"
-                                                className="w-full rounded-control border border-field bg-white p-3 text-base text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700" />
-                                            <p id="booking-description-help" className="text-xs text-neutral-600">No escribas datos de salud ni otra información sensible.</p>
-                                        </details>
+                                    <aside aria-label="Tu reserva" className="min-w-0 space-y-2 border-t border-line pt-2 lg:col-start-2 lg:row-start-3">
+                                        {/* El lugar solo se repite aquí cuando no todos los horarios son en el mismo. */}
+                                        {selectedSlot?.venue && options.slots.some(slot => slot.venue?.id !== selectedSlot.venue?.id) && <p className="text-sm text-neutral-700 [overflow-wrap:anywhere]">
+                                            {selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}{selectedSlot.venue.information && <span className="block">{selectedSlot.venue.information}</span>}
+                                        </p>}
+                                        <label htmlFor="booking-description" className="block pt-2 text-sm font-semibold text-ink">¿Quieres dejarle una nota al negocio? <span className="font-normal text-muted">(opcional)</span></label>
+                                        <textarea id="booking-description" aria-describedby="booking-description-help" rows={3} maxLength={maxAppointmentDescription}
+                                            value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
+                                            placeholder="Ej.: es mi primera visita, puedo llegar 5 minutos tarde…"
+                                            className="block w-full rounded-control border border-field bg-white p-3 text-base text-neutral-900 placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand-700" />
+                                        <p id="booking-description-help" className="text-xs text-neutral-600">El negocio la verá junto con tu cita. No escribas datos de salud ni otra información sensible.</p>
                                     </aside>
-                                </form>
+                                </div>
                                 <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-neutral-600">Hora de Costa Rica.
                                     <button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
                                         title="Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.">Actualizar horarios</button></p>

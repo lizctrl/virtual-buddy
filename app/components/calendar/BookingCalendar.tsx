@@ -25,16 +25,19 @@ function weekOf(day: string) {
 
 /** Día, Semana y Mes, con la misma forma que la Agenda. Solo proyecta los horarios públicos de la API; no deduce
  *  disponibilidad. Devuelve celdas para la cuadrícula de quien lo usa: en computadora el mes pequeño va a la derecha. */
-export default function BookingCalendar({ slots, day, value, onDayChange, onChange, disabled }: {
+export default function BookingCalendar({ slots, day, value, onDayChange, onChange, onConfirm, disabled }: {
     slots: BookingSlot[]; day: string; value: string; onDayChange: (day: string) => void;
-    onChange: (slot: BookingSlot) => void; disabled: boolean;
+    onChange: (slot: BookingSlot) => void; onConfirm: () => void; disabled: boolean;
 }) {
+    const hours = useRef<HTMLElement>(null);
     const toolbar = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<CalendarViewKey>("day");
     const [chosen, setChosen] = useState(0);
-    // Al elegir un día, el foco pasa a su título y sus horas quedan a la vista.
+    // Al elegir un día, el foco pasa a su título; si ya trae una hora elegida, pasa a esa hora.
     useEffect(() => {
         if (!chosen) return;
+        const hour = hours.current?.querySelector<HTMLElement>("input:checked");
+        if (hour) { hour.focus({ preventScroll: true }); hour.scrollIntoView({ block: "nearest" }); return; }
         toolbar.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
         toolbar.current?.scrollIntoView({ block: "nearest" });
     }, [chosen]);
@@ -65,6 +68,13 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
         setChosen(count => count + 1);
     }
 
+    /** En Semana no cabe confirmar: la hora queda elegida y se abre en su día. */
+    function openHour(slot: BookingSlot) {
+        onChange(slot);
+        setView("day");
+        setChosen(count => count + 1);
+    }
+
     return <>
         <div ref={toolbar} className="flex min-w-0 scroll-mt-20 flex-wrap items-center justify-between gap-x-3 gap-y-3 lg:col-span-2">
             <h2 id="booking-hours-title" tabIndex={-1} aria-live="polite" className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink first-letter:uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 sm:text-xl">{title}</h2>
@@ -78,7 +88,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
             <DatePicker bare label="Día de tu cita" value={day} availableDays={days} disabled={disabled}
                 onChange={selected => { if (selected !== day) onDayChange(selected); setChosen(count => count + 1); }} />
         </div>}
-        <section aria-labelledby="booking-hours-title" className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+        <section ref={hours} aria-labelledby="booking-hours-title" className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2">
             {/* En celular, la semana del día elegido hace de calendario pequeño. */}
             {view === "day" && <div role="group" aria-label="Días de la semana" className="mb-3 grid grid-cols-7 lg:hidden">
                 {week.map((date, index) => {
@@ -92,11 +102,11 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                     </button>;
                 })}
             </div>}
-            {venue && <p className="mb-3 flex min-w-0 gap-1.5 text-sm text-neutral-700 [overflow-wrap:anywhere]"><AppIcon name="location" className="mt-0.5 size-4 shrink-0 text-brand" /><span>{venue.name}{venue.address && ` · ${venue.address}`}</span></p>}
+            {venue && <p className="mb-3 flex min-w-0 gap-1.5 text-sm text-neutral-700 [overflow-wrap:anywhere]"><AppIcon name="location" className="mt-0.5 size-4 shrink-0 text-brand" /><span>{venue.name}{venue.address && ` · ${venue.address}`}{venue.information && <span className="block">{venue.information}</span>}</span></p>}
             {view === "month" ? <BookingMonth byDay={byDay} day={day} onOpenDay={openDay} disabled={disabled} />
                 : !shown.length ? <p className="text-sm text-neutral-600">Este día no tiene horarios. Elige otro en el calendario.</p>
-                : view === "week" ? <BookingWeek key={weekKeys[0]} week={week} byDay={byDay} day={day} value={value} onChange={onChange} onOpenDay={openDay} disabled={disabled} label={`Horarios de la semana, ${title}`} />
-                : <TimeSlotPicker key={day} slots={times} value={value} onChange={onChange} disabled={disabled} label={`Horarios del ${label}`} />}
+                : view === "week" ? <BookingWeek key={weekKeys[0]} week={week} byDay={byDay} day={day} value={value} onChange={openHour} onOpenDay={openDay} disabled={disabled} label={`Horarios de la semana, ${title}`} />
+                : <TimeSlotPicker key={day} slots={times} value={value} onChange={onChange} onConfirm={onConfirm} disabled={disabled} label={`Horarios del ${label}`} />}
         </section>
     </>;
 }

@@ -93,7 +93,7 @@ describe("shared calendar presentation", () => {
     });
     it("labels full group sessions and prevents their selection", () => {
         const slot: BookingSlot = { id: 1, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 12, remaining: 0, venue: null };
-        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: "", disabled: false, onChange() {} }));
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: "", disabled: false, onChange() {}, onConfirm() {} }));
         expect(html).toContain("Completa");
         expect(html).toMatch(/<input[^>]*disabled=""/);
         expect(html).not.toContain("lucide-check");
@@ -122,7 +122,7 @@ describe("booking calendar and shared timeline lanes", () => {
     const slot: BookingSlot = { id: 7, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 4, remaining: 2, venue: null };
     it("uses Costa Rica's slot date for month markers without inventing unavailable reasons", () => {
         const lateSlot = { ...slot, startsAt: "2026-12-16T05:00:00Z", endsAt: "2026-12-16T06:00:00Z" };
-        const html = renderToStaticMarkup(createElement(BookingCalendar, { slots: [lateSlot], day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {} }));
+        const html = renderToStaticMarkup(createElement(BookingCalendar, { slots: [lateSlot], day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {}, onConfirm() {} }));
         expect(html).toMatch(/data-calendar-day="2026-12-15"[^>]*con horarios disponibles/);
         expect(html).toMatch(/data-calendar-day="2026-12-16"[^>]*sin horarios disponibles/);
         expect(html).not.toContain("Horario bloqueado");
@@ -130,7 +130,7 @@ describe("booking calendar and shared timeline lanes", () => {
         expect(html).toMatch(/>11 p\. m\.</);
     });
     it("shows the real server count once and keeps the choice disabled while submitting", () => {
-        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: slot.startsAt, disabled: true, onChange() {} }));
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: slot.startsAt, disabled: true, onChange() {}, onConfirm() {} }));
         expect(html.match(/type="radio"/g)).toHaveLength(1);
         expect(html).toContain(">2 de 4 cupos<");
         expect(html).toContain("lucide-check");
@@ -139,7 +139,7 @@ describe("booking calendar and shared timeline lanes", () => {
     it("tells hours apart by length and place only when they differ within the day", () => {
         const place = (id: number) => ({ id, name: `Sala ${id}`, address: null, information: null });
         const next = { ...slot, id: 8, startsAt: "2026-12-15T20:00:00Z", endsAt: "2026-12-15T21:30:00Z", venue: place(1) };
-        const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(BookingCalendar, { slots, day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {} }));
+        const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(BookingCalendar, { slots, day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {}, onConfirm() {} }));
         const same = render([{ ...slot, venue: place(1) }, next]);
         expect(same.match(/Sala 1/g)).toHaveLength(1);
         expect(same).not.toContain("90 min");
@@ -218,7 +218,7 @@ describe("VB-62 shared appointment list", () => {
 describe("booking hours as an agenda day", () => {
     const at = (startsAt: string, durationMinutes: number, id: number): BookingSlot => ({ id, startsAt, durationMinutes, mode: "EXACT", capacity: 1, remaining: 1, venue: null,
         endsAt: new Date(Date.parse(startsAt) + durationMinutes * 60_000).toISOString() });
-    const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(TimeSlotPicker, { slots, label: "Horas", value: "", disabled: false, onChange() {} }));
+    const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(TimeSlotPicker, { slots, label: "Horas", value: "", disabled: false, onChange() {}, onConfirm() {} }));
     it("lists every start once, in order, under the hours that have openings", () => {
         const html = render([at("2026-12-15T15:00:00Z", 45, 1), at("2026-12-15T15:45:00Z", 45, 2), at("2026-12-15T21:30:00Z", 45, 3)]);
         expect([...html.matchAll(/font-semibold">([\d:]+)</g)].map(match => match[1])).toEqual(["9:00", "9:45", "3:30"]);

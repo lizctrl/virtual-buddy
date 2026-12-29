@@ -29,8 +29,7 @@ async function setup() {
     render(createElement(ServiceDetailPage));
     await screen.findByRole("heading", { name: "Servicio QA" });
     await userEvent.click(screen.getByRole("radio"));
-    await userEvent.click(screen.getByText("Agregar una nota"));
-    return screen.getByRole("textbox", { name: "Nota para el negocio (opcional)" });
+    return screen.getByRole("textbox", { name: /nota al negocio.*opcional/ });
 }
 
 describe("VB-94 client booking and recovery", () => {
@@ -56,39 +55,64 @@ describe("VB-94 client booking and recovery", () => {
         const next = { ...slot, id: 12, startsAt: "2099-01-07T21:00:00.000Z", endsAt: "2099-01-07T21:30:00.000Z" };
         vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [slot, next] }));
         await setup();
-        const summary = screen.getByRole("region", { name: "Resumen de reserva" });
-        expect(summary.textContent).toContain("9:00");
+        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
         expect((screen.getByRole("button", { name: /^martes, 6 de enero de 2099/ }) as HTMLButtonElement).disabled).toBe(true);
         await userEvent.click(screen.getByRole("button", { name: /^miércoles, 7 de enero de 2099/ }));
         expect(document.activeElement).toBe(screen.getByRole("heading", { name: "miércoles, 7 de enero" }));
-        expect(summary.textContent).toContain("Todavía no has elegido la hora");
-        expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         const radio = within(screen.getByRole("group", { name: "Horarios del miércoles, 7 de enero" })).getByRole("radio") as HTMLInputElement;
         expect(radio.checked).toBe(false);
         await userEvent.click(radio);
-        expect(summary.textContent).toContain("3:00");
+        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
         // The arrows skip the days without hours and clear the choice too.
         expect((screen.getByRole("button", { name: "Día siguiente con horarios" }) as HTMLButtonElement).disabled).toBe(true);
         await userEvent.click(screen.getByRole("button", { name: "Día anterior con horarios" }));
         expect(screen.getByRole("heading", { name: "lunes, 5 de enero" })).toBeTruthy();
-        expect(summary.textContent).toContain("Todavía no has elegido la hora");
+        expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
+    });
+    it("moves one confirm button to the chosen row, outside its label, and never books by choosing", async () => {
+        vi.mocked(apiPost).mockResolvedValueOnce(fail(500));
+        const next = { ...slot, id: 12, startsAt: "2099-01-05T15:30:00.000Z", endsAt: "2099-01-05T16:00:00.000Z" };
+        vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [slot, next] }));
+        render(createElement(ServiceDetailPage));
+        const [first, second] = await screen.findAllByRole("radio");
+        expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
+        for (const radio of [first, second]) {
+            await userEvent.click(radio);
+            const row = radio.closest("label")!.parentElement!;
+            const confirm = screen.getByRole("button", { name: "Confirmar cita" });
+            expect(confirm.parentElement).toBe(row);
+            expect(confirm.closest("label")).toBeNull();
+            expect(row.className).toContain("h-14");
+        }
+        expect(screen.getAllByRole("radio", { checked: true })).toEqual([second]);
+        // Enter on the hour must not confirm either.
+        await userEvent.type(second, "{Enter}", { skipClick: true });
+        expect(apiPost).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment", expect.objectContaining({ slotId: 12, dueDate: next.startsAt }));
+        // A recoverable error keeps the chosen hour ready to retry.
+        await screen.findByRole("alert");
+        expect((second as HTMLInputElement).checked).toBe(true);
+        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
     });
     it("offers day, week and month over the same published hours and keeps the choice between views", async () => {
         const sameWeek = { ...slot, id: 12, startsAt: "2099-01-07T21:00:00.000Z", endsAt: "2099-01-07T21:30:00.000Z" };
         const nextMonth = { ...slot, id: 13, startsAt: "2099-02-10T15:00:00.000Z", endsAt: "2099-02-10T15:30:00.000Z" };
         vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [slot, sameWeek, nextMonth] }));
         await setup();
-        const summary = screen.getByRole("region", { name: "Resumen de reserva" });
         await userEvent.click(screen.getByRole("button", { name: "Semana" }));
-        expect(screen.getAllByRole("radio")).toHaveLength(2);
-        expect((screen.getByRole("radio", { name: /^lunes, 5 de enero, 9:00/ }) as HTMLInputElement).checked).toBe(true);
-        await userEvent.click(screen.getByRole("radio", { name: /^miércoles, 7 de enero, 3:00/ }));
-        expect(summary.textContent).toMatch(/miércoles, 7 de enero.*3:00/i);
+        expect(screen.getByRole("button", { name: /^lunes, 5 de enero, 9:00/ }).getAttribute("aria-pressed")).toBe("true");
+        // A week column is too narrow to confirm in: the hour opens in its day, already chosen.
+        await userEvent.click(screen.getByRole("button", { name: /^miércoles, 7 de enero, 3:00/ }));
+        const opened = screen.getByRole("radio", { name: /^3:00/ }) as HTMLInputElement;
+        expect(opened.checked).toBe(true);
+        expect(document.activeElement).toBe(opened);
+        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Mes" }));
         expect(screen.getByRole("heading", { name: "enero de 2099" })).toBeTruthy();
         expect(screen.queryByRole("radio")).toBeNull();
-        expect(summary.textContent).toContain("3:00");
         expect((screen.getByRole("button", { name: "Mes anterior con horarios" }) as HTMLButtonElement).disabled).toBe(true);
         await userEvent.click(screen.getByRole("button", { name: "Mes siguiente con horarios" }));
         await userEvent.click(screen.getByRole("button", { name: /10 de febrero de 2099, 1 horario$/ }));
@@ -106,6 +130,7 @@ describe("VB-94 client booking and recovery", () => {
         expect(alert.textContent).toContain("El horario todavía no está reservado");
         expect(document.activeElement).toBe(alert);
         expect((note as HTMLTextAreaElement).value).toBe("Conservar QA");
+        expect((screen.getByRole("radio") as HTMLInputElement).checked).toBe(true);
         expect(screen.getByRole("link", { name: "Inicia sesión para continuar" }).getAttribute("href")).toBe("/login?next=/services/22");
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole("heading", { name: "Cita confirmada" })).toBeNull();
@@ -119,12 +144,12 @@ describe("VB-94 client booking and recovery", () => {
         await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
         await screen.findByRole("heading", { name: "Servicio QA" });
         expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Nota retenida QA");
-        expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiGet).toHaveBeenCalledTimes(2);
         expect(apiPost).toHaveBeenCalledTimes(1);
         const list = screen.getByRole("region", { name: "lunes, 5 de enero" });
         await userEvent.click(within(list).getByRole("radio"));
-        expect(screen.getByRole("region", { name: "Resumen de reserva" }).textContent).toContain("10:00");
+        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
     it("keeps the note during refresh, clears the old choice and prevents booking stale availability", async () => {
@@ -137,7 +162,7 @@ describe("VB-94 client booking and recovery", () => {
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         await act(async () => pending.resolve(ok(options)));
         expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Conservar al actualizar QA");
-        expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
     });
     it("recovers when a conflict refresh fails without silently resubmitting the reservation", async () => {
