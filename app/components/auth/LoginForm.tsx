@@ -7,7 +7,7 @@ import Link from "next/link";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
-import { apiPost } from "@/app/lib/api/client";
+import { apiGet, apiPost } from "@/app/lib/api/client";
 
 import { authNavigation } from "@/app/lib/auth-navigation";
 
@@ -16,7 +16,8 @@ interface LoginForm {
     password: string;
 }
 
-export default function LoginForm({ navigation }: { navigation: ReturnType<typeof authNavigation> }) {
+/** `open`: the person came without saying what for, so an account that has a business goes to its panel. */
+export default function LoginForm({ navigation, open = false }: { navigation: ReturnType<typeof authNavigation>; open?: boolean }) {
     const destination = navigation.destination;
     const submitting = useRef(false);
     const router = useRouter();
@@ -53,7 +54,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
         setLoading(true);
 
         try {
-            const result = await apiPost("/api/v1/auth/login", form);
+            const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", form);
 
             if (!result.ok) {
                 setError(
@@ -63,7 +64,9 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 return;
             }
 
-            router.push(destination);
+            // If this lookup fails, the usual destination still works.
+            const owned = open ? await apiGet<{ businesses: unknown[] }>(`/api/v1/business?ownerId=${result.data.user.id}&state=true&limit=1`).catch(() => null) : null;
+            router.push(owned?.ok && owned.data.businesses.length ? "/dashboard" : destination);
             router.refresh();
 
         } catch {
@@ -88,7 +91,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 id="email"
                 name="email"
                 type="email"
-                label="Correo electrónico"
+                icon="email" label="Correo electrónico"
                 autoComplete="email" maxLength={254}
                 placeholder="nombre@correo.com"
                 value={form.email}
@@ -100,7 +103,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 id="password"
                 name="password"
                 type="password"
-                label="Contraseña"
+                icon="lock" label="Contraseña"
                 autoComplete="current-password" maxLength={100}
                 placeholder="Escribe tu contraseña"
                 value={form.password}
@@ -128,6 +131,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
             <Button
                 type="submit"
                 disabled={loading}
+                className="min-h-12 bg-brand-deep text-base! hover:bg-brand-950!"
             >
                 {loading
                     ? "Iniciando sesión…"
@@ -136,14 +140,12 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
             </Button>
 
             </fieldset>
-            {!navigation.service && <p className="text-center text-sm"><Link className="font-semibold text-brand-800 underline" href={`/login?intent=${navigation.intent === "business" ? "booking" : "business"}`}>{navigation.intent === "business" ? "Quiero reservar una cita" : "Quiero entrar a gestionar mi negocio"}</Link></p>}
-            {navigation.intent === "business" && <p className="text-center text-xs text-neutral-600">Al ingresar irás al panel de tus negocios.</p>}
             <p className="text-center text-sm">
                 ¿Todavía no tienes cuenta?{" "}
 
                 <Link
                     href={`/register?${navigation.query}`}
-                    className="inline-flex min-h-11 items-center font-medium text-brand-600 underline"
+                    className="inline-flex min-h-11 items-center font-bold text-brand-800 underline"
                 >
                     Crear cuenta
                 </Link>

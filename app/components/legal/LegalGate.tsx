@@ -4,11 +4,11 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
-import LegalAcceptanceFields, { legalPayload, noLegalChoice } from "./LegalAcceptanceFields";
+import LegalAcceptanceFields, { legalPayload } from "./LegalAcceptanceFields";
 
 /** Asks a signed-in account for the current texts before showing the page it opened. */
 export default function LegalGate({ onAccepted }: { onAccepted: () => void }) {
-    const [choice, setChoice] = useState(noLegalChoice);
+    const [choice, setChoice] = useState(false);
     const [saving, setSaving] = useState(false);
     // A new object per failure, so the same message is focused again.
     const [error, setError] = useState<{ message: string } | null>(null);

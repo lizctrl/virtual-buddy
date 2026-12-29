@@ -23,7 +23,7 @@ const navItems: { href: string; label: string; icon: AppIconName }[] = [
 ];
 
 /** Always readable, so a person can decide before accepting. */
-const openWithoutAcceptance = ["/privacy", "/terms", "/help"];
+const openWithoutAcceptance = ["/legal", "/privacy", "/terms", "/help"];
 
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
 export const useAppAccount = () => useContext(AccountContext);

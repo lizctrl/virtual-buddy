@@ -175,7 +175,7 @@ describe("VB-67 legal acceptance for earlier accounts", () => {
         expect(vi.mocked(apiPost).mock.calls).toEqual([["/api/v1/auth/legal", acceptedLegal], ["/api/v1/auth/legal", acceptedLegal]]);
     });
 
-    it.each(["/privacy", "/terms", "/help"])("keeps %s readable before accepting", async path => {
+    it.each(["/legal", "/privacy", "/terms", "/help"])("keeps %s readable before accepting", async path => {
         navigation.path = path;
         render(shell(createElement("h1", null, "Texto QA")));
         await screen.findByRole("link", { name: "Abrir mi perfil" });

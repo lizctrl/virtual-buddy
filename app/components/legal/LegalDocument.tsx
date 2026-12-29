@@ -13,12 +13,14 @@ function Block({ block, title }: { block: LegalBlock; title: string }) {
     );
 }
 
-export default function LegalDocument({ document }: { document: LegalDocumentKey }) {
+export default function LegalDocument({ document, nested = false }: { document: LegalDocumentKey; nested?: boolean }) {
     const text = legalTexts[document];
+    // Within /legal each text sits under the page's own h1.
+    const Title = nested ? "h2" : "h1", Section = nested ? "h3" : "h2";
     return (
         <article className="mx-auto max-w-3xl space-y-8 break-words rounded-2xl border border-line bg-white p-5 leading-7 text-neutral-700 sm:p-8">
             <header className="space-y-3">
-                <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">{text.title}</h1>
+                <Title className="text-2xl font-bold text-neutral-900 sm:text-3xl">{text.title}</Title>
                 <p className="text-sm text-neutral-600">Versión: {legalVersions[document]}</p>
                 {legalDraft && <p role="note" className="rounded-xl border border-warning-300 bg-warning-50 p-3 text-sm text-warning-950">
                     Este texto es un borrador en revisión legal. Los datos entre corchetes están pendientes.
@@ -27,7 +29,7 @@ export default function LegalDocument({ document }: { document: LegalDocumentKey
             </header>
             {text.sections.map(section => (
                 <section key={section.title} className="space-y-3">
-                    <h2 className="text-lg font-semibold text-neutral-900">{section.title}</h2>
+                    <Section className="text-lg font-semibold text-neutral-900">{section.title}</Section>
                     {section.blocks.map((block, index) => <Block key={index} block={block} title={section.title} />)}
                 </section>
             ))}

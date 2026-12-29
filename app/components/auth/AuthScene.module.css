@@ -1,0 +1,42 @@
+/* Las pantallas de cuenta: una tarjeta sobre la pared y, al lado del formulario, la escena con la planta.
+   Imágenes propias de 1000 × 1600 (vista «cuenta» en design/brand/portada); la matriz coloca la pantalla de la tableta. */
+.wall { position: relative; isolation: isolate; overflow: clip; }
+.wall::before { content: ""; position: absolute; inset: -2rem; z-index: -1; background: #d3dfdb url("/portada/ancho-3-vacia.webp") 50% 0 / max(170vw, 220svh) auto; filter: blur(12px); }
+@media (max-width: 63.99rem) { .wall::before { display: none; } }
+.strip { background: #d3dfdb url("/portada/cuenta-1.webp") 0 22% / 100% auto; }
+.scene { position: relative; height: 100%; container-type: size; overflow: hidden; background: #d3dfdb; color: #0c2f33; }
+.stage { --s: max(tan(atan2(100cqw, 1000px)), tan(atan2(100cqh, 1600px))); position: absolute; left: 0; bottom: 0; width: 1000px; height: 1600px; transform-origin: 0 100%; transform: scale(var(--s)); }
+.light1, .light3 { position: absolute; inset: 0; background: url("/portada/cuenta-1.webp") 0 0 / 100% 100%; }
+.light3 { background-image: url("/portada/cuenta-3.webp"); }
+.stage .frame > div { transform: matrix3d(0.831384, 0.0489287, 0, 0.0000973845, 0.055906, 0.791181, 0, -0.0000406389, 0, 0, 1, 0, 149.782, 673.315, 0, 1); }
+.text { position: absolute; inset: max(1.25rem, 5cqh) 2rem auto; }
+.toast { position: absolute; left: 1.5rem; right: 1.5rem; bottom: 13cqh; display: flex; align-items: center; gap: .875rem; padding: .875rem 1rem; border-radius: 1rem; background: #fff; font-size: .875rem; line-height: 1.35; box-shadow: 0 18px 40px -8px rgb(10 50 52 / 38%); }
+.toast > span { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #187a64; color: #fff; }
+.toast strong { display: block; font-size: 1rem; }
+
+/* La reserva, vista por el cliente. */
+.booking { flex-direction: column; background: #f5f9f8; }
+.cover { position: relative; flex: none; height: 170px; padding: 0 48px; display: flex; align-items: center; justify-content: flex-end; gap: 44px; color: rgb(255 255 255 / 38%); }
+
+.who { display: flex; align-items: flex-end; gap: 26px; margin: -30px 48px 0; position: relative; }
+.who > b { display: grid; place-items: center; width: 124px; height: 124px; border-radius: 30px; border: 7px solid #fff; color: #fff; font-size: 46px; }
+.who span { font-size: 27px; line-height: 1.3; }
+.who strong { display: block; font-size: 42px; line-height: 1.1; letter-spacing: -.03em; }
+.choice { width: 660px; padding: 30px 48px 42px; }
+.choice h3 { margin-bottom: 14px; font-size: 27px; font-weight: 700; }
+.chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.chips + h3 { margin-top: 28px; }
+.chips span { padding: 13px 0; border: 2px solid #d3e0de; border-radius: 16px; background: #fff; text-align: center; font-size: 25px; font-weight: 600; line-height: 1.25; }
+.chips span[data-on] { border-color: #0f4a4e; background: #0f4a4e; color: #fff; }
+.hours { grid-template-columns: repeat(3, 1fr); }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .light3 { animation: fade 1.2s linear backwards; }
+  .text > * { animation: rise 500ms ease-out backwards; animation-delay: calc(var(--i, 0) * 130ms); }
+  .toast { animation: rise 600ms cubic-bezier(.2, .8, .2, 1) var(--wait, 1.1s) backwards; }
+  .booking [data-on] { animation: choose 350ms ease-out 350ms backwards; }
+  .booking .hours [data-on] { animation-delay: 700ms; }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 1.25rem; } }
+@keyframes choose { from { background-color: #fff; border-color: #d3e0de; color: #0c2f33; } }
