@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import type { ApiResult } from "@/app/lib/api/client";
 import { alertButton, alertSecondary } from "./panel-styles";
 
 /** Confirmación de una sola acción. Si falla, muestra el motivo y sigue abierta. El diálogo nativo devuelve el foco al cerrar. */
-export default function ConfirmDialog({ look, title, action, busyAction, danger = false, children, field, request, onClose, onDone }: {
-    look: "info" | "warning"; title: string; action: string; busyAction: string; danger?: boolean; children: ReactNode;
+export default function ConfirmDialog({ look, title, action, icon, busyAction, danger = false, children, field, request, onClose, onDone }: {
+    look: "info" | "warning"; title: string; action: string; /** El mismo icono del botón que abrió el diálogo. */ icon?: AppIconName; busyAction: string; danger?: boolean; children: ReactNode;
     /** Un campo que la acción necesita; `request` lo valida. */
     field?: ReactNode;
     request: () => Promise<ApiResult<unknown>>; onClose: () => void; onDone: () => void;
@@ -52,7 +53,7 @@ export default function ConfirmDialog({ look, title, action, busyAction, danger 
         <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" className={alertSecondary} disabled={busy} onClick={close}>Cancelar</button>
             <button type="button" className={`${alertButton} ${danger ? "bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700" : "bg-brand hover:bg-brand-strong focus-visible:outline-brand-700"}`} disabled={busy} onClick={() => void submit()}>
-                {busy ? busyAction : action}</button>
+                {icon && !busy && <AppIcon name={icon} className="size-4 shrink-0" />}{busy ? busyAction : action}</button>
         </div>
     </dialog>;
 }

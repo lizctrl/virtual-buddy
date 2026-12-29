@@ -1,5 +1,6 @@
+import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import TimePicker from "@/app/components/calendar/TimePicker";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
@@ -9,7 +10,13 @@ import { venueDraftError, type VenueDraft } from "./venue-form";
 
 export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
 export const card = "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
-export const action = "rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
+export const action = "inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
+/** Etiqueta y lista en la misma línea. */
+export const inlineField = "flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold max-sm:basis-full";
+/** Una lista con su icono a la izquierda; usa `pl-10` en la lista. */
+export function IconField({ icon, inline = false, children }: { icon: AppIconName; inline?: boolean; children: ReactNode }) {
+    return <span className={`relative block min-w-0 ${inline ? "flex-1" : "mt-1.5"}`}><span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-brand-700"><AppIcon name={icon} /></span>{children}</span>;
+}
 export const firstHours = [{ start: "09:00", end: "17:00" }];
 
 /** Horas de inicio exactas: la de un evento grupal o las de una configuración anterior. */
@@ -23,7 +30,7 @@ export function HoursFields({ hours, onChange, label, limit, invalid, describedB
                 <TimePicker label={`Hora de inicio${hours.length > 1 ? ` ${index + 1}` : ""}`} value={hour.start} invalid={invalid} describedBy={describedBy}
                     onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
                 {hours.length > 1 && <button type="button" className={action} aria-label={`Quitar hora ${index + 1}`}
-                    onClick={() => onChange(hours.filter((_, i) => i !== index))}>Quitar</button>}
+                    onClick={() => onChange(hours.filter((_, i) => i !== index))}><AppIcon name="remove" className="size-4 shrink-0" />Quitar</button>}
             </div>)}
             {(limit === undefined || hours.length < limit) && <button type="button" className={`${action} min-h-11`}
                 onClick={() => onChange([...hours, { start: "" }])}>+ Agregar otra hora</button>}
@@ -122,22 +129,23 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
     );
 }
 
-export function VenuePicker({ endpoint, venues, value, onChange, onAdd }: {
+export function VenuePicker({ endpoint, venues, value, onChange, onAdd, inline = false, optional = false }: {
     endpoint: string; venues: Venue[]; value: number; onChange: (id: number) => void; onAdd: (venue: Venue) => void;
+    /** Etiqueta, lista y «Agregar lugar» en una línea. */ inline?: boolean; /** Se puede guardar sin lugar. */ optional?: boolean;
 }) {
     const [adding, setAdding] = useState(false);
     const addButton = useRef<HTMLButtonElement>(null);
     const select = useRef<HTMLSelectElement>(null);
     return (
-        <div className="relative min-w-0">
-            <label className="block min-w-0 text-sm font-semibold">Lugar de atención
-                <select ref={select} required className={`${field} mt-1.5`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
-                    <option value="">Selecciona un lugar</option>
+        <div className={inline ? "flex min-w-0 items-center gap-2 max-sm:flex-wrap sm:gap-3" : "relative min-w-0"}>
+            <label className={inline ? inlineField : "block min-w-0 text-sm font-semibold"}>{inline ? <span className="max-sm:w-16">Lugar</span> : "Lugar de atención"}
+                <IconField icon="location" inline={inline}><select ref={select} aria-label={inline ? "Lugar de atención" : undefined} required={!optional} className={`${field} pl-10`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
+                    <option value="">{optional ? "Sin lugar definido" : "Selecciona un lugar"}</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
-                </select>
+                </select></IconField>
             </label>
-            <button ref={addButton} type="button" className={`${action} absolute -top-1.5 right-0`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
+            <button ref={addButton} type="button" className={inline ? `${action} min-h-11 shrink-0 rounded-lg border border-line bg-white px-3 max-sm:ml-18 lg:min-h-10` : `${action} absolute -top-1.5 right-0`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
             {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());
@@ -147,4 +155,32 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd }: {
             }} />}
         </div>
     );
+}
+
+/** Varios servicios en una lista que se despliega. Escape o tocar afuera la cierra. */
+export function ServicePicker({ services, value, onChange }: { services: { id: number; name: string }[]; value: number[]; onChange: (ids: number[]) => void }) {
+    const [open, setOpen] = useState(false);
+    const labelId = useId(), valueId = useId(), panelId = useId();
+    const button = useRef<HTMLButtonElement>(null);
+    const chosen = services.filter(service => value.includes(service.id));
+    const all = services.length > 0 && chosen.length === services.length;
+    const text = !chosen.length ? "Elige los servicios" : all && chosen.length > 1 ? `Todos los servicios (${chosen.length})` : chosen.map(service => service.name).join(", ");
+    const option = "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-600";
+    return <div className="relative min-w-0" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+        onKeyDown={event => { if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); button.current?.focus(); } }}>
+        <span id={labelId} className="block text-sm font-semibold">Servicios con este horario</span>
+        <button ref={button} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-labelledby={`${labelId} ${valueId}`} onClick={() => setOpen(!open)}
+            className={`${field} mt-1.5 flex items-center justify-between gap-2 text-left`}>
+            <span id={valueId} className="min-w-0 truncate">{text}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`size-4 shrink-0 text-neutral-600 ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {open && <div id={panelId} tabIndex={-1} role="group" aria-labelledby={labelId} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(16_40_45/0.35)] outline-none">
+            {services.length > 1 && <label className={`${option} font-semibold`}>
+                <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={all} onChange={() => onChange(all ? [] : services.map(service => service.id))} />Todos los servicios</label>}
+            {services.map(service => <label key={service.id} className={option}>
+                <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={value.includes(service.id)}
+                    onChange={event => onChange(event.target.checked ? [...value, service.id] : value.filter(id => id !== service.id))} />
+                <span className="min-w-0 break-words">{service.name}</span></label>)}
+        </div>}
+    </div>;
 }

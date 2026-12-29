@@ -25,7 +25,7 @@ const styles: Record<NotificationKind, string> = {
     bell: "bg-brand-100 text-brand-800",
     booking: "bg-brand-100 text-brand-800",
     confirmed: "bg-success-100 text-success-900",
-    cancelled: "bg-danger-100 text-danger-900",
+    cancelled: "bg-cancelled-100 text-cancelled-900",
     updated: "bg-warning-100 text-warning-950"
 };
 

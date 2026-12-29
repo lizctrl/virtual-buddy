@@ -358,6 +358,14 @@ message is rejected at `git commit` time. Bypass deliberately with
   toggles days one by one. Presets are shortcuts after them, in the
   owner's order: Hoy, Mañana, Esta semana, Próximos 15 días, Resto del mes, Mes
   siguiente.
+  Service and venue are optional there (owner's request, 2026-12-29) and start
+  undefined: POST sends explicit `null` and the server writes `Availability`
+  windows, one row per active service, with optional `venueId` and
+  `replacesWeekly` (SQL `0009_open-availability.sql`, needed before deploying).
+  Each service cuts them by its own duration; services created later are not
+  included. The day detail shows and removes those rows as one
+  (`DELETE ?openingId=`). Both defined, editing and group events keep using
+  `FlexibleAvailability`, which needs service and venue.
   Days and hours sit side by side from `lg`; below it they are two steps. The
   summary and save button stay in a sticky bar; the pair must fit in 1440x787.
 - Business blocks are made and removed on the same calendar ("Bloquear
@@ -716,3 +724,14 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - El permiso vale para el número aceptado. Si cambia `reminderConsentText`, cambiar `reminderConsentVersion`.
 - `WhatsappReminders` no muestra nada con la función apagada. No ponerlo en Mis citas.
 - Las pruebas sustituyen `fetch`; nunca deben llegar a graph.facebook.com.
+
+### Iconos de acción y colores de estado — 2026-12-29
+
+- Reglas de la propietaria en CONSTITUTION.md: editar lápiz (`edit`), borrar o quitar basurero (`remove`), bloquear círculo con línea (`block`); confirmado verde, pendiente amarillo (`pending-*`), cancelado o rechazado naranja (`cancelled-*`), bloqueado rojo (`blocked-*`). Usar `tones`/`eventTone` y AppIcon; no escribir estos colores a mano.
+- Los estados van en color liso, sin rayas. Los iconos generales son neutrales: servicio es una etiqueta (`services`), nunca un oficio.
+
+### Disponibilidad en pestañas — 2026-12-29
+
+- La pestaña Calendario es `AppointmentCalendar` (`bare`), la misma Agenda: no crear otro calendario de consulta. Lo configurado del día elegido se edita debajo.
+- «Agregar fechas» guarda sin servicio ni lugar (`serviceId`/`venueId` null, solo INTERVALS). Requiere `prisma/proposals/0009_open-availability.sql` antes de desplegar.
+- POST GROUP acepta varias fechas: un evento por día con cupos propios, todo o nada. PUT sigue siendo de una fecha. Ambos cambios del servidor esperan la revisión de German.

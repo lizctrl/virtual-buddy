@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppAccount } from "@/app/components/layout/AppLayout";
+import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
 import PanelSection, { failedNotice, savedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
@@ -78,7 +79,7 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
 
     return (
         <PanelSection id="account-details-title" icon="profile" tone="petrol" title="Tus datos" text="Los negocios los usan para tus citas."
-            aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}>Editar datos</button>}>
+            aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}><AppIcon name="edit" className="size-4 shrink-0" />Editar datos</button>}>
             {editing ? (
                 <form ref={form} onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2"><Input id="account-name" name="name" label="Nombre" defaultValue={user.name}

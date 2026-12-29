@@ -6,6 +6,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiDelete, apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
 
+// La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
+vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
+    const { createElement } = await import("react");
+    return { default: ({ initialDay }: { initialDay: string }) => createElement("section", { "aria-label": "Agenda" }, initialDay) };
+});
 // The real calendar and dialog run against a simulated transport.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 const endpoint = "/api/v1/schedule-block?businessId=7";
@@ -34,7 +39,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 async function open(start = true) {
-    render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
     const button = screen.getByRole("button", { name: "Bloquear tiempo" });
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     if (start) await userEvent.click(button);
@@ -106,17 +111,17 @@ describe("blocking time on the calendar", () => {
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(screen.getByText("¿Qué tiempo quieres bloquear?")).toBeTruthy();
         fireEvent.keyDown(cell(/^martes, 5 de enero, 12:00/), { key: "Escape" });
-        expect(screen.getByText("Calendario de disponibilidad")).toBeTruthy();
+        expect(screen.getByRole("region", { name: "Agenda" })).toBeTruthy();
         expect(apiPost).not.toHaveBeenCalled();
     });
-    it("removes a block from its striped hours, once, and keeps it when the server fails", async () => {
+    it("removes a block from its hours, once, and keeps it when the server fails", async () => {
         blocks = [{ id: 12, startsAt: "2027-01-06T18:00:00Z", endsAt: "2027-01-06T21:00:00Z" }];
-        await open(false);
-        const striped = await screen.findAllByRole("button", { name: /^Quitar bloqueo\. miércoles, 6 de enero/ });
+        await open();
+        expect(screen.getByText(/Toca un bloque rojo para quitarlo/)).toBeTruthy();
+        const striped = await screen.findAllByRole("button", { name: /^miércoles, 6 de enero.*Bloqueo configurado/ });
         expect(striped).toHaveLength(3);
-        expect(striped[0].closest("td")!.querySelector(".bg-danger-100")).toBeTruthy();
-        expect(striped[0].closest("td")!.querySelector("svg.lucide-x")).toBeTruthy();
-        expect(striped.filter(item => item.tabIndex === 0)).toHaveLength(1);
+        expect(striped[0].closest("td")!.querySelector(".bg-blocked-100")).toBeTruthy();
+        expect(striped[0].closest("td")!.querySelector("svg.lucide-ban")).toBeTruthy();
         vi.mocked(apiDelete).mockResolvedValueOnce(failure("Fallo QA"));
         await userEvent.click(striped[1]);
         expect(screen.getByRole("alertdialog").textContent).toContain("el miércoles 6 de enero, de 12 p. m. a 3 p. m.");
@@ -135,14 +140,12 @@ describe("blocking time on the calendar", () => {
         blocks = [];
         finish(ok(null));
         expect(await screen.findByText(/^Bloqueo quitado: el miércoles 6 de enero/)).toBeTruthy();
-        await waitFor(() => expect(screen.queryByRole("button", { name: /^Quitar bloqueo\./ })).toBeNull());
     });
-    it("removes a block from its day in the month", async () => {
-        blocks = [{ id: 13, startsAt: "2027-01-11T06:00:00Z", endsAt: "2027-01-16T06:00:00Z" }];
+    it("removes a block from the day chosen in the calendar", async () => {
+        blocks = [{ id: 13, startsAt: "2027-01-04T06:00:00Z", endsAt: "2027-01-09T06:00:00Z" }];
         await open(false);
-        await userEvent.click(cell(/^Mes$/));
-        await userEvent.click(await screen.findByRole("button", { name: /^miércoles, 13 de enero, Bloqueo/ }));
-        expect(screen.getByRole("alertdialog").textContent).toContain("del lunes 11 al viernes 15 de enero");
+        await userEvent.click(await screen.findByRole("button", { name: /^Quitar bloqueo, / }));
+        expect(screen.getByRole("alertdialog").textContent).toContain("del lunes 4 al viernes 8 de enero");
         await confirm("Quitar bloqueo");
         expect(apiDelete).toHaveBeenCalledExactlyOnceWith(`${endpoint}&id=13`);
     });

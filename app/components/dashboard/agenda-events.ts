@@ -54,18 +54,24 @@ export const compactTime = new Intl.DateTimeFormat("es-CR", {
 export const clockTime = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
 export const hourLabels = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${hour < 12 ? "a. m." : "p. m."}`);
 
+/** Colores de estado de toda la aplicación (CONSTITUTION.md): verde, amarillo, naranja y rojo. */
 export const tones = {
     confirmed: { label: "Confirmada", chip: "bg-[#E7F5EE] text-[#187A64]", frame: "border-[#A9D4C4]", dot: "bg-success-600" },
-    pending: { label: "Pendiente", chip: "bg-warning-100 text-warning-800", frame: "border-warning-200", dot: "border-2 border-warning-500 bg-white" },
-    cancelled: { label: "Cancelada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
-    rejected: { label: "Rechazada", chip: "bg-[#F1F6F5] text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" },
-    block: { label: "Bloqueo", chip: "calendar-blocked text-neutral-800", frame: "border-neutral-300", dot: "rounded-[2px]! border border-neutral-500 calendar-blocked" }
+    pending: { label: "Pendiente", chip: "bg-pending-100 text-pending-900", frame: "border-pending-300", dot: "bg-pending-500" },
+    cancelled: { label: "Cancelada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500" },
+    rejected: { label: "Rechazada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500" },
+    block: { label: "Bloqueo", chip: "bg-blocked-100 text-blocked-900", frame: "border-blocked-200", dot: "bg-blocked-500" }
 };
 
 export function toneFor(status: string) {
     return Object.hasOwn(tones, status)
         ? tones[status as keyof typeof tones]
-        : { ...tones.cancelled, label: status };
+        : { label: status, chip: "bg-neutral-100 text-neutral-700", frame: "border-neutral-200", dot: "bg-neutral-500" };
+}
+
+/** Una sesión grupal bloqueada se ve roja aunque tenga reservas confirmadas. */
+export function eventTone(appointment: Appointment) {
+    return appointment.group?.blocked ? tones.block : toneFor(appointment.status);
 }
 
 export function appointmentEnd(appointment: Appointment) {

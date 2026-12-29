@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Dashboard from "@/app/(app)/dashboard/page";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
-import { chosen, pickTwoDates } from "./dated-days";
+import { chosen, pickTwoDates, openBasics } from "./dated-days";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
 
@@ -42,6 +42,7 @@ async function setup(dirty = true) {
     await screen.findByRole("heading", { name: /Estudio QA$/, level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
     const add = await screen.findByRole("button", { name: "Agregar fechas" });
+    expect(screen.getByText("Modo vista")).toBeTruthy();
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     await userEvent.click(add);
     if (dirty) {
@@ -89,6 +90,7 @@ describe("VB-40 business switch with an availability draft", () => {
         await waitFor(() => expect(destinationReads().length).toBeGreaterThan(0));
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Agregar fechas" }));
+        await openBasics();
         expect(screen.getByRole("form", { name: "Configurar horario personalizado" }).textContent).toContain("Consulta QA 8");
         expectNoWrites();
     });

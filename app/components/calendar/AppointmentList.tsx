@@ -4,7 +4,7 @@ import { useState, type ComponentProps } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import RowCircle from "@/app/components/ui/RowCircle";
 import { calendarDate, calendarInstant, dayKey } from "@/app/lib/calendar";
-import { appointmentEnd, businessName, clientName, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { appointmentEnd, businessName, clientName, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, eventTone, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
@@ -27,7 +27,7 @@ function StatusChip({ row, personal }: { row: Appointment; personal: boolean }) 
     const group = !!row.group || isGroupSession(row);
     const status = row.group ? row.group.blocked && "Horario bloqueado" : (personal || row.status !== "confirmed") && toneFor(row.status).label;
     if (!group && !status) return <span className="sr-only">{toneFor(row.status).label}</span>;
-    return <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${toneFor(row.status).chip}`}>{[group && "Sesión grupal", status].filter(Boolean).join(" · ")}</span>;
+    return <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${eventTone(row).chip}`}>{[group && "Sesión grupal", status].filter(Boolean).join(" · ")}</span>;
 }
 
 /** Shared list: one framed box per day, what comes next first and past days folded. Presentation of the calendar's authorized projection. */
@@ -57,7 +57,7 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                 const midnight = +calendarInstant(key, "00:00");
                 const start = Math.max(midnight, +new Date(block.startsAt));
                 const end = Math.min(midnight + dayLength, +new Date(block.endsAt));
-                return <p key={block.id} className="calendar-blocked px-4 py-3 text-sm break-words text-neutral-800">Horario bloqueado · {start === midnight && end === midnight + dayLength ? "Todo el día" : `${clockTime.format(start)} – ${clockTime.format(end)}`}</p>;
+                return <p key={block.id} className="bg-blocked-100 px-4 py-3 text-sm break-words text-blocked-900"><AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />Horario bloqueado · {start === midnight && end === midnight + dayLength ? "Todo el día" : `${clockTime.format(start)} – ${clockTime.format(end)}`}</p>;
             })}
             <ul className="divide-y divide-line">
                 {appointments.map(row => {

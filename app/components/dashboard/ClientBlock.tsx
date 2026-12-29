@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { panelSecondary } from "./panel-styles";
@@ -23,7 +24,7 @@ export function useClientBlocks(businessId: number | undefined) {
 export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control px-1 text-sm font-semibold max-[380px]:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
 
 export function BlockedChip() {
-    return <span className="inline-flex whitespace-nowrap rounded-full bg-danger-100 px-2 py-0.5 text-xs font-semibold text-danger-900">Bloqueado</span>;
+    return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blocked-100 px-2 py-0.5 text-xs font-semibold text-blocked-900"><AppIcon name="block" className="size-3 shrink-0" />Bloqueado</span>;
 }
 
 /** Blocks a client from the appointment itself, with the same rules as the Clientes section.
@@ -76,17 +77,17 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
             {!toolbar && blocked && <BlockedChip />}
             {!open && initiallyBlocked !== undefined && <button ref={trigger} type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
                 onClick={() => { setNotice(""); if (blocked) void save("active"); else setOpen(true); }}
-                className={toolbar ? `${quietButton} text-neutral-700 hover:bg-neutral-50` : `${panelSecondary} ${blocked ? "" : "border-danger-200 text-danger-800 hover:bg-danger-50"}`}>{saving ? "Guardando…" : `${blocked ? "Desbloquear" : "Bloquear"}${toolbar ? "" : " cliente"}`}</button>}
+                className={toolbar ? `${quietButton} inline-flex items-center justify-center gap-1.5 text-neutral-700 hover:bg-neutral-50` : `${panelSecondary} ${blocked ? "" : "text-blocked-900 hover:bg-blocked-100"}`}>{!saving && !blocked && <AppIcon name="block" className="size-4 shrink-0" />}{saving ? "Guardando…" : `${blocked ? "Desbloquear" : "Bloquear"}${toolbar ? "" : " cliente"}`}</button>}
             {actions}
         </div>}
-        {open && <section aria-label={`Bloquear a ${name}`} aria-busy={saving} className="space-y-2 rounded-lg border border-danger-200 bg-danger-50 p-3 text-left">
+        {open && <section aria-label={`Bloquear a ${name}`} aria-busy={saving} className="space-y-2 rounded-lg border border-blocked-200 bg-blocked-100 p-3 text-left">
             <label htmlFor={fieldId} className="block text-sm font-semibold text-neutral-900">Motivo del bloqueo</label>
             <textarea ref={field} id={fieldId} rows={2} maxLength={500} value={reason} disabled={saving} aria-describedby={`${fieldId}-help`}
                 onChange={event => { setReason(event.target.value); setError(""); }} placeholder="Ej. Inasistencias repetidas"
                 className="w-full rounded-control border border-field bg-white p-3 text-sm font-normal" />
             <p id={`${fieldId}-help`} className="text-xs font-normal text-neutral-700">Solo tú ves este motivo. No podrá hacer reservas nuevas; esta cita no se cancela sola.</p>
             <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={saving} onClick={() => save("banned")} className="min-h-11 rounded-control bg-danger-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-700 disabled:opacity-50">{saving ? "Guardando…" : "Confirmar bloqueo"}</button>
+                <button type="button" disabled={saving} onClick={() => save("banned")} className="inline-flex min-h-11 items-center gap-2 rounded-control bg-danger-700 px-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-700 disabled:opacity-50">{!saving && <AppIcon name="block" className="size-4 shrink-0" />}{saving ? "Guardando…" : "Confirmar bloqueo"}</button>
                 <button type="button" className={panelSecondary} disabled={saving} onClick={() => { setOpen(false); setError(""); requestAnimationFrame(() => trigger.current?.focus()); }}>Volver</button>
             </div>
         </section>}

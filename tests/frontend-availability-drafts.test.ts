@@ -8,6 +8,11 @@ import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/ap
 
 import { chosen, pickTwoDates } from "./dated-days";
 
+// La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
+vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
+    const { createElement } = await import("react");
+    return { default: ({ initialDay }: { initialDay: string }) => createElement("section", { "aria-label": "Agenda" }, initialDay) };
+});
 // Real planner/editors/dialog, simulated transport. No database or permission proof.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
@@ -40,7 +45,7 @@ function unload() {
     return event.defaultPrevented;
 }
 async function setup(dirty = true) {
-    render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
     const add = await screen.findByRole("button", { name: "Agregar fechas" });
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     await userEvent.click(add);
@@ -168,4 +173,15 @@ it("VB-40 restores the Add dates opener after a slow successful publication refr
     await waitFor(() => expect(document.activeElement).toBe(opener));
     expect(apiPost).toHaveBeenCalledTimes(1);
     expect(unload()).toBe(false);
+});
+
+it("returns to the calendar from its tab, asking first when a draft would be lost", async () => {
+    await setup();
+    const calendar = screen.getByRole("button", { name: "Calendario" });
+    expect(calendar.getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(calendar);
+    expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+    expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
+    expect(calendar.getAttribute("aria-pressed")).toBe("true");
 });

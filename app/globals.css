@@ -96,6 +96,22 @@
   --color-danger-800: #822B40;
   --color-danger-900: #662333;
   --color-danger-950: #481B26;
+  --color-group-100: #DFEAFB;
+  --color-group-500: #2F62B5;
+  --color-group-900: #1C3B70;
+  /* Estados: pendiente amarillo, cancelado naranja y bloqueado rojo (CONSTITUTION.md). Confirmado usa success. */
+  --color-pending-100: #FFF0B0;
+  --color-pending-300: #E6C24A;
+  --color-pending-500: #C99700;
+  --color-pending-900: #5C4300;
+  --color-cancelled-100: #FFE4CC;
+  --color-cancelled-300: #F2B27C;
+  --color-cancelled-500: #DB6A10;
+  --color-cancelled-900: #7A3500;
+  --color-blocked-100: #FBDCDF;
+  --color-blocked-200: #F2B6BD;
+  --color-blocked-500: #C4303F;
+  --color-blocked-900: #7D1622;
   --radius-control: var(--app-radius-control);
   --radius-card: var(--app-radius-card);
   --shadow-card: var(--app-shadow-card);
@@ -174,8 +190,6 @@
 /* Una sola flecha para todos los desplegables, separada del borde. */
 select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2353696D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1rem; }
 @media (forced-colors: active) { select:not([multiple]) { appearance: auto; background-image: none; } }
-/* Un bloqueo no es un aviso: va en gris rayado y deja el ámbar para lo pendiente. */
-.calendar-blocked { background: repeating-linear-gradient(135deg, #E3EBEA 0 6px, #F1F5F4 6px 12px); }
 /* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
 [data-calendar-day]:focus-visible { outline-offset: -3px; }
 .date-picker-day.bg-brand-700:focus-visible { outline-color: white; }

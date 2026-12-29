@@ -11,11 +11,11 @@ export const formatDay = (value: string) => day.format(new Date(value));
 export const money = (currency: string, amount: string) => displayMoney(amount, currency);
 export const formText = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
-const tones = { green: "bg-success-100 text-success-900", amber: "bg-warning-50 text-warning-950 ring-1 ring-inset ring-warning-300", red: "bg-danger-50 text-danger-800", gray: "bg-neutral-100 text-neutral-700" };
+const tones = { green: "bg-success-100 text-success-900", amber: "bg-pending-100 text-pending-900", red: "bg-danger-50 text-danger-800", orange: "bg-cancelled-100 text-cancelled-900", gray: "bg-neutral-100 text-neutral-700" };
 const statuses: Record<string, { label: string; tone: keyof typeof tones }> = {
     PENDING: { label: "Pendiente", tone: "amber" }, VERIFIED: { label: "Comprobado", tone: "green" }, APPLIED: { label: "Ya usado", tone: "gray" },
     ACTIVE: { label: "Activa", tone: "green" }, EXPIRED: { label: "Vencida", tone: "red" }, SUSPENDED: { label: "Suspendida", tone: "amber" },
-    CANCELLED: { label: "Cancelada", tone: "gray" }, APPROVED: { label: "Aprobada", tone: "green" }, REJECTED: { label: "Rechazada", tone: "red" }, REVOKED: { label: "Retirado", tone: "gray" }
+    CANCELLED: { label: "Cancelada", tone: "orange" }, APPROVED: { label: "Aprobada", tone: "green" }, REJECTED: { label: "Rechazada", tone: "orange" }, REVOKED: { label: "Retirado", tone: "gray" }
 };
 export function StatusChip({ value, label }: { value: string; label?: string }) {
     const status = statuses[value] ?? { label: value, tone: "gray" as const };

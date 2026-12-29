@@ -41,7 +41,7 @@ function Row({ appointment, busy, onOpen }: { appointment: Appointment; busy: bo
             <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full"><RowCircle small icon="profile" name={appointment.client} />
                 <span className="min-w-0"><span className="block text-sm font-semibold text-ink">{appointment.client}</span><span className="mt-0.5 block text-sm text-muted">{appointment.service}</span></span></span>
             {/* Confirmed is the normal case, as in the list. */}
-            {pending ? <span className="shrink-0 rounded-full bg-warning-100 px-2.5 py-1 text-xs font-medium text-warning-800">Pendiente</span> : <span className="sr-only">Confirmada</span>}
+            {pending ? <span className="shrink-0 rounded-full bg-pending-100 px-2.5 py-1 text-xs font-medium text-pending-900">Pendiente</span> : <span className="sr-only">Confirmada</span>}
             <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">{busy ? "Abriendo…" : "Ver información completa"}</span>
         </button>
     </li>;

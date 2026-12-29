@@ -16,7 +16,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, eventTone, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -206,7 +206,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             {updateStatus && upcoming && <button type="button" disabled={busy} onClick={event => requestCancellation(appointment, event.currentTarget)}
                 className={`${quietButton} text-danger-800 hover:bg-danger-50`}>Cancelar cita</button>}
     </>;
-    const tone = toneFor(appointment.status);
+    const tone = eventTone(appointment);
     const duration = Math.round((+appointmentEnd(appointment) - +new Date(appointment.dueDate)) / 60_000);
     const price = agreedPrice(appointment);
     const until = (appointment.group || ["confirmed", "pending"].includes(appointment.status))

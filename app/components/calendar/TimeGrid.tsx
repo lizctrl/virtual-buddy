@@ -1,8 +1,9 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
-import { isGroupSession, appointmentEnd, appointmentHours, clockTime, hourLabels, eventRelatedName, serviceName, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { isGroupSession, appointmentEnd, appointmentHours, clockTime, hourLabels, eventRelatedName, serviceName, eventTone, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import CurrentTimeLine from "./CurrentTimeLine";
 import { timelineLayout } from "./timeline-layout";
 
@@ -49,13 +50,13 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                                 const start = Math.max(0, minute(block.startsAt));
                                 const end = Math.min(minutesPerDay, minute(block.endsAt));
                                 return <div key={block.id}
-                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-neutral-300 calendar-blocked px-2 py-1 text-xs font-semibold text-neutral-800"
+                                    className="absolute right-0 left-0 overflow-hidden rounded-md border border-blocked-200 bg-blocked-100 px-2 py-1 text-xs font-semibold text-blocked-900"
                                     style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }}>
-                                    Horario bloqueado · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
+                                    <AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />Horario bloqueado · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
                                 </div>;
                             })}
                             {events.map(({ appointment, start, end, lane, lanes }) => {
-                                const tone = toneFor(appointment.status);
+                                const tone = eventTone(appointment);
                                 // Same order as the list: the owner looks for the client, who must not be cut off on a phone.
                                 const clientFirst = !personal && !appointment.group && !isGroupSession(appointment);
                                 return (

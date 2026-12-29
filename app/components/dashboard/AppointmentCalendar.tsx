@@ -1,5 +1,6 @@
 "use client";
 
+import AppIcon from "@/app/components/ui/AppIcon";
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
 import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
@@ -37,7 +38,9 @@ async function loadAppointments(params: URLSearchParams) {
 
 type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
+    | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void;
+        /** Dentro de otro panel, que ya pone el borde. */ bare?: boolean; /** Cambia cuando hay que volver a consultar. */ refresh?: number;
+        onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
@@ -45,6 +48,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const personal = props.mode === "personal";
     const ownerId = personal ? undefined : props.ownerId;
     const businessId = personal ? undefined : props.businessId;
+    const refresh = personal ? 0 : props.refresh ?? 0;
     const title = personal ? "Mis citas" : props.title ?? "Agenda";
     const today = calendarDate(new Date());
     const [selected, setSelected] = useState(props.initialDay ?? today);
@@ -119,7 +123,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
             }
         });
         return () => { active = false; };
-    }, [personal, ownerId, businessId, from, to, scope, retry]);
+    }, [personal, ownerId, businessId, from, to, scope, retry, refresh]);
 
     const byDay = new Map<string, Appointment[]>();
     const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
@@ -156,6 +160,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     function selectDay(day: string) {
         setActionError(null);
         setSelected(day);
+        if (!personal) props.onDayChange?.(day);
     }
 
     function changeView(next: "month" | "week" | "day" | "list") {
@@ -195,6 +200,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
             // PUT returns the reservation, not refreshed aggregate session counts.
             // Reload the authorized calendar so every participant shares current metadata.
             setRetry(value => value + 1);
+            if (!personal) props.onChange?.();
             if (change?.slot) setMovedNotice(rescheduleNotice(appointment, change.slot, result.data.email ?? true));
         } else setActionError({ id: appointment.id, message: result.message });
         setSaving(null);
@@ -213,7 +219,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             key: `appointment-${a.id}`,
                             text: `${clockTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? " · Sesión grupal" : ""}`,
                             subtitle: isGroupSession(a) ? eventRelatedName(a, personal) : personal ? businessName(a) : undefined,
-                            status: a.status
+                            status: a.group?.blocked ? "block" : a.status
                         }))
                     ];
                     const dayAppointments = (byDay.get(key) ?? []).length;
@@ -240,6 +246,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                                 {entries.slice(0, 2).map(entry => (
                                     <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
                                         {entry.status === "pending" && <span className="block truncate font-semibold">Pendiente</span>}
+                                        {entry.status === "block" && <AppIcon name="block" className="mr-1 inline size-3 shrink-0 stroke-[2.5] align-[-2px]" />}
                                         {entry.subtitle ? (
                                             <><span className="block truncate">{entry.text}</span><span className="block truncate">{entry.subtitle}</span></>
                                         ) : entry.text}
@@ -257,7 +264,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     return (
         <section lang="es" aria-label={title}
-            className="relative min-w-0 rounded-card border border-line bg-white shadow-card">
+            className={`relative min-w-0 ${!personal && props.bare ? "" : "rounded-card border border-line bg-white shadow-card"}`}>
             {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700">

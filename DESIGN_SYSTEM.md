@@ -79,7 +79,7 @@ Los componentes visuales no consultan endpoints privados nuevos ni calculan capa
 
 ## Estados
 
-Reutilizar `tones` de `agenda-events.ts`: confirmada (menta), pendiente (rosa suave), cancelada/rechazada (slate), bloqueo (ámbar suave). Disponibilidad usa habitual, individual, grupal y bloqueo en su leyenda. Cada estado incluye texto o nombre accesible; fecha elegida también `aria-pressed`, hoy `aria-current`, horario elegido marca textual, sesión completa texto y control deshabilitado.
+Reutilizar `tones` de `agenda-events.ts`: confirmada (verde), pendiente (amarillo), cancelada/rechazada (naranja), bloqueo (rojo), según [CONSTITUTION.md](CONSTITUTION.md). Disponibilidad usa habitual, individual, grupal y bloqueo en su leyenda. Cada estado incluye texto o nombre accesible; fecha elegida también `aria-pressed`, hoy `aria-current`, horario elegido marca textual, sesión completa texto y control deshabilitado.
 
 No colorear un horario como libre por ausencia de cita. No mostrar como conocido un estado que el servidor omite. El cliente ve únicamente sus propias reservas; el owner ve participantes solo si su endpoint autoriza esos datos. No ocultar los errores bajo listas vacías.
 

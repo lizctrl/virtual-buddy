@@ -11,6 +11,11 @@ import { calendarDate, calendarInstant } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
 import type { Appointment } from "@/app/components/dashboard/agenda-events";
 
+// La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
+vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
+    const { createElement } = await import("react");
+    return { default: ({ initialDay }: { initialDay: string }) => createElement("section", { "aria-label": "Agenda" }, initialDay) };
+});
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
 const fail = (status: number, message: string) => ({ ok: false as const, data: null, code: null, status, message });
@@ -44,7 +49,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function openRemoval() {
-    render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
     const button = await screen.findByRole("button", { name: "Eliminar" });
     await userEvent.click(button);
     return { button, panel: screen.getByRole("region", { name: "¿Eliminar esta disponibilidad?" }) };
@@ -76,7 +81,7 @@ describe("PR 11 availability removal interaction", () => {
     });
     it.each(["confirmed", "pending"])("disables removal when a %s participant exists", async status => {
         entries = [{ ...entry, slots: [{ ...entry.slots[0], appointments: [{ status }] }] }];
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
         const button = await screen.findByRole("button", { name: "Eliminar" });
         expect((button as HTMLButtonElement).disabled).toBe(true);
         await userEvent.click(button);
@@ -108,7 +113,7 @@ describe("PR 11 availability removal interaction", () => {
     it("shows one recoverable error and never invents an empty schedule on initial failure", async () => {
         const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
         vi.mocked(apiGet).mockResolvedValue(fail(503, "Servicio temporalmente no disponible."));
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
         const alert = await screen.findByRole("alert");
         expect(screen.getAllByRole("alert")).toHaveLength(1);
         expect((screen.getByRole("button", { name: "Horario no disponible" }) as HTMLButtonElement).disabled).toBe(true);

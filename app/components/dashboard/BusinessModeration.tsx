@@ -132,12 +132,12 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                                     <p className="text-sm text-neutral-600 [overflow-wrap:anywhere]">{client.email}</p>
                                 </div>
                             </div>
-                            {client.block?.reason && <p className="mb-3 rounded-xl bg-danger-50 px-3 py-2 text-sm break-words whitespace-pre-wrap text-neutral-800"><span className="font-semibold">Motivo:</span> {client.block.reason}</p>}
+                            {client.block?.reason && <p className="mb-3 rounded-xl bg-blocked-100 px-3 py-2 text-sm break-words whitespace-pre-wrap text-blocked-900"><span className="font-semibold">Motivo:</span> {client.block.reason}</p>}
                             <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                                 {client.block ? <BlockedChip /> : <span className="text-sm text-neutral-600">Puede reservar</span>}
                                 {client.block ? <button type="button" className={`${panelSecondary} lg:min-h-9`} aria-label={`Desbloquear cliente: ${fullName(client)}`} disabled={saving !== null}
                                     onClick={() => void unblock(client)}>{saving === client.id ? "Guardando…" : "Desbloquear"}</button>
-                                    : <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-sm font-semibold text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-9" aria-label={`Bloquear cliente: ${fullName(client)}`} disabled={saving !== null}
+                                    : <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-sm font-semibold text-blocked-900 hover:border-blocked-200 hover:bg-blocked-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-9" aria-label={`Bloquear cliente: ${fullName(client)}`} disabled={saving !== null}
                                         onClick={() => { setError(""); setNotice(""); setBlocking(client); }}><AppIcon name="block" className="size-4" />Bloquear</button>}
                             </div>
                         </li>
@@ -145,7 +145,7 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                 </ul>
             </section>}
 
-            {blocking && <ConfirmDialog look="warning" title="¿Bloquear a este cliente?" action="Bloquear" busyAction="Bloqueando…" danger
+            {blocking && <ConfirmDialog look="warning" title="¿Bloquear a este cliente?" icon="block" action="Bloquear" busyAction="Bloqueando…" danger
                 request={() => requestBlock(blocking)} onClose={() => setBlocking(null)}
                 onDone={() => changed(blocking, { reason: reason.current?.value.trim() ?? null })}
                 field={<div className="mt-4 text-left">

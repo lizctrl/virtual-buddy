@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { openBasics, pickBasics } from "./dated-days";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DatedEditor } from "@/app/components/dashboard/schedule-editors";
 import { apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
@@ -26,6 +27,7 @@ function setup(selected = dates, group = false) {
     }));
 }
 async function review() {
+    await pickBasics();
     await userEvent.click(screen.getByRole("button", { name: "Días sueltos" }));
     await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
@@ -99,6 +101,7 @@ describe("VB-40 dated publication review", () => {
     });
     it("requires review for replacement on one day, but keeps simple additive publication unchanged", async () => {
         setup([dates[0]]);
+        await pickBasics();
         await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
         await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
@@ -119,8 +122,24 @@ describe("VB-40 dated publication review", () => {
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: "GROUP", capacity: 15, durationMinutes: 30 }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
+    it("repeats a group event at the same time on several days after a review", async () => {
+        setup(dates, true);
+        await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
+        expect(screen.getByRole("status").textContent).toContain("30 min · 15 cupos por día");
+        await userEvent.click(screen.getByRole("button", { name: "Guardar eventos" }));
+        expect(apiPost).not.toHaveBeenCalled();
+        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        expect(panel.textContent).toContain("2 fechas");
+        expect(panel.textContent).toContain("con 15 cupos");
+        expect(panel.textContent).toContain("un evento aparte por día");
+        vi.mocked(apiPost).mockResolvedValueOnce(ok);
+        await userEvent.click(within(panel).getByRole("button", { name: "Confirmar publicación" }));
+        expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: "GROUP", dates: ["2099-01-04", "2099-01-06"], hours: [{ start: "15:00" }], capacity: 15 }));
+        expect(onSave).toHaveBeenCalledTimes(1);
+    });
     it("picks a period with two taps in any order, drops one day and publishes the rest", async () => {
         setup();
+        await pickBasics();
         const day = (name: string) => screen.getByRole("button", { name });
         expect(day("Inicio y fin").getAttribute("aria-pressed")).toBe("true");
         await userEvent.click(day("2099-01-06"));
@@ -157,6 +176,44 @@ describe("VB-40 dated publication review", () => {
         expect(day("2099-01-04").getAttribute("aria-pressed")).toBe("false");
         expect(screen.queryByRole("group", { name: "Inicio y fin elegidos" })).toBeNull();
         await userEvent.click(day("Inicio y fin")); expect(ends()).toContain("Primer día");
+    });
+    it("marks the section in use and moves the mark when another one is touched", async () => {
+        setup();
+        const here = () => document.querySelector('[aria-current="step"]')?.querySelector("h3")?.textContent;
+        expect(here()).toBe("2. Elige los días");
+        await userEvent.click(screen.getByRole("button", { name: /17:00–17:30/ }));
+        expect(here()).toBe("3. Marca las horas");
+        await openBasics();
+        await userEvent.click(screen.getByRole("combobox", { name: "Servicio" }));
+        expect(here()).toBe("1. Servicio y lugar (opcional)");
+        await userEvent.tab(); await userEvent.tab(); await userEvent.tab();
+        expect(here()).toBe("2. Elige los días");
+        expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: "Ver medias horas" })).toBeNull();
+        const times = [...document.querySelectorAll('tbody th[scope="row"]')].map(cell => cell.textContent);
+        expect(times).toHaveLength(48);
+        expect(times.filter(time => ["12:00 am", "9:30 am", "12:00 pm", "2:00 pm", "11:30 pm"].includes(time!))).toHaveLength(5);
+    });
+    it("starts without a service or venue and publishes the hours for all of them", async () => {
+        setup();
+        expect(screen.queryByRole("combobox", { name: "Servicio" })).toBeNull();
+        expect(screen.getByRole("region", { name: /Servicio y lugar/ }).textContent).toContain("Todos tus servicios, sin lugar definido");
+        await openBasics();
+        expect(["Servicio", "Lugar de atención"].map(name => (screen.getByRole("combobox", { name }) as HTMLSelectElement).selectedOptions[0].text))
+            .toEqual(["Sin servicio definido", "Sin lugar definido"]);
+        await userEvent.click(screen.getByRole("button", { name: "Cerrar servicio y lugar" }));
+        expect(screen.queryByRole("combobox", { name: "Servicio" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "2099-01-04" }));
+        expect(screen.getByRole("status").textContent).toContain("Para todos tus servicios");
+        vi.mocked(apiPost).mockResolvedValueOnce(ok);
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ serviceId: null, venueId: null, dates: ["2099-01-04"], mode: "INTERVALS" }));
+        expect(onSave).toHaveBeenCalledTimes(1);
+        await userEvent.click(screen.getByRole("button", { name: "2099-01-06" }));
+        await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
+        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        expect(panel.textContent).toContain("Todos tus servicios · Sin lugar definido");
+        expect(panel.textContent).not.toContain("turnos previstos");
     });
     it("rejects a period over 62 days, keeping the first day to correct it", async () => {
         setup();
@@ -199,17 +256,18 @@ describe("VB-40 dated publication review", () => {
     });
     it("splits days and hours into two steps on narrow screens without losing the draft", async () => {
         setup();
+        await pickBasics();
         const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
         expect(button("Seguir con las horas").disabled).toBe(true);
         await userEvent.click(button("2099-01-04"));
         await userEvent.click(button("Seguir con las horas"));
         await waitFor(() => expect(document.activeElement?.textContent).toBe("3. Marca las horas"));
         expect(screen.queryByRole("button", { name: "Seguir con las horas" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: /17:00–18:00/ }));
+        await userEvent.click(screen.getByRole("button", { name: /17:00–17:30/ }));
         await userEvent.click(button("Cambiar días"));
         await waitFor(() => expect(document.activeElement?.textContent).toBe("2. Elige los días"));
         expect(button("2099-01-04").getAttribute("aria-pressed")).toBe("true");
-        expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9 a. m. a 6 p. m.");
-        expect(screen.getByRole("status").textContent).toContain("18 turnos previstos de 30 min");
+        expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9 a. m. a 5:30 p. m.");
+        expect(screen.getByRole("status").textContent).toContain("17 turnos previstos de 30 min");
     });
 });

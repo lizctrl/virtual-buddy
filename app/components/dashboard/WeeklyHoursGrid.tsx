@@ -7,12 +7,16 @@ import { hourNames } from "@/app/components/calendar/TimePicker";
 import { atTime, spokenTime } from "./schedule-block-form";
 import { daysOfWeek, firstHours } from "./schedule-controls";
 
-export type ScheduleColumn = { key: string; label: string; short?: string; hours: Hours[]; detail?: string;
+export type ScheduleColumn = { key: string; label: string; short?: string; hours: Hours[];
+    /** Tramos que se pintan aparte del horario habitual; también van en `hours`. */ special?: (Hours & { tone: "individual" | "group" })[];
     /** Con `id`, el tramo es un bloqueo del negocio y se puede quitar. */ blocks?: (Hours & { id?: number })[];
     /** Minuto del día hasta el que ya pasó el tiempo. */ pastUntil?: number };
 type Cell = { row: number; col: number };
 const minute = (time = "") => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
 const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+
+/** "2:00 pm": siempre con minutos, para que las horas completas y las medias se lean igual. */
+const fullClock = (value: number) => `${Math.floor(value / 60) % 12 || 12}:${String(value % 60).padStart(2, "0")} ${Math.floor(value / 60) % 24 < 12 ? "am" : "pm"}`;
 
 /** Marca o borra un tramo del día. Trabaja en minutos: lo que queda fuera del tramo se conserva exacto. */
 export function paintHours(hours: Hours[], from: number, to: number, on: boolean): Hours[] {
@@ -27,6 +31,7 @@ export function paintHours(hours: Hours[], from: number, to: number, on: boolean
     return joined.map(([start, end]) => ({ start: clock(start), end: clock(end) }));
 }
 
+const mergeHours = (hours: Hours[]) => hours.length ? paintHours(hours, minute(hours[0].start), minute(hours[0].end), true) : [];
 const covers = (hours: Hours[], from: number, to: number) => hours.some(row => minute(row.start) <= from && minute(row.end) >= to);
 
 /** El calendario de horas. Con `onChange` se edita: arrastrar marca un bloque; un toque, una sola celda. */
@@ -44,7 +49,12 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     const editable = Boolean(onChange);
     const interactive = editable || Boolean(onSelect);
     const [anchor, setAnchor] = useState<Cell | null>(null);
-    const [half, setHalf] = useState(() => editable && columns.some(column => column.hours.some(row => minute(row.start) % 60 || minute(row.end) % 60)));
+    // Junto al calendario de fechas, la tabla ocupa todo el alto de ese paso y basta la columna de horas: el encabezado queda para lectores de pantalla.
+    const days = columns.length > 1;
+    const single = Boolean(heading) && !days;
+    const [halfHours, setHalfHours] = useState(() => editable && columns.some(column => column.hours.some(row => minute(row.start) % 60 || minute(row.end) % 60)));
+    // Con una sola columna hay espacio: las medias horas se ven siempre.
+    const half = single || halfHours;
     const [drag, setDrag] = useState<{ start: Cell; end: Cell; on: boolean } | null>(null);
     const [active, setActive] = useState<Cell | null>(null);
     const closedDays = useRef<Record<string, Hours[]>>({});
@@ -120,24 +130,21 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     }
     const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b);
     const focused = active && active.row < rows.length ? active : { row: Math.min(rows.length - 1, firstHour * 60 / step), col: 0 };
-    const days = columns.length > 1;
-    // Junto al calendario de fechas basta la columna de horas: el encabezado queda para lectores de pantalla.
-    const single = Boolean(heading) && !days;
     const marked = editable && !soft ? "bg-success-200" : "bg-success-100";
-    const height = onSelect ? "max-h-[max(18rem,calc(100dvh-21rem))]" : !editable ? "max-h-[32rem]" : single ? "max-h-[max(16rem,calc(100dvh-22rem))] pt-1 lg:max-h-[17.5rem]" : "max-h-[max(18rem,calc(100dvh-26rem))]";
+    const height = onSelect ? "max-h-[max(18rem,calc(100dvh-21rem))]" : !editable ? "max-h-[32rem]" : single ? "max-h-[max(16rem,calc(100dvh-22rem))] pt-1 lg:max-h-none lg:min-h-[22rem] lg:shrink-0 lg:grow lg:basis-0" : "max-h-[max(18rem,calc(100dvh-26rem))]";
 
     // La tabla puede desplazarse dentro de su caja en móvil, sin ensanchar toda la página.
-    return <section className="w-full min-w-0 max-w-full space-y-2 overflow-hidden" style={{ contain: "inline-size layout paint" }}>
+    return <section className={`w-full min-w-0 max-w-full overflow-hidden ${single ? "flex grow flex-col gap-2" : "space-y-2"}`} style={{ contain: "inline-size layout paint" }}>
         <div className={`flex items-center justify-between gap-2 ${single ? "lg:min-h-12" : "flex-wrap"}`}>
             <div className={single ? "min-w-0" : "flex min-w-0 flex-wrap items-baseline gap-x-3"}>{heading}<p id={hint} className={`max-w-2xl text-sm text-neutral-600 ${single ? "mt-0.5" : ""}`}>{onSelect ? <>
-                Arrastra sobre las horas, o toca la primera y luego la última. Para todo el día, toca su nombre.
+                Arrastra sobre las horas, o toca la primera y luego la última. Para todo el día, toca su nombre.{columns.some(column => column.blocks?.some(block => block.id !== undefined)) && " Toca un bloque rojo para quitarlo."}
                 <span className="sr-only"> Con teclado, las flechas mueven el foco y Espacio elige.</span>
             </> : editable ? <>
                 {days ? "Arrastra o toca para marcar tus horas." : "Arrastra o toca para marcarlas."}{days && " Toca el nombre de un día para abrirlo o cerrarlo."}
                 <span className="sr-only"> Con teclado, las flechas mueven el foco, Espacio marca o borra, y Mayúsculas con flechas extiende.</span>
-            </> : <>{onBlock && "Toca un bloque rojo para quitarlo. "}Esta vista no indica cupos libres.</>}</p></div>
-            <div className={`flex flex-wrap items-center gap-x-4 ${single ? "shrink-0" : ""}`}>{actions}<button type="button" disabled={disabled} aria-pressed={interactive ? half : fullDay} onClick={() => { if (interactive) { setHalf(value => !value); setActive(null); setAnchor(null); setMessage(""); } else setFullDay(value => !value); }}
-                className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{interactive ? half ? "Ver horas completas" : "Ver medias horas" : fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button></div>
+            </> : <>Esta vista no indica cupos libres.</>}</p></div>
+            <div className={`flex flex-wrap items-center gap-x-4 ${single ? "shrink-0" : ""}`}>{actions}{!single && <button type="button" disabled={disabled} aria-pressed={interactive ? half : fullDay} onClick={() => { if (interactive) { setHalfHours(value => !value); setActive(null); setAnchor(null); setMessage(""); } else setFullDay(value => !value); }}
+                className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{interactive ? half ? "Ver horas completas" : "Ver medias horas" : fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
         </div>
         {message && <p role="status" className={`rounded-lg p-3 text-sm ${anchor ? "bg-brand-50 font-semibold text-brand-900" : "bg-warning-50 text-warning-950"}`}>{message}</p>}
         <div className={`block w-full min-w-0 max-w-full overflow-auto rounded-2xl border border-line bg-white pr-2 pb-1 ${height}`} style={{ contain: "inline-size layout paint" }} tabIndex={0} role="region" aria-label={label} aria-describedby={hint}>
@@ -148,14 +155,14 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     <th scope="col" className="w-16 p-2 text-right text-xs font-medium text-neutral-600">Hora</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled || (column.pastUntil ?? 0) >= 1440} aria-label={`Bloquear todo el día, ${column.label}`} title="Bloquear todo el día" onClick={() => { setAnchor(null); setMessage(""); onSelect(column.key, 0, 1440); }}
-                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-800 transition-colors first-letter:uppercase hover:bg-danger-100 hover:text-danger-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:bg-transparent disabled:text-neutral-400 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
+                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-800 transition-colors first-letter:uppercase hover:bg-blocked-200 hover:text-blocked-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:bg-transparent disabled:text-neutral-400 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? "Cerrar este día" : "Abrir este día"} onClick={() => toggleDay(column)}
                             className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
                     </th>)}
                 </tr></thead>
                 <tbody>{rows.map((from, row) => <tr key={from} data-minute={from}>
-                    <th scope="row" className="px-2 pr-3 text-right align-top text-xs font-medium whitespace-nowrap text-neutral-600">{from % 60 ? <span className="sr-only">{clock(from)}</span> : hourNames[from / 60]}</th>
+                    <th scope="row" className={`px-2 pr-3 text-right align-top text-xs whitespace-nowrap ${!single ? "font-medium text-neutral-600" : from % 60 ? "font-normal text-neutral-500" : "font-bold text-neutral-900"}`}>{single ? fullClock(from) : from % 60 ? <span className="sr-only">{clock(from)}</span> : hourNames[from / 60]}</th>
                     {columns.map((column, col) => {
                         const to = from + step;
                         const ranges = column.hours.filter(range => minute(range.start) < to && minute(range.end) > from);
@@ -164,10 +171,15 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                         const past = Boolean(onSelect) && to <= (column.pastUntil ?? 0);
                         const chosen = anchor?.row === row && anchor.col === col;
                         // Une los tramos seguidos (por ejemplo, turnos de media hora) para dibujarlos como un solo bloque.
-                        const merged = column.hours.length ? paintHours(column.hours, minute(column.hours[0].start), minute(column.hours[0].end), true) : [];
+                        const merged = mergeHours(column.hours);
+                        // Cada evento grupal queda como su propio bloque, aunque haya otro enseguida.
+                        const special = [...(column.special ?? []).filter(range => range.tone === "group"),
+                            ...mergeHours((column.special ?? []).filter(range => range.tone === "individual")).map(range => ({ ...range, tone: "individual" as const }))];
+                        const specialAt = (index: number) => special.find(range => minute(range.start) < rows[index] + step && minute(range.end) > rows[index]);
+                        const own = specialAt(row);
                         const full = covers(merged, from, to);
                         const precise = ranges.map(range => `${range.start}–${range.end}`).join(", ");
-                        const state = blocked ? "Bloqueo configurado" : ranges.length ? "Horario configurado" : "Sin horario configurado";
+                        const state = blocked ? "Bloqueo configurado" : own?.tone === "group" ? "Evento grupal configurado" : ranges.length ? "Horario configurado" : "Sin horario configurado";
                         const cellLabel = `${column.label}, ${clock(from)}–${clock(to)}: ${state}${precise ? ` (${precise})` : ""}`;
                         const preview = drag && within(row, drag.start.row, drag.end.row) && within(col, drag.start.col, drag.end.col);
                         const kind = (index: number) => {
@@ -176,7 +188,9 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             if (onSelect && (dragged || (anchor?.row === index && anchor.col === col))) return "pick";
                             if (dragged) return drag.on ? "on" : "";
                             const covering = column.blocks?.find(range => minute(range.start) < rows[index] + step && minute(range.end) > rows[index]);
-                            return covering ? `block ${covering.id ?? covering.start}` : covers(merged, rows[index], rows[index] + step) ? "on" : "";
+                            if (covering) return `block ${covering.id ?? covering.start}`;
+                            const other = specialAt(index);
+                            return other ? `${other.tone} ${other.start}` : covers(merged, rows[index], rows[index] + step) ? "on" : "";
                         };
                         const shown = kind(row), opens = shown !== "" && kind(row - 1) !== shown, closes = shown !== "" && kind(row + 1) !== shown;
                         let last = row;
@@ -185,8 +199,10 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                         const begin = merged.map(range => minute(range.start)).find(value => shown === "on" && value > from - step && value < from) ?? from;
                         const finish = merged.map(range => minute(range.end)).find(value => shown === "on" && value > rows[last] + step && value < rows[last] + 2 * step) ?? rows[last] + step;
                         const look = shown === "on" ? { fill: marked, text: "text-success-900", icon: "text-success-700", name: "success" as const }
-                            : shown === "pick" ? { fill: "bg-danger-200", text: "text-danger-900", icon: "text-danger-700", name: "close" as const }
-                            : { fill: "bg-danger-100", text: "text-danger-800", icon: "text-danger-600", name: "close" as const };
+                            : shown.startsWith("group") ? { fill: "bg-group-100", text: "text-group-900", icon: "text-group-500", name: "clients" as const }
+                            : shown.startsWith("individual") ? { fill: "bg-brand-200", text: "text-brand-950", icon: "text-brand-700", name: "profile" as const }
+                            : shown === "pick" ? { fill: "bg-blocked-200", text: "text-blocked-900", icon: "text-blocked-900", name: "block" as const }
+                            : { fill: "bg-blocked-100", text: "text-blocked-900", icon: "text-blocked-500", name: "block" as const };
                         // Un tramo con minutos se dibuja a su tamaño real dentro de la celda.
                         const partial = shown === "" && !preview && ranges.map(range => {
                             const top = Math.max(0, minute(range.start) - from) / step * 100;
@@ -197,14 +213,14 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${look.fill} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
                             {opens && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 z-[1] flex items-center font-semibold whitespace-nowrap ${look.text} ${days ? "inset-x-1 justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs" : "left-3 gap-2 text-sm"}`}>
                                 <AppIcon name={look.name} className={`shrink-0 stroke-[2.5] ${look.icon} ${days ? "size-3.5" : "size-4"}`} />
-                                <span className={days ? "hidden xl:inline" : ""}>{shown.startsWith("block") ? "Bloqueado" : `${spokenTime(begin)} – ${spokenTime(finish)}`}</span></span>}
+                                <span className={days ? "hidden xl:inline" : ""}>{shown.startsWith("block") ? "Bloqueado" : own && !["on", "pick"].includes(shown) ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : single ? `${fullClock(begin)} – ${fullClock(finish)}` : `${spokenTime(begin)} – ${spokenTime(finish)}`}</span></span>}
                             {!interactive && onBlock && block?.id !== undefined ? <button type="button" aria-label={`Quitar bloqueo. ${cellLabel}`} title="Quitar bloqueo" disabled={disabled}
                                 tabIndex={minute(block.start) >= from || row === 0 ? 0 : -1} onClick={() => onBlock(block.id!)}
                                 className="relative block min-h-9 w-full hover:bg-neutral-500/15 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600" />
                             : !interactive ? <span title={cellLabel} aria-label={cellLabel} className="relative block min-h-9"><span className="sr-only">{state}</span></span>
                                 : <button type="button" data-row={row} data-col={col} aria-label={cellLabel} aria-pressed={onSelect ? chosen : full} aria-disabled={past || undefined} disabled={disabled}
                                     tabIndex={focused.row === row && focused.col === col ? 0 : -1} onFocus={() => setActive({ row, col })}
-                                    className={`relative block w-full ${onSelect ? "hover:bg-danger-600/10" : "hover:bg-brand-600/15"} focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${half ? "min-h-7" : "min-h-11 lg:min-h-9"}`}
+                                    className={`relative block w-full ${onSelect ? "hover:bg-blocked-500/15" : "hover:bg-brand-600/15"} focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${single ? "min-h-11 lg:min-h-7" : half ? "min-h-7" : "min-h-11 lg:min-h-9"}`}
                                     onPointerDown={event => { if (event.pointerType !== "touch" && event.button === 0 && !past) setDrag({ start: { row, col }, end: { row, col }, on: !full }); }}
                                     onPointerEnter={() => { if (drag) setDrag({ ...drag, end: { row, col: onSelect ? drag.start.col : col } }); }}
                                     onClick={() => onSelect ? pick({ row, col }, block?.id) : paint({ row, col }, { row, col }, !full)}
@@ -221,7 +237,6 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                 </tr>)}</tbody>
             </table>
         </div>
-        {columns.some(column => column.detail) && <ul className="space-y-1 text-xs text-neutral-600">{columns.filter(column => column.detail).map(column => <li key={column.key}><strong>{column.label}:</strong> {column.detail}</li>)}</ul>}
     </section>;
 }
 

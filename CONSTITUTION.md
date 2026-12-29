@@ -35,3 +35,35 @@ posición fuera del scroll independiente del contenido.
 ## Identidad visual aprobada — 17/12/2026
 
 Paleta verde petróleo/turquesa, Inter e iconos Lucide. No usar morado, violeta ni lila en componentes. La nueva identidad sustituye las referencias cromáticas anteriores; conserva navegación persistente desde 768px, Volver, permisos, estados textuales y funcionamiento de reservas.
+
+## Iconos de acción — 29/12/2026
+
+Decisión de la propietaria para toda la aplicación. Cada acción usa siempre el mismo icono de `AppIcon`, en el botón que la inicia y en el que la confirma:
+
+| Acción | Icono | Nombre en `AppIcon` |
+|---|---|---|
+| Editar | Lápiz | `edit` |
+| Borrar, eliminar o quitar algo guardado | Basurero | `remove` |
+| Bloquear, y todo lo que está bloqueado | Círculo con línea diagonal | `block` |
+
+- No usar esos tres iconos para otra cosa, ni la X para borrar o bloquear: la X solo cierra.
+- El icono acompaña al texto. Si un botón muestra solo el icono, lleva nombre accesible y `title`.
+- Cancelar una cita no es borrarla: conserva su texto, sin basurero.
+- Servicio: etiqueta (`services`). Los iconos generales son neutrales y no representan un solo tipo de negocio.
+
+## Colores de los estados — 29/12/2026
+
+Decisión de la propietaria para toda la aplicación. Sustituye cualquier color de estado descrito antes en otros documentos:
+
+| Estado | Color | Tokens |
+|---|---|---|
+| Confirmado | Verde | `success` |
+| Pendiente | Amarillo | `pending` |
+| Cancelado o rechazado | Naranja | `cancelled` |
+| Bloqueado | Rojo | `blocked` |
+
+- Las citas toman su color de `tones` y `eventTone` en `agenda-events.ts`; no escribir colores de estado a mano en cada pantalla.
+- Los estados van en color liso, sin rayas ni degradados.
+- El color nunca va solo: el estado también se lee en texto o en el nombre accesible.
+- El rojo también se usa en errores y en acciones de borrar; no se usa para citas canceladas.
+- Los tipos de horario no son estados. Evento grupal es azul e individual es verde petróleo, porque el violeta está excluido de la identidad.

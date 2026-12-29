@@ -314,7 +314,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                         Ver página <AppIcon name="open" className="size-4 shrink-0" />
                                                     </Link>
                                                     <div className="flex gap-2">
-                                                        <button type="button" className={`${secondary} lg:min-h-9`} aria-label={`Editar ${service.name}`} disabled={saving} onClick={() => navigate(service.id)}>Editar</button>
+                                                        <button type="button" className={`${secondary} lg:min-h-9`} aria-label={`Editar ${service.name}`} disabled={saving} onClick={() => navigate(service.id)}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
                                                         <button type="button" title="Eliminar" className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-white text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-9 lg:w-10" aria-label={`Eliminar ${service.name}`} disabled={saving}
                                                             onClick={() => { setNotice(""); setRemoving(service); }}><AppIcon name="remove" className="size-4" /></button>
                                                     </div>
@@ -328,7 +328,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                     </div>
                 )}
             </div>
-            {removing && <ConfirmDialog look="warning" title="¿Eliminar este servicio?" action="Eliminar" busyAction="Eliminando…" danger
+            {removing && <ConfirmDialog look="warning" title="¿Eliminar este servicio?" icon="remove" action="Eliminar" busyAction="Eliminando…" danger
                 request={() => apiDelete(`/api/v1/service/${removing.id}`)} onClose={() => setRemoving(null)} onDone={() => removed(removing)}>
                 <p className="rounded-lg bg-neutral-50 p-3 font-semibold break-words">{removing.name}</p>
                 <p className="text-neutral-600">Tus clientes ya no podrán reservarlo. Las citas pasadas se conservan.</p>

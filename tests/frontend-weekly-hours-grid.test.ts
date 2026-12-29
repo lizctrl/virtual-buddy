@@ -10,6 +10,11 @@ import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner"
 import { apiDelete, apiGet, apiPut } from "@/app/lib/api/client";
 import type { Hours } from "@/app/lib/flexible-schedule";
 
+// La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
+vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
+    const { createElement } = await import("react");
+    return { default: ({ initialDay }: { initialDay: string }) => createElement("section", { "aria-label": "Agenda" }, initialDay) };
+});
 // Transport only is mocked. The real weekly form, grid, fields and validation run.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 const endpoint = "/api/v1/business-schedule/weekly?businessId=7";
@@ -20,6 +25,15 @@ afterEach(cleanup);
 
 describe("painting hours on the calendar", () => {
     const hours = (...pairs: string[]) => pairs.map(pair => ({ start: pair.slice(0, 5), end: pair.slice(6) }));
+    it("paints group events and added dates apart from the usual hours", () => {
+        render(createElement(WeeklyHoursGrid, { columns: [{ key: "day", label: "Lunes", hours: [{ start: "09:00", end: "18:00" }],
+            special: [{ start: "11:00", end: "12:00", tone: "individual" }, { start: "15:00", end: "16:00", tone: "group" }] }] }));
+        const cell = (from: string) => document.querySelector(`[aria-label^="Lunes, ${from}"]`)!;
+        expect(cell("15:00").getAttribute("aria-label")).toContain("Evento grupal configurado");
+        const fill = (from: string) => cell(from).closest("td")!.querySelector("span[aria-hidden]")!.className.match(/bg-[a-z]+-\d+/)![0];
+        expect(new Set([fill("09:00"), fill("11:00"), fill("15:00")]).size).toBe(3);
+        expect(fill("16:00")).toBe(fill("09:00"));
+    });
     it("joins, splits and erases blocks, keeping the exact minutes outside them", () => {
         expect(paintHours(hours("08:00-10:00"), 600, 660, true)).toEqual(hours("08:00-11:00"));
         expect(paintHours(hours("08:00-17:00"), 720, 780, false)).toEqual(hours("08:00-12:00", "13:00-17:00"));
@@ -172,20 +186,17 @@ describe("weekly form integration with the existing API", () => {
             if (url.startsWith("/api/v1/business-schedule?")) return { ok: true, data: { entries: [], venues: props.venues, dated: [], blocks: [], weekly: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }] }, message: "" };
             throw Error(`Unexpected QA request ${url}`);
         });
-        const viewAgenda = vi.fn();
-        render(createElement(AvailabilityPlanner, { businessId: 7, onViewAgenda: viewAgenda }));
-        const table = await screen.findByRole("table", { name: /Configuración de la semana/ });
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
+        expect(screen.getByRole("region", { name: "Agenda" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Ver ocupación en Agenda" })).toBeNull();
+        expect(await screen.findByText(/^Horarios configurados del/)).toBeTruthy();
+        const block = screen.getByRole("button", { name: "Bloquear tiempo" });
+        await waitFor(() => expect((block as HTMLButtonElement).disabled).toBe(false));
+        await userEvent.click(block);
+        expect(screen.queryByRole("region", { name: "Agenda" })).toBeNull();
+        const table = screen.getByRole("table", { name: /Elige las horas que quieres bloquear/ });
         expect(within(table).getAllByRole("columnheader")).toHaveLength(8);
-        expect(table.textContent).toContain("Horario configurado");
-        expect(screen.getByText(/Esta vista no indica cupos libres/)).toBeTruthy();
-        await userEvent.click(screen.getByRole("button", { name: "Día" }));
-        expect(within(screen.getByRole("table", { name: /Configuración del día/ })).getAllByRole("columnheader")).toHaveLength(2);
-        await userEvent.click(screen.getByRole("button", { name: "Mes" }));
-        expect(screen.queryByRole("table", { name: /Configuración del día/ })).toBeNull();
-        expect(screen.getByRole("button", { name: "Mes" }).getAttribute("aria-pressed")).toBe("true");
-        expect(screen.queryByRole("button", { name: "Lista" })).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Ver ocupación en Agenda" }));
-        expect(viewAgenda).toHaveBeenCalledOnce();
+        expect(within(table).getAllByRole("button", { name: /Horario configurado/ }).length).toBeGreaterThan(0);
         expect(apiPut).not.toHaveBeenCalled();
     });
 
@@ -199,7 +210,7 @@ describe("hours created before the shared schedule", () => {
             ? { ok: true, data: { catalogs: [{ id: 3, name: "QA", services }], pagination: { hasNextPage: false } }, message: "" }
             : { ok: true, data: { entries: [], venues: props.venues, dated, blocks: [], weekly }, message: "" });
         HTMLElement.prototype.scrollIntoView = vi.fn();
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
     }
     async function openEditor() {
         const open = await screen.findByRole("button", { name: "Configurar horario" });
@@ -213,17 +224,35 @@ describe("hours created before the shared schedule", () => {
         mockSchedule([row(1, 2, "10:00"), row(2, 3, "10:00")]);
         expect(await openEditor()).toEqual({ venueId: 4, serviceIds: [2, 3], days: [{ weekDay: "Monday", hours: [{ start: "10:00", end: "18:00" }] }] });
     });
+    it("applies the first schedule to every service without asking for them", async () => {
+        mockSchedule([]);
+        expect(await openEditor()).toMatchObject({ venueId: 4, serviceIds: [2, 3] });
+        expect(screen.queryByText(/Estás cambiando el horario que ya tienes/)).toBeNull();
+        expect(screen.queryByText("Servicios con este horario")).toBeNull();
+    });
     it("does not merge the hours of services that differ", async () => {
         mockSchedule([row(1, 2, "10:00"), row(2, 3, "12:00")]);
         const open = await screen.findByRole("button", { name: "Configurar horario" });
         await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(open);
-        expect((screen.getByRole("checkbox", { name: "Servicio 2" }) as HTMLInputElement).checked).toBe(false);
+        expect(screen.getByText(/Estás cambiando el horario que ya tienes/)).toBeTruthy();
+        const picker = screen.getByRole("button", { name: "Servicios con este horario Elige los servicios" });
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        await userEvent.click(picker);
+        const option = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+        expect(option("Servicio 2").checked).toBe(false);
+        await userEvent.click(option("Servicio 2"));
+        expect(picker.textContent).toBe("Servicio 2");
+        await userEvent.click(option("Todos los servicios"));
+        expect(picker.textContent).toBe("Todos los servicios (2)");
+        await userEvent.keyboard("{Escape}");
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(document.activeElement).toBe(picker);
         expect(screen.getByRole("button", { name: "Viernes" }).getAttribute("aria-pressed")).toBe("true");
     });
     it("removes an old opening from its day only after confirming", async () => {
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
-        mockSchedule([], [{ id: 10, date: today, startTime: "09:00", endTime: "10:00", status: "available", service: { id: 2, name: "Servicio 2" } }]);
+        mockSchedule([], [{ id: 10, venueId: null, replacesWeekly: false, date: today, startTime: "09:00", endTime: "10:00", status: "available", service: { id: 2, name: "Servicio 2" } }]);
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 409, data: null, code: null, message: "Conflicto QA" });
         const ask = await screen.findByRole("button", { name: /^Quitar Servicio 2/ });
         await userEvent.click(ask);
@@ -240,5 +269,15 @@ describe("hours created before the shared schedule", () => {
         await userEvent.click(screen.getByRole("button", { name: "Quitar horario" }));
         expect(await screen.findByText("Horario eliminado.")).toBeTruthy();
         expect(apiDelete).toHaveBeenCalledExactlyOnceWith("/api/v1/availability/10");
+    });
+    it("shows an opening for every service once and removes it whole", async () => {
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
+        mockSchedule([], [2, 3].map(id => ({ id: id + 10, venueId: null, replacesWeekly: false, date: today, startTime: "09:00", endTime: "10:00", status: "available", service: { id, name: `Servicio ${id}` } })));
+        vi.mocked(apiDelete).mockResolvedValueOnce({ ok: true, data: null, message: "" });
+        const remove = await screen.findAllByRole("button", { name: /^Quitar .*09:00–10:00/ });
+        expect(remove).toHaveLength(1);
+        await userEvent.click(remove[0]);
+        await userEvent.click(screen.getByRole("button", { name: "Quitar horario" }));
+        expect(apiDelete).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/business-schedule\?businessId=\d+&openingId=12$/));
     });
 });

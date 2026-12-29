@@ -119,12 +119,13 @@ describe("VB-40 continuous date selection", () => {
             expect(range("2026-12-03", "2026-12-03", new Date("2026-12-04T04:00:00Z")).dates).toEqual(["2026-12-03"]);
         } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     });
-    it("offers periods only for creating individual dated availability, never group or editing", () => {
+    it("offers periods only for creating dated availability, individual or group, never editing", () => {
         const props = { endpoint: "/qa", venueEndpoint: "/qa/venues", services: [], venues: [], onAddVenue() {}, onSave() {}, onClose() {}, hasWeekly: false, calendar() { return null; } };
         const html = (edit: boolean, initialMode: "INTERVALS" | "GROUP") => renderToStaticMarkup(createElement(DatedEditor, { ...props, edit, initialMode }));
         expect(html(false, "INTERVALS")).toContain("Próximos 15 días");
         expect(html(true, "INTERVALS")).not.toContain("Próximos 15 días");
-        expect(html(false, "GROUP")).not.toContain("Próximos 15 días");
+        expect(html(false, "GROUP")).toContain("Próximos 15 días");
+        expect(html(true, "GROUP")).not.toContain("Próximos 15 días");
     });
     it("shows the exact dates of each period", () => {
         expect(shortRange("2026-12-28", "2026-12-28")).toBe("lun 28 dic");

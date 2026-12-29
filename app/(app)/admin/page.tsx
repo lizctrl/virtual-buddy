@@ -125,7 +125,7 @@ export default function AdminPage() {
         <SectionNavigation label="Secciones de administración" activeKey={section} className="mb-5">{sections.map(item => <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => open(item.id)}
             className="inline-flex min-h-11 items-center gap-3 rounded-lg px-4 py-2 text-sm font-medium aria-pressed:bg-brand-100 aria-pressed:font-semibold focus-visible:outline-2 focus-visible:outline-brand-700">
             <AppIcon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>
-            {!!item.pending && <span className="grid min-w-6 place-items-center rounded-full bg-warning-100 px-1.5 py-0.5 text-xs font-bold text-warning-950 tabular-nums">{item.pending}<span className="sr-only"> por atender</span></span>}
+            {!!item.pending && <span className="grid min-w-6 place-items-center rounded-full bg-pending-100 px-1.5 py-0.5 text-xs font-bold text-pending-900 tabular-nums">{item.pending}<span className="sr-only"> por atender</span></span>}
         </button>)}</SectionNavigation>
         {notice && <p ref={noticeRef} tabIndex={-1} role="status" className={`mb-4 ${savedNotice}`}>{notice}</p>}
         {actionError && !confirmation && <p role="alert" className={`mb-4 ${failedNotice}`}>{actionError}</p>}

@@ -17,7 +17,7 @@ export default function BlockDialog({ businessId, request, onClose, onDone }: {
     const endpoint = `/api/v1/schedule-block?businessId=${businessId}`;
 
     return <ConfirmDialog look={adding ? "info" : "warning"} title={adding ? "¿Bloquear este tiempo?" : "¿Quitar este bloqueo?"}
-        action={adding ? "Bloquear" : "Quitar bloqueo"} busyAction={adding ? "Bloqueando…" : "Quitando…"}
+        icon={adding ? "block" : "remove"} action={adding ? "Bloquear" : "Quitar bloqueo"} busyAction={adding ? "Bloqueando…" : "Quitando…"}
         request={() => request.kind === "add" ? apiPost(endpoint, { startsAt: request.startsAt, endsAt: request.endsAt })
             : apiDelete(`${endpoint}&id=${request.id}`)}
         onClose={onClose} onDone={() => onDone(`${adding ? "Tiempo bloqueado" : "Bloqueo quitado"}: ${range}${range.endsWith(".") ? "" : "."}`)}>

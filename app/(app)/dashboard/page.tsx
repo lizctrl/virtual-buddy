@@ -10,6 +10,7 @@ import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import BusinessContact from "@/app/components/dashboard/BusinessContact";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
+import ModeBadge from "@/app/components/ui/ModeBadge";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
@@ -47,7 +48,7 @@ const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas del mes, en hora de Costa Rica." },
     { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que han reservado contigo." },
     { id: "catalogs", label: "Servicios", icon: "services", hint: "Lo que tus clientes pueden reservar, ordenado por catálogo." },
-    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Los días y las horas en que atiendes, en hora de Costa Rica." },
+    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Define los días y horarios en los que atiendes, y crea eventos grupales para tus clientes." },
     { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Cómo va tu negocio, en hora de Costa Rica." },
     { id: "location", label: "Mi negocio", icon: "business", hint: "Cómo te ven y te encuentran tus clientes." },
     { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
@@ -67,6 +68,7 @@ export default function DashboardPage() {
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
     const [agendaDay, setAgendaDay] = useState<string>();
+    const [editingAvailability, setEditingAvailability] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
@@ -243,15 +245,18 @@ export default function DashboardPage() {
             </BusinessCover></div>
                 : <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                     <div className="min-w-0 max-w-full flex-1 basis-72">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
                             {current.label}<span className="sr-only"> · {business.name}</span>
                         </h1>
+                        {tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
+                        </div>
                         {/* On a phone the menu that names the business is closed. */}
                         {businesses.length > 1 && <p aria-hidden="true" className="mt-0.5 text-sm font-semibold break-words text-brand-700 md:hidden">{business.name}</p>}
                         <p className="mt-1 max-w-2xl text-sm break-words text-muted">{current.hint}</p>
                     </div>
                     {tab === "appointments" && <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
-                        <AppIcon name="hours" className="size-4 shrink-0" />Modificar horario
+                        <AppIcon name="edit" className="size-4 shrink-0" />Modificar horario
                     </button>}
                     {tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
                         <span aria-hidden="true">+</span> Solicitar otro negocio
@@ -295,7 +300,7 @@ export default function DashboardPage() {
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={business.id} businessId={business.id} onDraftStateChange={onAvailabilityDraftChange} onViewAgenda={() => requestTabChange("appointments")} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} ownerId={user.id} onDraftStateChange={onAvailabilityDraftChange} onEditingChange={setEditingAvailability} />
             )}
             {(tab === "appointments" || tab === "reservations") && (
                 <AppointmentCalendar
