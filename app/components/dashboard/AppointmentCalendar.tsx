@@ -1,12 +1,16 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import AppIcon from "@/app/components/ui/AppIcon";
-import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
+import CalendarToolbar, { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
 import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
+import { PageToolbar } from "@/app/components/layout/PageLayout";
+import Input from "@/app/components/ui/Input";
+import Select from "@/app/components/ui/Select";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
@@ -18,7 +22,7 @@ import AgendaDay, { rescheduleNotice } from "./AgendaDay";
 import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
-import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
+import { appointmentsInPeriod, appointmentStatuses, filterBusinessEvents, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type Block } from "./agenda-events";
 
@@ -32,6 +36,8 @@ type CalendarProps = (
         /** Dentro de otro panel, que ya pone el borde. */ bare?: boolean; /** Cambia cuando hay que volver a consultar. */ refresh?: number;
         onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
+const card = "rounded-card border border-line bg-white shadow-card";
+const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-lg text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700";
 const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
 export default function AppointmentCalendar(props: CalendarProps) {
@@ -117,8 +123,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
     const byDay = new Map<string, Appointment[]>();
     const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
-    const hasFilters = personal && (query.trim() !== "" || statusFilter !== "all");
-    for (const appointment of calendarEvents(filtered, data?.openings.entries ?? [], personal)) {
+    /** Reservas filtra lo que ya cargó; las vistas de calendario siempre muestran todo. */
+    const reservations = !personal && view === "list";
+    const hasFilters = (personal || reservations) && (query.trim() !== "" || statusFilter !== "all");
+    const events = calendarEvents(filtered, data?.openings.entries ?? [], personal);
+    for (const appointment of reservations ? filterBusinessEvents(events, query, statusFilter) : events) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -181,7 +190,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
             : await saveAppointmentChange(appointment, status, change);
         if (result.ok) {
             // A status filter would remove the cancelled appointment and close its detail without the result.
-            if (personal && statusFilter !== "all" && statusFilter !== "cancelled") setStatusFilter("all");
+            if (statusFilter !== "all" && statusFilter !== result.data.appointment.status) setStatusFilter("all");
             setSnapshot(previous => previous && ({
                 ...previous,
                 appointments: previous.appointments.map(item =>
@@ -257,10 +266,40 @@ export default function AppointmentCalendar(props: CalendarProps) {
         </>
     );
 
+    const unit = view === "day" ? "Día" : view === "week" ? "Semana" : "Mes";
+    const periodLabel = view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month);
+    const dateTriggerButton = <CalendarDateTrigger ref={dateTrigger} icon={!personal} open={choosingDate} onToggle={() => setChoosingDate(open => !open)} label={periodLabel} />;
+    const datePicker = choosingDate && <CalendarDateNavigation selected={selected} trigger={dateTrigger} onCancel={restoreFocus => {
+                    setChoosingDate(false);
+                    if (restoreFocus) dateTrigger.current?.focus();
+                }} onSelect={day => {
+                    setChoosingDate(false);
+                    if (!personal && view === "list" && props.onOpenDay) return props.onOpenDay(day);
+                    selectDay(day);
+                    // A month or a list would not show which day was picked.
+                    if (view === "month" || view === "list") changeView("day");
+                    else dateTrigger.current?.focus();
+                }} />;
+    const bare = !personal && props.bare;
+    const businessToolbar = !personal && <div>
+        <PageToolbar label={view === "list" ? "Buscar y filtrar reservas" : "Fecha y vista del calendario"}
+            start={<div className="flex min-w-0 items-center">
+                <button type="button" className={step} aria-label={`${unit} anterior`} onClick={() => movePeriod(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
+                <p aria-live="polite" className="min-w-0 text-base font-semibold text-ink">{dateTriggerButton}</p>
+                <button type="button" className={step} aria-label={`${unit} siguiente`} onClick={() => movePeriod(1)}><ChevronRight aria-hidden="true" className="size-4" /></button>
+            </div>}
+            center={view === "list" ? <>
+                <Select aria-label="Estado de la cita" value={statusFilter} options={[...appointmentStatuses]} onChange={event => setStatusFilter(event.target.value as AppointmentStatusFilter)} className="text-sm" />
+                <div className="min-w-0 flex-1 basis-36 lg:w-64"><Input type="search" aria-label="Buscar por cliente o servicio" placeholder="Cliente o servicio" value={query} maxLength={200} onChange={event => setQuery(event.target.value)} className="text-sm" /></div>
+            </> : <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} list={false} />}
+            end={<button type="button" className={calendarControl} onClick={() => selectDay(today)}>Hoy</button>} />
+        {datePicker && <div className="relative top-3">{datePicker}</div>}
+    </div>;
+
     return (
         <section lang="es" aria-label={title}
-            className={`relative min-w-0 ${!personal && props.bare ? "" : "rounded-card border border-line bg-white shadow-card"}`}>
-            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
+            className={`relative min-w-0 ${personal ? card : bare ? "" : "space-y-4"}`}>
+            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-card border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700">
                         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
@@ -275,29 +314,20 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 <Link href="/explore" className={control}>Explorar servicios</Link>
             </header>}
 
-            <div className="px-3 pb-4 sm:px-5 sm:pb-5">
+            {!personal && !bare && businessToolbar}
+            <div className={`px-3 pb-4 sm:px-5 sm:pb-5 ${!personal && !bare ? `${card} pt-4 sm:pt-5` : ""}`}>
                 {personal && <div className="pt-4"><PersonalAppointmentNavigation onSelect={appointment => {
                     clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
                     requestAnimationFrame(() => dateTrigger.current?.focus({ preventScroll: true }));
                 }} /></div>}
-                <CalendarToolbar label={<CalendarDateTrigger ref={dateTrigger} open={choosingDate} onToggle={() => setChoosingDate(open => !open)}
-                    label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month)} />}
-                    unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    {(personal || view !== "list") && <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} list={personal} />}
-                </CalendarToolbar>
-                {choosingDate && <CalendarDateNavigation selected={selected} trigger={dateTrigger} onCancel={restoreFocus => {
-                    setChoosingDate(false);
-                    if (restoreFocus) dateTrigger.current?.focus();
-                }} onSelect={day => {
-                    setChoosingDate(false);
-                    if (!personal && view === "list" && props.onOpenDay) return props.onOpenDay(day);
-                    selectDay(day);
-                    // A month or a list would not show which day was picked.
-                    if (view === "month" || view === "list") changeView("day");
-                    else dateTrigger.current?.focus();
-                }} />}
+                {personal ? <>
+                    <CalendarToolbar label={dateTriggerButton} unit={unit} onMove={movePeriod} onToday={() => selectDay(today)}>
+                        <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} />
+                    </CalendarToolbar>
+                    {datePicker}
+                </> : props.bare && <div className="pt-4 pb-3 sm:pt-5">{businessToolbar}</div>}
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
 
@@ -308,7 +338,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
 
                 {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
-                                        <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
+                                        <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal || hasFilters ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
                         saving={saving} actionError={actionError} updateStatus={updateStatus} />
                 </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} hoursForDay={hoursForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}

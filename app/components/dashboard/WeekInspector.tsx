@@ -76,7 +76,7 @@ export default function WeekInspector({ week, days, duration, selection, time, t
             {openDays.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>}
     </DayChooser>;
 
-    return <aside aria-labelledby={titleId} className="week-inspector sticky z-[15] min-w-0 rounded-2xl border border-line bg-white text-sm text-ink max-xl:shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)]"
+    return <aside aria-labelledby={titleId} className="week-inspector sticky z-[15] min-w-0 rounded-xl border border-line bg-white text-sm text-ink max-xl:shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)]"
         onKeyDown={event => { if (event.key === "Escape" && selection) { event.preventDefault(); act(() => onSelect(null)); } }}>
         <div className="flex min-h-12 items-center gap-2 px-4 xl:pt-2">
             <div className="min-w-0 flex-1">

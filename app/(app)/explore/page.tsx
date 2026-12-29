@@ -1,5 +1,6 @@
 "use client";
 
+import PageLayout, { PageHeader, PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -70,11 +71,8 @@ export default function ExplorePage() {
 
     return (
         <>
-            <div lang="es" className="mx-auto max-w-[90rem]">
-                <header className="mb-5">
-                    <h1 className="text-2xl font-bold text-neutral-900">Descubre emprendimientos</h1>
-                    <p className="mt-1 text-sm text-muted">Encuentra un servicio, elige la hora y reserva.</p>
-                </header>
+            <PageLayout>
+                <PageHeader title="Descubre emprendimientos" description="Encuentra un servicio, elige la hora y reserva." />
 
                 <PanelSection id="directory-title" icon="explore" tone="petrol" title="¿Qué buscas?" text="Escribe un negocio, un servicio o un lugar.">
                     <div className="grid min-w-0 items-end gap-3 md:grid-cols-4">
@@ -98,7 +96,7 @@ export default function ExplorePage() {
                     </div>
                 </PanelSection>
 
-                <section aria-label="Resultados" className="mt-5" aria-busy={!businesses && !error}>
+                <section aria-label="Resultados" aria-busy={!businesses && !error}>
                     {error && (
                         <div ref={errorAlert} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4 text-sm text-danger-800">
                             <p>No se pudo cargar el directorio. {error}</p>
@@ -108,8 +106,8 @@ export default function ExplorePage() {
                     {!businesses && !error && <p ref={loadStatus} role="status" tabIndex={-1} className="py-3 text-sm text-neutral-600">Cargando el directorio…</p>}
                     {businesses && (
                         <>
-                            <div className="mb-4 flex flex-wrap items-center gap-2">
-                                <div role="group" aria-label="Explorar por" className="flex flex-wrap gap-2">
+                            <PageToolbar label="Resultados que quieres ver" className="mb-4" start={<>
+                                <div role="group" aria-label="Explorar por" className="flex flex-wrap gap-1">
                                     {(["businesses", "services"] as const).map(mode => (
                                         <button type="button" key={mode} aria-pressed={tab === mode}
                                             onClick={() => { setTab(mode); setLimit(pageSize); }}
@@ -119,8 +117,7 @@ export default function ExplorePage() {
                                     ))}
                                 </div>
                                 {hasFilters && <button type="button" className={panelSecondary} onClick={clearFilters}>Limpiar filtros</button>}
-                                <p role="status" className="text-sm text-neutral-600 sm:ml-auto">{count > shown ? `Mostrando ${shown} de ${count}` : hasFilters && count > 0 ? `${count} ${count === 1 ? "encontrado" : "encontrados"}` : ""}</p>
-                            </div>
+                            </>} end={<p role="status" className="text-sm text-neutral-600">{count > shown ? `Mostrando ${shown} de ${count}` : hasFilters && count > 0 ? `${count} ${count === 1 ? "encontrado" : "encontrados"}` : ""}</p>} />
                             {count === 0 && (
                                 <div role="status" className="rounded-card border border-line bg-white p-7 text-center">
                                     <p className="font-semibold text-neutral-900">{hasFilters ? "No encontramos coincidencias." : "Todavía no hay resultados para mostrar."}</p>
@@ -183,7 +180,7 @@ export default function ExplorePage() {
                         </>
                     )}
                 </section>
-            </div>
+            </PageLayout>
         </>
     );
 }

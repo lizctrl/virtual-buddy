@@ -1,5 +1,6 @@
 "use client";
 
+import { PageActions, PageFooter, PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -203,12 +204,20 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                 {(loadError || !catalogs) && <RequestFeedback loading="Cargando catálogos…" error={loadError}
                     successFocusId="catalog-panel-title"
                     onRetry={() => { setLoadError(""); setRetry(n => n + 1); }} />}
-                {notice && <p role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
+                {notice && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
 
                 {catalogs && (
                     <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-3">
-                            {catalogs.length > 0 && <ul aria-label="Filtrar servicios por catálogo" className="mr-auto flex min-w-0 flex-wrap gap-2">
+                        <PageActions>
+                            <button type="button" className={catalogs.length ? secondary : primary} disabled={saving} aria-expanded={editor === "catalog"} onClick={() => navigate(editor === "catalog" ? null : "catalog")}>
+                                <span aria-hidden="true">+</span> Nuevo catálogo
+                            </button>
+                            {catalogs.length > 0 && <button type="button" className={primary} disabled={saving} aria-expanded={editor === "service"}
+                                onClick={() => navigate(editor === "service" ? null : "service")}>
+                                <span aria-hidden="true">+</span> Nuevo servicio
+                            </button>}
+                        </PageActions>
+                        <PageToolbar label="Filtrar servicios" start={catalogs.length > 0 && <ul aria-label="Filtrar servicios por catálogo" className="flex min-w-0 flex-wrap gap-1">
                                 {[{ id: null, name: "Todos", count: serviceCount }, ...catalogs.map(catalog => ({
                                     id: catalog.id, name: catalog.name, count: catalog.services.length
                                 }))].map(item => (
@@ -221,17 +230,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                         </button>
                                     </li>
                                 ))}
-                            </ul>}
-                            <div className="flex flex-wrap gap-2 max-sm:w-full">
-                                <button type="button" className={`${catalogs.length ? secondary : primary} max-sm:flex-1`} disabled={saving} aria-expanded={editor === "catalog"} onClick={() => navigate(editor === "catalog" ? null : "catalog")}>
-                                    <span aria-hidden="true">+</span> Nuevo catálogo
-                                </button>
-                                {catalogs.length > 0 && <button type="button" className={`${primary} max-sm:flex-1`} disabled={saving} aria-expanded={editor === "service"}
-                                    onClick={() => navigate(editor === "service" ? null : "service")}>
-                                    <span aria-hidden="true">+</span> Nuevo servicio
-                                </button>}
-                            </div>
-                        </div>
+                            </ul>} />
 
                         {editor === "catalog" && (
                             <form noValidate onChange={() => setDirty(true)} onSubmit={addCatalog} className={formPanel}>
@@ -239,10 +238,10 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     <p className="mt-0.5 text-sm text-neutral-600">Reúne servicios parecidos, como cortes o tratamientos.</p></div>
                                 <div className="max-w-md"><Input id="new-catalog-name" name="name" label="Nombre del catálogo" placeholder="Ej. Cortes" maxLength={100} error={fieldErrors.name} autoFocus required disabled={saving} className="w-full bg-white text-sm" /></div>
                                 {message}
-                                <div className="flex flex-wrap gap-2">
-                                    <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear catálogo"}</button>
+                                <PageFooter>
                                     <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
-                                </div>
+                                    <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear catálogo"}</button>
+                                </PageFooter>
                             </form>
                         )}
 
@@ -262,10 +261,10 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     <PriceFields disabled={saving} />
                                 </div>
                                 {message}
-                                <div className="flex flex-wrap gap-2">
-                                    <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear servicio"}</button>
+                                <PageFooter>
                                     <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
-                                </div>
+                                    <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Crear servicio"}</button>
+                                </PageFooter>
                             </form>
                         )}
 
@@ -283,11 +282,11 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                     <div className="min-w-0"><h3 className="text-lg leading-tight font-bold break-words text-ink">{catalog.name}</h3>
                                         <p className="text-sm text-neutral-600">{catalog.services.length} {catalog.services.length === 1 ? "servicio" : "servicios"}</p></div>
                                 </div>
-                                {!catalog.services.length && <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">Aún no hay servicios aquí. Usa «Nuevo servicio» para agregar el primero.</p>}
+                                {!catalog.services.length && <p className="rounded-xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">Aún no hay servicios aquí. Usa «Nuevo servicio» para agregar el primero.</p>}
                                 <ul className="grid grid-flow-row-dense gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                     {catalog.services.map(service => {
                                         const editing = editor === service.id;
-                                        return <li key={service.id} className={`flex min-w-0 flex-col rounded-2xl border bg-white p-4 ${editing ? "col-span-full border-brand-300" : "border-line"}`}>
+                                        return <li key={service.id} className={`flex min-w-0 flex-col rounded-xl border bg-white p-4 ${editing ? "col-span-full border-brand-300" : "border-line"}`}>
                                             <div className="flex items-start justify-between gap-3">
                                                 <p className="min-w-0 font-semibold break-words text-ink">{service.name}</p>
                                                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700 tabular-nums"><AppIcon name="hours" className="size-3.5" />{service.durationMinutes} min</span>
@@ -303,19 +302,19 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                         <PriceFields service={service} disabled={saving} />
                                                     </div>
                                                     {message}
-                                                    <div className="flex flex-wrap gap-2">
-                                                        <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
+                                                    <PageFooter>
                                                         <button type="button" className={secondary} disabled={saving} onClick={() => navigate(null)}>Cancelar</button>
-                                                    </div>
+                                                        <button type="submit" className={primary} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</button>
+                                                    </PageFooter>
                                                 </form>
                                             ) : (
                                                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                                                    <Link href={`/services/${service.id}`} aria-label={`Ver página de reserva de ${service.name}`} className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-brand-700 hover:underline focus-visible:outline-2 lg:min-h-9">
+                                                    <Link href={`/services/${service.id}`} aria-label={`Ver página de reserva de ${service.name}`} className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-brand-700 hover:underline focus-visible:outline-2 lg:min-h-10">
                                                         Ver página <AppIcon name="open" className="size-4 shrink-0" />
                                                     </Link>
                                                     <div className="flex gap-2">
-                                                        <button type="button" className={`${secondary} lg:min-h-9`} aria-label={`Editar ${service.name}`} disabled={saving} onClick={() => navigate(service.id)}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
-                                                        <button type="button" title="Eliminar" className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-white text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-9 lg:w-10" aria-label={`Eliminar ${service.name}`} disabled={saving}
+                                                        <button type="button" className={secondary} aria-label={`Editar ${service.name}`} disabled={saving} onClick={() => navigate(service.id)}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
+                                                        <button type="button" title="Eliminar" className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-white text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-10 lg:w-10" aria-label={`Eliminar ${service.name}`} disabled={saving}
                                                             onClick={() => { setNotice(""); setRemoving(service); }}><AppIcon name="remove" className="size-4" /></button>
                                                     </div>
                                                 </div>

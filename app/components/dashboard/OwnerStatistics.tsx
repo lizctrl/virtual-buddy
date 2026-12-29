@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { PageToolbar } from "@/app/components/layout/PageLayout";
 import Input from "@/app/components/ui/Input";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { dayKey, formatAppointment, parseDay } from "@/app/lib/calendar";
@@ -15,7 +16,7 @@ import { panelFilter } from "./panel-styles";
 export type Period = { from: string; until: string };
 
 const dayBefore = (key: string) => dayKey(new Date(+parseDay(key)! - 86_400_000));
-/** Todos incluyen su último día. La semana y el mes son los mismos de las tarjetas de arriba. */
+/** Todos incluyen su último día. La semana y el mes son los mismos de las tarjetas de abajo. */
 export function statisticsPeriods(now = new Date()) {
     const { week, month } = ownerMetricWindows(now);
     const lastMonthEnd = dayBefore(month.from);
@@ -50,33 +51,18 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
     // El porcentaje solo dice algo cuando también hay reservas creadas por el negocio.
     const compare = !!automation && automation.percentage !== null && automation.percentage < 100;
 
-    return <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-        {now && <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[2fr_1.5fr_2fr]">
-            <PanelSection id="statistics-income" icon="income" tone="green" title="Ingresos estimados" text="Según el precio de tus citas.">
-                <dl className="grid grid-cols-2 gap-4"><Income label="Hoy" revenue={now.metrics.revenue.today} /><Income label="Este mes" revenue={now.metrics.revenue.month} /></dl>
-            </PanelSection>
-            <PanelSection id="statistics-appointments" icon="calendar" tone="petrol" title="Citas" text="Las que tienes por atender.">
-                <dl className="grid grid-cols-2 gap-4"><Figure label="Hoy">{now.counts.today}</Figure><Figure label="Próximas">{now.counts.upcoming}</Figure></dl>
-            </PanelSection>
-            <PanelSection id="statistics-clients" icon="clients" tone="petrol" title="Clientes con cita" text="Cada persona cuenta una vez." className="md:max-xl:col-span-2">
-                <dl className="grid grid-cols-3 gap-4"><Figure label="Hoy">{now.metrics.clients.today}</Figure><Figure label="Esta semana">{now.metrics.clients.week}</Figure><Figure label="Este mes">{now.metrics.clients.month}</Figure></dl>
-            </PanelSection>
-        </div>}
-
-        {now && <InsightCards insights={insights} />}
-
-        <PanelSection id="statistics-period" icon="statistics" tone="sand" title="Revisa un período" text={start && end && +start <= +end ? rangeText.formatRange(start, end) : "Elige las fechas."}>
-            <div role="group" aria-label="Período" className="flex flex-wrap gap-2">
+    return <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+        <PageToolbar label="Período" start={<div className="flex flex-wrap gap-1">
                 {[...periods, null].map(item => {
                     const active = item ? !custom && item.from === period.from && item.until === period.until : custom;
                     return <button key={item?.label ?? "custom"} type="button" aria-pressed={active}
                         onClick={() => { setCustom(!item); if (item) onPeriod({ from: item.from, until: item.until }); }}
                         className={`${panelFilter} ${active ? "bg-brand text-white" : "border border-line bg-white text-neutral-800 hover:bg-brand-50"}`}>{item?.label ?? "Otras fechas"}</button>;
                 })}
-            </div>
-            {custom && <div className="mt-3 flex min-w-0 flex-wrap gap-3"><Input label="Desde" type="date" value={period.from} onChange={event => onPeriod({ ...period, from: event.target.value })} /><Input label="Hasta" type="date" value={period.until} onChange={event => onPeriod({ ...period, until: event.target.value })} /></div>}
-            {!data ? <div className="mt-4 min-h-60"><RequestFeedback loading="Consultando tu negocio…" error={error} onRetry={onRetry} /></div> : <>
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-4 lg:grid-cols-4">
+            </div>} end={custom && <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-sm:w-full"><Input aria-label="Desde" type="date" value={period.from} onChange={event => onPeriod({ ...period, from: event.target.value })} /><span className="text-sm text-muted">a</span><Input aria-label="Hasta" type="date" value={period.until} onChange={event => onPeriod({ ...period, until: event.target.value })} /></div>} />
+        <PanelSection id="statistics-period" icon="statistics" tone="petrol" title="Resultados del período" text={start && end && +start <= +end ? rangeText.formatRange(start, end) : "Elige las fechas."}>
+            {!data ? <div className="min-h-60"><RequestFeedback loading="Consultando tu negocio…" error={error} onRetry={onRetry} /></div> : <>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
                     <Figure label="Citas en total">{data.counts.reservations}</Figure>
                     <Figure label="Canceladas o rechazadas" note={<CancellationNote data={insights.data} />}>{data.counts.cancelled}</Figure>
                     <Figure label="Clientes">{data.counts.clients}</Figure>
@@ -97,6 +83,26 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
                 })}</ul> : <p className="mt-1 text-sm text-neutral-600">No se hicieron reservas en estas fechas.</p>}
             </>}
         </PanelSection>
+
+        <section aria-labelledby="statistics-now" className="space-y-4">
+            <div>
+                <h2 id="statistics-now" className="text-lg font-semibold text-ink">Tu negocio en este momento</h2>
+                <p className="mt-0.5 text-sm text-muted">No cambia con el período que eliges arriba.</p>
+            </div>
+            {now && <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[2fr_1.5fr_2fr]">
+                <PanelSection id="statistics-income" icon="income" tone="green" title="Ingresos estimados" text="Según el precio de tus citas.">
+                    <dl className="grid grid-cols-2 gap-4"><Income label="Hoy" revenue={now.metrics.revenue.today} /><Income label="Este mes" revenue={now.metrics.revenue.month} /></dl>
+                </PanelSection>
+                <PanelSection id="statistics-appointments" icon="calendar" tone="petrol" title="Citas" text="Las que tienes por atender.">
+                    <dl className="grid grid-cols-2 gap-4"><Figure label="Hoy">{now.counts.today}</Figure><Figure label="Próximas">{now.counts.upcoming}</Figure></dl>
+                </PanelSection>
+                <PanelSection id="statistics-clients" icon="clients" tone="petrol" title="Clientes con cita" text="Cada persona cuenta una vez." className="md:max-xl:col-span-2">
+                    <dl className="grid grid-cols-3 gap-4"><Figure label="Hoy">{now.metrics.clients.today}</Figure><Figure label="Esta semana">{now.metrics.clients.week}</Figure><Figure label="Este mes">{now.metrics.clients.month}</Figure></dl>
+                </PanelSection>
+            </div>}
+
+            {now && <InsightCards insights={insights} />}
+        </section>
 
         {now && <details className="rounded-card border border-line bg-white px-5 py-1 text-sm"><summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">Cómo se calculan estos números</summary>
             <div className="max-w-4xl space-y-2 pb-3 text-neutral-600">

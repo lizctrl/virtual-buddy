@@ -18,6 +18,7 @@ import BusinessActivation from "@/app/components/dashboard/BusinessActivation";
 import OwnerHome from "@/app/components/dashboard/OwnerHome";
 import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
 import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
+import PageLayout, { PageCrumb, PageHeader } from "@/app/components/layout/PageLayout";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import Button from "@/app/components/ui/Button";
@@ -43,13 +44,13 @@ type Tab =
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab };
 
 const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
-    { id: "overview", label: "Inicio", icon: "panel", hint: "" },
-    { id: "appointments", label: "Agenda", icon: "calendar", hint: "Tus citas del día, la semana o el mes, en hora de Costa Rica." },
-    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas del mes, en hora de Costa Rica." },
+    { id: "overview", label: "Inicio", icon: "panel", hint: "Resumen de tu negocio." },
+    { id: "appointments", label: "Agenda", icon: "calendar", hint: "Consulta y organiza tus citas." },
+    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Gestiona las citas que reservan tus clientes." },
     { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que han reservado contigo." },
-    { id: "catalogs", label: "Servicios", icon: "services", hint: "Lo que tus clientes pueden reservar, ordenado por catálogo." },
-    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Define los días y horarios en los que atiendes, y crea eventos grupales para tus clientes." },
-    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Cómo va tu negocio, en hora de Costa Rica." },
+    { id: "catalogs", label: "Servicios", icon: "services", hint: "Gestiona los servicios que tus clientes pueden reservar." },
+    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Define cuándo pueden reservar tus clientes." },
+    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Descubre cómo va tu negocio." },
     { id: "location", label: "Mi negocio", icon: "business", hint: "Cómo te ven y te encuentran tus clientes." },
     { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
 ];
@@ -198,13 +199,13 @@ export default function DashboardPage() {
         );
     }
 
-    if (error || !user) return <section className="space-y-4">
-        <h1 className="text-xl font-bold">No se pudo cargar el panel</h1>
+    if (error || !user) return <PageLayout>
+        <PageHeader title="No se pudo cargar el panel" />
         <RequestFeedback loading="Cargando tu panel…" error={error || "No se pudo cargar tu cuenta."}
             successFocusId="business-title"
             onRetry={() => { pendingFocus.current = "business-title"; setError(null); setLoading(true); setReloadCount(n => n + 1); }} />
         {!user && <Link className="inline-flex min-h-11 items-center text-brand-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
-    </section>;
+    </PageLayout>;
 
     if (!businesses.length) return <BusinessActivation />;
 
@@ -237,40 +238,28 @@ export default function DashboardPage() {
                 businesses={searchable ? [] : businesses} selected={business.id} onSelect={requestBusinessChange}>
                 {searchable && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />}
             </SidebarBusinessIdentity>}
-            {tab === "overview" ? <div className="mb-4"><BusinessCover name={business.name} cover={business}
-                title={<h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">{business.name}</h1>}
-                bandAction={<button type="button" onClick={openCoverEditor} className={panelSecondary}>Personalizar</button>}
-                actions={<Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>}>
-                <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
-            </BusinessCover></div>
-                : <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                    <div className="min-w-0 max-w-full flex-1 basis-72">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h1 id="business-title" tabIndex={-1} className="text-2xl font-bold break-words text-neutral-900 outline-none">
-                            {current.label}<span className="sr-only"> · {business.name}</span>
-                        </h1>
-                        {tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
-                        </div>
-                        {/* On a phone the menu that names the business is closed. */}
-                        {businesses.length > 1 && <p aria-hidden="true" className="mt-0.5 text-sm font-semibold break-words text-brand-700 md:hidden">{business.name}</p>}
-                        <p className="mt-1 max-w-2xl text-sm break-words text-muted">{current.hint}</p>
-                    </div>
-                    {tab === "appointments" && <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
-                        <AppIcon name="edit" className="size-4 shrink-0" />Modificar horario
-                    </button>}
-                    {tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
-                        <span aria-hidden="true">+</span> Solicitar otro negocio
-                    </button>}
-                </div>}
+            <PageCrumb>{current.label}</PageCrumb>
+            <PageLayout>
+            <PageHeader id="business-title" title={<>{current.label}<span className="sr-only"> · {business.name}</span></>} description={current.hint}
+                status={tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
+                primaryAction={tab === "overview" && <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>}
+                secondaryActions={tab === "appointments" ? <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
+                    <AppIcon name="edit" className="size-4 shrink-0" />Modificar horario
+                </button> : tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
+                    <span aria-hidden="true">+</span> Solicitar otro negocio
+                </button>}>
+                {/* On a phone the menu that names the business is closed. */}
+                {businesses.length > 1 && tab !== "overview" && <p aria-hidden="true" className="mt-0.5 text-sm font-semibold break-words text-brand-700 md:hidden">{business.name}</p>}
+            </PageHeader>
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
-                className="mb-4 rounded-xl border border-danger-200 bg-white p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
+                className="rounded-xl border border-danger-200 bg-white p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
 
             {error && (
-                <p className="mb-4 text-sm text-danger-600">{error}</p>
+                <p className="text-sm text-danger-600">{error}</p>
             )}
 
-            <SectionNavigation label="Gestión de tu negocio" activeKey={tab} sidebar={!creating} className="mb-6">
+            <SectionNavigation label="Gestión de tu negocio" activeKey={tab} sidebar={!creating}>
                 {tabs.map(t => (
                     <button
                         key={t.id}
@@ -291,6 +280,11 @@ export default function DashboardPage() {
                 <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand"><AppIcon name="settings" className="mr-3 size-4 shrink-0" />Ajustes</Link>
             </SectionNavigation>
 
+            {tab === "overview" && <BusinessCover name={business.name} cover={business}
+                title={<h2 className="text-xl font-bold break-words text-neutral-900">{business.name}</h2>}
+                bandAction={<button type="button" onClick={openCoverEditor} className={panelSecondary}>Personalizar</button>}>
+                <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
+            </BusinessCover>}
             {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
                 <OwnerHome key={business.id} businessId={business.id} ownerId={user.id}
                     section={tab === "overview" ? "home" : tab}
@@ -327,6 +321,7 @@ export default function DashboardPage() {
             {tab === "moderation" && (
                 <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} />
             )}
+            </PageLayout>
             </div>
         </>
     );

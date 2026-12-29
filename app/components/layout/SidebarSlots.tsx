@@ -9,8 +9,9 @@ import { businessInitials, coverHex } from "@/app/lib/business-cover";
 export const SidebarSlotsContext = createContext<{
     navigation: HTMLDivElement | null;
     identity: HTMLDivElement | null;
+    /** Último tramo de la ruta en la barra superior. */ crumb: HTMLElement | null;
     collapseMenu: () => void;
-}>({ navigation: null, identity: null, collapseMenu: () => {} });
+}>({ navigation: null, identity: null, crumb: null, collapseMenu: () => {} });
 
 export function SidebarBusinessIdentity({ name, color, businesses = [], selected, onSelect, children }: {
     name: string; color?: string | null; /** With several, the card itself switches business. */ businesses?: { id: number; name: string }[];
@@ -20,7 +21,7 @@ export function SidebarBusinessIdentity({ name, color, businesses = [], selected
     const canSwitch = businesses.length > 1 && onSelect;
     const card = <><div className="sidebar-business-card">
         <span aria-hidden="true" className="sidebar-business-avatar" style={{ backgroundColor: coverHex(color), color: "white" }}>{businessInitials(name)}</span>
-        <div className="min-w-0 flex-1"><p className="font-semibold break-words">{name}</p><p className="mt-1 text-xs">{canSwitch ? "Cambiar de negocio" : "Mi negocio"}</p></div>
+        <div className="min-w-0 flex-1"><p className="font-semibold break-words">{name}</p><p className="mt-1 text-xs">{canSwitch ? "Cambiar negocio" : "Mi negocio"}</p></div>
         {canSwitch && <>
             <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0" />
             {/* The native list covers the whole card: same behavior with mouse, keyboard and on a phone. */}

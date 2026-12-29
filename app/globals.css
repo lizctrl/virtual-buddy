@@ -23,6 +23,7 @@
   --app-radius-card: 1rem;
   --app-shadow-card: 0 2px 6px rgb(19 71 76 / 3%), 0 8px 28px rgb(19 71 76 / 3%);
   --app-space-unit: 0.25rem;
+  --app-control: 2.75rem;
 }
 
 @theme inline {
@@ -139,6 +140,14 @@
 .app-brand-mark { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: var(--app-brand); color: white; font-size: 18px; letter-spacing: -2px; font-weight: 800; box-shadow: 0 3px 8px rgb(8 119 124 / 12%); }
 .app-navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--app-brand); }
 .app-main { scrollbar-gutter: stable; }
+/* Medidas del panel. En pantallas táctiles los controles conservan 44 px; las páginas públicas no cambian. */
+.app-shell { --app-radius-card: .75rem; --app-radius-control: .5rem; }
+@media (min-width: 64rem) { .app-shell { --app-control: 2.5rem; } }
+.page-title { font-size: 1.5rem; line-height: 1.2; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; }
+@media (min-width: 40rem) { .page-title { font-size: 1.75rem; } }
+/* Un encabezado cuyo hueco de acciones sigue vacío no reserva espacio. */
+.page-actions:not(:has(> :not([data-slot]), > [data-slot] > *)) { display: none; }
+@media (max-width: 639px) { .page-actions :is(button, a) { flex: 1 1 auto; } }
 .dashboard-tabs { border: 1px solid var(--app-line); border-radius: 14px; background: white; padding: 6px; gap: 4px; }
 .dashboard-tabs button { border: 0; border-radius: 10px; }
 .dashboard-tabs button[aria-pressed="true"] { background: var(--app-brand-soft); color: var(--app-brand-strong); }
@@ -162,15 +171,15 @@
 .week-inspector { bottom: 6rem; }
 @media (min-width: 40rem) { .week-inspector { bottom: 4.25rem; } }
 @media (min-width: 48rem) { .week-inspector { bottom: 2.75rem; } }
-@media (min-width: 64rem) { .week-inspector { bottom: 2.25rem; } }
+@media (min-width: 64rem) { .week-inspector { bottom: 2.5rem; } }
 @media (min-width: 80rem) { .week-inspector { bottom: auto; top: 0; } }
 @media (min-width: 80rem) and (max-height: 700px) { .week-inspector { position: static; } }
 
 .week-notice { bottom: 10rem; }
 @media (min-width: 40rem) { .week-notice { bottom: 8.25rem; } }
 @media (min-width: 48rem) { .week-notice { bottom: 6.5rem; } }
-@media (min-width: 64rem) { .week-notice { bottom: 6rem; } }
-@media (min-width: 80rem) { .week-notice { bottom: 3rem; } }
+@media (min-width: 64rem) { .week-notice { bottom: 6.25rem; } }
+@media (min-width: 80rem) { .week-notice { bottom: 3.25rem; } }
 
 /* La barra espera a que termine un doble clic: si cubre el día tocado, el segundo clic lo atraviesa. */
 @keyframes late-bar { 0%, 80% { opacity: 0; pointer-events: none; } }

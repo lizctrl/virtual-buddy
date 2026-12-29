@@ -22,7 +22,7 @@ export default function Button({
     return (
         <button
             className={`
-                min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700
+                min-h-(--app-control) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700
                 px-4
                 py-2
                 rounded-control

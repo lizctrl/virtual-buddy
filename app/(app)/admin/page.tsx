@@ -1,5 +1,6 @@
 "use client";
 
+import PageLayout, { PageCrumb, PageHeader } from "@/app/components/layout/PageLayout";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import AdminDirectory from "@/app/components/admin/AdminDirectory";
@@ -114,21 +115,17 @@ export default function AdminPage() {
     ];
     const current = sections.find(item => item.id === section)!;
     function open(next: string) { setSection(next); setActionError(""); setNotice(""); }
-    return <div lang="es" className="mx-auto min-w-0 max-w-[90rem]">
-        <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-                <h1 id="admin-title" tabIndex={-1} className="text-2xl font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">{section === "inicio" ? "Administración" : current.label}</h1>
-                <p className="mt-1 text-sm text-muted">{current.text}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><p className="text-sm text-muted">{formatDate(data.generatedAt)}</p><Button type="button" variant="secondary" disabled={busy} onClick={() => setVersion(value => value + 1)}>Actualizar</Button></div>
-        </header>
-        <SectionNavigation label="Secciones de administración" activeKey={section} className="mb-5">{sections.map(item => <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => open(item.id)}
+    return <PageLayout>
+        <PageCrumb>{current.label}</PageCrumb>
+        <PageHeader id="admin-title" title={section === "inicio" ? "Administración" : current.label} description={current.text}
+            secondaryActions={<><p className="text-sm text-muted">{formatDate(data.generatedAt)}</p><Button type="button" variant="secondary" disabled={busy} onClick={() => setVersion(value => value + 1)}>Actualizar</Button></>} />
+        <SectionNavigation label="Secciones de administración" activeKey={section}>{sections.map(item => <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => open(item.id)}
             className="inline-flex min-h-11 items-center gap-3 rounded-lg px-4 py-2 text-sm font-medium aria-pressed:bg-brand-100 aria-pressed:font-semibold focus-visible:outline-2 focus-visible:outline-brand-700">
             <AppIcon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>
             {!!item.pending && <span className="grid min-w-6 place-items-center rounded-full bg-pending-100 px-1.5 py-0.5 text-xs font-bold text-pending-900 tabular-nums">{item.pending}<span className="sr-only"> por atender</span></span>}
         </button>)}</SectionNavigation>
-        {notice && <p ref={noticeRef} tabIndex={-1} role="status" className={`mb-4 ${savedNotice}`}>{notice}</p>}
-        {actionError && !confirmation && <p role="alert" className={`mb-4 ${failedNotice}`}>{actionError}</p>}
+        {notice && <p ref={noticeRef} tabIndex={-1} role="status" className={savedNotice}>{notice}</p>}
+        {actionError && !confirmation && <p role="alert" className={failedNotice}>{actionError}</p>}
         {section === "inicio" && <AdminHome data={data} period={period} onPeriod={setPeriod} onError={setActionError} onOpen={open} />}
         {section === "suscripciones" && <AdminPayments data={data} busy={busy} businessName={businessName} confirm={confirm} onPayment={handlePayment} onActivation={handleActivation} />}
         {section === "operacion" && <AdminDirectory data={data} busy={busy} businessName={businessName} userName={userName} confirm={confirm} />}
@@ -159,7 +156,7 @@ export default function AdminPage() {
             <Partial shown={data.audits.length} total={data.totals.audits} />
         </PanelSection>}
         {confirmation && <ConfirmChange confirmation={confirmation} busy={busy} error={actionError} onCancel={() => { setActionError(""); setConfirmation(null); }} onConfirm={() => void mutate(confirmation.action, true)} />}
-    </div>;
+    </PageLayout>;
 }
 
 function ConfirmChange({ confirmation, busy, error, onCancel, onConfirm }: { confirmation: Confirmation; busy: boolean; error: string; onCancel: () => void; onConfirm: () => void }) {

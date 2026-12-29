@@ -137,12 +137,12 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
         </div>}
         {!onSelect && notice}
-        <div className={`block w-full min-w-0 max-w-full rounded-2xl border border-line bg-white ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
+        <div className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-white ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
             {onSelect && start > 0 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, before: true })}>Ver antes de las {spokenTime(start * 60)}</button>}
             <table ref={table} className="w-full table-fixed border-collapse text-sm select-none" style={onSelect ? undefined : { minWidth: `${64 + columns.length * 36}px` }}>
                 <caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption>
                 {single && <colgroup><col className="w-20" /><col /></colgroup>}
-                <thead className={single ? "sr-only" : `sticky top-0 z-10 bg-white ${onSelect ? "md:-top-6 lg:-top-8" : ""}`}><tr>
+                <thead className={single ? "sr-only" : `sticky top-0 z-10 bg-white ${onSelect ? "md:-top-6" : ""}`}><tr>
                     <th scope="col" className="sticky left-0 z-[2] w-16 bg-white p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled} aria-label={`${column.label}, ${column.hours.length ? "abierto" : "cerrado"}`} aria-pressed={selection?.day === column.key} onClick={() => { setMessage(""); onSelect({ day: column.key }, true); }}

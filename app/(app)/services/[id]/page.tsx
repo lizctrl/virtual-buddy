@@ -1,4 +1,5 @@
 "use client";
+import { PageCrumb } from "@/app/components/layout/PageLayout";
 import { displayMoney } from "@/app/lib/service-pricing";
 
 import { useEffect, useRef, useState } from "react";
@@ -146,6 +147,7 @@ function Booking({ id }: { id: string }) {
         <div lang="es" className="min-w-0 pb-4">
             <div className="mx-auto max-w-[90rem]">
                 <section className="min-w-0 text-neutral-900">
+                    {options && <PageCrumb>{options.service.name}</PageCrumb>}
                     {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
                     {(loadError || options && !days.length) && <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
                         <AppIcon name="back" className="size-4 shrink-0" /> Explorar servicios

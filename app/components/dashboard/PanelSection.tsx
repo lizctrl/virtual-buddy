@@ -16,7 +16,7 @@ export default function PanelSection({ id, icon, title, text, textId, tone, asid
             </div>
             {aside}
         </div>
-        <div className="min-w-0 flex-1 rounded-2xl border border-line bg-white p-4 sm:p-5">{children}</div>
+        <div className="min-w-0 flex-1 rounded-xl border border-line bg-white p-4 sm:p-5">{children}</div>
     </section>;
 }
 

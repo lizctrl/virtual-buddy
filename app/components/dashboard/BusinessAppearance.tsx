@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFooter } from "@/app/components/layout/PageLayout";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import BusinessCover, { CoverArtIcon } from "@/app/components/directory/BusinessCover";
@@ -85,10 +86,9 @@ export default function BusinessAppearance({ businessId, name, cover, onSave }: 
                         value={tagline} onChange={event => { setTagline(event.target.value); setNotice(""); }} />
                     <p id="business-tagline-help" className="mt-1 text-xs text-neutral-600">Hasta {taglineLimit} caracteres. Es pública: no escribas datos personales.</p>
                 </fieldset>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <PageFooter status={pending && !saving && <p className="text-sm text-neutral-600">Tienes cambios sin guardar.</p>}>
                     <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar portada"}</button>
-                    {pending && !saving && <p className="text-sm text-neutral-600">Tienes cambios sin guardar.</p>}
-                </div>
+                </PageFooter>
                 {notice && <p ref={status} role="status" tabIndex={-1} className={savedNotice}>{notice}</p>}
                 {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             </form>

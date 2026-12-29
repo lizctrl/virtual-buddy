@@ -51,10 +51,10 @@ Usar `panel-styles.ts` y `calendarControl` para controles existentes. No crear v
 
 ## Layout y responsive
 
-- Escritorio: sidebar de 256 px, contenido flexible con `min-w-0`, scroll independiente y perfil accesible.
+- Escritorio: sidebar de 240 px, contenido flexible con `min-w-0`, scroll independiente y perfil accesible.
 - Tablet: sidebar compacto de 208 px desde `md`.
 - Móvil: cabecera y menú expandible con las mismas opciones según sesión; sin columna lateral permanente.
-- Controles de toolbar, horas y navegación: mínimo 44 px de alto; fechas compactas adaptan ancho a siete columnas. No truncar datos esenciales sin alternativa de detalle.
+- Controles de toolbar, horas y navegación: `min-h-(--app-control)`, 44 px en móvil y tableta y 40 px desde 1024 px; fechas compactas adaptan ancho a siete columnas. No truncar datos esenciales sin alternativa de detalle.
 - Una cuadrícula semanal amplia desplaza dentro de su región etiquetada, nunca el documento. Ofrece una lista de eventos y acceso al día.
 
 ## Calendario común
@@ -134,3 +134,14 @@ Usar un lienzo gris frío tenue, tarjetas blancas con borde y sombra suaves, esq
 ## Shell de navegación del prototipo
 
 El lateral usa #182F3B, texto #E1EEEF, secundarios #B6CDCE y selección menta #91D9CF con texto #13474C. Mantener tarjetas/formularios claros y el primario #08777C. Gestión se renderiza una vez en el lateral; Cuenta conserva Explorar, Mis citas, avisos, perfil y ayuda. En tablet/escritorio el lateral y navbar permanecen visibles; en móvil se usa Menú. Conservar las acciones, IDs, permisos, borradores y foco; no copiar cifras del prototipo.
+
+## Estructura común de las pantallas — 2026-12-29
+
+Todas las pantallas con menú usan `app/components/layout/PageLayout.tsx`. No crear otro encabezado, barra o pie por módulo.
+
+- **Barra superior** (`AppLayout`): 64 px, migas según la ruta, cambio de espacio, avisos y `AccountMenu`. Una sección interna o un detalle pone su nombre con `PageCrumb`.
+- **`PageHeader`**: título de 28 px (24 px en móvil), descripción de 14 px y estado a la izquierda; acciones a la derecha, la principal al final. Una acción que depende del estado de su módulo llega con `PageActions`.
+- **`PageToolbar`**: fechas, vistas, pestañas, filtros y buscador; nunca acciones de crear. No se dibuja si no recibe nada.
+- **`PageFooter`**: solo guardar, confirmar o descartar. Estado a la izquierda; Cancelar y luego Guardar a la derecha. `sticky` en editores largos; sin él, cierra un formulario corto.
+- Espacios: página 16 / 24 / 32 px, 24 px entre bloques. Radio de tarjeta 12 px y de botón 8 px dentro de `.app-shell`.
+- «Mis citas» solo comparte el marco: su diseño se conserva por decisión de la propietaria.

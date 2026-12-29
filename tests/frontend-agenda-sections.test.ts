@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Dashboard from "@/app/(app)/dashboard/page";
+import { filterBusinessEvents } from "@/app/components/dashboard/personal-appointment-filter";
 import { apiGet } from "@/app/lib/api/client";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
@@ -71,6 +72,35 @@ describe("Agenda and Reservas", () => {
         expect(document.activeElement?.hasAttribute("data-calendar-day")).toBe(true);
         await userEvent.keyboard("{Enter}");
         await waitFor(() => expect(document.activeElement?.textContent).toContain("ir a otra fecha"));
+    });
+});
+
+describe("Reservas filters", () => {
+    it("searches by client and status without asking the server again", async () => {
+        const base = vi.mocked(apiGet).getMockImplementation()!;
+        const dueDate = new Date().toISOString();
+        const row = (id: number, name: string, status: string) => ({ id, userId: id, serviceId: 1, status, dueDate, endsAt: null, user: { name, last_name: "QA" }, service: { name: "Corte" } });
+        vi.mocked(apiGet).mockImplementation(async url => url.startsWith("/api/v1/appointment?") ? ok({ appointments: [row(1, "Ána", "confirmed"), row(2, "Beto", "pending")], pagination }) as never : base(url));
+        await open("Reservas");
+        await screen.findByText("Beto QA");
+        const requests = vi.mocked(apiGet).mock.calls.length;
+        await userEvent.type(screen.getByRole("searchbox", { name: "Buscar por cliente o servicio" }), "ana corte");
+        expect(screen.getByText("Ána QA")).toBeTruthy();
+        expect(screen.queryByText("Beto QA")).toBeNull();
+        await userEvent.selectOptions(screen.getByRole("combobox", { name: "Estado de la cita" }), "pending");
+        expect(screen.getByText("No hay citas que coincidan con los filtros en estas fechas.")).toBeTruthy();
+        await userEvent.clear(screen.getByRole("searchbox"));
+        expect(screen.getByText("Beto QA")).toBeTruthy();
+        expect(vi.mocked(apiGet).mock.calls).toHaveLength(requests);
+    });
+    it("shows a whole group session when one participant matches", () => {
+        const row = (id: number, name: string, status: string) => ({ id, userId: id, serviceId: 1, status, dueDate: "", endsAt: null, user: { name, last_name: "" }, service: { name: "Yoga" } });
+        const group = { ...row(-5, "", "confirmed"), group: { slotId: 5, capacity: 4, blocked: false, participants: [row(1, "Ana", "pending"), row(2, "Beto", "confirmed")] } };
+        const empty = { ...row(-6, "", "confirmed"), group: { slotId: 6, capacity: 4, blocked: false, participants: [] } };
+        expect(filterBusinessEvents([group, empty], "ana", "all")).toEqual([group]);
+        expect(filterBusinessEvents([group, empty], "ana", "confirmed")).toEqual([]);
+        expect(filterBusinessEvents([group, empty], "yoga", "all")).toEqual([group, empty]);
+        expect(filterBusinessEvents([group, empty], "", "pending")).toEqual([group]);
     });
 });
 

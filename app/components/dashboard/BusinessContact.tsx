@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFooter } from "@/app/components/layout/PageLayout";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Input from "@/app/components/ui/Input";
 import { apiPatch } from "@/app/lib/api/client";
@@ -58,7 +59,7 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
                         onChange={event => { setValue(event.target.value); setFieldError(""); setNotice(""); }} />
                     <p id="business-whatsapp-help" className="mt-1 text-xs text-neutral-600">Es público: usa el número del negocio. Déjalo vacío para no mostrarlo.</p>
                 </fieldset>
-                <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar WhatsApp"}</button>
+                <PageFooter><button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar WhatsApp"}</button></PageFooter>
                 {notice && <p ref={status} role="status" tabIndex={-1} className={savedNotice}>{notice}</p>}
                 {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             </form>

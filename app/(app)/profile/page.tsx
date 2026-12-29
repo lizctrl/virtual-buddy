@@ -1,5 +1,6 @@
 "use client";
 
+import PageLayout, { PageFooter, PageHeader } from "@/app/components/layout/PageLayout";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppAccount } from "@/app/components/layout/AppLayout";
@@ -93,10 +94,10 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
                         type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
                     <p className="text-sm text-neutral-600">Entras con <strong className="font-semibold break-all text-ink">{user.email}</strong>. El correo no se cambia aquí.</p>
                     {error && <p id="account-save-error" ref={errorAlert} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
-                    <div className="flex flex-wrap gap-2">
-                        <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
+                    <PageFooter>
                         <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>Cancelar edición</button>
-                    </div>
+                        <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
+                    </PageFooter>
                 </form>
             ) : (
                 <dl className="divide-y divide-line">
@@ -201,11 +202,8 @@ export default function ProfilePage() {
     const preview = parseProfilePicture(picture) ?? (parseProfilePicture(savedPicture) || "");
 
     return (
-        <section lang="es" aria-labelledby="profile-title" className="space-y-4">
-            <header className="mb-5">
-                <h1 id="profile-title" tabIndex={-1} className="text-2xl font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Mi perfil</h1>
-                <p className="mt-1 text-sm text-muted">Tus datos y tu foto.</p>
-            </header>
+        <PageLayout>
+            <PageHeader id="profile-title" title="Mi perfil" description="Tus datos y tu foto." />
             {(loading || error) && <RequestFeedback loading="Cargando tu perfil…"
                 error={error && (error.status === 401 ? "Inicia sesión para ver tu perfil." : `No se pudo cargar tu perfil. ${error.message}`)}
                 onRetry={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} successFocusId="profile-title" />}
@@ -229,10 +227,7 @@ export default function ProfilePage() {
                                 aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
                             <p id="profile-picture-hint" className="mt-1 text-xs text-neutral-600">Pega el enlace de una imagen que ya esté en internet.</p>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                            <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
-                                {saving ? "Guardando…" : "Guardar foto"}
-                            </button>
+                        <PageFooter>
                             {!!picture && (
                                 <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>
                                     Usar iniciales
@@ -240,7 +235,10 @@ export default function ProfilePage() {
                             )}
                             {pictureDirty && <button type="button" className={panelSecondary} disabled={saving}
                                 onClick={() => { editPicture(savedPicture); focusPicture(); }}>Deshacer</button>}
-                        </div>
+                            <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
+                                {saving ? "Guardando…" : "Guardar foto"}
+                            </button>
+                        </PageFooter>
                         {notice && <p role="status" className={savedNotice}>{notice}</p>}
                         {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className={failedNotice}>{saveError}</p>}
                     </form>
@@ -248,6 +246,6 @@ export default function ProfilePage() {
                 {/* A new phone needs a new acceptance. */}
                 <WhatsappReminders key={user.phone} />
             </div>}
-        </section>
+        </PageLayout>
     );
 }

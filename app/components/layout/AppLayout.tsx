@@ -1,6 +1,8 @@
 "use client";
 
 import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
+import AccountMenu from "@/app/components/layout/AccountMenu";
+import { CrumbItem } from "@/app/components/layout/PageLayout";
 import Brand from "@/app/components/ui/Brand";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -25,6 +27,15 @@ const navItems: { href: string; label: string; icon: AppIconName }[] = [
 /** Always readable, so a person can decide before accepting. */
 const openWithoutAcceptance = ["/legal", "/privacy", "/terms", "/help"];
 
+/** Los tramos fijos de la ruta. El último lo pone la página cuando depende de su contenido. */
+function trailFor(pathname: string): { label: string; href?: string }[] {
+    if (pathname === "/dashboard") return [{ label: "Gestión" }];
+    if (pathname.startsWith("/admin")) return [{ label: "Administración" }];
+    if (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")) return [{ label: "Explorar", href: "/explore" }];
+    const page = navItems.find(item => item.href === pathname)?.label ?? { "/legal": "Privacidad y condiciones", "/privacy": "Privacidad", "/terms": "Condiciones de uso" }[pathname];
+    return page ? [{ label: "Tu cuenta" }, { label: page }] : [{ label: "Virtual Buddy" }];
+}
+
 const AccountContext = createContext<{ updateAccount: (user: User) => void }>({ updateAccount: () => {} });
 export const useAppAccount = () => useContext(AccountContext);
 
@@ -34,6 +45,7 @@ const deadlineFrom = (account: User) => typeof account.sessionSeconds === "numbe
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     const [sidebarNavigation, setSidebarNavigation] = useState<HTMLDivElement | null>(null);
     const [sidebarIdentity, setSidebarIdentity] = useState<HTMLDivElement | null>(null);
+    const [crumb, setCrumb] = useState<HTMLElement | null>(null);
     const router = useRouter();
     const pathname = usePathname();
 
@@ -133,9 +145,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const items = displayedUser ? [...(displayedUser.capabilities?.superAdmin ? [{ href: "/admin", label: "Administración", icon: "panel" as const }] : []), ...navItems] : navItems.filter(item => item.href === "/explore" || item.href === "/help");
     const isActive = (href: string) => pathname === href || (href === "/explore" && (pathname.startsWith("/businesses/") || pathname.startsWith("/services/")));
 
+    const trail = trailFor(pathname);
+
     return (
         <AccountContext.Provider value={{ updateAccount: setUser }}>
-        <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, collapseMenu: closeNavigation }}>
+        <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, crumb, collapseMenu: closeNavigation }}>
         <div className="app-shell flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
             <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Saltar al contenido</a>
             <aside onKeyDown={event => {
@@ -144,7 +158,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     setMenuOpen(false);
                     menuButton.current?.focus();
                 }
-            }} className="app-sidebar flex min-w-0 flex-col border-b md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-64">
+            }} className="app-sidebar flex min-w-0 flex-col border-b md:h-dvh md:w-52 md:shrink-0 md:overflow-y-auto md:border-r md:border-b-0 lg:w-60">
                 <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-5">
                     <Link
                         href="/dashboard"
@@ -203,13 +217,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </aside>
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header aria-label="Barra superior" className={`sticky top-0 z-40 ${pathname === "/dashboard" ? "hidden md:flex" : "flex"} min-h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6 md:static md:py-3 lg:px-8`}>
+                <header aria-label="Barra superior" className={`sticky top-0 z-40 ${pathname === "/dashboard" ? "hidden md:flex" : "flex"} h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6 md:relative lg:px-8`}>
                     <div className="flex min-w-0 items-center gap-3">
                         {pathname !== "/dashboard" && <button type="button" onClick={goBack} aria-label="Volver a la página anterior" title="Volver a la página anterior"
                             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
                             <AppIcon name="back" className="size-5" /> Volver
                         </button>}
-                        <p className="hidden min-w-0 truncate text-sm font-semibold text-ink sm:block">{items.find(item => isActive(item.href))?.label ?? "Virtual Buddy"}</p>
+                        <nav aria-label="Ruta" className={`hidden min-w-0 items-center gap-1.5 text-sm sm:flex ${pathname === "/dashboard" ? "" : "md:hidden lg:flex"}`}>
+                            {trail.map((step, index) => <CrumbItem key={step.label} first={!index} current={index > 0}>{step.href ? <Link href={step.href} className="rounded hover:text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">{step.label}</Link> : step.label}</CrumbItem>)}
+                            <span ref={setCrumb} className="contents" />
+                        </nav>
                     </div>
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-semibold text-brand-deep hover:bg-brand-soft sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-4" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
@@ -218,17 +235,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                                 className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                                 <AppIcon name="notifications" className="size-5" />
                             </Link>
-                            <Link href="/profile" aria-label="Abrir mi perfil" title={displayedUser.name}
-                                className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
-                                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">{displayedUser.name.trim().charAt(0).toUpperCase()}</span>
-                                <span className="hidden max-w-32 truncate lg:inline">{displayedUser.name}</span>
-                            </Link>
+                            <AccountMenu name={displayedUser.name} email={displayedUser.email} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
                         </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
                             <AppIcon name="login" className="size-4" /> Iniciar sesión
                         </Link>}
                     </nav>
                 </header>
-            <main ref={main} id="main-content" tabIndex={-1} className="app-main outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:p-8">
+            <main ref={main} id="main-content" tabIndex={-1} className="app-main outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:px-8">
                 {sessionError && <div role="alert" className="mb-4 rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
                 {leaving ? <p role="status" className="text-sm text-neutral-600">Te llevamos a iniciar sesión…</p> : mustAccept ? <LegalGate onAccepted={() => {
                     setUser(current => current && { ...current, legalPending: [] });

@@ -75,7 +75,7 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
     }
 
     return <div className="mx-auto max-w-lg">
-        <h1 className="mb-2 text-2xl font-bold text-neutral-900">{activationRequest ? "Solicita activar tu negocio" : onCancel ? "Nuevo negocio" : "Crea tu negocio"}</h1>
+        <h1 className="page-title mb-2">{activationRequest ? "Solicita activar tu negocio" : onCancel ? "Nuevo negocio" : "Crea tu negocio"}</h1>
         <p className="mb-6 text-sm text-neutral-500">{activationRequest ? "TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito." : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}</p>
         <form ref={form} onSubmit={handleSubmit} aria-busy={loading}
             onChange={() => { setDirty(true); setDiscarding(false); }}

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const calendarControl = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-brand-800 transition-colors hover:border-brand-200 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40";
+export const calendarControl = "inline-flex min-h-(--app-control) min-w-(--app-control) items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-brand-800 transition-colors hover:border-brand-200 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40";
 
 export default function CalendarToolbar({ label, unit = "mes", onMove, onToday, children, compact = false, atStart = false }: {
     label: ReactNode; unit?: string; onMove: (offset: number) => void; onToday?: () => void; children?: ReactNode; compact?: boolean;

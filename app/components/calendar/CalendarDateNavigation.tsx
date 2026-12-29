@@ -2,13 +2,14 @@
 
 import { ChevronDown } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type Ref, type RefObject } from "react";
+import AppIcon from "@/app/components/ui/AppIcon";
 import DatePicker from "./DatePicker";
 
 /** The period name opens the date picker. */
-export function CalendarDateTrigger({ label, open, onToggle, ref }: { label: string; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
+export function CalendarDateTrigger({ label, icon = false, open, onToggle, ref }: { label: string; icon?: boolean; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
     return <button ref={ref} type="button" aria-expanded={open} onClick={onToggle}
-        className="-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
-        <span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">, ir a otra fecha</span>
+        className={`${icon ? "" : "-mx-2"} inline-flex min-h-(--app-control) items-center gap-1.5 rounded-lg px-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700`}>
+        {icon && <AppIcon name="calendar" className="size-[18px] shrink-0 text-brand-700 max-sm:hidden" />}<span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">, ir a otra fecha</span>
         <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-brand-700 transition-transform ${open ? "rotate-180" : ""}`} />
     </button>;
 }

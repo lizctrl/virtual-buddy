@@ -33,9 +33,9 @@ export default function LegalDocument({ document, nested = false }: { document: 
     // Within /legal each text sits under the page's own h1.
     const Title = nested ? "h2" : "h1", Section = nested ? "h3" : "h2";
     return (
-        <article className="mx-auto grid max-w-[72rem] min-w-0 items-start gap-x-6 gap-y-4 break-words text-neutral-700 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <article className="grid max-w-[72rem] min-w-0 items-start gap-x-6 gap-y-4 break-words text-neutral-700 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <header className="min-w-0 lg:col-span-2">
-                <Title className="text-2xl font-bold text-neutral-900">{text.title}</Title>
+                <Title className="page-title">{text.title}</Title>
                 <p className="mt-2 max-w-prose text-base leading-7">{text.intro}</p>
                 <p className="mt-2 text-sm text-neutral-600">Versión: {legalVersions[document]}</p>
                 {legalDraft && <p role="note" className="mt-4 rounded-xl border border-warning-300 bg-warning-50 px-4 py-3 text-sm text-warning-950">

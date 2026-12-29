@@ -1,5 +1,6 @@
 "use client";
 
+import { PageCrumb } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,7 @@ function BusinessDetail({ id }: { id: string }) {
     return (
         <>
             <div lang="es" className="mx-auto max-w-[90rem]">
+                {business && <PageCrumb>{business.name}</PageCrumb>}
                 <Link href="/explore" className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
                     <AppIcon name="back" className="size-4 shrink-0" /> Volver a Explorar
                 </Link>

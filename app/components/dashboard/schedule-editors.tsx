@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { PageFooter } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { apiDelete, apiPost, apiPut } from "@/app/lib/api/client";
 import { calendarDate, maxDuration, parseDay } from "@/app/lib/calendar";
@@ -25,7 +26,7 @@ const stepTitle = "shrink-0 rounded font-semibold focus-visible:outline-2 focus-
 
 export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-white lg:min-h-10 xl:flex-none";
 /** Cada paso tiene su tono; el que se está usando lleva borde grueso y su número relleno. */
-const panel = (tone: string, active: boolean, space = "p-3 sm:p-4 xl:p-5") => `relative min-w-0 rounded-2xl max-sm:-mx-2 ${space} ${tone} ${active ? "ring-2 ring-brand" : "ring-1 ring-line/60"}`;
+const panel = (tone: string, active: boolean, space = "p-3 sm:p-4 xl:p-5") => `relative min-w-0 rounded-xl max-sm:-mx-2 ${space} ${tone} ${active ? "ring-2 ring-brand" : "ring-1 ring-line/60"}`;
 const pressed = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
 const periodChoice = `inline-flex min-h-11 items-center rounded-full border border-line bg-white px-3.5 text-sm font-medium text-neutral-800 hover:border-brand-300 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white xl:min-h-9 xl:w-full xl:justify-between xl:gap-2 xl:rounded-none xl:border-0 xl:px-3 ${pressed} xl:focus-visible:-outline-offset-2`;
 const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-neutral-700 hover:text-ink aria-pressed:bg-white aria-pressed:text-brand-800 aria-pressed:shadow-sm xl:min-h-9 ${pressed}`;
@@ -33,7 +34,6 @@ const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-n
 const rangeEnd = (next: boolean) => `flex min-h-14 min-w-0 flex-col justify-center rounded-xl border bg-white px-3 py-1.5 text-left leading-tight disabled:cursor-default ${pressed} ${next ? "border-brand ring-1 ring-brand" : "border-line enabled:hover:border-brand-300"}`;
 /** El borde y el fondo los pone el panel de la pestaña. */
 const inPanel = "min-w-0 p-4 sm:p-5";
-export const saveBar = "sticky bottom-0 z-20 md:-bottom-6 lg:-bottom-8 -mx-4 -mb-4 space-y-3 rounded-b-card border-t border-line bg-white px-4 py-3 shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)] sm:-mx-5 sm:-mb-5 sm:px-5";
 const weekdayChoice = "h-11 max-w-14 min-w-9 flex-1 rounded-full xl:size-10 xl:flex-none border border-line bg-white text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
 
 export type WeeklyRow = {
@@ -161,7 +161,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
             <fieldset disabled={busy} className="min-w-0 space-y-3 [&_button]:scroll-mb-32">
                 <legend className="mb-2 text-xl font-bold tracking-tight">{editing ? "Editar horario habitual" : "Horario habitual"}</legend>
                 <p className="text-sm text-neutral-600">{editing && "Estás cambiando el horario que ya tienes. "}Se repite todas las semanas, en todos los meses, hasta que lo cambies. Para fechas distintas usa «Agregar fechas»; para vacaciones, «Bloquear tiempo».{replaces && " Al guardar, reemplaza el horario actual de esos servicios."}</p>
-                <section aria-labelledby={`${basicsId}-title`} className="rounded-2xl bg-brand-50 px-3 py-1.5 ring-1 ring-line/60 sm:px-4">
+                <section aria-labelledby={`${basicsId}-title`} className="rounded-xl bg-brand-50 px-3 py-1.5 ring-1 ring-line/60 sm:px-4">
                     <div className="flex min-h-11 flex-wrap items-center gap-x-4">
                         <h3 id={`${basicsId}-title`} className="font-semibold max-sm:min-w-0 max-sm:flex-1">Servicio y lugar<span className="text-sm font-normal text-neutral-600 max-sm:sr-only"> (opcional)</span></h3>
                         {!basicsOpen && <p id={basicsId} className="min-w-0 flex-1 text-sm break-words text-neutral-700 max-sm:order-last max-sm:basis-full max-sm:pb-1.5">{servicesText}{venue ? ` · ${venue.name}` : ", sin lugar definido"}</p>}
@@ -181,17 +181,12 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                         dirty={weeklyDirty || Boolean(pending)} saved={editing} open={inspecting} onOpen={setInspecting} onSelect={select} onChange={change} onTime={changeTime} onToggleDay={toggleDay}
                         onTemplate={replaceWeek} onReset={() => { replaceWeek(start.days); setVenueId(start.venueId); setServiceIds(start.serviceIds); }} onRemove={() => setRemoving(true)} />
                 </div>
-                <div className={saveBar}>
-                    {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        {/* Alto fijo: solo el estado de los cambios. */}
-                        <p id={missingId} role="status" className={`flex min-h-5 min-w-0 flex-1 basis-60 items-center gap-2 text-sm ${missing ? "text-warning-800" : "text-neutral-600"}`}>{missing ? `Para guardar, ${missing}.` : weeklyDirty ? <><span aria-hidden="true" className="size-2 rounded-full bg-warning-400" />Cambios sin guardar</> : editing ? "Sin cambios" : "Horario sin guardar"}</p>
-                        <div className="flex gap-2 max-sm:w-full">
+                <PageFooter sticky notice={error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
+                        /* Alto fijo: solo el estado de los cambios. */
+                        status={<p id={missingId} role="status" className={`flex min-h-5 min-w-0 flex-1 basis-60 items-center gap-2 text-sm ${missing ? "text-warning-800" : "text-neutral-600"}`}>{missing ? `Para guardar, ${missing}.` : weeklyDirty ? <><span aria-hidden="true" className="size-2 rounded-full bg-warning-400" />Cambios sin guardar</> : editing ? "Sin cambios" : "Horario sin guardar"}</p>}>
                             <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
                             <button className={`${panelPrimary} max-sm:flex-1`} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{!busy && <AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />}{busy ? "Guardando…" : "Guardar horario"}</button>
-                        </div>
-                    </div>
-                </div>
+                </PageFooter>
             </fieldset>
             {removing && <ConfirmDialog look="warning" title="¿Eliminar tu horario habitual?" icon="remove" action="Eliminar horario" busyAction="Eliminando…" danger
                 request={() => apiDelete(endpoint)} onClose={() => setRemoving(false)} onDone={onRemove}>
@@ -536,22 +531,17 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </div>}
                     </section>
                 </div>
-                <div className={saveBar}>
-                    {error && errorMessage}
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
+                <PageFooter sticky notice={error && errorMessage}
+                        status={<div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
                             <p className="font-semibold text-neutral-900">{headline}{dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText}</span>}</p>
                             <p className="text-neutral-600">{nextStep}<span className={replace ? "" : "max-sm:hidden"}>{weeklyNote}</span></p>
-                        </div>
-                        <div className="flex gap-2 max-sm:w-full">
+                        </div>}>
                             <button type="button" className={`${panelSecondary} ${step === "hours" ? "max-lg:hidden" : ""}`} onClick={onClose}>Cancelar</button>
                             {step === "days"
                                 ? <button type="button" className={`${panelPrimary} max-sm:flex-1 lg:hidden`} disabled={!dates.length || basics !== ""} onClick={() => showStep("hours")}>Seguir con las horas</button>
                                 : <button type="button" className={`${panelSecondary} lg:hidden`} onClick={() => showStep("days")}>Cambiar días</button>}
                             <button ref={saveButton} className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? dates.length > 1 ? "Guardar eventos" : "Guardar evento" : "Guardar disponibilidad"}</button>
-                        </div>
-                    </div>
-                </div>
+                </PageFooter>
             </fieldset>
             {review && <ConfirmDialog role="dialog" look="info" cancel="Volver a editar"
                 title={edit ? "¿Guardar los cambios?" : group ? "¿Publicar estos eventos?" : review.payload.dates.length === 1 ? "¿Publicar esta fecha?" : "¿Publicar estas fechas?"}

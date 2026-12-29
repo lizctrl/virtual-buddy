@@ -146,7 +146,7 @@ describe('decision figures',()=>{
   const free=await screen.findByRole('region',{name:'Horas libres'}), away=screen.getByRole('region',{name:'Clientes que no han vuelto'});
   expect(within(free).getByText('11 h')).toBeTruthy(); expect(within(free).getByText('jueves')).toBeTruthy(); expect(within(free).getByText('1 h 30 min')).toBeTruthy(); expect(within(free).getAllByText('Nada libre')).toHaveLength(3);
   expect(within(away).getByText('7')).toBeTruthy(); expect(within(away).getByText('Ana Mora')).toBeTruthy(); expect(within(away).getByText('31 de agosto de 2026')).toBeTruthy(); expect(within(away).getByText('Y 6 más.')).toBeTruthy();
-  const period=screen.getByRole('region',{name:'Revisa un período'});
+  const period=screen.getByRole('region',{name:'Resultados del período'});
   expect(within(period).getByText('12,5%')).toBeTruthy(); expect(within(period).queryByText(/días anteriores/)).toBeNull();
   expect(within(period).getByText('₡90 000')).toBeTruthy(); expect(within(period).getByText('Dólares')).toBeTruthy(); expect(within(period).getByText('Se muestran los 2 primeros de 6.')).toBeTruthy();
  });

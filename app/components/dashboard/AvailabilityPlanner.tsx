@@ -1,5 +1,6 @@
 "use client";
 
+import { PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
 import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
@@ -338,7 +339,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     function renderCalendar(selection: string[], onSelect: (day: string) => void) {
         const seen = new Map<string, Marker["tone"]>();
         return (
-            <div className="overflow-hidden rounded-2xl border border-line bg-white">
+            <div className="overflow-hidden rounded-xl border border-line bg-white">
                 <div className="px-3"><CalendarToolbar compact atStart={dayKey(month).slice(0, 7) <= today.slice(0, 7)} label={monthName.format(month)}
                     onMove={offset => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, 1)))} onToday={() => setMonth(parseDay(`${today.slice(0, 7)}-01`)!)} /></div>
                 <CalendarKeyboardHelp id={keyboardHelpId} hidden />
@@ -413,23 +414,23 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                 {removal.replacesWeekly && <p className="text-sm text-brand-900">Esta configuración dejará de reemplazar el horario habitual. Otros horarios personalizados de la fecha pueden seguir reemplazándolo.</p>}
                 {actionError && <p ref={removalError} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
                 <div className="flex flex-wrap gap-2">
-                    <button type="button" className={`${panelSecondary} min-h-11 text-danger-800`} disabled={removing !== null} onClick={() => void remove()}>{removing === null && <AppIcon name="remove" className="size-4 shrink-0" />}{removing !== null ? "Eliminando…" : "Eliminar disponibilidad"}</button>
-                    <button type="button" className={`${panelSecondary} min-h-11`} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
+                    <button type="button" className={`${panelSecondary} text-danger-800`} disabled={removing !== null} onClick={() => void remove()}>{removing === null && <AppIcon name="remove" className="size-4 shrink-0" />}{removing !== null ? "Eliminando…" : "Eliminar disponibilidad"}</button>
+                    <button type="button" className={panelSecondary} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
                 </div>
             </section>}
             {/* Pestañas sobre una línea: la elegida lleva fondo claro, letra gruesa y subrayado. */}
             <div ref={tabs} className="scroll-mt-4 rounded-card border border-line bg-white shadow-card">
-            <div role="group" aria-label="Qué quieres hacer" className="mx-1.5 flex items-stretch gap-0.5 border-b border-line pt-1.5 sm:mx-5 sm:gap-1 sm:pt-3">
+            <PageToolbar attached label="Qué quieres hacer" className="mx-1.5 pt-1.5 sm:mx-5 sm:pt-3 [&>div]:w-full [&>div]:flex-nowrap [&>div]:items-stretch [&>div]:gap-0.5 sm:[&>div]:gap-1" center={<>
                 <Tab icon="calendar" name="Calendario" short="Calendario" active={!editing} disabled={removing !== null} onOpen={showCalendar} />
                 <Tab icon={managed.length ? "edit" : "hours"} short="Horario" active={editor?.kind === "weekly"} disabled={unavailable} onOpen={() => start({ kind: "weekly" })}
                     name={loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? "Editar horario" : "Configurar horario"} />
                 <Tab icon="add" name="Agregar fechas" short="Fechas" active={editor?.kind === "dated" && editor.mode !== "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "INTERVALS", edit: false })} />
                 <Tab icon="clients" name="Crear evento grupal" short="Grupal" active={editor?.kind === "dated" && editor.mode === "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "GROUP", edit: false })} />
                 <Tab icon="block" name="Bloquear tiempo" short="Bloquear" active={blocking} disabled={!data || removing !== null} onOpen={startBlocking} />
-            </div>
+            </>} />
             {/* «Bloquear tiempo» carga y avisa por su cuenta. */}
             {(editor ? loadError || !data || !services : loadError && !blocking) && <div className="p-4 pb-0 sm:p-5 sm:pb-0"><RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" /></div>}
-            {notice && <p role="status" className="mx-4 mt-4 flex items-center gap-2 rounded-2xl bg-success-100 px-4 sm:mx-5 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
+            {notice && <p role="status" className="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-success-100 px-4 sm:mx-5 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
                     key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved("Horario habitual eliminado. Tus citas, fechas agregadas y bloqueos se conservan.")} onSave={() => saved("Horario habitual guardado. Se repite todas las semanas, en todos los meses.")} /> :

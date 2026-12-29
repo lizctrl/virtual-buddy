@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -97,8 +98,7 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
             {!clients && <RequestFeedback key={retry} loading="Cargando clientes…" error={loadError?.message} successFocusId="moderation-title"
                 onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
             {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
-            {!!clients?.length && <div className="flex flex-wrap items-center justify-between gap-3">
-                <ul aria-label="Filtrar clientes" className="flex flex-wrap gap-2">
+            {!!clients?.length && <PageToolbar label="Filtrar y buscar clientes" start={<ul aria-label="Filtrar clientes" className="flex flex-wrap gap-1">
                     {[{ blocked: false, name: "Todos", count: clients.length }, { blocked: true, name: "Bloqueados", count: blockedCount }].map(item => {
                         const active = onlyBlocked === item.blocked;
                         return <li key={item.name}><button type="button" aria-pressed={active} onClick={() => { setNotice(""); setOnlyBlocked(item.blocked); }}
@@ -106,12 +106,10 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                             {item.name}<span className={`shrink-0 rounded-full px-2 text-xs leading-5 tabular-nums ${active ? "bg-white text-brand-800" : "bg-neutral-100 text-neutral-700"}`}>{item.count}</span>
                         </button></li>;
                     })}
-                </ul>
-                <div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o correo"
-                    value={search} onChange={event => { setNotice(""); setSearch(event.target.value); }} className="w-full bg-white text-sm" /></div>
-            </div>}
-            {error && <p ref={errorRef} role="alert" tabIndex={-1} className="rounded-2xl bg-danger-50 px-4 py-2.5 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
-            {notice && <p role="status" className="flex items-center gap-2 rounded-2xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
+                </ul>} end={<div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o correo"
+                    value={search} onChange={event => { setNotice(""); setSearch(event.target.value); }} className="w-full bg-white text-sm" /></div>} />}
+            {error && <p ref={errorRef} role="alert" tabIndex={-1} className="rounded-xl bg-danger-50 px-4 py-2.5 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
+            {notice && <p role="status" className="flex items-center gap-2 rounded-xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
 
             {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line/70 bg-brand-50 p-3 sm:p-5">
                 <div className="mb-3 flex items-center gap-3">
@@ -119,12 +117,12 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                     <div className="min-w-0"><h3 id="moderation-list-title" className="text-lg leading-tight font-bold text-ink">{onlyBlocked ? "Clientes bloqueados" : "Tus clientes"}</h3>
                         <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? "persona" : "personas"}</p></div>
                 </div>
-                {!visible.length && <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">
+                {!visible.length && <p className="rounded-xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">
                     {query ? "No encontramos clientes con esa búsqueda." : onlyBlocked ? "No tienes clientes bloqueados." : "Los clientes aparecerán cuando tengan una reserva en este negocio."}
                 </p>}
                 <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {visible.map(client => (
-                        <li key={client.id} data-moderation-client={client.id} className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-4">
+                        <li key={client.id} data-moderation-client={client.id} className="flex min-w-0 flex-col rounded-xl border border-line bg-white p-4">
                             <div className="mb-3 flex items-center gap-3">
                                 <RowCircle small icon="profile" name={fullName(client)} />
                                 <div className="min-w-0 flex-1">
@@ -135,9 +133,9 @@ function ModerationPanel({ businessId, businessName }: { businessId: number; bus
                             {client.block?.reason && <p className="mb-3 rounded-xl bg-blocked-100 px-3 py-2 text-sm break-words whitespace-pre-wrap text-blocked-900"><span className="font-semibold">Motivo:</span> {client.block.reason}</p>}
                             <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                                 {client.block ? <BlockedChip /> : <span className="text-sm text-neutral-600">Puede reservar</span>}
-                                {client.block ? <button type="button" className={`${panelSecondary} lg:min-h-9`} aria-label={`Desbloquear cliente: ${fullName(client)}`} disabled={saving !== null}
+                                {client.block ? <button type="button" className={panelSecondary} aria-label={`Desbloquear cliente: ${fullName(client)}`} disabled={saving !== null}
                                     onClick={() => void unblock(client)}>{saving === client.id ? "Guardando…" : "Desbloquear"}</button>
-                                    : <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-sm font-semibold text-blocked-900 hover:border-blocked-200 hover:bg-blocked-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-9" aria-label={`Bloquear cliente: ${fullName(client)}`} disabled={saving !== null}
+                                    : <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-white px-3 text-sm font-semibold text-blocked-900 hover:border-blocked-200 hover:bg-blocked-100 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-10" aria-label={`Bloquear cliente: ${fullName(client)}`} disabled={saving !== null}
                                         onClick={() => { setError(""); setNotice(""); setBlocking(client); }}><AppIcon name="block" className="size-4" />Bloquear</button>}
                             </div>
                         </li>

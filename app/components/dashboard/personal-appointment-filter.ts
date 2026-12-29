@@ -1,5 +1,5 @@
 import { calendarDate } from "@/app/lib/calendar";
-import { businessName, serviceName, type Appointment } from "./agenda-events";
+import { businessName, clientName, serviceName, type Appointment } from "./agenda-events";
 
 export const appointmentStatuses = [
     { value: "all", label: "Todos los estados" },
@@ -21,6 +21,19 @@ export function filterPersonalAppointments(appointments: Appointment[], query: s
         if (status !== "all" && appointment.status !== status) return false;
         const text = normalize(`${serviceName(appointment)} ${businessName(appointment)}`);
         return words.every(word => text.includes(word));
+    });
+}
+
+/** Reservas del negocio. Una sesión grupal se muestra completa si alguna de sus personas coincide. */
+export function filterBusinessEvents(events: Appointment[], query: string, status: AppointmentStatusFilter) {
+    const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+    if (!words.length && status === "all") return events;
+    const matches = (text: string) => words.every(word => normalize(text).includes(word));
+    return events.filter(event => {
+        const people = event.group ? event.group.participants : [event];
+        // Una sesión todavía vacía no tiene estado de cita, pero sí se puede buscar por su servicio.
+        if (!people.length) return status === "all" && matches(serviceName(event));
+        return people.some(row => (status === "all" || row.status === status) && matches(`${serviceName(event)} ${clientName(row)}`));
     });
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageFooter } from "@/app/components/layout/PageLayout";
 import { useRef, useState, type FormEvent } from "react";
 import Select from "@/app/components/ui/Select";
 import { apiPatch } from "@/app/lib/api/client";
@@ -71,7 +72,7 @@ function LocationForm({ businessId, cantonCode, onSave }: {
             aside={<PublishedChip on={cantonCode !== null} yes="Visible" no="Sin ubicación" />}>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
                 <fieldset disabled={saving} className="min-w-0"><LocationFields initialCode={cantonCode} /></fieldset>
-                <button ref={saveButton} type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar ubicación"}</button>
+                <PageFooter><button ref={saveButton} type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar ubicación"}</button></PageFooter>
                 {notice && <p role="status" className={savedNotice}>{notice}</p>}
                 {error && <p ref={errorRef} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
             </form>

@@ -38,7 +38,7 @@ export default function Input({
                     type={isPassword && passwordVisible ? "text" : type}
                     id={fieldId}
                     className={`
-                        min-h-11 w-full bg-white text-neutral-900
+                        min-h-(--app-control) w-full bg-white text-neutral-900
                         border
                         rounded-control
                         px-3
@@ -58,7 +58,7 @@ export default function Input({
                     aria-label={passwordVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
                     aria-pressed={passwordVisible} aria-controls={fieldId}
                     onClick={() => setPasswordVisible(visible => !visible)}
-                    className="absolute inset-y-0 right-0 flex min-h-11 w-11 items-center justify-center rounded-r-md text-neutral-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand-700 disabled:opacity-40">
+                    className="absolute inset-y-0 right-0 flex min-h-(--app-control) w-11 items-center justify-center rounded-r-md text-neutral-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand-700 disabled:opacity-40">
                     {passwordVisible ? <EyeOff aria-hidden="true" className="size-5" strokeWidth={1.75} /> : <Eye aria-hidden="true" className="size-5" strokeWidth={1.75} />}
                 </button>}
             </div>

@@ -41,7 +41,7 @@ export default function Select({
             <select
                 id={fieldId}
                 className={`
-                    min-h-11 min-w-0 max-w-full bg-white text-neutral-900
+                    min-h-(--app-control) min-w-0 max-w-full bg-white text-neutral-900
                     border
                     rounded-control
                     px-3

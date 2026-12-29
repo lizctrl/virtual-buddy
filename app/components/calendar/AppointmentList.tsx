@@ -69,7 +69,7 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                     <button type="button" onClick={event => {
                         setDetail({ id: row.id, trigger: event.currentTarget, anchor: event.currentTarget.getBoundingClientRect() });
                     }} className="flex min-h-14 w-full items-center gap-x-3 gap-y-1 px-4 max-sm:flex-wrap max-sm:justify-between py-3 text-left hover:bg-neutral-50 sm:gap-x-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
-                        <span className="shrink-0 text-sm font-semibold text-brand-700 sm:w-44">{clockTime.format(new Date(row.dueDate))}<span className="font-normal text-muted max-[360px]:sr-only"> – {clockTime.format(appointmentEnd(row))}</span></span>
+                        <span className={`shrink-0 text-sm font-semibold text-brand-700 ${personal ? "sm:w-44" : "sm:w-24 lg:w-44"}`}>{clockTime.format(new Date(row.dueDate))}<span className="font-normal text-muted max-[360px]:sr-only"> – {clockTime.format(appointmentEnd(row))}</span></span>
                         <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full">
                             <RowCircle small icon={row.group ? "clients" : personal ? "business" : "profile"} name={row.group ? undefined : personal ? row.service?.catalog && businessName(row) : row.user && clientName(row)} />
                             <span className="min-w-0 break-words">

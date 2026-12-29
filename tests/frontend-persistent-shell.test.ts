@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
+import PageLayout, { PageActions, PageCrumb, PageHeader, PageToolbar } from "@/app/components/layout/PageLayout";
 import AppLayout from "@/app/components/layout/AppLayout";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { announceUnauthenticated } from "@/app/lib/session-ended";
@@ -31,9 +32,14 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         render(shell(createElement("h1", null, "Contenido QA")));
         const header = screen.getByRole("banner", { name: "Barra superior" });
         const sidebar = screen.getByRole("complementary");
-        await within(header).findByRole("link", { name: "Abrir mi perfil" });
+        await within(header).findByRole("button", { name: "Menú de tu cuenta" });
         expect(within(header).getByRole("link", { name: "Abrir notificaciones" }).getAttribute("href")).toBe("/notifications");
-        expect(within(header).getByRole("link", { name: "Abrir mi perfil" }).getAttribute("href")).toBe("/profile");
+        const account = within(header).getByRole("button", { name: "Menú de tu cuenta" });
+        await userEvent.click(account);
+        expect(within(header).getByRole("link", { name: "Mi perfil" }).getAttribute("href")).toBe("/profile");
+        await userEvent.keyboard("{Escape}");
+        expect(within(header).queryByRole("link", { name: "Mi perfil" })).toBeNull();
+        expect(document.activeElement).toBe(account);
         expect(within(sidebar).getByRole("navigation", { name: "Menú principal" })).toBeTruthy();
         expect(within(header).getByRole("navigation", { name: "Accesos rápidos" })).toBeTruthy();
         expect(screen.getAllByRole("navigation", { name: "Menú principal" })).toHaveLength(1);
@@ -43,7 +49,7 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         const { rerender } = render(shell(createElement("h1", null, "Agenda QA")));
         const header = screen.getByRole("banner", { name: "Barra superior" });
         const sidebar = screen.getByRole("complementary"), main = screen.getByRole("main");
-        await within(header).findByRole("link", { name: "Abrir mi perfil" });
+        await within(header).findByRole("button", { name: "Menú de tu cuenta" });
         for (const [path, title] of [["/profile", "Mi perfil"], ["/my-appointments", "Mis citas"], ["/services/9301", "Explorar"]]) {
             navigation.path = path;
             rerender(shell(createElement("h1", null, `Contenido ${title}`)));
@@ -64,13 +70,13 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
         const header = screen.getByRole("banner", { name: "Barra superior" });
         const login = await within(header).findByRole("link", { name: "Iniciar sesión" });
         expect(login.getAttribute("href")).toBe("/login?intent=booking&next=%2Fservices%2F9301");
-        expect(within(header).queryByRole("link", { name: "Abrir mi perfil" })).toBeNull();
+        expect(within(header).queryByRole("button", { name: "Menú de tu cuenta" })).toBeNull();
         expect(within(header).queryByRole("link", { name: "Abrir notificaciones" })).toBeNull();
         expect(screen.queryByRole("link", { name: "Panel" })).toBeNull();
     });
     it("retains the mobile menu control, Escape and the skip link to the content", async () => {
         render(shell(createElement("h1", null, "Contenido QA")));
-        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
         expect(screen.getByRole("link", { name: "Saltar al contenido" }).getAttribute("href")).toBe("#main-content");
         const menu = screen.getByRole("button", { name: "Menú" });
         await userEvent.click(menu);
@@ -82,12 +88,48 @@ describe("VB-62 persistent desktop sidebar and top bar", () => {
 });
 
 
+describe("breadcrumbs", () => {
+    const route = () => screen.getByRole("navigation", { name: "Ruta" });
+    it.each([["/profile", "Tu cuentaMi perfil"], ["/help", "Tu cuentaAyuda"], ["/legal", "Tu cuentaPrivacidad y condiciones"]])("names %s", async (path, text) => {
+        navigation.path = path;
+        render(shell("Contenido"));
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
+        expect(route().textContent).toBe(text);
+    });
+    it("lets the page name its own section and link back to the directory", async () => {
+        const { rerender } = render(shell(createElement(PageCrumb, null, "Agenda")));
+        await waitFor(() => expect(route().textContent).toBe("GestiónAgenda"));
+        expect(within(route()).getByText("Agenda").getAttribute("aria-current")).toBe("page");
+        rerender(shell(createElement(PageCrumb, null, "Servicios")));
+        expect(route().textContent).toBe("GestiónServicios");
+        navigation.path = "/services/9301";
+        rerender(shell(createElement(PageCrumb, null, "Corte")));
+        expect(route().textContent).toBe("ExplorarCorte");
+        expect(within(route()).getByRole("link", { name: "Explorar" }).getAttribute("href")).toBe("/explore");
+    });
+});
+
+describe("page structure", () => {
+    it("puts a module's actions in the page header, and keeps them in place outside a page", () => {
+        const actions = createElement(PageActions, null, createElement("button", null, "Nuevo servicio"));
+        const { unmount } = render(createElement(PageLayout, null, createElement(PageHeader, { title: "Servicios" }), createElement("main", null, actions)));
+        expect(screen.getByRole("button", { name: "Nuevo servicio" }).closest("header")).toBeTruthy();
+        unmount();
+        render(actions);
+        expect(screen.getByRole("button", { name: "Nuevo servicio" })).toBeTruthy();
+    });
+    it("does not render an empty toolbar", () => {
+        const { container } = render(createElement(PageToolbar, { label: "Vacía", start: false }));
+        expect(container.childElementCount).toBe(0);
+    });
+});
+
 describe("global back navigation", () => {
     beforeEach(() => { navigation.path = "/my-appointments"; });
     it("leaves the back button out of the panel, whose sections live in the menu", async () => {
         navigation.path = "/dashboard";
         render(shell("Contenido"));
-        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
         expect(screen.queryByRole("button", { name: "Volver a la página anterior" })).toBeNull();
     });
     it("uses actual browser history instead of a fixed parent route", async () => {
@@ -178,7 +220,7 @@ describe("VB-67 legal acceptance for earlier accounts", () => {
     it.each(["/legal", "/privacy", "/terms", "/help"])("keeps %s readable before accepting", async path => {
         navigation.path = path;
         render(shell(createElement("h1", null, "Texto QA")));
-        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
         expect(screen.getByRole("heading", { name: "Texto QA" })).toBeTruthy();
         expect(screen.queryByText("Antes de continuar")).toBeNull();
     });
@@ -204,7 +246,7 @@ describe("leaving when the session ends", () => {
     });
     it("leaves as soon as any request finds no session", async () => {
         render(content());
-        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
         vi.mocked(apiGet).mockResolvedValue(none);
         await act(async () => { announceUnauthenticated(); announceUnauthenticated(); });
         await waitFor(() => expect(navigation.replace).toHaveBeenCalledExactlyOnceWith("/login?intent=business&session=ended"));
@@ -212,7 +254,7 @@ describe("leaving when the session ends", () => {
     });
     it("stays when the session was renewed in another tab or the server cannot answer", async () => {
         render(content());
-        await screen.findByRole("link", { name: "Abrir mi perfil" });
+        await screen.findByRole("button", { name: "Menú de tu cuenta" });
         await act(async () => { announceUnauthenticated(); });
         vi.mocked(apiGet).mockResolvedValue({ ...none, status: 503 });
         await act(async () => { announceUnauthenticated(); });

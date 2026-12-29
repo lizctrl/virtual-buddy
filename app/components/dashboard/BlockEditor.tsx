@@ -19,7 +19,7 @@ import { loadAppointments } from "./load-appointments";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { field } from "./schedule-controls";
 import { spokenTime } from "./schedule-block-form";
-import { saveBar } from "./schedule-editors";
+import { PageFooter } from "@/app/components/layout/PageLayout";
 import { useBlockDraft } from "./use-block-draft";
 import { cellProps, useCalendarSelection, type Cell } from "./use-calendar-selection";
 
@@ -254,10 +254,8 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
         </div>
         <BlockLegend />
         {/* Mientras se arrastra no tapa los días de abajo. */}
-        {(shown.length > 0 || error || notice) && <div className={`${saveBar} late-bar ${selection.dragging ? "invisible" : ""}`}>
-            {error && <p ref={alert} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
-            {shown.length > 0 ? <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-0.5">
+        {(shown.length > 0 || error || notice) && <PageFooter sticky className={`late-bar ${selection.dragging ? "invisible" : ""}`} notice={error && <p ref={alert} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
+            status={shown.length > 0 ? <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-0.5">
                     <div role="status" className="min-w-0 text-sm break-words"><p className="font-semibold text-ink">{summary.title}</p><p className="text-neutral-600 first-letter:uppercase">{summary.period}</p></div>
                     <div className="-ml-2 flex flex-wrap">
                         {touched && lastDay && <button type="button" className={link} disabled={busy} onClick={() => selection.openDay(touched)}><AppIcon name="hours" className="size-4 shrink-0" />Elegir horas</button>}
@@ -266,15 +264,12 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
                         <button type="button" className={link} disabled={busy} onClick={() => { setPanel(null); commit([]); }}><span>Limpiar<span className="max-sm:sr-only"> selección</span></span></button>
                     </div>
                 </div>
-                <div className="flex gap-2 max-sm:w-full">
+            : notice && <p role="status" className="flex min-w-0 items-center gap-2 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice.text}</p>}>
+            {shown.length > 0 ? <>
                     <button type="button" className={panelSecondary} disabled={busy} onClick={onClose}>Cancelar</button>
                     <button type="button" className={`${panelPrimary} max-sm:flex-1`} disabled={busy || !summary.pending.length} onClick={() => void save()}>{!busy && <AppIcon name="block" className="size-4 shrink-0" />}{busy ? "Guardando…" : "Guardar bloqueos"}</button>
-                </div>
-            </div> : notice && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <p role="status" className="flex min-w-0 items-center gap-2 font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice.text}</p>
-                {notice.ids.length > 0 && <button type="button" className={panelSecondary} disabled={busy} onClick={() => void undoSave(notice.ids)}><AppIcon name="undo" className="size-4 shrink-0" />Deshacer</button>}
-            </div>}
-        </div>}
+            </> : notice && notice.ids.length > 0 && <button type="button" className={panelSecondary} disabled={busy} onClick={() => void undoSave(notice.ids)}><AppIcon name="undo" className="size-4 shrink-0" />Deshacer</button>}
+        </PageFooter>}
         {panel === "dates" && <BlockPopover title="Elegir fechas" anchor={anchor} onClose={() => setPanel(null)}>
             <DatesForm day={day < today ? today : day} today={today} onAdd={range => { commit(mergeRanges([...draft, range])); setNotice(null); setTouched({ kind: "day", ...range }); setPanel(null); onShowDay(dayOf(range.start)); }} />
         </BlockPopover>}

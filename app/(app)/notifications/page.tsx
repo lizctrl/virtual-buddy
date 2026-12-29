@@ -1,5 +1,6 @@
 "use client";
 
+import PageLayout, { PageHeader } from "@/app/components/layout/PageLayout";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import NotificationIcon, { type NotificationKind } from "@/app/components/ui/NotificationIcon";
@@ -133,19 +134,14 @@ export default function NotificationsPage() {
 
     return (
         <>
-            <section lang="es" aria-labelledby="notifications-title" className="max-w-4xl">
-                <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                    <div>
-                        <h1 id="notifications-title" tabIndex={-1} className="text-2xl font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">Notificaciones</h1>
-                        <p className="mt-1 text-sm text-muted">Lo que pasa con tus citas y tu negocio, en hora de Costa Rica.</p>
-                    </div>
-                    {data && <p ref={resultSummary} tabIndex={-1} role="status" aria-atomic="true"
+            <PageLayout>
+                <PageHeader id="notifications-title" title="Notificaciones" description="Lo que pasa con tus citas y tu negocio, en hora de Costa Rica."
+                    secondaryActions={data && <p ref={resultSummary} tabIndex={-1} role="status" aria-atomic="true"
                         className="rounded-lg text-sm font-semibold text-brand-900 focus-visible:outline-2 focus-visible:outline-brand-600">
                         {data.pagination.totalItems} {data.pagination.totalItems === 1 ? "aviso" : "avisos"}{data.pagination.totalPages > 1 && ` · Página ${page} de ${data.pagination.totalPages}`}
-                    </p>}
-                </header>
+                    </p>} />
 
-                <div className="space-y-4">
+                <div className="max-w-4xl space-y-4">
                     {(!current || failure) && <RequestFeedback loading="Cargando notificaciones…"
                         error={failure && (failure.status === 401 ? "Inicia sesión para ver tus notificaciones." : `No se pudieron cargar las notificaciones. ${failure.message}`)}
                         onRetry={() => setRetry(n => n + 1)} successFocusId="notifications-title" />}
@@ -155,7 +151,7 @@ export default function NotificationsPage() {
                             <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><NotificationIcon /></span>
                             <p className="font-semibold text-neutral-900">{data.pagination.totalItems > 0 ? "No hay avisos en esta página" : "Todavía no tienes avisos"}</p>
                             <p className="mt-1 text-sm text-neutral-600">{data.pagination.totalItems > 0 ? "La bandeja cambió. Vuelve a la primera página para consultar los avisos disponibles." : "Aquí aparecerán las actualizaciones de tus citas."}</p>
-                            {page > 1 && <button type="button" className={`${panelSecondary} mt-3 min-h-11`} onClick={() => movePage(1)}>Volver a la primera página</button>}
+                            {page > 1 && <button type="button" className={`${panelSecondary} mt-3`} onClick={() => movePage(1)}>Volver a la primera página</button>}
                         </div>
                     )}
                     {[...days].map(([day, notices]) => (
@@ -167,13 +163,13 @@ export default function NotificationsPage() {
                     ))}
                     {data && data.notifications.length > 0 && data.pagination.totalPages > 1 && (
                         <nav aria-label="Páginas de notificaciones" className="flex flex-wrap items-center justify-between gap-2">
-                            <button type="button" className={`${panelSecondary} min-h-11`} disabled={!data.pagination.hasPreviousPage} onClick={() => movePage(page - 1)}>Anterior</button>
+                            <button type="button" className={panelSecondary} disabled={!data.pagination.hasPreviousPage} onClick={() => movePage(page - 1)}>Anterior</button>
                             <span className="text-xs font-semibold text-neutral-600">Página {page} de {data.pagination.totalPages}</span>
-                            <button type="button" className={`${panelSecondary} min-h-11`} disabled={!data.pagination.hasNextPage} onClick={() => movePage(page + 1)}>Siguiente</button>
+                            <button type="button" className={panelSecondary} disabled={!data.pagination.hasNextPage} onClick={() => movePage(page + 1)}>Siguiente</button>
                         </nav>
                     )}
                 </div>
-            </section>
+            </PageLayout>
         </>
     );
 }

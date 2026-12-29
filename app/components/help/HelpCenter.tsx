@@ -1,5 +1,6 @@
 "use client";
 
+import PageLayout, { PageHeader } from "@/app/components/layout/PageLayout";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -22,16 +23,13 @@ export default function HelpCenter() {
         setQuery("");
         search.current?.querySelector("input")?.focus();
     }
-    return <section lang="es" aria-labelledby="help-title" className="mx-auto max-w-[90rem]">
-        <header className="mb-5">
-            <h1 id="help-title" className="text-2xl font-bold text-neutral-900">Ayuda</h1>
-            <p className="mt-1 text-sm text-muted">Toca una pregunta para ver la respuesta.</p>
-        </header>
+    return <PageLayout>
+        <PageHeader id="help-title" title="Ayuda" description="Toca una pregunta para ver la respuesta." />
         <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 space-y-4">
                 <div ref={search}>
                     <Input id="help-search" type="search" aria-label="Buscar en la ayuda" value={query} maxLength={200}
-                        onChange={event => setQuery(event.target.value)} placeholder="Buscar: cancelar, cupos, horarios…" className="min-h-12 text-base" />
+                        onChange={event => setQuery(event.target.value)} placeholder="Buscar: cancelar, cupos, horarios…" className="text-base" />
                     <p role="status" aria-atomic="true" className={query.trim() ? "mt-2 text-sm font-semibold text-neutral-700" : "sr-only"}>
                         {query.trim() && count > 0 && `${count} ${count === 1 ? "respuesta" : "respuestas"}`}
                         {!count && "No encontramos esa respuesta."}
@@ -64,5 +62,5 @@ export default function HelpCenter() {
                 <p className="mt-3 text-sm text-neutral-600">No compartas contraseñas ni datos de pago.</p>
             </PanelSection>
         </div>
-    </section>;
+    </PageLayout>;
 }
