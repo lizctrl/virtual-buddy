@@ -253,3 +253,14 @@ Requiere `prisma/proposals/0010_dashboard.sql` antes de desplegar (aditivo) y `n
 - `PATCH /business/[id]` acepta también `bannerStyle` (clave de `bannerStyles`), `bannerX`/`bannerY` (0 a 100) y `bannerZoom` (100 a 300), enteros o null.
 - `GET/PUT /owner/dashboard?businessId`: diseño personal (`layout`, `accent`, `widgets`, `actions`) de la persona de la sesión en ese negocio. PUT rechaza con 400 cualquier valor fuera de `app/lib/dashboard-layout.ts`.
 - `GET /owner/overview` añade `counts.pending`, `previous` (citas de ayer; clientes e ingresos del mes calendario anterior) y `attention` (`withoutHours`: servicios sin horario; `blocked`: citas futuras dentro de un bloqueo).
+
+## Citas creadas por el negocio (2026-12-29, por revisar con German)
+
+Requiere `prisma/proposals/0012_owner-appointments.sql` (aditivo) junto con este código, `npm run db:generate` y `npm run db:constraints`. La versión anterior del código no admite citas sin `userId`.
+
+- `POST /business/[id]/appointments` (dueño): `{serviceId, dueDate, slotId?, venueId?, client, source?, internalNote?, notify?=true}`. `client` es `{type:"account", userId}` (solo clientes conocidos), `{type:"account", email}` (correo completo), `{type:"external", id}` o `{type:"external", name, phone?, email?}`. `source`: `VIRTUAL_BUDDY`, `WHATSAPP`, `PHONE`, `INSTAGRAM`, `FACEBOOK`, `IN_PERSON`, `OTHER`. Responde 201 `{appointment:{id,dueDate,endsAt,status,venue}, notified, email}`; 403 cliente bloqueado, 404 negocio, servicio o cliente ajeno, 409 horario ocupado. `notified` y `email` describen lo ocurrido, no lo pedido.
+- `POST /business/[id]/client-lookup` (dueño) `{email}`: `{client: {name, email, blocked} | null}`. Solo coincidencia exacta y con la inicial del apellido; 30 búsquedas por hora entre este y el anterior.
+- `GET /business/[id]/clients` añade `external: [{id,name,phone,email}]`.
+- `GET /appointment`: `userId` y `user` pueden ser null; añade `externalClientId`, `externalClient` y el filtro `externalClientId`. Solo en la agenda del dueño: `origin`, `bookingSource`, `internalNote`, `createdBy`. El teléfono de una cuenta que nunca reservó por sí misma llega vacío.
+- `GET /owner/overview` añade `sources: [{source|null, count}]`, por fecha de la cita; suma lo mismo que `counts.reservations`. En `GET /owner/insights`, los `id` de `awayClients` son texto (`account-5`, `external-3`).
+- Aviso nuevo: tipo `scheduled` («Cita agendada por el negocio»).

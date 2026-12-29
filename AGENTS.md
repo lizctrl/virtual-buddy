@@ -806,3 +806,27 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - Edit mode must look like normal mode: controls are absolutely positioned and
   card content is `inert`. Sizes are changed only from each card's menu.
 - The drawer pushes the page from 1280px and is a bottom sheet below that.
+
+## Appointments created by the business — 2026-12-29
+
+- One reservation system: `createAppointment` (app/lib/create-appointment.ts) is the
+  only place that inserts an appointment, for clients and for the business. Never
+  add a second path or skip its lock and availability check.
+- An appointment has exactly one person: `userId` (account) or `externalClientId`
+  (`external_clients`, private to one business). The CHECK `appointments_one_client`
+  enforces it (`npm run db:constraints`). `userId` can be null: use `personName` and
+  `clientKey` from app/lib/appointment-client.ts, never `row.user.name`.
+- `origin` says who created it, `bookingSource` through which channel, `createdById`
+  and `updatedById` which account. None of them is a status.
+- `internalNote`, `bookingSource`, `createdById` and `updatedById` are private to the
+  business. Any query that returns whole appointment rows to someone else must use
+  `omit: privateAppointmentFields` (app/lib/booking.ts). `description` is the client's
+  own message, a different field.
+- Accounts the business does not know are found only by their complete email, with a
+  rate limit; ids work only for known clients. Never add a partial account search,
+  and never link an external client to an account automatically.
+- External clients get no in-app notice, email or WhatsApp reminder. Never claim in the UI that they did.
+- NewAppointmentDrawer is the only form; the dashboard page mounts it. CreateLayer
+  sits below the appointments, so pressing or dragging never edits one.
+- Run prisma/proposals/0012_owner-appointments.sql together with this code: the
+  previous version requires a non-null `userId`.
