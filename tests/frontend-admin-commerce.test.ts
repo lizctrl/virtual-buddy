@@ -29,12 +29,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"); vi.restoreAllMocks(); });
 async function setupPayments() {
     render(createElement(AdminPage));
-    await screen.findByRole("heading", { name: "Virtual Buddy, en perspectiva" });
-    await userEvent.click(screen.getByRole("button", { name: "Suscripciones y pagos" }));
+    await screen.findByRole("heading", { name: "Administración" });
+    await userEvent.click(screen.getByRole("button", { name: /^Pagos/ }));
 }
 function formOf(label: string) { return screen.getByLabelText(label).closest("form")!; }
 function fillPayment() {
-    const form = formOf("Importe recibido");
+    const form = formOf("Monto recibido");
     for (const [name, value] of Object.entries({ amount: "10000.00", currency: "CRC", method: "Transferencia", reference: "QA-REF", paidAt: "2026-12-15T09:00" }))
         fireEvent.change(form.querySelector(`[name="${name}"]`)!, { target: { value } });
     return form;
@@ -52,9 +52,9 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
         render(createElement(AdminPage));
         expect(await screen.findByRole("alert")).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-        expect(await screen.findByRole("heading", { name: "CRC" })).toBeTruthy();
-        expect(screen.getByRole("heading", { name: "USD" })).toBeTruthy();
-        expect(screen.getByText("USD 240.00")).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Colones" })).toBeTruthy();
+        expect(screen.getByRole("heading", { name: "Dólares" })).toBeTruthy();
+        expect(screen.getByText("USD 240,00")).toBeTruthy();
         expect(apiGet).toHaveBeenCalledTimes(2);
     });
     it("registers a pending payment with the same idempotency key on a failed retry", async () => {
@@ -73,50 +73,49 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
     });
     it("requires contextual confirmation before verifying a payment", async () => {
         await setupPayments();
-        const trigger = screen.getByRole("button", { name: "Verificar recepción" });
+        const trigger = screen.getByRole("button", { name: "Comprobar pago" });
         await userEvent.click(trigger);
-        let dialog = screen.getByRole("dialog", { name: "Verificar pago recibido" });
+        let dialog = screen.getByRole("dialog", { name: "¿Llegó este pago?" });
         expect(dialog.textContent).toContain("QA-REF");
         expect(apiPost).not.toHaveBeenCalled();
-        await userEvent.click(within(dialog).getByRole("button", { name: "Volver sin cambios" }));
+        await userEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
         expect(document.activeElement).toBe(trigger);
         await userEvent.click(trigger);
-        dialog = screen.getByRole("dialog", { name: "Verificar pago recibido" });
-        await userEvent.click(within(dialog).getByRole("button", { name: "Confirmar cambio" }));
+        dialog = screen.getByRole("dialog", { name: "¿Llegó este pago?" });
+        await userEvent.click(within(dialog).getByRole("button", { name: "Sí, confirmar" }));
         await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/admin/commerce", { action: "verifyPayment", paymentId: 6 }));
     });
     it("activates only through explicit confirmation using a verified payment and Costa Rica dates", async () => {
         const data = overview(); data.payments[0].status = "VERIFIED";
         vi.mocked(apiGet).mockResolvedValue({ ok: true, data, message: "" });
         await setupPayments();
-        const form = formOf("Inicio del período (hora de Costa Rica)");
+        const form = formOf("Empieza");
         fireEvent.change(form.querySelector('[name="periodStart"]')!, { target: { value: "2026-12-15T09:00:30" } });
         fireEvent.change(form.querySelector('[name="periodEnd"]')!, { target: { value: "2027-01-15T09:00:30" } });
         fireEvent.submit(form);
-        const dialog = screen.getByRole("dialog", { name: "Activar acceso comercial" });
+        const dialog = screen.getByRole("dialog", { name: "¿Activar este negocio?" });
         expect(apiPost).not.toHaveBeenCalled();
-        await userEvent.click(within(dialog).getByRole("button", { name: "Confirmar cambio" }));
+        await userEvent.click(within(dialog).getByRole("button", { name: "Sí, confirmar" }));
         expect(apiPost).toHaveBeenCalledWith("/api/v1/admin/commerce", { action: "activate", requestId: 9, paymentId: 6, planId: 5, periodStart: "2026-12-15T15:00:30.000Z", periodEnd: "2027-01-15T15:00:30.000Z" });
     });
     it("does not offer activation without an available verified payment", async () => {
         await setupPayments();
-        expect(screen.queryByRole("button", { name: "Revisar activación" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Revisar y activar" })).toBeNull();
     });
     it("renders six month cash history from aggregate data with an equivalent table", async () => {
         render(createElement(AdminPage));
-        const table = await screen.findByRole("table", { name: "Cobros verificados por mes en CRC" });
+        const table = await screen.findByRole("table", { name: "Cobrado por mes en CRC" });
         expect(within(table).getAllByRole("row")).toHaveLength(7);
-        expect(table.textContent).toContain("CRC 10000.00");
-        expect(table.textContent).toContain("CRC 0.00");
-        expect(screen.getByText("Métricas QA agregadas")).toBeTruthy();
-        expect(screen.getByText(/el registro actual no conserva la fecha de alta/)).toBeTruthy();
+        expect(table.textContent).toMatch(/₡10\s000/);
+        expect(table.textContent).toContain("₡0");
+        expect(screen.getByText(/Métricas QA agregadas/)).toBeTruthy();
     });
     it("applies the explicit UTC reporting period without changing contracts", async () => {
         render(createElement(AdminPage));
-        await screen.findByRole("heading", { name: "Período de actividad" });
-        fireEvent.change(screen.getByLabelText("Desde (UTC, inclusive)"), { target: { value: "2026-12-01" } });
-        fireEvent.change(screen.getByLabelText("Hasta (UTC, exclusive)"), { target: { value: "2027-01-01" } });
-        await userEvent.click(screen.getByRole("button", { name: "Aplicar período" }));
+        await screen.findByRole("heading", { name: "Administración" });
+        fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-12-01" } });
+        fireEvent.change(screen.getByLabelText("Hasta (sin incluir ese día)"), { target: { value: "2027-01-01" } });
+        await userEvent.click(screen.getByRole("button", { name: "Aplicar fechas" }));
         expect(apiGet).toHaveBeenLastCalledWith("/api/v1/admin/commerce?from=2026-12-01&to=2027-01-01");
     });
     it("prevents duplicate payment submits while a request is in flight", async () => {
