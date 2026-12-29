@@ -749,3 +749,10 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - Estilo visual: los tokens de color, sombra y letra están en `app/globals.css` y sus reglas en «Refinamiento visual» de DESIGN_SYSTEM.md. Las variantes `personal` de AppointmentCalendar, AgendaDay y TimeGrid conservan la composición de «Mis citas».
 - Reserva pública: elegir una hora nunca envía. Solo «Confirmar cita», dentro de la fila elegida, llama a `book()`; la pantalla no usa `<form>` para que Enter sobre una hora no confirme. El servidor vuelve a validar el horario en la transacción: 409 borra la elección y recarga; los demás errores la conservan.
 - La proyección pública (`publicBusinessSelect`) incluye `priceAmount` (texto) y `currency` de cada servicio, que ya eran públicos en su página de reserva. Portada con foto, logotipo, descripción e imagen de servicio no existen en el esquema: no simularlos en la interfaz.
+
+### Nota y resultado de la reserva con SweetAlert2 — 2026-12-29
+
+- `sweetalert2` 11.26.26 (versión exacta) entra solo por `app/components/ui/swal.ts`. La página de reserva ya no tiene campo de nota; `book` es el único POST y `confirmBooking` comparte la solicitud en curso si la acción se repite.
+- `title` y `html` de SweetAlert2 interpretan HTML: usar solo textos fijos ahí. En jsdom no usar `titleText` (depende de `innerText`).
+- La protección del doble clic va en `willOpen` y el teclado escucha en la ventana; con `didOpen` y la opción por defecto, un segundo clic rápido cerraba el diálogo o anulaba Escape.
+- La nota se conserva al cancelar, ante un error y al actualizar horarios, pero no al salir a iniciar sesión.

@@ -1,0 +1,71 @@
+/* Estilo único de SweetAlert2 en Virtual Buddy. Todo sale de los tokens de globals.css; no estilizar un Swal por separado. */
+.swal2-container.vb-swal-container {
+  --swal2-container-padding: 1rem;
+  --swal2-backdrop: rgb(24 52 59 / 50%);
+  --swal2-width: 26.25rem;
+  --swal2-padding: 1.5rem;
+  --swal2-border-radius: 1rem;
+  --swal2-background: var(--app-surface);
+  --swal2-color: var(--app-ink);
+  --swal2-show-animation: vb-swal-in .2s ease-out;
+  --swal2-hide-animation: vb-swal-out .15s ease-in forwards;
+  --swal2-title-padding: 0;
+  --swal2-html-container-padding: 0;
+  --swal2-validation-message-background: var(--app-danger-soft);
+  --swal2-validation-message-color: #7E2239;
+  z-index: 80;
+}
+@keyframes vb-swal-in { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+@keyframes vb-swal-out { to { transform: scale(.98); opacity: 0; } }
+
+.vb-swal { font-family: inherit; box-shadow: var(--app-shadow-dialog); }
+.vb-swal .swal2-title { margin: 1rem 0 0; font-size: 1.375rem; line-height: 1.3; font-weight: 600; letter-spacing: -.012em; color: var(--app-ink); overflow-wrap: anywhere; }
+.vb-swal .swal2-html-container { margin: .5rem 0 0; font-size: .875rem; line-height: 1.5; color: var(--app-muted); overflow: visible; }
+/* Sin icono, el título no necesita aire arriba. */
+.vb-swal .swal2-icon[style*="none"] ~ .swal2-title { margin-top: 0; }
+
+.vb-swal .swal2-icon { margin: 0 auto; }
+.vb-swal .swal2-icon.vb-swal-glyph { width: 3.5rem; height: 3.5rem; border: 0; border-radius: 999px; background: var(--app-brand-soft); color: var(--app-brand-strong); }
+.vb-swal .swal2-icon.vb-swal-glyph svg { width: 1.75rem; height: 1.75rem; }
+.vb-swal .swal2-icon.swal2-success { border-color: var(--app-success); color: var(--app-success); }
+.vb-swal .swal2-icon.swal2-success [class^="swal2-success-line"] { background-color: var(--app-success); }
+.vb-swal .swal2-icon.swal2-success .swal2-success-ring { border-color: color-mix(in srgb, var(--app-success) 28%, transparent); }
+
+.vb-swal .swal2-actions { width: 100%; margin: 1.5rem 0 0; gap: .75rem; flex-wrap: nowrap; }
+.vb-swal .swal2-actions.vb-swal-stack { flex-direction: column; gap: .5rem; }
+.vb-swal-button { flex: 1 1 0; min-width: 0; height: 2.75rem; min-height: 2.75rem; padding: 0 .5rem; white-space: nowrap; border: 1px solid transparent; border-radius: .5rem; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.vb-swal-stack .vb-swal-button { flex: none; width: 100%; }
+.vb-swal-button:focus-visible { outline: 2px solid var(--app-brand-strong); outline-offset: 2px; }
+.vb-swal-button:disabled { cursor: not-allowed; opacity: .5; }
+.vb-swal-primary { background: var(--app-brand); color: #fff; }
+.vb-swal-primary:hover:enabled { background: var(--app-brand-strong); }
+.vb-swal-secondary { border-color: var(--app-line); background: var(--app-surface); color: var(--app-ink); }
+.vb-swal-secondary:hover:enabled { background: var(--app-canvas); }
+.vb-swal-quiet { background: transparent; color: var(--app-muted); font-weight: 500; }
+.vb-swal-quiet:hover:enabled { background: var(--app-canvas); color: var(--app-ink); }
+
+/* Procesando: el cargador ocupa el lugar del botón que se pulsó. */
+.vb-swal .swal2-loader { width: auto; height: 2.75rem; flex: 1 1 0; margin: 0; gap: .5rem; align-items: center; justify-content: center; border: 0; border-radius: .5rem; background: var(--app-brand-soft); color: var(--app-brand-strong); font-size: .875rem; font-weight: 600; animation: none; }
+.vb-swal .vb-swal-stack .swal2-loader { flex: none; width: 100%; }
+.vb-swal-spinner { width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: swal2-rotate-loading .8s linear infinite; }
+
+.vb-swal .swal2-textarea { width: 100%; height: auto; margin: 1rem 0 0; padding: .625rem .75rem; resize: none; border: 1px solid var(--color-field, #7A8F96); border-radius: .5rem; background: var(--app-surface); color: var(--app-ink); font-size: 1rem; line-height: 1.5; box-shadow: none; }
+.vb-swal .swal2-textarea::placeholder { color: var(--app-muted); }
+.vb-swal .swal2-textarea:focus { border-color: var(--app-brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-brand) 20%, transparent); }
+.vb-swal-help { display: flex; justify-content: space-between; gap: 1rem; margin-top: .375rem; text-align: left; font-size: .75rem; line-height: 1rem; color: var(--app-muted); }
+.vb-swal-help > :last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.vb-swal .swal2-validation-message { margin: 1rem 0 0; padding: .625rem .75rem; border-radius: .5rem; font-size: .875rem; font-weight: 400; line-height: 1.4; }
+.vb-swal .swal2-validation-message::before { display: none; }
+
+.vb-swal-details { margin: 1rem 0 0; padding: .25rem .875rem; border: 1px solid var(--app-line); border-radius: .75rem; text-align: left; }
+.vb-swal-details > div { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; }
+.vb-swal-details > div + div { border-top: 1px solid var(--app-line); }
+.vb-swal-details dt { flex-shrink: 0; color: var(--app-muted); }
+.vb-swal-details dd { margin: 0; min-width: 0; text-align: right; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; text-wrap: balance; }
+.vb-swal-details dd::first-letter { text-transform: uppercase; }
+
+@media (prefers-reduced-motion: reduce) {
+  .swal2-container.vb-swal-container { --swal2-show-animation: none; --swal2-hide-animation: none; }
+  .vb-swal .swal2-icon, .vb-swal .swal2-icon * { animation: none !important; }
+  .vb-swal-spinner { animation-duration: 2s; }
+}

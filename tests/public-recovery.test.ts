@@ -5,7 +5,7 @@ import BusinessDetailPage from "@/app/(app)/businesses/[id]/page";
 import ServiceDetailPage from "@/app/(app)/services/[id]/page";
 import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }), useRouter: () => ({ push: vi.fn() }) }));
 
 describe("VB-23 public discovery and booking recovery", () => {
     it("announces business loading instead of a false empty or booking action", () => {

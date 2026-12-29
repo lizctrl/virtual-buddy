@@ -159,3 +159,10 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - **Agenda**: columna del mes de 280 px desde 1280 px; desde 1024 px la línea de tiempo usa el alto libre (`--timeline-height`, `--week-height` en `.agenda-body`). Cada estado lleva su color en el borde izquierdo (`tones.edge`). La altura de una cita sigue saliendo de su duración: 84 px por hora.
 - **Reserva de un servicio**: cada hora es una fila de 56 px (`TimeSlotPicker`). La elegida se pinta de petróleo y muestra «Confirmar cita» (`Button` `inverse`, 40 px) a la derecha, sin cambiar de alto. El botón es hermano del radio, nunca va dentro. No repetir el botón ni la hora en el panel derecho. En Semana, tocar una hora la elige y la abre en Día, donde se confirma.
 - **Perfil público del negocio**: `PageLayout` con la portada compacta (`BusinessCover`, franja de 64/80 px), «Elige tu servicio», `PageToolbar` con categorías y las tarjetas directamente sobre el fondo, agrupadas por catálogo: dos columnas desde 1024 px, una en pantallas menores. Toda la tarjeta es un enlace con «Reservar». El precio sale solo si existe. El buscador aparece desde 6 servicios.
+
+### Diálogos con SweetAlert2 (2026-12-29)
+
+- Entrada única: `fireSwal` en `app/components/ui/swal.ts`, con los estilos en `ui/swal.css` (tokens de `globals.css`): 420 px, radio 16, espacio 24, título 22/600, texto 14, botones de 44 px con radio 8. No llamar a `Swal.fire` directamente ni estilizar un diálogo suelto.
+- Se carga con `import()`, solo donde se usa. Los nombres de personas, negocios o servicios van en `text` o como elementos, nunca en `title` o `html` en texto.
+- Los diálogos existentes (`ConfirmDialog`, bloqueos, detalle de cita) siguen con `<dialog>`; no se migraron.
+- Reserva (`calendar/booking-swal.ts`): «Confirmar cita» pregunta por la nota; «Sí» la pide, «No» reserva sin nota; cancelar, Escape o el fondo no reservan. Mientras se envía no se puede cerrar. 401 y 409 cierran el diálogo y se resuelven en la página; los demás errores se muestran dentro y conservan la nota. El resultado usa el estado que devolvió el servidor y solo menciona el correo si el proveedor lo aceptó o falló.

@@ -27,7 +27,8 @@
     "next": "16.4.6",
     "qrcode": "1.5.4",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "sweetalert2": "11.26.26"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",

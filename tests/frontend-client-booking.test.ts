@@ -4,11 +4,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceDetailPage from "@/app/(app)/services/[id]/page";
+import { Swal } from "@/app/components/ui/swal";
 import { apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
 
 // Actual booking page/calendar; only session navigation and API transport are simulated.
 // These checks do not prove database integrity, email delivery or remote authorization.
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }), useRouter: () => ({ push }) }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const slot = { id: 11, startsAt: "2099-01-05T15:00:00.000Z", endsAt: "2099-01-05T15:30:00.000Z", durationMinutes: 30, mode: "EXACT", capacity: 1, remaining: 1, venue: { id: 4, name: "Sala QA", address: null, information: null } };
 const options = { service: { id: 22, name: "Servicio QA", business: "Negocio QA", durationMinutes: 30 }, slots: [slot] };
@@ -24,32 +26,95 @@ beforeEach(() => {
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.mocked(apiGet).mockResolvedValue(ok(options));
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { Swal.close(); cleanup(); vi.restoreAllMocks(); });
 async function setup() {
     render(createElement(ServiceDetailPage));
     await screen.findByRole("heading", { name: "Servicio QA" });
     await userEvent.click(screen.getByRole("radio"));
-    return screen.getByRole("textbox", { name: /nota al negocio.*opcional/ });
 }
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+/** «Confirmar cita» de la fila; devuelve el diálogo que pregunta por la nota. */
+async function ask() {
+    await press("Confirmar cita");
+    return screen.findByRole("dialog", { name: "¿Deseas agregar una nota?" });
+}
+async function openNote() {
+    await ask();
+    await press("Sí, agregar nota");
+    const dialog = await screen.findByRole("dialog", { name: "Agrega tu nota" });
+    return { dialog, note: within(dialog).getByRole("textbox") as HTMLTextAreaElement, confirm: within(dialog).getByRole("button", { name: "Confirmar cita" }) };
+}
+const booked = (extra = {}) => ok({ appointment: { id: 88, dueDate: slot.startsAt, endsAt: slot.endsAt, status: "confirmed", venue: slot.venue, ...extra }, email: "failed" });
 
 describe("VB-94 client booking and recovery", () => {
-    it("submits one real slot payload while pending and confirms independently of email", async () => {
+    it("asks for the note only after confirming and sends one request while pending", async () => {
         const pending = deferred();
         vi.mocked(apiPost).mockImplementationOnce(() => pending.promise);
-        const note = await setup();
-        expect(document.getElementById(note.getAttribute("aria-describedby")!)?.textContent).toContain("No escribas datos de salud");
+        await setup();
+        expect(screen.queryByRole("textbox")).toBeNull();
+        const { dialog, note, confirm } = await openNote();
+        expect(note.rows).toBe(3);
+        expect(note.maxLength).toBe(500);
+        expect(document.getElementById(note.getAttribute("aria-describedby")!)?.textContent).toContain("No incluyas información sensible");
         await userEvent.type(note, "Nota QA");
-        const confirm = screen.getByRole("button", { name: "Confirmar cita" });
+        expect(within(dialog).getByText("7/500")).toBeTruthy();
         fireEvent.click(confirm); fireEvent.click(confirm);
-        expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment", { serviceId: 22, dueDate: slot.startsAt, slotId: 11, venueId: 4, description: "Nota QA" });
-        expect((note as HTMLTextAreaElement).disabled).toBe(true);
-        expect((screen.getByRole("button", { name: "Actualizar horarios" }) as HTMLButtonElement).disabled).toBe(true);
-        await act(async () => pending.resolve(ok({ appointment: { id: 88, dueDate: slot.startsAt, venue: slot.venue }, email: "failed" })));
-        const heading = screen.getByRole("heading", { name: "Cita confirmada" });
-        expect(document.activeElement).toBe(heading);
+        await waitFor(() => expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment", { serviceId: 22, dueDate: slot.startsAt, slotId: 11, venueId: 4, description: "Nota QA" }));
+        expect(note.disabled).toBe(true);
+        expect((within(dialog).getByText("Volver") as HTMLButtonElement).disabled).toBe(true);
+        // Nothing closes it, and nothing claims success, before the server answers.
+        fireEvent.keyDown(note, { key: "Escape" });
+        expect(dialog.isConnected).toBe(true);
+        expect(screen.queryByText("¡Cita agendada correctamente!")).toBeNull();
+        await act(async () => pending.resolve(booked()));
+        const done = await screen.findByRole("dialog", { name: "¡Cita agendada correctamente!" });
+        expect(done.textContent).toContain("Ya tienes una notificación con los detalles");
+        expect(done.textContent).toContain("El correo no pudo enviarse");
+        for (const text of ["Servicio QA", "Negocio QA", "lunes, 5 de enero de 2099", "Sala QA"]) expect(within(done).getByText(text)).toBeTruthy();
+        await press("Entendido");
+        const heading = await screen.findByRole("heading", { name: "Cita confirmada" });
+        await waitFor(() => expect(document.activeElement).toBe(heading));
         expect(screen.getByText(/El correo de confirmación no pudo enviarse/)).toBeTruthy();
-        expect(screen.getByRole("link", { name: "Ver mis citas" }).getAttribute("href")).toBe("/my-appointments");
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
+        expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+    it("books without a note and opens Mis citas from the result", async () => {
+        vi.mocked(apiPost).mockResolvedValueOnce(booked());
+        await setup();
+        await ask();
+        await press("No, confirmar");
+        await screen.findByRole("dialog", { name: "¡Cita agendada correctamente!" });
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment", expect.objectContaining({ description: "" }));
+        await press("Ver mis citas");
+        await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/my-appointments"));
+    });
+    it("books nothing when the person cancels, and keeps the draft between dialogs", async () => {
+        await setup();
+        await ask();
+        // A stray second click behind the dialog must not refresh the hours under it.
+        fireEvent.click(screen.getByText("Actualizar horarios"));
+        expect(apiGet).toHaveBeenCalledTimes(1);
+        await press("Cancelar");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Confirmar cita" })));
+        await userEvent.type((await openNote()).note, "Borrador QA");
+        await press("Volver");
+        await screen.findByRole("dialog", { name: "¿Deseas agregar una nota?" });
+        await press("Sí, agregar nota");
+        await waitFor(() => expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Borrador QA"));
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect((screen.getByRole("radio") as HTMLInputElement).checked).toBe(true);
+        expect(apiPost).not.toHaveBeenCalled();
+    });
+    it("says the appointment is pending when the server did not confirm it", async () => {
+        vi.mocked(apiPost).mockResolvedValueOnce(booked({ status: "pending" }));
+        await setup();
+        await ask();
+        await press("No, confirmar");
+        const dialog = await screen.findByRole("dialog", { name: "Tu cita está pendiente de confirmación" });
+        expect(dialog.textContent).not.toContain("notificación");
+        expect(screen.queryByText("¡Cita agendada correctamente!")).toBeNull();
     });
     it("shows the hours of the chosen day at once, clears the old hour and moves focus to them", async () => {
         const next = { ...slot, id: 12, startsAt: "2099-01-07T21:00:00.000Z", endsAt: "2099-01-07T21:30:00.000Z" };
@@ -90,10 +155,16 @@ describe("VB-94 client booking and recovery", () => {
         // Enter on the hour must not confirm either.
         await userEvent.type(second, "{Enter}", { skipClick: true });
         expect(apiPost).not.toHaveBeenCalled();
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
+        const { dialog, note, confirm } = await openNote();
+        await userEvent.type(note, "Reintento QA");
+        await userEvent.click(confirm);
         expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment", expect.objectContaining({ slotId: 12, dueDate: next.startsAt }));
-        // A recoverable error keeps the chosen hour ready to retry.
-        await screen.findByRole("alert");
+        // A recoverable error stays in the dialog with the note, ready to retry.
+        await within(dialog).findByText("Fallo QA 500");
+        expect(note.disabled).toBe(false);
+        expect(note.value).toBe("Reintento QA");
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect((second as HTMLInputElement).checked).toBe(true);
         expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
     });
@@ -123,59 +194,66 @@ describe("VB-94 client booking and recovery", () => {
     });
     it("preserves the note and service return destination when the session expires", async () => {
         vi.mocked(apiPost).mockResolvedValueOnce(fail(401));
-        const note = await setup();
+        await setup();
+        const { note, confirm } = await openNote();
         await userEvent.type(note, "Conservar QA");
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
-        const alert = screen.getByRole("alert");
-        expect(alert.textContent).toContain("El horario todavía no está reservado");
-        expect(document.activeElement).toBe(alert);
-        expect((note as HTMLTextAreaElement).value).toBe("Conservar QA");
+        await userEvent.click(confirm);
+        const alert = (await screen.findByText(/El horario todavía no está reservado/));
+        await waitFor(() => expect(document.activeElement).toBe(alert));
+        expect(screen.queryByRole("dialog")).toBeNull();
         expect((screen.getByRole("radio") as HTMLInputElement).checked).toBe(true);
         expect(screen.getByRole("link", { name: "Inicia sesión para continuar" }).getAttribute("href")).toBe("/login?next=/services/22");
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole("heading", { name: "Cita confirmada" })).toBeNull();
+        expect((await openNote()).note.value).toBe("Conservar QA");
     });
     it("invalidates a conflicting choice, preserves the note and requires another deliberate confirmation", async () => {
         vi.mocked(apiPost).mockResolvedValueOnce(fail(409));
-        const note = await setup();
+        await setup();
+        const { note, confirm } = await openNote();
         await userEvent.type(note, "Nota retenida QA");
         const replacement = { ...slot, id: 12, startsAt: "2099-01-05T16:00:00.000Z", endsAt: "2099-01-05T16:30:00.000Z" };
         vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [replacement] }));
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
-        await screen.findByRole("heading", { name: "Servicio QA" });
-        expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Nota retenida QA");
+        await userEvent.click(confirm);
+        await screen.findByText("Fallo QA 409");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiGet).toHaveBeenCalledTimes(2);
         expect(apiPost).toHaveBeenCalledTimes(1);
         const list = screen.getByRole("region", { name: "lunes, 5 de enero" });
         await userEvent.click(within(list).getByRole("radio"));
-        expect(screen.getByRole("button", { name: "Confirmar cita" })).toBeTruthy();
+        expect((await openNote()).note.value).toBe("Nota retenida QA");
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
     it("keeps the note during refresh, clears the old choice and prevents booking stale availability", async () => {
-        const note = await setup();
-        await userEvent.type(note, "Conservar al actualizar QA");
+        await setup();
+        await userEvent.type((await openNote()).note, "Conservar al actualizar QA");
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         const pending = deferred();
         vi.mocked(apiGet).mockImplementationOnce(() => pending.promise);
         await userEvent.click(screen.getByRole("button", { name: "Actualizar horarios" }));
         expect(screen.getByRole("status").textContent).toBe("Cargando horarios…");
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         await act(async () => pending.resolve(ok(options)));
-        expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Conservar al actualizar QA");
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
+        await userEvent.click(screen.getByRole("radio"));
+        expect((await openNote()).note.value).toBe("Conservar al actualizar QA");
         expect(apiPost).not.toHaveBeenCalled();
     });
     it("recovers when a conflict refresh fails without silently resubmitting the reservation", async () => {
         vi.mocked(apiPost).mockResolvedValueOnce(fail(409));
-        const note = await setup();
+        await setup();
+        const { note, confirm } = await openNote();
         await userEvent.type(note, "Conflicto QA");
         vi.mocked(apiGet).mockResolvedValueOnce(fail(503));
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar cita" }));
+        await userEvent.click(confirm);
         await screen.findByRole("heading", { name: "No se pudieron actualizar los horarios" });
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
+        // Behind the closing dialog the page takes no action yet.
+        await screen.findByText("Fallo QA 409");
         await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
         await screen.findByRole("heading", { name: "Servicio QA" });
-        expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Conflicto QA");
         expect(screen.queryByRole("alert")).toBeNull();
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(apiGet).toHaveBeenCalledTimes(3);
