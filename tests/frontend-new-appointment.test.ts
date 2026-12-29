@@ -23,10 +23,10 @@ const slotAt = (hour: string, minutes = 30, id: number | null = null) => {
     return { id, startsAt: startsAt.toISOString(), endsAt: new Date(+startsAt + minutes * 60_000).toISOString(), durationMinutes: minutes, venue: { id: 4, name: "Local" }, mode: "INTERVALS", remaining: 1, capacity: 1 } as unknown as BookingSlot;
 };
 const services = [{ id: 1, state: true, name: "Corte", durationMinutes: 30, priceAmount: "12000", currency: "CRC" }, { id: 2, state: true, name: "Tinte", durationMinutes: 60, priceAmount: null, currency: null }];
-let slots: Record<number, BookingSlot[]>;
+let slots: Record<number, BookingSlot[]>, recent: (number | null)[];
 const onClose = vi.fn(), onCreated = vi.fn(), onView = vi.fn();
 const saved = (notified: boolean) => ok({ appointment: { id: 77, dueDate: slotAt("10:00").startsAt, endsAt: null, status: "confirmed" }, notified, email: null });
-const open = (start: AppointmentStart = {}) => render(createElement(NewAppointmentDrawer, { business: { id: 7, name: "Barbería QA" } as OwnedBusiness, start, onClose, onCreated, onView }));
+const open = (start: AppointmentStart = {}) => render(createElement(NewAppointmentDrawer, { business: { id: 7, name: "Barbería QA" } as OwnedBusiness, ownerId: 3, start, onClose, onCreated, onView }));
 const drawer = () => screen.getByRole("dialog", { name: "Nueva cita" });
 const submit = () => userEvent.click(within(drawer()).getByRole("button", { name: "Agendar cita" }));
 const popup = async (title: string) => { await waitFor(() => expect(Swal.getTitle()?.textContent).toBe(title)); return Swal.getPopup()!; };
@@ -38,11 +38,13 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    recent = [];
     slots = { 1: [slotAt("10:00"), slotAt("10:30"), slotAt("15:00")], 2: [slotAt("15:00", 60)] };
     vi.mocked(apiPost).mockReset();
     vi.mocked(apiGet).mockReset().mockImplementation(async url => {
         const slot = /service\/(\d+)\/slots/.exec(url);
         if (slot) return ok({ slots: slots[Number(slot[1])] });
+        if (url.includes("/appointment?")) return ok({ appointments: recent.map(userId => ({ userId })) });
         if (url.includes("/clients")) return ok({ clients: [{ id: 5, name: "Ana", last_name: "Pérez", email: "ana@qa.test", block: null }, { id: 6, name: "Beto", last_name: "Mora", email: "beto@qa.test", block: { reason: null } }], external: [{ id: 8, name: "Carla Soto", phone: "88881234", email: null }] });
         if (url.includes("/catalog")) return ok({ catalogs: [{ id: 1, name: "C", services }], services, pagination: { hasNextPage: false } });
         throw Error(`Unexpected request ${url}`);
@@ -59,11 +61,13 @@ describe("new appointment drawer", () => {
         open({ day, start: 600 });
         await screen.findByRole("combobox", { name: "Servicio" });
         expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Nueva cita" }));
-        await userEvent.type(screen.getByRole("searchbox", { name: "Buscar cliente por nombre o correo" }), "perez");
+        await userEvent.type(screen.getByRole("searchbox", { name: "Buscar cliente" }), "perez");
         await userEvent.click(screen.getByRole("button", { name: /Ana Pérez/ }));
         await pickService(1);
-        await waitFor(() => expect((within(drawer()).getAllByRole("radio", { checked: true })[0] as HTMLInputElement).name).toMatch(/time$/));
+        await waitFor(() => expect(within(drawer()).getByRole("button", { name: /^Hora/ }).textContent).toContain("10:00"));
         expect(drawer().textContent).toMatch(/12.?000/);
+        expect(within(drawer()).getByRole("status", { name: "Duración" }).textContent).toBe("30 minutos");
+        expect(drawer().querySelector("footer")!.textContent).toMatch(/Corte · Ana Pérez.*10:00.*30 minutos/);
         let answer!: (value: never) => void;
         vi.mocked(apiPost).mockReturnValue(new Promise(resolve => { answer = resolve; }) as never);
         await submit();
@@ -89,12 +93,18 @@ describe("new appointment drawer", () => {
         await userEvent.click(screen.getByRole("radio", { name: /Cliente externo/ }));
         expect(screen.queryByRole("switch", { name: "Notificar al cliente" })).toBeNull();
         await pickService(1);
-        await submit();
-        const name = screen.getByRole("textbox", { name: /Nombre/ });
-        expect(screen.getByText("Escribe el nombre del cliente.")).toBeTruthy();
-        expect(document.activeElement).toBe(name);
-        await userEvent.type(name, "Diego Ruiz");
-        await userEvent.type(screen.getByRole("textbox", { name: /Teléfono/ }), "8888 0000");
+        const book = within(drawer()).getByRole("button", { name: "Agendar cita" }) as HTMLButtonElement;
+        await screen.findByText("Para agendar falta el nombre del cliente.");
+        expect(book.disabled).toBe(true);
+        await userEvent.type(screen.getByRole("textbox", { name: "Nombre del cliente" }), "Diego Ruiz");
+        const phone = screen.getByRole("textbox", { name: /Teléfono/ });
+        await userEvent.type(phone, "8888");
+        expect(screen.queryByText("Revisa el teléfono.")).toBeNull();
+        await userEvent.tab();
+        expect(screen.getByText("Revisa el teléfono.")).toBeTruthy();
+        expect(book.disabled).toBe(true);
+        await userEvent.type(phone, " 0000");
+        expect(book.disabled).toBe(false);
         await userEvent.click(screen.getByText("Información adicional"));
         await userEvent.click(screen.getByRole("radio", { name: "WhatsApp" }));
         await userEvent.type(screen.getByRole("textbox", { name: "Agregar nota interna" }), "Prefiere tarde");
@@ -112,6 +122,7 @@ describe("new appointment drawer", () => {
     it("keeps the form and asks for the hours again when someone takes the time", async () => {
         open({ day, start: 600, client: { type: "external", id: 8, name: "Carla Soto" } });
         await pickService(1);
+        await screen.findByText(/Corte · Carla Soto/);
         await submit();
         await popup("¿Agendar esta cita?");
         const before = slotCalls();
@@ -122,13 +133,16 @@ describe("new appointment drawer", () => {
         await waitFor(() => expect(document.activeElement).toBe(alert));
         await waitFor(() => expect(slotCalls()).toBe(before + 1));
         expect(within(drawer()).getByText("Carla Soto")).toBeTruthy();
-        await waitFor(() => expect(within(drawer()).queryAllByRole("radio", { checked: true }).filter(input => (input as HTMLInputElement).name.endsWith("time"))).toHaveLength(0));
+        // The hours left open by themselves, so choosing another one is a single step.
+        await userEvent.click(await within(drawer()).findByRole("radio", { name: /3:00/ }));
+        await waitFor(() => expect((within(drawer()).getByRole("button", { name: "Agendar cita" }) as HTMLButtonElement).disabled).toBe(false));
         expect(onCreated).not.toHaveBeenCalled();
     });
 
     it("stays in the summary to retry after a server failure", async () => {
         open({ day, start: 600, client: { type: "external", id: 8, name: "Carla Soto" } });
         await pickService(1);
+        await screen.findByText(/Corte · Carla Soto/);
         await submit();
         await popup("¿Agendar esta cita?");
         vi.mocked(apiPost).mockResolvedValueOnce(failed(503, "El servicio no está disponible temporalmente.")).mockResolvedValueOnce(saved(false));
@@ -153,7 +167,7 @@ describe("new appointment drawer", () => {
     it("finds an unknown account only with the whole email, and offers the external path", async () => {
         open();
         await screen.findByRole("combobox", { name: "Servicio" });
-        const search = screen.getByRole("searchbox", { name: "Buscar cliente por nombre o correo" });
+        const search = screen.getByRole("searchbox", { name: "Buscar cliente" });
         await userEvent.type(search, "beto");
         expect((screen.getByRole("button", { name: /Beto Mora/ }) as HTMLButtonElement).disabled).toBe(true);
         await userEvent.clear(search);
@@ -167,10 +181,38 @@ describe("new appointment drawer", () => {
         expect((screen.getByRole("textbox", { name: /Correo/ }) as HTMLInputElement).value).toBe("nora@qa.test");
     });
 
+    it("offers up to three recent accounts, without blocked, external or repeated people, and folds after choosing", async () => {
+        recent = [6, null, 5, 5, 99];
+        open();
+        const list = await screen.findByRole("list", { name: "Clientes recientes" });
+        expect(within(list).getAllByRole("button")).toHaveLength(1);
+        const url = new URL(String(vi.mocked(apiGet).mock.calls.find(([path]) => String(path).includes("/appointment?"))![0]), "http://test");
+        expect(Object.fromEntries(url.searchParams)).toMatchObject({ ownerId: "3", businessId: "7" });
+        await userEvent.click(within(list).getByRole("button", { name: /Ana Pérez/ }));
+        expect(screen.queryByRole("list", { name: "Clientes recientes" })).toBeNull();
+        expect(screen.queryByRole("searchbox")).toBeNull();
+        expect(screen.getByRole("button", { name: "Cambiar cliente: Ana Pérez" })).toBeTruthy();
+    });
+
+    it("keeps the hour visible but closed until there is a service, then proposes the first free day", async () => {
+        open();
+        const hour = () => within(drawer()).getByRole("button", { name: /^Hora/ }) as HTMLButtonElement;
+        await screen.findByText("Elige un servicio primero.");
+        expect(hour().disabled).toBe(true);
+        await pickService(1);
+        await waitFor(() => expect(hour().getAttribute("aria-expanded")).toBe("true"));
+        expect(within(drawer()).getByRole("button", { name: /^Fecha/ }).textContent).toContain("12 ene");
+        // Proposing a day never chooses the hour.
+        expect(hour().textContent).toContain("Elegir horario");
+        await userEvent.keyboard("{Escape}");
+        expect(hour().getAttribute("aria-expanded")).toBe("false");
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it("asks before discarding what was written", async () => {
         open();
         await userEvent.click(screen.getByRole("radio", { name: /Cliente externo/ }));
-        await userEvent.type(screen.getByRole("textbox", { name: /Nombre/ }), "Eva");
+        await userEvent.type(screen.getByRole("textbox", { name: "Nombre del cliente" }), "Eva");
         await userEvent.click(within(drawer()).getByRole("button", { name: "Cancelar" }));
         expect(onClose).not.toHaveBeenCalled();
         expect(screen.getByRole("alertdialog", { name: "Cita sin guardar" })).toBeTruthy();

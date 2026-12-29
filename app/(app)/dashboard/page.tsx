@@ -370,7 +370,7 @@ export default function DashboardPage() {
                     onNew={client => startAppointment({ client })} onOpen={viewAppointment} />
             )}
             </PageLayout>
-            {newAppointment && !creating && <NewAppointmentDrawer key={`${business.id}:${newAppointment.key}`} business={business} start={newAppointment.start} onClose={() => setNewAppointment(null)}
+            {newAppointment && !creating && <NewAppointmentDrawer key={`${business.id}:${newAppointment.key}`} business={business} ownerId={user.id} start={newAppointment.start} onClose={() => setNewAppointment(null)}
                 onCreated={() => setCreated(value => value + 1)} onView={viewAppointment} />}
             </div>
         </>

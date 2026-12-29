@@ -830,3 +830,7 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
   sits below the appointments, so pressing or dragging never edits one.
 - Run prisma/proposals/0012_owner-appointments.sql together with this code: the
   previous version requires a non-null `userId`.
+- The panel follows the owner's reference (2026-12-29): 584px drawer, one scroll, paired
+  fields (new-appointment/fields.tsx), one picker open at a time below its row, and the
+  submit button stays disabled while `missingFields` names what is left in the footer.
+  Recent accounts come from the owner's latest appointments; never list other accounts.

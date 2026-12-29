@@ -17,7 +17,6 @@ export interface AppointmentDraft {
     slot: BookingSlot | null; source: BookingSource | ""; note: string; notify: boolean;
 }
 export type CreatedAppointment = { appointment: { id: number; dueDate: string; endsAt: string | null; status: string }; notified: boolean; email: BookingEmailOutcome | null };
-export type Problem = { field: "client" | "phone" | "email" | "service" | "time"; message: string };
 
 const minuteOf = (instant: string, day: string) => (+new Date(instant) - +calendarInstant(day, "00:00")) / 60_000;
 const spoken = (day: string, minutes: number) => clockTime.format(+calendarInstant(day, "00:00") + minutes * 60_000);
@@ -45,17 +44,27 @@ export function slotFor(slots: BookingSlot[], { day, start, end }: AppointmentSt
 export const sameSlot = (slots: BookingSlot[], slot: BookingSlot | null) =>
     slot && (slots.find(item => item.startsAt === slot.startsAt && item.venue?.id === slot.venue?.id) ?? null);
 
-export function findProblem(draft: AppointmentDraft, serviceId: number | null): Problem | null {
+const phoneOk = (phone: string) => !phone.trim() || (phone.replace(/\D/g, "").length >= 7 && /^[+\d][\d\s().-]*$/.test(phone.trim()));
+/** Los datos de contacto son opcionales; si se escriben, deben servir. */
+export const contactErrors = ({ phone, email }: Pick<AppointmentDraft, "phone" | "email">) => ({
+    phone: phoneOk(phone) ? "" : "Revisa el teléfono.", email: !email.trim() || validEmail(email.trim()) ? "" : "Revisa el correo."
+});
+
+/** Lo que falta para poder agendar, en el orden del formulario. */
+export function missingFields(draft: AppointmentDraft, serviceId: number | null): string[] {
+    const missing: string[] = [];
     if (!draft.client) {
-        if (draft.type === "account") return { field: "client", message: "Busca y elige a tu cliente." };
-        if (!draft.name.trim()) return { field: "client", message: "Escribe el nombre del cliente." };
-        const digits = draft.phone.replace(/\D/g, "").length;
-        if (draft.phone.trim() && (digits < 7 || !/^[+\d][\d\s().-]*$/.test(draft.phone.trim()))) return { field: "phone", message: "Revisa el teléfono." };
-        if (draft.email.trim() && !validEmail(draft.email.trim())) return { field: "email", message: "Revisa el correo." };
+        if (draft.type === "account") missing.push("el cliente");
+        else {
+            if (!draft.name.trim()) missing.push("el nombre del cliente");
+            const { phone, email } = contactErrors(draft);
+            if (phone) missing.push("corregir el teléfono");
+            if (email) missing.push("corregir el correo");
+        }
     }
-    if (!serviceId) return { field: "service", message: "Elige el servicio." };
-    if (!draft.slot) return { field: "time", message: "Elige la hora de la cita." };
-    return null;
+    if (!serviceId) missing.push("el servicio");
+    if (!draft.slot) missing.push("la hora");
+    return missing;
 }
 
 export function appointmentBody(draft: AppointmentDraft, serviceId: number) {
@@ -68,6 +77,11 @@ export function appointmentBody(draft: AppointmentDraft, serviceId: number) {
         ...(draft.source && { source: draft.source }), ...(draft.note.trim() && { internalNote: draft.note.trim() }),
         ...(draft.type === "account" && { notify: draft.notify })
     };
+}
+
+/** Las últimas personas distintas con cita, de la más reciente a la más antigua. */
+export function recentAccounts<T extends { id: number; block: unknown }>(clients: T[], recent: (number | null)[], limit = 3) {
+    return [...new Set(recent)].flatMap(id => clients.find(client => client.id === id && !client.block) ?? []).slice(0, limit);
 }
 
 /** Cada palabra debe estar en el nombre o el correo, sin importar tildes. */
