@@ -409,6 +409,24 @@ describe("unified business schedule", () => {
         expect((await schedule.GET(req(range()))).status).toBe(404);
     });
 
+    it("keeps the reason of a block private to its business", async () => {
+        const url = `/schedule-block?businessId=${bizB}`;
+        const range = { startsAt: `${day(25)}T12:00`, endsAt: `${day(25)}T13:00` };
+        for (const reason of ["x".repeat(101), 7]) expect((await blocks.POST(req(url, "POST", { ...range, reason }))).status).toBe(400);
+        const first = await blocks.POST(req(url, "POST", range));
+        expect((await first.json()).data.block.reason).toBeNull();
+        // Repetir el mismo bloqueo no lo duplica; solo completa el motivo.
+        const second = await (await blocks.POST(req(url, "POST", { ...range, reason: " Cita médica " }))).json();
+        expect(second.data.block.reason).toBe("Cita médica");
+        const saved = (await (await blocks.GET(req(`${url}&from=${day(25)}&to=${day(26)}`))).json()).data.blocks as { id: number }[];
+        expect(saved).toHaveLength(1);
+        expect(JSON.stringify(await (await slots.GET(req("/slots"), ctx("serviceId", serviceB))).json())).not.toContain("Cita médica");
+        signIn(ownerA);
+        expect((await blocks.GET(req(`${url}&from=${day(25)}&to=${day(26)}`))).status).toBe(404);
+        signIn(ownerB);
+        expect((await blocks.DELETE(req(`${url}&id=${saved[0].id}`, "DELETE"))).status).toBe(200);
+    });
+
     it("saves the weekly schedule without a service or venue for every service", async () => {
         const fresh = await prisma.business.create({ data: { name: "Horario abierto", description: "", ownerId: ownerB.id } });
         await authorizeFixtureBusiness(ownerB.id, fresh.id);

@@ -164,7 +164,7 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/business-schedule/weekly": return { query: scope, body: {
             venueId: fx.venueId, serviceIds: [fx.serviceId], days: [{ weekDay: "Monday", hours: [{ start: "09:00", end: "12:00" }] }] } };
         case "GET /v1/schedule-block": return { query: scope, body: undefined };
-        case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00` } };
+        case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00`, reason: "Fuzz" } };
         case "DELETE /v1/schedule-block": return { query: `${scope}&id=${fx.blockId}`, body: undefined };
         case "DELETE /v1/service/[serviceId]":
             // A service with upcoming appointments answers 409.

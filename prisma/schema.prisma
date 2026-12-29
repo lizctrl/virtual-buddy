@@ -353,6 +353,8 @@ model ScheduleBlock {
   startsAt   DateTime
   endsAt     DateTime
   state      Boolean  @default(true)
+  /// Private note for the owner. Never part of public availability.
+  reason     String?
 
   business Business @relation(fields: [businessId], references: [id])
 

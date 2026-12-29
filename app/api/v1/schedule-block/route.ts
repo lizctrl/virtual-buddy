@@ -71,14 +71,21 @@ async function handlePOST(request: NextRequest) {
         return Response.json(ApiResponse.invalidParameter("El bloqueo debe terminar después de su inicio y de la hora actual."), { status: 400 });
     }
 
+    const reason = typeof data.reason === "string" ? data.reason.trim() : "";
+    if (reason.length > 100 || (data.reason != null && typeof data.reason !== "string")) {
+        return Response.json(ApiResponse.invalidParameter("El motivo admite hasta 100 caracteres."), { status: 400 });
+    }
+
     const block = await prisma.$transaction(async tx => {
         await lockCalendar(tx, access.businessId);
         await requireCommercialBusiness(access.ownerId, access.businessId, tx);
         const existing = await tx.scheduleBlock.findFirst({
             where: { businessId: access.businessId, startsAt, endsAt, state: true }
         });
-        return existing ?? tx.scheduleBlock.create({
-            data: { businessId: access.businessId, startsAt, endsAt }
+        if (existing) return reason && reason !== existing.reason
+            ? tx.scheduleBlock.update({ where: { id: existing.id }, data: { reason } }) : existing;
+        return tx.scheduleBlock.create({
+            data: { businessId: access.businessId, startsAt, endsAt, reason: reason || null }
         });
     });
     return Response.json(ApiResponse.success("Horario bloqueado.", { block }), { status: 201 });
