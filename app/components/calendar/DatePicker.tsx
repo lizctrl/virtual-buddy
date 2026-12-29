@@ -43,7 +43,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
     }
     return <fieldset disabled={disabled} className={`min-w-0 text-neutral-900 ${bare ? "" : "rounded-xl border border-brand-100 bg-white p-2"}`}>
         <legend className={bare ? "sr-only" : "px-1 text-sm font-semibold"}>{label}</legend>
-        <CalendarToolbar label={monthLabel.format(first)} onMove={move} onToday={bare ? undefined : () => setMonth(today.slice(0, 7))} />
+        <CalendarToolbar compact={!!availableDays} label={monthLabel.format(first)} onMove={move} onToday={bare ? undefined : () => setMonth(today.slice(0, 7))} />
         <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
             {monthDays(first).map(date => {
                 const key = dayKey(date);
@@ -53,14 +53,17 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
                     onClick={() => chooseDay(key)}
-                    className={`date-picker-day relative flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${value === key ? "bg-brand-700 text-white" : availableDays && available ? "bg-brand-50 font-semibold text-brand-900 hover:bg-brand-100" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}>
-                    <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>
-                    {availableDays && available && <span className="text-[8px] leading-none" aria-hidden="true">●</span>}
+                    className={`date-picker-day relative flex min-w-0 flex-col items-center justify-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${availableDays ? "group/day min-h-11 rounded-xl lg:min-h-10" : `min-h-10 rounded-lg ${value === key ? "bg-brand-700 text-white" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}`}>
+                    {/* Con días disponibles se elige como en el teléfono: círculo en el día y punto si hay horarios. */}
+                    {availableDays ? <>
+                        <span className={`grid size-8 place-items-center rounded-full text-base ${value === key ? "bg-brand-700 font-semibold text-white" : available ? "font-semibold text-ink group-hover/day:bg-brand-100" : "font-normal"} ${key === today && value !== key ? "text-brand-700! underline decoration-2 underline-offset-4" : ""}`}>{date.getUTCDate()}</span>
+                        <span aria-hidden="true" className={`mt-0.5 size-1 rounded-full ${available ? "bg-brand" : ""}`} />
+                    </> : <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>}
                 </button>;
             })}
         </MonthGrid>
         {bare && <CalendarKeyboardHelp hidden id={`${id}-help`} />}
-        {availableDays && <p id={`${id}-hint`} role="status" className="mt-2 text-xs text-neutral-600">{availableDays.some(day => day.startsWith(month)) ? "Los días con punto tienen horarios disponibles." : "No hay horarios en este mes. Prueba con otro."}</p>}
+        {availableDays && <p id={`${id}-hint`} role="status" className={`mt-2 text-xs text-neutral-600 ${availableDays.some(day => day.startsWith(month)) ? "lg:sr-only" : ""}`}>{availableDays.some(day => day.startsWith(month)) ? "Los días con punto tienen horarios disponibles." : "No hay horarios en este mes. Prueba con otro."}</p>}
         {!bare && <details className="mt-2 text-xs text-neutral-600">
             <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-brand-600">Escribir fecha manualmente</summary>
             <label htmlFor={id} className="mt-1 block">Fecha exacta</label>

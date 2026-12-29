@@ -96,7 +96,7 @@ describe("shared calendar presentation", () => {
         const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: "", disabled: false, onChange() {} }));
         expect(html).toContain("Completa");
         expect(html).toMatch(/<input[^>]*disabled=""/);
-        expect(html).not.toContain("✓");
+        expect(html).not.toContain("lucide-check");
     });
     it("uses one duration-sized event for a group rather than one per participant", () => {
         const entry: AvailabilityEntry = { id: 1, date: "2026-12-15", mode: "GROUP", replacesWeekly: false, durationMinutes: 90, capacity: 12,
@@ -127,13 +127,13 @@ describe("booking calendar and shared timeline lanes", () => {
         expect(html).toMatch(/data-calendar-day="2026-12-16"[^>]*sin horarios disponibles/);
         expect(html).not.toContain("Horario bloqueado");
         expect(html).toMatch(/11:00[^<]*p/);
-        expect(html).toContain('aria-label="Noche"');
+        expect(html).toMatch(/>11 p\. m\.</);
     });
     it("shows the real server count once and keeps the choice disabled while submitting", () => {
         const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: slot.startsAt, disabled: true, onChange() {} }));
         expect(html.match(/type="radio"/g)).toHaveLength(1);
         expect(html).toContain(">2 de 4 cupos<");
-        expect(html).toContain("✓");
+        expect(html).toContain("lucide-check");
         expect(html).toContain('<fieldset disabled=""');
     });
     it("tells hours apart by length and place only when they differ within the day", () => {
@@ -212,5 +212,22 @@ describe("VB-62 shared appointment list", () => {
         ] }));
         expect(html).toContain("Horario bloqueado · Todo el día");
         expect(html).not.toContain("No hay citas");
+    });
+});
+
+describe("booking hours as an agenda day", () => {
+    const at = (startsAt: string, durationMinutes: number, id: number): BookingSlot => ({ id, startsAt, durationMinutes, mode: "EXACT", capacity: 1, remaining: 1, venue: null,
+        endsAt: new Date(Date.parse(startsAt) + durationMinutes * 60_000).toISOString() });
+    const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(TimeSlotPicker, { slots, label: "Horas", value: "", disabled: false, onChange() {} }));
+    it("lists every start once, in order, under the hours that have openings", () => {
+        const html = render([at("2026-12-15T15:00:00Z", 45, 1), at("2026-12-15T15:45:00Z", 45, 2), at("2026-12-15T21:30:00Z", 45, 3)]);
+        expect([...html.matchAll(/font-semibold">([\d:]+)</g)].map(match => match[1])).toEqual(["9:00", "9:45", "3:30"]);
+        expect(html.match(/>9 a\. m\.</g)).toHaveLength(1);
+        expect(html).toMatch(/>9 a\. m\.</);
+        expect(html).toMatch(/>3 p\. m\.</);
+        expect(html).not.toMatch(/>12 p\. m\.</);
+    });
+    it("keeps the full Costa Rica range in the accessible name", () => {
+        expect(render([at("2026-12-15T17:30:00Z", 60, 1)])).toMatch(/aria-label="11:30\s+a\.\s+m\.\s+a\s+12:30\s+p\.\s+m\."/);
     });
 });

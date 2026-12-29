@@ -178,7 +178,7 @@ select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-ima
 .calendar-blocked { background: repeating-linear-gradient(135deg, #E3EBEA 0 6px, #F1F5F4 6px 12px); }
 /* El contorno va por dentro: por fuera lo tapan las celdas vecinas. */
 [data-calendar-day]:focus-visible { outline-offset: -3px; }
-.date-picker-day[aria-pressed="true"]:focus-visible { outline-color: white; }
+.date-picker-day.bg-brand-700:focus-visible { outline-color: white; }
 
 /* Pantallas de cuenta: campos altos y sin el fondo azul con que Chrome marca lo que rellena. */
 .auth-shell :is(input[type="email"], input[type="password"], input[type="text"], input[type="tel"], input:not([type])) { min-height: 3rem; padding-inline: .875rem; }

@@ -29,6 +29,7 @@ async function setup() {
     render(createElement(ServiceDetailPage));
     await screen.findByRole("heading", { name: "Servicio QA" });
     await userEvent.click(screen.getByRole("radio"));
+    await userEvent.click(screen.getByText("Agregar una nota"));
     return screen.getByRole("textbox", { name: "Nota para el negocio (opcional)" });
 }
 
@@ -62,10 +63,38 @@ describe("VB-94 client booking and recovery", () => {
         expect(document.activeElement).toBe(screen.getByRole("heading", { name: "miércoles, 7 de enero" }));
         expect(summary.textContent).toContain("Todavía no has elegido la hora");
         expect((screen.getByRole("button", { name: "Confirmar cita" }) as HTMLButtonElement).disabled).toBe(true);
-        const radio = within(screen.getByRole("group", { name: "Tarde" })).getByRole("radio") as HTMLInputElement;
+        const radio = within(screen.getByRole("group", { name: "Horarios del miércoles, 7 de enero" })).getByRole("radio") as HTMLInputElement;
         expect(radio.checked).toBe(false);
         await userEvent.click(radio);
         expect(summary.textContent).toContain("3:00");
+        // The arrows skip the days without hours and clear the choice too.
+        expect((screen.getByRole("button", { name: "Día siguiente con horarios" }) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(screen.getByRole("button", { name: "Día anterior con horarios" }));
+        expect(screen.getByRole("heading", { name: "lunes, 5 de enero" })).toBeTruthy();
+        expect(summary.textContent).toContain("Todavía no has elegido la hora");
+        expect(apiPost).not.toHaveBeenCalled();
+    });
+    it("offers day, week and month over the same published hours and keeps the choice between views", async () => {
+        const sameWeek = { ...slot, id: 12, startsAt: "2099-01-07T21:00:00.000Z", endsAt: "2099-01-07T21:30:00.000Z" };
+        const nextMonth = { ...slot, id: 13, startsAt: "2099-02-10T15:00:00.000Z", endsAt: "2099-02-10T15:30:00.000Z" };
+        vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [slot, sameWeek, nextMonth] }));
+        await setup();
+        const summary = screen.getByRole("region", { name: "Resumen de reserva" });
+        await userEvent.click(screen.getByRole("button", { name: "Semana" }));
+        expect(screen.getAllByRole("radio")).toHaveLength(2);
+        expect((screen.getByRole("radio", { name: /^lunes, 5 de enero, 9:00/ }) as HTMLInputElement).checked).toBe(true);
+        await userEvent.click(screen.getByRole("radio", { name: /^miércoles, 7 de enero, 3:00/ }));
+        expect(summary.textContent).toMatch(/miércoles, 7 de enero.*3:00/i);
+        await userEvent.click(screen.getByRole("button", { name: "Mes" }));
+        expect(screen.getByRole("heading", { name: "enero de 2099" })).toBeTruthy();
+        expect(screen.queryByRole("radio")).toBeNull();
+        expect(summary.textContent).toContain("3:00");
+        expect((screen.getByRole("button", { name: "Mes anterior con horarios" }) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(screen.getByRole("button", { name: "Mes siguiente con horarios" }));
+        await userEvent.click(screen.getByRole("button", { name: /10 de febrero de 2099, 1 horario$/ }));
+        expect(document.activeElement).toBe(screen.getByRole("heading", { name: "martes, 10 de febrero" }));
+        expect((screen.getByRole("radio") as HTMLInputElement).checked).toBe(false);
+        expect(apiGet).toHaveBeenCalledTimes(1);
         expect(apiPost).not.toHaveBeenCalled();
     });
     it("preserves the note and service return destination when the session expires", async () => {

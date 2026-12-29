@@ -14,7 +14,7 @@ import { apiGet, apiPost } from "@/app/lib/api/client";
 import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary } from "@/app/components/dashboard/panel-styles";
 import { slotTime } from "@/app/components/calendar/TimeSlotPicker";
-import { calendarDate, calendarTimeZone, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
+import { calendarDate, calendarTimeZone, maxAppointmentDescription } from "@/app/lib/calendar";
 
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
@@ -40,6 +40,7 @@ function Booking({ id }: { id: string }) {
     const [selectedDay, setSelectedDay] = useState("");
     const [selected, setSelected] = useState("");
     const [description, setDescription] = useState("");
+    const [noteOpen, setNoteOpen] = useState(false);
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [bookingError, setBookingError] = useState("");
     const [needsLogin, setNeedsLogin] = useState(false);
@@ -143,18 +144,18 @@ function Booking({ id }: { id: string }) {
     return (
         <div lang="es" className="min-w-0 pb-4">
             <div className="mx-auto max-w-[90rem]">
-                <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
-                    <AppIcon name="back" className="size-4 shrink-0" /> Explorar servicios
-                </Link>
-                <section className="mt-2 min-w-0 text-neutral-900">
+                <section className="min-w-0 text-neutral-900">
                     {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
+                    {(loadError || options && !days.length) && <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
+                        <AppIcon name="back" className="size-4 shrink-0" /> Explorar servicios
+                    </Link>}
                     {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
                     {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className={`mb-4 ${failedNotice}`}>{bookingError}</p>}
                     {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">Inicia sesión para continuar</Link>}
                     {options && (
                         <>
-                            <header className="mb-5 flex min-w-0 flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
-                                <div className="min-w-0 basis-full break-words sm:flex-1 sm:basis-auto">
+                            <header className="mb-5 flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                                <div className="min-w-0 flex-1 break-words">
                                     <p className="text-sm font-medium text-muted">{options.service.business}</p>
                                     <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-brand-700 sm:text-3xl">{options.service.name}</h1>
                                     <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-700">
@@ -164,17 +165,6 @@ function Booking({ id }: { id: string }) {
                                 </div>
                                 <PublicShare kind="service" id={options.service.id} name={options.service.name} />
                             </header>
-                            <ol aria-label="Progreso de reserva" className="mb-5 grid grid-cols-3 gap-2 text-xs sm:gap-4 sm:text-sm">
-                                {[
-                                    { label: "Servicio", complete: true, current: false },
-                                    { label: "Fecha y hora", complete: !!selectedSlot || !!confirmation, current: !selectedSlot && !confirmation },
-                                    { label: "Confirmar", complete: !!confirmation, current: !!selectedSlot && !confirmation }
-                                ].map((step, index) => <li key={step.label} aria-current={step.current ? "step" : undefined}
-                                    className={`flex min-w-0 flex-col items-start gap-2 rounded-lg px-2 py-3 sm:flex-row sm:items-center ${step.current ? "bg-brand-soft font-semibold text-brand-900" : "text-muted"}`}>
-                                    <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${step.complete ? "bg-brand-700 text-white" : step.current ? "border border-brand-300 text-brand-800" : "border border-neutral-200"}`}>{step.complete ? "✓" : index + 1}</span>
-                                    <span className="min-w-0 max-w-full break-words">{step.label}</span>
-                                </li>)}
-                            </ol>
                             {confirmation ? (<>
                                 <div role="status" className="max-w-3xl">
                                     <PanelSection id="booking-confirmed" icon="success" tone="green" title="Cita confirmada" text={`Reserva #${confirmation.appointment.id}`}>
@@ -204,54 +194,39 @@ function Booking({ id }: { id: string }) {
                                         No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
                                     </p>
                                 </div>
-                            ) : (
-                                <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
-                                    <div className="min-w-0 space-y-3">
-                                    <PanelSection id="booking-when" icon="calendar" tone="petrol" title="Elige el día y la hora" text="En hora de Costa Rica.">
+                            ) : (<>
+                                <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-white p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
                                     <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting}
                                         onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
                                         onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
-                                    <p className="mt-4 flex flex-wrap items-center gap-x-1.5 border-t border-line pt-2 text-sm text-neutral-600">¿No ves la hora que buscas?
-                                        <button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
-                                            title="Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.">Actualizar horarios</button></p>
-                                    </PanelSection>
-                                    {selectedSlot && <a href="#booking-summary" className="sticky bottom-3 z-20 flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-4 text-center text-sm font-semibold text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 lg:hidden"
-                                        onClick={() => requestAnimationFrame(() => document.getElementById("booking-summary")?.focus())}><span>{formatAppointment(selected)} · Revisar mi reserva</span></a>}
-                                    </div>
-                                    <aside id="booking-summary" tabIndex={-1} aria-label="Tu reserva" className="min-w-0 scroll-mt-20 rounded-card focus-visible:outline-2 focus-visible:outline-brand-700 lg:sticky lg:top-4">
-                                    <PanelSection id="booking-summary-title" icon="reservations" tone="sand" title="Tu reserva" text="Revisa y confirma.">
-                                    <div className="space-y-4">
-                                    <section aria-label="Resumen de reserva" aria-live="polite" className="text-sm text-neutral-700 [overflow-wrap:anywhere]">
-                                        <p className="text-base font-semibold text-ink">{options.service.name}</p>
-                                        <p>{options.service.business}</p>
-                                        <div className="mt-3 border-t border-line pt-3">
+                                    <aside aria-label="Tu reserva" className={`-mx-4 -mb-4 min-w-0 space-y-2 rounded-b-card border-t border-line bg-white p-4 lg:static! lg:col-start-2 lg:row-start-3 lg:m-0 lg:rounded-none lg:px-0 lg:pb-0 lg:shadow-none ${selectedSlot ? "z-20 shadow-[0_-12px_24px_-16px_rgb(13_59_64/35%)] [@media(min-height:36rem)]:sticky [@media(min-height:36rem)]:bottom-0 md:[@media(min-height:36rem)]:-bottom-6" : ""}`}>
+                                        <section aria-label="Resumen de reserva" aria-live="polite" className="text-sm text-neutral-700 [overflow-wrap:anywhere]">
                                             {selectedSlot ? <>
                                                 <p className="text-base font-semibold text-ink first-letter:uppercase">{slotDay.format(new Date(selected))}</p>
-                                                <p>{slotHours(selected, selectedSlot.endsAt)} · {selectedSlot.durationMinutes} min</p>
-                                                {selectedSlot.mode === "GROUP" && <p className="mt-2 font-semibold">Sesión grupal · {selectedSlot.remaining} de {selectedSlot.capacity} cupos disponibles</p>}
-                                                {selectedSlot.venue && <p className="mt-2">{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
+                                                <p className="flex flex-wrap justify-between gap-x-3"><span>{slotHours(selected, selectedSlot.endsAt)}</span>{price && <strong className="font-semibold text-ink">{price}</strong>}</p>
+                                                {selectedSlot.mode === "GROUP" && <p>Sesión grupal · {selectedSlot.remaining} de {selectedSlot.capacity} cupos disponibles</p>}
+                                                {selectedSlot.venue && <p>{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
                                                 {selectedSlot.venue?.information && <p>{selectedSlot.venue.information}</p>}
                                             </> : <p>Todavía no has elegido la hora.</p>}
-                                        </div>
-                                        {price && <p className="mt-3 flex flex-wrap justify-between gap-2 border-t border-line pt-3"><span>Precio</span><strong className="font-semibold text-ink">{price}</strong></p>}
-                                    </section>
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="booking-description" className="block text-sm font-semibold text-neutral-900">Nota para el negocio <span className="font-normal text-neutral-600">(opcional)</span></label>
-                                        <textarea id="booking-description" aria-describedby="booking-description-help" rows={2} maxLength={maxAppointmentDescription}
-                                            value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
-                                            placeholder="Algo que deban saber"
-                                            className="w-full rounded-control border border-field bg-white p-3 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700" />
-                                        <p id="booking-description-help" className="text-xs text-neutral-600">La verá el negocio. No escribas datos de salud ni otra información sensible.</p>
-                                    </div>
-                                    <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
-                                        {submitting ? "Confirmando…" : "Confirmar cita"}
-                                    </Button>
-                                    <p className="text-center text-xs text-neutral-600">{selectedSlot ? "La hora queda reservada cuando confirmas." : "Elige un día y una hora para confirmar."}</p>
-                                    </div>
-                                    </PanelSection>
+                                        </section>
+                                        <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="min-h-12 w-full text-base!">
+                                            {submitting ? "Confirmando…" : "Confirmar cita"}
+                                        </Button>
+                                        <details open={noteOpen} onToggle={event => setNoteOpen(event.currentTarget.open)}>
+                                            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-lg text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">{noteOpen ? "Ocultar la nota" : description.trim() ? "Ver tu nota" : "Agregar una nota"}</summary>
+                                            <label htmlFor="booking-description" className="sr-only">Nota para el negocio (opcional)</label>
+                                            <textarea id="booking-description" aria-describedby="booking-description-help" rows={2} maxLength={maxAppointmentDescription}
+                                                value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
+                                                placeholder="Algo que el negocio deba saber"
+                                                className="w-full rounded-control border border-field bg-white p-3 text-base text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-700" />
+                                            <p id="booking-description-help" className="text-xs text-neutral-600">No escribas datos de salud ni otra información sensible.</p>
+                                        </details>
                                     </aside>
                                 </form>
-                            )}
+                                <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-neutral-600">Hora de Costa Rica.
+                                    <button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
+                                        title="Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.">Actualizar horarios</button></p>
+                            </>)}
                         </>
                     )}
                 </section>
