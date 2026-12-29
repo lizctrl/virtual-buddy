@@ -14,6 +14,7 @@ export const publicBusinessSelect = {
     coverColor: true,
     coverArt: true,
     tagline: true,
+    logoVersion: true,
     owner: { select: { state: true } },
     catalogs: {
         where: { state: true },

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { panelCount, panelFilter, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { logoUrl } from "@/app/lib/business-image";
 import BusinessCover from "@/app/components/directory/BusinessCover";
 import PublicShare from "@/app/components/directory/PublicShare";
 import WhatsappLink from "@/app/components/ui/WhatsappLink";
@@ -89,7 +90,7 @@ function BusinessDetail({ id }: { id: string }) {
 
         {business && <>
             <header>
-                <BusinessCover name={business.name} cover={business}
+                <BusinessCover name={business.name} cover={business} logo={logoUrl(business)}
                     title={<h1 ref={title} tabIndex={-1} className="page-title rounded-sm break-words outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">{business.name}</h1>}
                     actions={<PublicShare kind="business" id={business.id} name={business.name} />}>
                     {business.description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed break-words text-muted">{business.description}</p>}

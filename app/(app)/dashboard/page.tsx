@@ -5,7 +5,6 @@ import { coverHex } from "@/app/lib/business-cover";
 import Link from "next/link";
 
 import BusinessAppearance from "@/app/components/dashboard/BusinessAppearance";
-import BusinessCover from "@/app/components/directory/BusinessCover";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import BusinessContact from "@/app/components/dashboard/BusinessContact";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
@@ -16,6 +15,10 @@ import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar"
 import CatalogsServices from "@/app/components/dashboard/CatalogsServices";
 import BusinessActivation from "@/app/components/dashboard/BusinessActivation";
 import OwnerHome from "@/app/components/dashboard/OwnerHome";
+import BusinessDashboard from "@/app/components/dashboard/home/BusinessDashboard";
+import type { OwnerDestination } from "@/app/components/dashboard/home/home-context";
+import { accentStyle } from "@/app/lib/dashboard-accent";
+import { logoUrl } from "@/app/lib/business-image";
 import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
 import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
 import PageLayout, { PageCrumb, PageHeader } from "@/app/components/layout/PageLayout";
@@ -23,7 +26,6 @@ import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import Button from "@/app/components/ui/Button";
 import { apiGet } from "@/app/lib/api/client";
-import { calendarTimeZone } from "@/app/lib/calendar";
 import { User } from "@/app/types/types";
 import { useUrlPlace, writePlace } from "@/app/lib/url-place";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
@@ -62,8 +64,6 @@ const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
 ];
 
-const todayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
-
 export default function DashboardPage() {
     const [user, setUser] = useState<User | null>(null);
     const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -76,6 +76,8 @@ export default function DashboardPage() {
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
     const [editingAvailability, setEditingAvailability] = useState(false);
+    const [availabilityAction, setAvailabilityAction] = useState<"block" | "group">();
+    const [homeAccent, setHomeAccent] = useState("petroleo");
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
@@ -101,6 +103,7 @@ export default function DashboardPage() {
     /** La vista y el día pertenecen a la sección que se deja. */
     function setTab(id: Tab) {
         writePlace({ vista: null, dia: null });
+        setAvailabilityAction(undefined);
         rememberTab(id);
     }
 
@@ -138,7 +141,7 @@ export default function DashboardPage() {
         if (availabilityDraft.current.busy) {
             // Otro clic en el mismo destino también debe volver a enfocar el aviso.
             setNavigationAttempt(attempt => attempt + 1);
-            setNavigationError(`Espera a que termine la publicación de disponibilidad antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
+            setNavigationError(`Espera a que termine ${tab === "overview" ? "el guardado" : "la publicación de disponibilidad"} antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
         } else if (availabilityDraft.current.dirty) {
             setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         } else completeAvailabilityExit(target);
@@ -159,10 +162,15 @@ export default function DashboardPage() {
         pendingFocus.current = "business-title";
     }
 
-    function openCoverEditor() {
-        setNavigationError("");
-        setTab("location");
-        pendingFocus.current = "business-cover-title";
+    function openFromHome(destination: OwnerDestination) {
+        const action = destination === "block" || destination === "group" ? destination : undefined;
+        setTab(action ? "availability" : destination as Tab);
+        setAvailabilityAction(action);
+        pendingFocus.current = "business-title";
+    }
+
+    function updateBusiness(id: number, fields: Partial<Business>) {
+        setBusinesses(previous => previous.map(item => item.id === id ? { ...item, ...fields } : item));
     }
 
     function keepAvailabilityDraft() {
@@ -231,9 +239,9 @@ export default function DashboardPage() {
     return (
         <>
             {pendingExit && exitTarget && <DiscardDraftDialog
-                label={exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
-                question={exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
-                description={exitTarget.kind === "business"
+                label={tab === "overview" ? "Salir con el dashboard sin guardar" : exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
+                question={tab === "overview" ? "¿Descartar los cambios de tu dashboard?" : exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
+                description={tab === "overview" ? `El diseño y la identidad de ${business.name} quedarán como estaban.` : exitTarget.kind === "business"
                     ? `Cambiar de ${business.name} a ${businesses.find(item => item.id === exitTarget.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`
                     : `Ir a ${tabs.find(item => item.id === exitTarget.id)?.label} descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`}
                 onKeep={keepAvailabilityDraft} onDiscard={() => {
@@ -245,14 +253,14 @@ export default function DashboardPage() {
 
             {creating && <BusinessActivation onCancel={cancelCreate} />}
             {/* The appointment detail paints the client's initials with this color. */}
-            <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor) } as CSSProperties}>
-            {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor}
+            <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor), ...(tab === "overview" ? accentStyle(homeAccent) : {}) } as CSSProperties}>
+            {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor} logo={logoUrl(business)}
                 businesses={searchable ? [] : businesses} selected={business.id} onSelect={requestBusinessChange}>
                 {searchable && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />}
             </SidebarBusinessIdentity>}
             <PageCrumb>{current.label}</PageCrumb>
             <PageLayout>
-            <PageHeader id="business-title" title={<>{current.label}<span className="sr-only"> · {business.name}</span></>} description={current.hint}
+            <PageHeader id="business-title" title={<>{current.label}<span className="sr-only"> · {business.name}</span></>} description={tab === "overview" ? undefined : current.hint}
                 status={tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
                 primaryAction={tab === "overview" && <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>}
                 secondaryActions={tab === "appointments" ? <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
@@ -292,21 +300,15 @@ export default function DashboardPage() {
                 <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand"><AppIcon name="settings" className="mr-3 size-4 shrink-0" />Ajustes</Link>
             </SectionNavigation>
 
-            {tab === "overview" && <BusinessCover name={business.name} cover={business}
-                title={<h2 className="text-xl font-bold break-words text-neutral-900">{business.name}</h2>}
-                bandAction={<button type="button" onClick={openCoverEditor} className={panelSecondary}>Personalizar</button>}>
-                <p className="mt-1 text-sm break-words text-neutral-600">Hola, {user.name} · {todayLabel.format(new Date())}</p>
-            </BusinessCover>}
-            {(tab === "overview" || tab === "statistics" || tab === "subscription") && (
-                <OwnerHome key={business.id} businessId={business.id} ownerId={user.id}
-                    section={tab === "overview" ? "home" : tab}
-                    onAction={id => requestTabChange(id)} />
-            )}
+            {tab === "overview" && <BusinessDashboard key={business.id} business={business} businesses={businesses} user={user}
+                onSelect={requestBusinessChange} onAction={openFromHome} onBusinessChange={fields => updateBusiness(business.id, fields)}
+                onDraftStateChange={onAvailabilityDraftChange} onAccentChange={setHomeAccent} />}
+            {(tab === "statistics" || tab === "subscription") && <OwnerHome key={business.id} businessId={business.id} section={tab} />}
             {tab === "catalogs" && (
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={business.id} businessId={business.id} ownerId={user.id} onDraftStateChange={onAvailabilityDraftChange} onEditingChange={setEditingAvailability} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} ownerId={user.id} initialAction={availabilityAction} onDraftStateChange={onAvailabilityDraftChange} onEditingChange={setEditingAvailability} />
             )}
             {(tab === "appointments" || tab === "reservations") && (
                 <AppointmentCalendar
@@ -322,12 +324,12 @@ export default function DashboardPage() {
             )}
             {tab === "location" && (
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <div className="min-w-0 xl:col-span-2"><BusinessAppearance key={`cover:${business.id}`} businessId={business.id} name={business.name} cover={business}
-                        onSave={cover => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, ...cover } : item))} /></div>
+                    <div className="min-w-0 xl:col-span-2"><BusinessAppearance key={`cover:${business.id}`} businessId={business.id} name={business.name} cover={business} logo={logoUrl(business)}
+                        onSave={cover => updateBusiness(business.id, cover)} /></div>
                     <BusinessLocation key={business.id} businessId={business.id} cantonCode={business.cantonCode}
-                        onSave={cantonCode => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, cantonCode } : item))} />
+                        onSave={cantonCode => updateBusiness(business.id, { cantonCode })} />
                     <BusinessContact key={`contact:${business.id}`} businessId={business.id} whatsapp={business.whatsapp ?? null}
-                        onSave={whatsapp => setBusinesses(previous => previous.map(item => item.id === business.id ? { ...item, whatsapp } : item))} />
+                        onSave={whatsapp => updateBusiness(business.id, { whatsapp })} />
                 </div>
             )}
             {tab === "moderation" && (

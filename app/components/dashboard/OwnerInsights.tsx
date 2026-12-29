@@ -25,7 +25,7 @@ export type InsightsState = {
     data?: OwnerInsights; error?: string; retry: () => void;
 };
 
-export function useOwnerInsights(businessId: number, from: string, to: string, enabled: boolean): InsightsState {
+export function useOwnerInsights(businessId: number, from: string, to: string, enabled: boolean, /** Al cambiar consulta de nuevo y conserva lo anterior a la vista. */ version = 0): InsightsState {
     const [attempt, setAttempt] = useState(0);
     const key = `${businessId}:${from}:${to}:${attempt}`;
     const [result, setResult] = useState<{ key: string; data?: OwnerInsights; error?: string } | null>(null);
@@ -39,7 +39,7 @@ export function useOwnerInsights(businessId: number, from: string, to: string, e
             setResult(response.ok ? { key, data: response.data } : { key, error: response.message });
         });
         return () => { active = false; };
-    }, [businessId, from, to, key, enabled]);
+    }, [businessId, from, to, key, enabled, version]);
     const current = result?.key === key ? result : null;
     return {
         now: current?.data ?? (latest?.businessId === businessId ? latest.data : null),

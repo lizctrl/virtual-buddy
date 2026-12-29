@@ -1,4 +1,5 @@
 import { parseDay, weekDays } from "@/app/lib/calendar";
+import { imageError, imageKinds, isImageKind, megabytes } from "@/app/lib/business-image";
 
 export const maxJsonBytes = 65_536;
 
@@ -76,16 +77,13 @@ export function validateWriteBody(body: unknown, resource: string, method: strin
     return body;
 }
 
-export async function readJsonObject(request: Request) {
+/** Lee una copia sin pasar del límite: el handler todavía puede leer el cuerpo original. */
+async function readLimited(request: Request, limit: number, tooLarge: string) {
     const size = Number(request.headers.get("content-length") ?? 0);
     if (!Number.isFinite(size) || size < 0) throw new ApiInputError("Tamaño de solicitud inválido.");
-    if (size > maxJsonBytes) throw new ApiInputError("El JSON admite hasta 64 KiB.", 413);
-    if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) {
-        // Existing direct handler tests omit Content-Type. Browser writes use JSON.
-        if (request.headers.has("content-type")) throw new ApiInputError("Usa Content-Type application/json.");
-    }
+    if (size > limit) throw new ApiInputError(tooLarge, 413);
     const reader = request.clone().body?.getReader();
-    if (!reader) throw new ApiInputError("Envía un objeto JSON.");
+    if (!reader) return null;
     const chunks: Uint8Array[] = [];
     let bytes = 0;
     try {
@@ -93,23 +91,42 @@ export async function readJsonObject(request: Request) {
             const { value, done } = await reader.read();
             if (done) break;
             bytes += value.length;
-            if (bytes > maxJsonBytes) {
+            if (bytes > limit) {
                 void reader.cancel().catch(() => undefined);
-                throw new ApiInputError("El JSON admite hasta 64 KiB.", 413);
+                throw new ApiInputError(tooLarge, 413);
             }
             chunks.push(value);
         }
-        const buffer = new Uint8Array(bytes);
-        let offset = 0;
-        for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+    } finally {
+        reader.releaseLock();
+    }
+    const buffer = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+    return buffer;
+}
+
+export async function readUpload(request: Request) {
+    const kind = new URL(request.url).pathname.split("/").at(-1);
+    const limit = imageKinds[isImageKind(kind) ? kind : "logo"].stored;
+    const file = await readLimited(request, limit, `La imagen optimizada admite hasta ${megabytes(limit)}.`);
+    if (!file?.length) throw new ApiInputError(imageError);
+}
+
+export async function readJsonObject(request: Request) {
+    if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) {
+        // Existing direct handler tests omit Content-Type. Browser writes use JSON.
+        if (request.headers.has("content-type")) throw new ApiInputError("Usa Content-Type application/json.");
+    }
+    try {
+        const buffer = await readLimited(request, maxJsonBytes, "El JSON admite hasta 64 KiB.");
+        if (!buffer) throw new ApiInputError("Envía un objeto JSON.");
         const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer));
         if (!record(body)) throw new ApiInputError("Envía un objeto JSON válido.");
         return body;
     } catch (error) {
         if (error instanceof ApiInputError) throw error;
         throw new ApiInputError("Envía un objeto JSON válido.");
-    } finally {
-        reader.releaseLock();
     }
 }
 

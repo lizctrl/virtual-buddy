@@ -5,7 +5,6 @@ import Link from "next/link";
 import { apiGet } from "@/app/lib/api/client";
 import { formatAppointment } from "@/app/lib/calendar";
 import type { OwnerOverview } from "@/app/lib/owner-overview-types";
-import OwnerToday, { type OwnerDestination } from "./OwnerToday";
 import OwnerStatistics, { statisticsPeriods, type Period } from "./OwnerStatistics";
 import { useOwnerInsights } from "./OwnerInsights";
 import AppIcon from "@/app/components/ui/AppIcon";
@@ -19,16 +18,14 @@ function PausedNotice() {
     return <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.</p>;
 }
 
-export default function OwnerHome({ businessId, ownerId, onAction, section = "home" }: {
-    businessId: number; ownerId: number; onAction: (section: OwnerDestination) => void;
-    section?: "home" | "statistics" | "subscription";
+/** Estadísticas y Suscripción. Inicio está en home/BusinessDashboard. */
+export default function OwnerHome({ businessId, section }: {
+    businessId: number; section: "statistics" | "subscription";
 }) {
     const [{ from, until }, setPeriod] = useState<Period>(() => statisticsPeriods()[1]);
     // En pantalla el último día se incluye; la API espera el día siguiente como límite.
     const to = until ? new Date(Date.parse(`${until}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) : "";
     const [retry, setRetry] = useState(0);
-    // Refreshes the figures without hiding them: an open appointment stays open.
-    const [refresh, setRefresh] = useState(0);
     // Una consulta anterior no debe llenar las tarjetas de otro negocio o de otro rango.
     const key = `${businessId}:${from}:${to}:${retry}`;
     const [result, setResult] = useState<{ key: string; data?: OwnerOverview; error?: string } | null>(null);
@@ -44,7 +41,7 @@ export default function OwnerHome({ businessId, ownerId, onAction, section = "ho
                 setResult(previous => response.ok ? { key, data: response.data } : previous?.key === key && previous.data ? previous : { key, error: response.message });
             });
         return () => { active = false; };
-    }, [businessId, from, to, key, refresh]);
+    }, [businessId, from, to, key]);
     const insights = useOwnerInsights(businessId, from, to, section === "statistics");
 
     const reload = () => setRetry(value => value + 1);
@@ -62,7 +59,6 @@ export default function OwnerHome({ businessId, ownerId, onAction, section = "ho
             : ({ ACTIVE: "Activa", SUSPENDED: "Suspendida", CANCELLED: "Cancelada" }[data.subscription.status] ?? data.subscription.status);
 
     const paused = !data.canAcceptBookings && <PausedNotice />;
-    if (section === "home") return <div className="space-y-4">{paused}<OwnerToday businessId={businessId} ownerId={ownerId} data={data} onChanged={() => setRefresh(value => value + 1)} onAction={onAction} /></div>;
 
     const { subscription, business } = data;
     return <div className="min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]">

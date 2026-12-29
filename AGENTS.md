@@ -768,3 +768,19 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - Reemplaza el historial, no lo añade: «Atrás» conserva su comportamiento y no salta los avisos de borrador. Cambiar de sección o de negocio retira `vista` y `dia`.
 - No guardar ahí búsquedas, notas, contactos ni borradores. El valor de la dirección no da permisos.
 - En pruebas con jsdom, la dirección persiste entre casos: restablecerla en `beforeEach`.
+
+## Customizable owner home — 2026-12-29
+
+- Inicio lives in app/components/dashboard/home/. Personal layout is stored per
+  user and business (`dashboard_preferences`); logo, banner and brand colour
+  belong to the business. Rules in DESIGN_SYSTEM.md, contracts in API_CONTRACTS.md.
+- Images are stored in PostgreSQL (`business_images`), already optimised by the
+  browser (app/lib/image-file.ts). apiEndpoint skips the JSON body check only for
+  the PUT image route and measures the file instead; proxy.ts leaves that route's
+  cache headers alone. Never expose banner fields in public projections.
+- Run prisma/proposals/0010_dashboard.sql before deploying this version.
+- Server messages reach the UI only when listed in app/lib/api/error-messages.ts.
+- The preference cache in BusinessDashboard only avoids a flash; the server wins.
+- Edit mode must look like normal mode: controls are absolutely positioned and
+  card content is `inert`. Sizes are changed only from each card's menu.
+- The drawer pushes the page from 1280px and is a bottom sheet below that.

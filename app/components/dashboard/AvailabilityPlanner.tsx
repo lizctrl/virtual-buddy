@@ -50,8 +50,8 @@ function time(value: string | Date) {
     return compactTime.format(new Date(value));
 }
 
-export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateChange: notifyDraftStateChange, onEditingChange }: {
-    businessId: number; ownerId: number; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
+export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateChange: notifyDraftStateChange, onEditingChange, initialAction }: {
+    businessId: number; ownerId: number; /** Abre directo un editor, desde una acción rápida de Inicio. */ initialAction?: "block" | "group"; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
     /** Avisa si se está cambiando algo o solo mirando. */ onEditingChange?: (editing: boolean) => void;
 }) {
     const today = calendarDate(new Date());
@@ -62,7 +62,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
-    const [blocking, setBlocking] = useState(false);
+    const [blocking, setBlocking] = useState(initialAction === "block");
     const [blockRequest, setBlockRequest] = useState<BlockRequest | null>(null);
     const calendarHeading = useRef<HTMLHeadingElement>(null);
     const [catalogRetry, setCatalogRetry] = useState(0);
@@ -126,6 +126,12 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const services = catalogs?.services ?? null;
     const data = schedule?.data ?? null;
     const loadError = schedule?.error || catalogs?.error;
+    // El editor grupal necesita los servicios y lugares: se abre cuando ya llegaron.
+    const [waitingGroup, setWaitingGroup] = useState(initialAction === "group");
+    if (waitingGroup && services && data) {
+        setWaitingGroup(false);
+        if (!editor && !blocking) setEditor({ kind: "dated", mode: "GROUP", edit: false });
+    }
 
     useEffect(() => {
         // Tras guardar, el botón queda deshabilitado mientras se recarga el calendario.

@@ -18,7 +18,9 @@ export function proxy(request: NextRequest) {
     }
     const response = NextResponse.next({ request: { headers: requestHeaders } });
     response.headers.set("x-request-id", requestId);
-    if (request.cookies.has("token") || writing) {
+    // La ruta de imágenes decide su propia caché: su dirección cambia con cada versión.
+    const image = !writing && /^\/api\/v1\/business\/\d+\/image\/\w+$/.test(request.nextUrl.pathname);
+    if ((request.cookies.has("token") || writing) && !image) {
         response.headers.set("Cache-Control", "private, no-store");
     }
     return response;

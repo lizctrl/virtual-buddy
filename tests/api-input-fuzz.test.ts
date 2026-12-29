@@ -9,6 +9,7 @@ import { prisma } from "@/app/lib/db";
 import { getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
+import { defaultDashboard } from "@/app/lib/dashboard-layout";
 import type { User } from "@/app/types/types";
 import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 
@@ -29,6 +30,8 @@ const publicHandlers = new Set([
     "POST /v1/auth/forgot-password", "POST /v1/auth/reset-password",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
     "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
+    // A public business shows its logo; the banner still needs its owner (tests/dashboard-api.test.ts).
+    "GET /v1/business/[businessId]/image/[kind]",
     // The unguessable link is the credential: calendar apps cannot sign in.
     "GET /v1/calendar-feed/[token]",
     // The scheduler has no session: it sends CRON_SECRET (tests/whatsapp-reminders.test.ts).
@@ -58,6 +61,9 @@ const ids: Record<string, number | string> = {};
 let baseBody: Record<string, unknown>;
 const fx: Record<string, number> = {};
 const password = "password123";
+// Only its signature matters to the server.
+const png = new Uint8Array(40);
+png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // Costa Rica calendar day `offset` days from today, as YYYY-MM-DD.
 const day = (offset: number) => dayKey(new Date(+parseDay(calendarDate(new Date()))! + offset * 86_400_000));
 
@@ -73,6 +79,7 @@ async function freshFixtures() {
     [owner, client] = await Promise.all([person("owner"), person("client")]);
     const business = await prisma.business.create({ data: { name: "Fuzz", description: "Fuzz", ownerId: owner.id } });
     await authorizeFixtureBusiness(owner.id, business.id);
+    await prisma.business.update({ where: { id: business.id }, data: { logoVersion: "fuzz", images: { create: { kind: "logo", mime: "image/png", data: png } } } });
     const catalog = await prisma.catalog.create({ data: { name: "Fuzz", businessId: business.id } });
     const service = await prisma.service.create({ data: { name: "Fuzz", catalogId: catalog.id, durationMinutes: 30 } });
     const inventory = await prisma.inventory.create({ data: { businessId: business.id } });
@@ -103,7 +110,7 @@ async function freshFixtures() {
     const token = newFeedToken();
     await prisma.calendarFeed.create({ data: { userId: client.id, tokenHash: feedTokenHash(token) } });
     Object.assign(ids, {
-        token,
+        token, kind: "logo",
         appointmentId: appointment.id, availabilityId: dated.id, businessId: business.id, catalogId: catalog.id,
         inventoryId: inventory.id, itemId: item.id, moderationId: moderation.id, notificationId: notification.id,
         profileId: profile.id, serviceId: service.id, userId: owner.id, workingHoursId: hours.id
@@ -121,7 +128,7 @@ async function freshFixtures() {
     };
 }
 
-type Base = { query: string; body: Record<string, unknown> | undefined; headers?: Record<string, string> };
+type Base = { query: string; body: Record<string, unknown> | undefined; headers?: Record<string, string>; /** A binary body, sent as it is. */ file?: Uint8Array<ArrayBuffer> };
 type Change = { param?: [string, string]; query?: [string, string]; body?: unknown };
 
 async function freeSlot(dated: boolean) {
@@ -150,6 +157,9 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "GET /v1/reminders/send": return { query: "", body: undefined, headers: { Authorization: "Bearer fuzz-cron-secret" } };
         case "GET /v1/owner/insights":
         case "GET /v1/owner/overview": return { query: scope, body: undefined };
+        case "GET /v1/owner/dashboard": return { query: scope, body: undefined };
+        case "PUT /v1/owner/dashboard": return { query: scope, body: { ...defaultDashboard() } };
+        case "PUT /v1/business/[businessId]/image/[kind]": return { query: "", body: undefined, file: png };
         case "POST /v1/business":
             await grantFixtureSuperAdmin(owner.id);
             return body({ name: "Fuzz", description: "Fuzz", ownerId: owner.id });
@@ -197,6 +207,7 @@ async function probe(c: (typeof cases)[number], base: Base, change: Change = {})
     const body = c.method === "GET" ? undefined : "body" in change ? change.body : base.body;
     const request = new NextRequest(url, {
         method: c.method, headers: base.headers,
+        ...(base.file && { headers: { "Content-Type": "image/png" }, body: base.file }),
         ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) })
     });
     const before = vi.mocked(getCurrentUser).mock.calls.length;

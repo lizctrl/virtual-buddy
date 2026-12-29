@@ -125,6 +125,11 @@ export function apiPut<T>(
     return request<T>(url, jsonInit("PUT", body));
 }
 
+/** El navegador declara el tipo del archivo; el servidor vuelve a comprobarlo. */
+export function apiUpload<T>(url: string, file: Blob): Promise<ApiResult<T>> {
+    return request<T>(url, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+}
+
 export function apiPatch<T>(
     url: string,
     body?: unknown

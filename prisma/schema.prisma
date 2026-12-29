@@ -24,6 +24,7 @@ model User {
   legalAcceptances LegalAcceptance[]
   calendarFeed CalendarFeed?
   whatsappConsents WhatsappConsent[]
+  dashboards DashboardPreference[]
 
   @@map("users")
 }
@@ -137,6 +138,14 @@ model Business {
   coverColor  String? @db.VarChar(20)
   coverArt    String? @db.VarChar(20)
   tagline     String? @db.VarChar(80)
+  /// Content hash of the current logo (public) and dashboard banner (owner only). Null: no image.
+  logoVersion   String? @db.VarChar(16)
+  bannerVersion String? @db.VarChar(16)
+  /// Key of app/lib/business-banner.ts. Position in percent and zoom as 100 to 300.
+  bannerStyle String? @db.VarChar(20)
+  bannerX     Int?
+  bannerY     Int?
+  bannerZoom  Int?
   id          Int    @id @default(autoincrement())
   name        String
   description String
@@ -150,9 +159,43 @@ model Business {
   moderations Moderation[]
   scheduleBlocks ScheduleBlock[]
   venues Venue[]
+  images BusinessImage[]
+  dashboards DashboardPreference[]
 
   @@unique([id, ownerId])
   @@map("businesses")
+}
+
+/// Logo and dashboard banner, already optimized by the browser. Removing one empties its data.
+model BusinessImage {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  kind       String   @db.VarChar(10)
+  mime       String   @db.VarChar(20)
+  data       Bytes
+  updatedAt  DateTime @updatedAt
+  state      Boolean  @default(true)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, kind])
+  @@map("business_images")
+}
+
+/// How one person arranged the home page of one business. Never shared with other people.
+model DashboardPreference {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  businessId Int
+  settings   Json
+  updatedAt  DateTime @updatedAt
+  state      Boolean  @default(true)
+
+  user     User     @relation(fields: [userId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([userId, businessId])
+  @@map("dashboard_preferences")
 }
 
 model Appointment {
@@ -317,6 +360,7 @@ model Notification {
 
   @@map("notifications")
 }
+
 
 model Profile {
   id         Int      @id @default(autoincrement())

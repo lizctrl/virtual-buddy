@@ -7,6 +7,7 @@ import Dashboard from "@/app/(app)/dashboard/page";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
+vi.mock("@/app/components/dashboard/home/BusinessDashboard", () => ({ default: () => null }));
 
 // Preserve the actual dashboard and child editors. Only transport is simulated.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
@@ -33,7 +34,7 @@ afterEach(cleanup);
 
 it("VB-30 returns from a new business without remounting or reloading the selected panel", async () => {
     render(createElement(Dashboard));
-    await screen.findByRole("heading", { name: "Estudio QA" });
+    await screen.findByRole("heading", { name: /Estudio QA$/, level: 1 });
     expect(screen.queryByRole("button", { name: "Solicitar otro negocio" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Mi negocio" }));
     const input = await screen.findByRole("textbox", { name: /WhatsApp/ });

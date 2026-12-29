@@ -173,3 +173,17 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - Títulos: negocio `h1`, servicio y «Elige tu fecha y hora» `h2`, fecha del calendario `h3`.
 - La ruta es Explorar › negocio › servicio (`PageCrumb` con `parent`). No añadir otro «Volver» en la página.
 - «Compartir» es un botón secundario con borde en toda la app; `compact` deja solo el icono en celular.
+
+### Inicio personalizable (2026-12-29)
+
+- `dashboard/home/`: `BusinessDashboard` (datos, borrador y guardado), `DashboardWelcomeBanner`, `DashboardGrid`, `widgets.tsx` (catálogo `widgetRegistry`) y `DashboardCustomizer`. Tarjeta nueva: regla en `widgetRules` (`app/lib/dashboard-layout.ts`) y entrada en `widgetRegistry`. A quien ya guardó su diseño le aparece oculta, en «Agregar tarjeta».
+- Tamaños en 12 columnas: pequeña 3, mediana 5, grande 7, completa 12. `packWidgets` estira cada fila para no dejar huecos. La cuadrícula mira su propio ancho, no el de la ventana.
+- Una tarjeta oculta no se monta y no consulta. Las que comparten datos usan `useHome()`.
+- El acento es personal y solo cambia Inicio y su panel. Se oscurece hasta 4,5:1 con texto blanco. Dentro de Inicio usar `brand`, `brand-soft`, `brand-strong` y `brand-deep`: `brand-50/200/300/400` no siguen el acento.
+- Logo e iniciales salen siempre de `BusinessMark`/`BusinessIdentity`. El logo y el color de marca son públicos; el banner, no.
+- «Ocupación semanal» va de hoy a 6 días después: el horario guardado hoy no dice cómo se atendió en días pasados.
+- `ui/Switch.tsx` es el interruptor compartido. Arrastrar (`use-reorder.ts`) siempre tiene alternativa con flechas del teclado y con el menú de la tarjeta.
+- «Pendientes» (`AttentionWidget`) es una tarjeta blanca con una fila por asunto real, del más urgente al menos urgente. El color va solo en el icono: rojo conflicto o pausa, ámbar solicitud, petróleo configuración, gris dato incompleto. Medidas: mediana o grande, nunca todo el ancho.
+- Al personalizar, las tarjetas se ven igual que siempre: el control de mover y los tres puntos flotan sobre el borde, sin marcos ni relleno extra. El tamaño se cambia solo ahí, no en el panel.
+- El panel empuja la página desde 1280 px. Por debajo sube como hoja inferior y no tapa el menú; el dashboard se puede seguir usando.
+- «Restablecer diseño» cambia solo preferencias personales. Logo, color de marca y banner tienen su propia restauración en Identidad.

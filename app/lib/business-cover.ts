@@ -25,9 +25,23 @@ export const coverArts = {
 export type CoverArt = keyof typeof coverArts;
 
 export const taglineLimit = 80;
-export const coverError = "Elige un color y un dibujo de la lista, y una frase de hasta 80 caracteres.";
+export const coverError = "Elige opciones de la lista y una frase de hasta 80 caracteres.";
 
-export interface BusinessCoverFields { coverColor?: string | null; coverArt?: string | null; tagline?: string | null }
+/** Fondos del banner de Inicio. Sin elegir, un degradado del color del negocio. */
+export const bannerStyles = {
+    gradient: "Degradado", solid: "Color sólido", minimal: "Minimalista", waves: "Ondas", rings: "Círculos", grid: "Cuadrícula", image: "Imagen propia"
+} as const;
+export type BannerStyle = keyof typeof bannerStyles;
+export const isBannerStyle = (value: unknown): value is BannerStyle => typeof value === "string" && Object.hasOwn(bannerStyles, value);
+
+export interface BusinessCoverFields {
+    coverColor?: string | null; coverArt?: string | null; tagline?: string | null; logoVersion?: string | null;
+}
+/** Solo llegan a quien administra el negocio. */
+export interface BusinessBannerFields {
+    bannerVersion?: string | null; bannerStyle?: string | null; /** Punto de la imagen que se conserva, en porcentaje. */ bannerX?: number | null; bannerY?: number | null;
+    /** De 100 a 300. */ bannerZoom?: number | null;
+}
 
 export const isCoverColor = (value: unknown): value is CoverColor => typeof value === "string" && Object.hasOwn(coverColors, value);
 export const isCoverArt = (value: unknown): value is CoverArt => typeof value === "string" && Object.hasOwn(coverArts, value);
@@ -39,9 +53,19 @@ export function businessInitials(name: string) {
 }
 
 /** Solo los campos enviados; null si alguno no es válido. Una frase vacía la retira. */
-export function parseCover(body: Record<string, unknown>): BusinessCoverFields | null {
-    const data: BusinessCoverFields = {};
-    const { coverColor, coverArt, tagline } = body;
+export function parseCover(body: Record<string, unknown>): Omit<BusinessCoverFields, "logoVersion"> & Omit<BusinessBannerFields, "bannerVersion"> | null {
+    const data: ReturnType<typeof parseCover> & object = {};
+    const { coverColor, coverArt, tagline, bannerStyle } = body;
+    if (bannerStyle !== undefined) {
+        if (bannerStyle !== null && !isBannerStyle(bannerStyle)) return null;
+        data.bannerStyle = bannerStyle;
+    }
+    for (const [field, from, to] of [["bannerX", 0, 100], ["bannerY", 0, 100], ["bannerZoom", 100, 300]] as const) {
+        const value = body[field];
+        if (value === undefined) continue;
+        if (value !== null && (typeof value !== "number" || !Number.isInteger(value) || value < from || value > to)) return null;
+        data[field] = value;
+    }
     if (coverColor !== undefined) {
         if (coverColor !== null && !isCoverColor(coverColor)) return null;
         data.coverColor = coverColor;

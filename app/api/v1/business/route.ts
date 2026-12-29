@@ -156,6 +156,12 @@ async function handleGET(req: NextRequest) {
                 coverColor: true,
                 coverArt: true,
                 tagline: true,
+                logoVersion: true,
+                bannerVersion: true,
+                bannerStyle: true,
+                bannerX: true,
+                bannerY: true,
+                bannerZoom: true,
                 catalogs: catalogs ? { where: { state: true } } : false,
                 inventories: inventories ? { where: { state: true } } : false,
                 owner: owner ? {

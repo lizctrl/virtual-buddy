@@ -1,7 +1,7 @@
-import type { BusinessCoverFields } from "./business-cover";
+import type { BusinessBannerFields, BusinessCoverFields } from "./business-cover";
 import { apiGet, type ApiResult, type Pagination } from "./api/client";
 
-export interface OwnedBusiness extends BusinessCoverFields {
+export interface OwnedBusiness extends BusinessCoverFields, BusinessBannerFields {
     id: number;
     name: string;
     description: string;

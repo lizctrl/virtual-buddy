@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { logoUrl } from "@/app/lib/business-image";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import PublicShare from "@/app/components/directory/PublicShare";
 import AppIcon from "@/app/components/ui/AppIcon";
@@ -6,7 +7,7 @@ import { displayMoney } from "@/app/lib/service-pricing";
 import type { Ref } from "react";
 
 export interface BookingService {
-    id: number; name: string; business: string; businessId: number; coverColor?: string | null;
+    id: number; name: string; business: string; businessId: number; coverColor?: string | null; logoVersion?: string | null;
     priceAmount?: string | null; currency?: string | null; durationMinutes: number;
 }
 
@@ -18,7 +19,7 @@ export default function BookingHeader({ service, booked = false, titleRef }: { s
     const price = service.priceAmount != null && service.currency ? displayMoney(service.priceAmount, service.currency) : "";
     return <header className="min-w-0 rounded-card border border-line bg-white px-4 sm:px-6">
         <div className="flex min-w-0 items-start gap-3 py-4 sm:items-center sm:gap-4 sm:py-5">
-            <BusinessIdentity name={service.business} color={service.coverColor} large />
+            <BusinessIdentity name={service.business} color={service.coverColor} logo={logoUrl({ id: service.businessId, logoVersion: service.logoVersion })} large />
             <div className="min-w-0 flex-1">
                 <h1 className="text-[1.375rem] leading-tight font-semibold tracking-tight text-ink [overflow-wrap:anywhere] sm:text-[1.75rem]">{service.business}</h1>
                 <Link href={profile} className={`${action} -mb-2.5`}>Ver negocio<AppIcon name="open" className="size-[1.125rem] shrink-0" /></Link>

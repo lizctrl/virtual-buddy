@@ -33,7 +33,10 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
  const clientCounts = Promise.all(Object.values(windows).map(window => prisma.appointment.groupBy({
   by: ['userId'], where: { ...active, dueDate: window.range }
  }).then(rows => rows.length)));
- async function revenue(window: typeof windows.today) {
+ const dayBefore = { from: dayKey(new Date(+parseDay(today)! - 86400000)), to: today };
+ const lastMonth = { from: dayKey(new Date(+parseDay(windows.month.from)! - 86400000)).slice(0, 8) + '01', to: windows.month.from };
+ const between = ({ from, to }: { from: string; to: string }) => ({ range: { gte: calendarInstant(from, '00:00'), lt: calendarInstant(to, '00:00') } });
+ async function revenue(window: Pick<typeof windows.today, 'range'>) {
   const where = { ...scope, status: 'confirmed', dueDate: window.range };
   const [totals, bookings, missingPrices] = await Promise.all([
    prisma.appointment.groupBy({ by: ['currency'], where: { ...where, priceAmount: { not: null }, currency: { not: null } }, _sum: { priceAmount: true } }),
@@ -75,11 +78,29 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
   metricsPromise,
   nextDayPromise
  ]);
+ const noHours = { state: true, catalog: { businessId, state: true }, workingHours: { none: { state: true } },
+  availability: { none: { state: true, status: 'available', date: { gte: parseDay(today)! } } },
+  flexibleAvailability: { none: { state: true, date: { gte: parseDay(today)! } } } };
+ const [yesterdayCount, lastMonthClients, lastMonthRevenue, pending, withoutHours, withoutHoursNames, [{ blocked }]] = await Promise.all([
+  prisma.appointment.count({ where: { ...active, dueDate: between(dayBefore).range } }),
+  prisma.appointment.groupBy({ by: ['userId'], where: { ...active, dueDate: between(lastMonth).range } }).then(rows => rows.length),
+  revenue(between(lastMonth)),
+  prisma.appointment.count({ where: { ...scope, status: 'pending', dueDate: { gte: now } } }),
+  prisma.service.count({ where: noHours }),
+  prisma.service.findMany({ where: noHours, orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 3, select: { name: true } }),
+  prisma.$queryRaw<{ blocked: number }[]>`
+   SELECT count(DISTINCT a.id)::int AS blocked FROM appointments a
+   JOIN services s ON s.id = a."serviceId" JOIN catalog c ON c.id = s."catalogId"
+   JOIN schedule_blocks b ON b."businessId" = c."businessId" AND b.state AND b."startsAt" < COALESCE(a."endsAt", a."dueDate" + s."durationMinutes" * interval '1 minute') AND b."endsAt" > a."dueDate"
+   WHERE c."businessId" = ${businessId} AND a.state AND a.status IN ('confirmed', 'pending') AND a."dueDate" >= ${now}`
+ ]);
  // Las citas antiguas sin origen conocido quedan fuera del porcentaje de automatización.
  // Si no hay datos medidos, devolvemos null en vez de inventar un porcentaje.
  const [[dayClients, weekClients, monthClients], dayRevenue, monthRevenue] = metrics;
  const view=(row:typeof todayAppointments[number])=>({id:row.id,service:row.service.name,client:row.user.name+' '+row.user.last_name,dueDate:row.dueDate.toISOString(),endsAt:row.endsAt?.toISOString()??null,status:row.status});
- const data:OwnerOverview={metrics: { clients: { today: dayClients, week: weekClients, month: monthClients }, revenue: { today: dayRevenue, month: monthRevenue }, windows: Object.fromEntries(Object.entries(windows).map(([key, value]) => [key, { from: value.from, to: value.to }])) as OwnerOverview["metrics"]["windows"] },business,period:{from,to,timezone:'America/Costa_Rica'},counts:{today:todayCount,upcoming,reservations,cancelled,catalogs,services,clients:clients.length},
+ const data:OwnerOverview={metrics: { clients: { today: dayClients, week: weekClients, month: monthClients }, revenue: { today: dayRevenue, month: monthRevenue }, windows: Object.fromEntries(Object.entries(windows).map(([key, value]) => [key, { from: value.from, to: value.to }])) as OwnerOverview["metrics"]["windows"] },business,period:{from,to,timezone:'America/Costa_Rica'},previous:{today:yesterdayCount,clients:lastMonthClients,revenue:lastMonthRevenue},
+ attention:{withoutHours:{total:withoutHours,names:withoutHoursNames.map(row=>row.name)},blocked},
+ counts:{today:todayCount,upcoming,reservations,cancelled,pending,catalogs,services,clients:clients.length},
  todayAppointments:todayAppointments.map(view),
  appointments:appointments.map(view),
  nextDay:nextDay&&{date:nextDay.date,total:nextDay.total,appointments:nextDay.rows.map(view)},

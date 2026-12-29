@@ -290,7 +290,7 @@ describe("group booking participant contract", () => {
         const offered = await slots.GET(request("/slots"), context("serviceId", serviceId));
         const { service: shown, slots: published } = (await offered.json()).data;
         // The booking page names the business; nothing private about it travels.
-        expect(shown).toEqual({ id: serviceId, name: "Backend service", durationMinutes: 30, business: "Backend business", businessId, coverColor: null, priceAmount: null, currency: null });
+        expect(shown).toEqual({ id: serviceId, name: "Backend service", durationMinutes: 30, business: "Backend business", businessId, coverColor: null, logoVersion: null, priceAmount: null, currency: null });
         const slot = published.find((row: { mode: string }) => row.mode === "GROUP");
         expect(slot).toMatchObject({ capacity: 2, remaining: 2 });
         const body = { serviceId, dueDate: calendarInstant(day, "15:00").toISOString(), slotId: slot.id };

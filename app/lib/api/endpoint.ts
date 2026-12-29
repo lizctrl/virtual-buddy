@@ -2,7 +2,7 @@ import { guardCommercialRequest } from "./commercial-access";
 import { CommerceError } from "../commerce";
 import { Prisma } from "@prisma/client";
 import { ApiResponse, ApiResponseCode } from "./responses";
-import { ApiInputError, readJsonObject, validateRouteParameters, validateWriteBody } from "./input";
+import { ApiInputError, readJsonObject, readUpload, validateRouteParameters, validateWriteBody } from "./input";
 
 import { limitApiRequest, limitLoginAccount, rateDenied, rateHeaders, rateTestBypass, RateLimitUnavailable, refundLoginAccount } from "./rate-limit";
 export function apiEndpoint<T extends unknown[]>(
@@ -21,7 +21,9 @@ export function apiEndpoint<T extends unknown[]>(
             let loginEmail: string | null = null;
             if (request) {
                 await validateRouteParameters(request, args[1]);
-                if (["POST", "PUT", "PATCH"].includes(method) && resource !== "auth/logout") {
+                // Las imágenes viajan como archivo, no como JSON: solo se mide su tamaño.
+                if (method === "PUT" && resource === "business/[businessId]/image/[kind]") await readUpload(request);
+                else if (["POST", "PUT", "PATCH"].includes(method) && resource !== "auth/logout") {
                     const body = validateWriteBody(await readJsonObject(request), resource, method);
                     if (resource === "auth/login" && typeof body.email === "string" && !rateTestBypass()) {
                         loginEmail = body.email;

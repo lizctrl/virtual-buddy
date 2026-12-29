@@ -14,8 +14,8 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 const focusRing = "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700";
 
 /** Montar con key={businessId}: un borrador nunca pasa a otro negocio. */
-export default function BusinessAppearance({ businessId, name, cover, onSave }: {
-    businessId: number; name: string; cover: BusinessCoverFields; onSave: (cover: BusinessCoverFields) => void;
+export default function BusinessAppearance({ businessId, name, cover, logo, onSave }: {
+    businessId: number; name: string; cover: BusinessCoverFields; logo?: string | null; onSave: (cover: BusinessCoverFields) => void;
 }) {
     const [color, setColor] = useState<CoverColor>(isCoverColor(cover.coverColor) ? cover.coverColor : "petroleo");
     const [art, setArt] = useState<CoverArt | null>(isCoverArt(cover.coverArt) ? cover.coverArt : null);
@@ -58,7 +58,7 @@ export default function BusinessAppearance({ businessId, name, cover, onSave }: 
         <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2 xl:gap-8">
             <div role="group" aria-label="Vista previa" className="min-w-0 xl:sticky xl:top-0 xl:order-2">
                 <p aria-hidden="true" className="mb-2 text-sm font-medium text-neutral-700">Así se ve</p>
-                <BusinessCover name={name} cover={{ coverColor: color, coverArt: art, tagline: tagline.trim() }} title={<p className="text-xl font-semibold break-words text-neutral-900">{name}</p>} />
+                <BusinessCover name={name} logo={logo} cover={{ coverColor: color, coverArt: art, tagline: tagline.trim() }} title={<p className="text-xl font-semibold break-words text-neutral-900">{name}</p>} />
             </div>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-5">
                 <fieldset disabled={saving} className="min-w-0">

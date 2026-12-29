@@ -245,3 +245,10 @@ select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-ima
 .auth-shell input:autofill { box-shadow: inset 0 0 0 6rem #fff, var(--tw-ring-shadow, 0 0 #0000); -webkit-text-fill-color: var(--color-neutral-900); }
 .auth-shell label { color: var(--color-neutral-900); }
 .auth-shell .relative > input + button { min-width: 3rem; }
+
+/* Panel lateral de «Personalizar dashboard». */
+/* La página le hace espacio, para ver y tocar todas las tarjetas mientras se edita: al lado o, si no cabe, abajo. */
+@media (min-width: 80rem) { body:has(.dashboard-drawer) .app-shell:has(#main-content) { padding-right: 23rem; } }
+@media (max-width: 79.99rem) { body:has(.dashboard-drawer) #main-content { padding-bottom: calc(max(62dvh, 22rem) + 1.5rem); } }
+@keyframes drawer-in { from { transform: translateX(1.5rem); opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(2rem); opacity: 0; } }

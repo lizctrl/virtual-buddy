@@ -8,6 +8,7 @@ import { filterBusinessEvents } from "@/app/components/dashboard/personal-appoin
 import { apiGet } from "@/app/lib/api/client";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
+vi.mock("@/app/components/dashboard/home/BusinessDashboard", () => ({ default: () => null }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "" });
 const pagination = { hasNextPage: false };

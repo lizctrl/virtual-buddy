@@ -8,6 +8,7 @@ import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/ap
 import { chosen, pickTwoDates, openBasics } from "./dated-days";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
+vi.mock("@/app/components/dashboard/home/BusinessDashboard", () => ({ default: () => null }));
 
 // Actual dashboard, selector, availability editor and dialog; only transport is simulated.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn() }));

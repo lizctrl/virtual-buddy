@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { deliverPublicLink, publicShareData, whatsappShareUrl, type PublicShareTarget } from "@/app/lib/public-share";
@@ -9,7 +9,7 @@ import BookingQr from "./BookingQr";
 const subscribeOrigin = () => () => {};
 const shareControl = `${panelSecondary} min-h-11`;
 
-export default function PublicShare({ kind, id, name, compact = false }: PublicShareTarget & { /** En celular queda solo el icono, para no quitarle espacio al nombre. */ compact?: boolean }) {
+export default function PublicShare({ kind, id, name, compact = false, trigger }: PublicShareTarget & { /** Otro aspecto para el botón que abre el panel. */ trigger?: { className: string; content: ReactNode }; /** En celular queda solo el icono, para no quitarle espacio al nombre. */ compact?: boolean }) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState("");
     const [manual, setManual] = useState("");
@@ -66,7 +66,7 @@ export default function PublicShare({ kind, id, name, compact = false }: PublicS
                 disclosure.querySelector("summary")?.focus();
             }
         }}>
-            <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-control border border-line bg-white px-3 font-medium text-ink transition-colors duration-150 hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-10 [&::-webkit-details-marker]:hidden"><AppIcon name="share" className="size-[1.125rem] shrink-0" /><span className={compact ? "max-sm:sr-only" : undefined}>Compartir</span></summary>
+            <summary className={trigger ? `${trigger.className} cursor-pointer list-none [&::-webkit-details-marker]:hidden` : "inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-control border border-line bg-white px-3 font-medium text-ink transition-colors duration-150 hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-10 [&::-webkit-details-marker]:hidden"}>{trigger ? trigger.content : <><AppIcon name="share" className="size-[1.125rem] shrink-0" /><span className={compact ? "max-sm:sr-only" : undefined}>Compartir</span></>}</summary>
             {/* Flota: abrirlo no mueve el botón ni el resto de la página. */}
             <div className="absolute top-full right-0 z-20 mt-1 scroll-my-4 w-80 max-w-[calc(100vw-4rem)] space-y-3 rounded-card border border-line bg-white p-3 shadow-popover">
         <div className="flex flex-wrap gap-2">

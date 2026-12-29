@@ -8,6 +8,7 @@ import Link from "next/link";
 import PanelSection from "@/app/components/dashboard/PanelSection";
 import { panelCount, panelFilter, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { CoverArtIcon } from "@/app/components/directory/BusinessCover";
+import { logoUrl } from "@/app/lib/business-image";
 import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import Select from "@/app/components/ui/Select";
 import { provinces } from "@/app/lib/costa-rica-locations";
@@ -136,7 +137,7 @@ export default function ExplorePage() {
                                                     {isCoverArt(business.coverArt) && <CoverArtIcon art={business.coverArt} className="absolute right-4 -bottom-4 size-20 -rotate-12 opacity-30" />}
                                                 </span>
                                                 <div className="flex flex-1 flex-col px-4 pb-4 sm:px-5">
-                                                    <span className="relative -mt-6 self-start rounded-2xl bg-white p-1"><BusinessIdentity name={business.name} color={business.coverColor} /></span>
+                                                    <span className="relative -mt-6 self-start rounded-2xl bg-white p-1"><BusinessIdentity name={business.name} color={business.coverColor} logo={logoUrl(business)} /></span>
                                                     <h2 className="mt-2 text-lg leading-snug font-bold text-ink [overflow-wrap:anywhere]">{business.name}</h2>
                                                     {summary && <p className="mt-0.5 line-clamp-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">{summary}</p>}
                                                     {business.location && <p className="mt-2 flex items-start gap-1.5 text-sm text-neutral-600"><AppIcon name="location" className="mt-0.5 size-4 shrink-0 text-brand" />{business.location.canton}, {business.location.province}</p>}
@@ -155,7 +156,7 @@ export default function ExplorePage() {
                                     <li key={service.id} className="min-w-0">
                                         <Link href={`/services/${service.id}`} className={`${card} flex-col p-4 sm:p-5`}>
                                             <div className="flex min-w-0 items-center gap-3">
-                                                <BusinessIdentity name={service.business.name} color={service.business.coverColor} />
+                                                <BusinessIdentity name={service.business.name} color={service.business.coverColor} logo={logoUrl(service.business)} />
                                                 <div className="min-w-0">
                                                     <h2 className="text-lg leading-snug font-bold text-ink [overflow-wrap:anywhere]">{service.name}</h2>
                                                     <p className="text-sm text-neutral-600 [overflow-wrap:anywhere]">{service.business.name}{service.business.location && ` · ${service.business.location.canton}`}</p>

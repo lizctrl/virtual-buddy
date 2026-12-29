@@ -21,6 +21,8 @@ export const ratePolicies = {
     recoveryAccount: { scope: "recovery-account", limit: 5, windowMs: 60 * 60_000 },
     slots: { scope: "public-slots", limit: 60, windowMs: 60_000 },
     booking: { scope: "booking-account", limit: 60, windowMs: 60 * 60_000 },
+    /** A directory page asks for many logos at once; the browser keeps each one. */
+    image: { scope: "business-image", limit: 900, windowMs: 5 * 60_000 },
     write: { scope: "api-write", limit: 120, windowMs: 5 * 60_000 },
     read: { scope: "api-read", limit: 300, windowMs: 5 * 60_000 }
 } satisfies Record<string, RatePolicy>;
@@ -153,6 +155,7 @@ export async function limitApiRequest(request: Request, resource: string, method
     const user = request.headers.get("cookie")?.includes("token=") ? await getCurrentUser() : null;
     const identity = user ? "account:" + user.id : network;
     if (resource.endsWith("/slots")) return consumeRateLimit(ratePolicies.slots, identity);
+    if (resource.endsWith("/image/[kind]") && method === "GET") return consumeRateLimit(ratePolicies.image, identity);
     if (resource === "appointment" && method === "POST") return consumeRateLimit(ratePolicies.booking, identity);
     return consumeRateLimit(["GET", "HEAD"].includes(method) ? ratePolicies.read : ratePolicies.write, identity);
 }

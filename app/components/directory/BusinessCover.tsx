@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Camera, Dumbbell, Flower2, GraduationCap, PawPrint, Scissors, Sparkles, Stethoscope, Wrench } from "lucide-react";
-import { businessInitials, coverHex, isCoverArt, type BusinessCoverFields, type CoverArt } from "@/app/lib/business-cover";
+import { BusinessMark } from "./BusinessIdentity";
+import { coverHex, isCoverArt, type BusinessCoverFields, type CoverArt } from "@/app/lib/business-cover";
 
 const arts = { barberia: Scissors, unas: Sparkles, spa: Flower2, salud: Stethoscope, ejercicio: Dumbbell, mascotas: PawPrint, clases: GraduationCap, reparaciones: Wrench, fotografia: Camera } satisfies Record<CoverArt, typeof Scissors>;
 
@@ -10,8 +11,8 @@ export function CoverArtIcon({ art, className }: { art: CoverArt; className: str
 }
 
 /** Portada del negocio. La misma en Inicio, en la vista previa y en la página pública. */
-export default function BusinessCover({ name, cover, title, bandAction, actions, children }: {
-    name: string; cover: BusinessCoverFields; title: ReactNode; bandAction?: ReactNode; actions?: ReactNode; children?: ReactNode;
+export default function BusinessCover({ name, cover, logo, title, bandAction, actions, children }: {
+    name: string; cover: BusinessCoverFields; logo?: string | null; title: ReactNode; bandAction?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
     const color = { backgroundColor: coverHex(cover.coverColor) };
     return <div className="min-w-0 rounded-card border border-line bg-white shadow-card">
@@ -23,7 +24,7 @@ export default function BusinessCover({ name, cover, title, bandAction, actions,
             {bandAction && <div className="absolute right-3 top-3">{bandAction}</div>}
         </div>
         <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
-            <span aria-hidden="true" className="relative -mt-8 flex size-18 shrink-0 items-center justify-center rounded-2xl border-4 border-white text-xl font-semibold text-white sm:-mt-10 sm:size-22 sm:text-2xl" style={color}>{businessInitials(name)}</span>
+            <span aria-hidden="true" className="relative -mt-8 flex size-18 shrink-0 items-center justify-center rounded-2xl border-4 border-white text-xl font-semibold text-white sm:-mt-10 sm:size-22 sm:text-2xl" style={color}><BusinessMark name={name} logo={logo} /></span>
             <div className={`min-w-0 flex-1 basis-52 sm:pt-3 ${actions ? "max-sm:order-last max-sm:basis-full" : "pt-3"}`}>
                 {title}
                 {cover.tagline && <p className="mt-1 text-base break-words text-neutral-700">{cover.tagline}</p>}

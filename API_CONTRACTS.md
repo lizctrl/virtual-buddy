@@ -63,7 +63,7 @@ Los endpoints de escritura verifican también el destino de una asociación, no 
 
 ## Reserva y calendario
 
-`GET /service/{id}/slots` devuelve `data.service`, `data.starts` (compatibilidad) y `data.slots`. `data.service` incluye `businessId` y `coverColor` del negocio, ambos ya públicos en el directorio, para identificarlo en la reserva. Tipo de cada slot:
+`GET /service/{id}/slots` devuelve `data.service`, `data.starts` (compatibilidad) y `data.slots`. `data.service` incluye `businessId`, `coverColor` y `logoVersion` del negocio, ambos ya públicos en el directorio, para identificarlo en la reserva. Tipo de cada slot:
 
 ```ts
 {
@@ -242,3 +242,14 @@ Construidos y apagados; German debe revisarlos. SQL aditivo `prisma/proposals/00
 - `GET /reminders` (sesión): `{available, active, phone}`. `available` es falso con la función apagada.
 - `PUT /reminders` `{active: boolean}`: 400 sin teléfono válido, 409 al activar con la función apagada. Desactivar siempre funciona.
 - `GET /reminders/send`: solo para el programador, con `Authorization: Bearer CRON_SECRET`; sin secreto configurado responde 401. Devuelve `{enabled, sent, failed, overLimit, stopped}`.
+
+## Inicio personalizable (2026-12-29, por revisar con German)
+
+Requiere `prisma/proposals/0010_dashboard.sql` antes de desplegar (aditivo) y `npm run db:generate`.
+
+- `GET/PUT/DELETE /business/[id]/image/[kind]`, `kind` = `logo` o `banner`. PUT recibe el archivo binario, no JSON: JPG, PNG o WebP comprobado por contenido, hasta 1 MB (logo) o 2 MB (banner) ya optimizado; responde `{version}`. DELETE vacía la imagen guardada. Solo quien administra el negocio escribe; ajeno responde 404.
+- El logo es público mientras el negocio lo sea; el banner solo lo lee quien administra. Con `?v=<versión vigente>` la respuesta se guarda en caché para siempre: la dirección cambia con cada imagen. Tiene su propio límite de solicitudes (`image`).
+- `logoVersion` (o null) viaja en directorio, detalle público, turnos y `GET /business`. `bannerVersion`, `bannerStyle`, `bannerX`, `bannerY` y `bannerZoom` solo en `GET /business`.
+- `PATCH /business/[id]` acepta también `bannerStyle` (clave de `bannerStyles`), `bannerX`/`bannerY` (0 a 100) y `bannerZoom` (100 a 300), enteros o null.
+- `GET/PUT /owner/dashboard?businessId`: diseño personal (`layout`, `accent`, `widgets`, `actions`) de la persona de la sesión en ese negocio. PUT rechaza con 400 cualquier valor fuera de `app/lib/dashboard-layout.ts`.
+- `GET /owner/overview` añade `counts.pending`, `previous` (citas de ayer; clientes e ingresos del mes calendario anterior) y `attention` (`withoutHours`: servicios sin horario; `blocked`: citas futuras dentro de un bloqueo).
