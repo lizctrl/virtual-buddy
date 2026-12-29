@@ -45,6 +45,7 @@ async function open(start = true) {
     if (start) await userEvent.click(button);
 }
 const cell = (name: RegExp) => screen.getByRole("button", { name });
+const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
 const confirm = (name: string) => userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
 
 describe("blocking time on the calendar", () => {
@@ -52,24 +53,24 @@ describe("blocking time on the calendar", () => {
         await open();
         fireEvent.pointerDown(cell(/^martes, 5 de enero, 12:00/), { button: 0, pointerType: "mouse" });
         // Pasar por otro día no extiende el bloqueo a ese día.
-        fireEvent.pointerEnter(cell(/^miércoles, 6 de enero, 14:00/));
+        fireEvent.pointerEnter(cell(/^miércoles, 6 de enero, 14:30/));
         fireEvent.pointerUp(window);
-        expect(screen.getByRole("alertdialog").textContent).toContain("el martes 5 de enero, de 12 p. m. a 3 p. m.");
+        expect(words(screen.getByRole("alertdialog"))).toContain("el martes 5 de enero, de 12:00 pm a 3:00 pm");
         expect(apiPost).not.toHaveBeenCalled();
         await confirm("Bloquear");
         expect(apiPost).toHaveBeenCalledExactlyOnceWith(endpoint, { startsAt: "2027-01-05T12:00", endsAt: "2027-01-05T15:00" });
-        expect(await screen.findByText(/^Tiempo bloqueado: el martes 5 de enero, de 12 p\. m\. a 3 p\. m\.$/)).toBeTruthy();
+        expect(await screen.findByText(/^Tiempo bloqueado: el martes 5 de enero, de 12:00\spm a 3:00\spm\.$/)).toBeTruthy();
         expect(screen.queryByText("¿Qué tiempo quieres bloquear?")).toBeNull();
     });
-    it("blocks with two taps, or one hour by tapping it twice, up to midnight", async () => {
+    it("blocks with two taps, or half an hour by tapping it twice, up to midnight", async () => {
         await open();
-        await userEvent.click(cell(/^martes, 5 de enero, 23:00/));
-        expect(screen.getByRole("status").textContent).toContain("Empieza el martes 5 de enero a las 11 p. m. Ahora toca");
+        await userEvent.click(cell(/^martes, 5 de enero, 23:30/));
+        expect(words(screen.getByRole("status"))).toContain("Empieza el martes 5 de enero a las 11:30 pm. Ahora toca");
         expect(screen.queryByRole("alertdialog")).toBeNull();
-        await userEvent.click(cell(/^martes, 5 de enero, 23:00/));
-        expect(screen.getByRole("alertdialog").textContent).toContain("de 11 p. m. a medianoche");
+        await userEvent.click(cell(/^martes, 5 de enero, 23:30/));
+        expect(words(screen.getByRole("alertdialog"))).toContain("de 11:30 pm a medianoche");
         await confirm("Bloquear");
-        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-05T23:00", endsAt: "2027-01-06T00:00" });
+        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-05T23:30", endsAt: "2027-01-06T00:00" });
     });
     it("blocks a whole day from its name and refuses time already past", async () => {
         await open();
@@ -119,12 +120,12 @@ describe("blocking time on the calendar", () => {
         await open();
         expect(screen.getByText(/Toca un bloque rojo para quitarlo/)).toBeTruthy();
         const striped = await screen.findAllByRole("button", { name: /^miércoles, 6 de enero.*Bloqueo configurado/ });
-        expect(striped).toHaveLength(3);
+        expect(striped).toHaveLength(6);
         expect(striped[0].closest("td")!.querySelector(".bg-blocked-100")).toBeTruthy();
         expect(striped[0].closest("td")!.querySelector("svg.lucide-ban")).toBeTruthy();
         vi.mocked(apiDelete).mockResolvedValueOnce(failure("Fallo QA"));
         await userEvent.click(striped[1]);
-        expect(screen.getByRole("alertdialog").textContent).toContain("el miércoles 6 de enero, de 12 p. m. a 3 p. m.");
+        expect(words(screen.getByRole("alertdialog"))).toContain("el miércoles 6 de enero, de 12:00 pm a 3:00 pm");
         await confirm("Quitar bloqueo");
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toBe("Fallo QA");

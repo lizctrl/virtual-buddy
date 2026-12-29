@@ -10,7 +10,7 @@ import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError, weekSummary } from "./weekly-schedule-form";
 import { datedRangeSelection, datedSchedulePreview, periodPresets, rangeWeekdays, shortRange } from "./dated-schedule-form";
 import WeeklyHoursGrid, { weeklyColumns } from "./WeeklyHoursGrid";
-import { dayRangeText, spokenTime } from "./schedule-block-form";
+import { dayRangeText, spokenHours, spokenTime } from "./schedule-block-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -50,6 +50,30 @@ export function weeklyDays(rows: WeeklyRow[]) {
         result[row.weekDay] = day;
     }
     return result;
+}
+
+/** Cómo va quedando el horario. En pantallas angostas basta el resumen de la barra de guardar. */
+function WeekOverview({ week, services, venue }: { week: string; services: string; venue?: string }) {
+    const row = "flex items-start gap-3";
+    const icon = "mt-px size-5 shrink-0 text-brand-700";
+    return <aside aria-labelledby="week-overview" className="sticky top-4 hidden rounded-2xl border border-line bg-neutral-50 p-4 text-sm xl:block">
+        <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-800"><AppIcon name="calendar" /></span>
+            <h3 id="week-overview" className="font-semibold">Horario configurado</h3>
+        </div>
+        <ul className="mt-4 space-y-3 break-words text-ink">
+            {week ? week.split(" · ").map(group => {
+                const cut = group.indexOf(", ");
+                return <li key={group} className="space-y-3">
+                    <p className={row}><AppIcon name="calendar" className={icon} />{group.slice(0, cut)}</p>
+                    <p className={row}><AppIcon name="hours" className={icon} />{group.slice(cut + 2)}</p>
+                </li>;
+            }) : <li className={row}><AppIcon name="hours" className={icon} />Horas por marcar</li>}
+            <li className={row}><AppIcon name="services" className={icon} /><span className="min-w-0">{services}</span></li>
+            <li className={row}><AppIcon name="location" className={icon} /><span className="min-w-0">{venue ?? "Lugar por definir"}</span></li>
+        </ul>
+        <p className="mt-4 rounded-xl bg-brand-100 p-3 text-neutral-800"><strong className="block font-semibold text-brand-900">¿Un mes o unos días distintos?</strong>Usa «Agregar fechas». Para vacaciones o días cerrados, «Bloquear tiempo».</p>
+    </aside>;
 }
 
 export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows, replaces = false, onDraftStateChange }: EditorProps & { rows: WeeklyRow[]; /** Al guardar sustituye los horarios por servicio anteriores. */ replaces?: boolean; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void }) {
@@ -123,27 +147,35 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         <form method="post" onSubmit={save} className={inPanel} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="min-w-0 space-y-3 [&_button]:scroll-mb-32">
                 <legend className="mb-2 text-xl font-bold tracking-tight">{editing ? "Editar horario habitual" : "Horario habitual"}</legend>
-                {editing && <p className="text-sm text-neutral-600">Estás cambiando el horario que ya tienes. Nada cambia hasta que guardes.</p>}
-                <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
+                <div className="min-w-0 space-y-4">
+                <p className="text-sm text-neutral-600">{editing && "Estás cambiando el horario que ya tienes. "}Se repite todas las semanas, en todos los meses, hasta que lo cambies.</p>
+                <div className={`grid gap-x-5 gap-y-4 ${editing ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "lg:max-w-xl"}`}>
                     {editing && <ServicePicker services={services} value={serviceIds} onChange={setServiceIds} />}
                     <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
                 </div>
                 {presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="flex flex-wrap items-center gap-3 rounded-2xl bg-warning-50 p-3">
-                    <p className="min-w-0 flex-1 basis-64 text-sm text-warning-950">¿Cambiar las horas marcadas por lunes a viernes, 8 a. m. a 5 p. m.? Nada se publica hasta que guardes.</p>
+                    <p className="min-w-0 flex-1 basis-64 text-sm text-warning-950">¿Cambiar las horas marcadas por lunes a viernes, 8:00 am a 5:00 pm? Nada se publica hasta que guardes.</p>
                     <div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button><button type="button" className={panelPrimary} onClick={applyWeekPreset}>Cambiar horas</button></div>
                 </div>}
-                <WeeklyHoursGrid heading={<h3 className="font-semibold">Tu semana</h3>} columns={weeklyColumns(days)} maxRanges={2} disabled={busy} onChange={changes => setDays(current => ({ ...current, ...changes }))}
-                    actions={<button type="button" className="min-h-11 rounded-lg px-1 text-left text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10" onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}>Usar lunes a viernes, 8 a. m. a 5 p. m.</button>} />
+                <div className="border-t border-line pt-4">
+                <WeeklyHoursGrid heading={<h3 className="text-lg font-semibold tracking-tight">Tu semana</h3>} columns={weeklyColumns(days)} maxRanges={2} disabled={busy} onChange={changes => setDays(current => ({ ...current, ...changes }))}
+                    actions={<button type="button" aria-label="Usar lunes a viernes, 8:00 am a 5:00 pm" title="Lunes a viernes, 8:00 am a 5:00 pm" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-10" onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}><AppIcon name="calendar" className="size-4 shrink-0 text-brand-700" />Usar lunes a viernes</button>} />
+                </div>
+                </div>
+                <WeekOverview week={weekText} venue={venue?.name}
+                    services={!selectedServices.length ? "Servicios por elegir" : services.length > 1 && selectedServices.length === services.length ? "Todos tus servicios" : selectedServices.map(service => service.name).join(", ")} />
+                </div>
                 <div className={saveBar}>
                     {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div className="min-w-0 flex-1 basis-60 text-sm break-words">
-                            {weekText && <p className="font-semibold text-neutral-900">{weekText.replace(/ ([apm])\./g, "\u00a0$1.")}</p>}
+                            {weekText && <p className="font-semibold text-neutral-900">{weekText}</p>}
                             <p id={missingId} role="status" className={missing ? "text-warning-800" : "text-neutral-600"}>{missing ? `Para guardar, ${missing}.` : `${!editing && services.length > 1 ? "Para todos tus servicios" : `${selectedServices.length} ${selectedServices.length === 1 ? "servicio" : "servicios"}`} · ${venue?.name}`}{replaces && <span className="text-neutral-600">{missing ? " " : ". "}Al guardar, reemplaza el horario actual de esos servicios.</span>}</p>
                         </div>
                         <div className="flex gap-2 max-sm:w-full">
                             <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
-                            <button className={`${panelPrimary} max-sm:flex-1`} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{busy ? "Guardando…" : "Guardar horario"}</button>
+                            <button className={`${panelPrimary} max-sm:flex-1`} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{!busy && <AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />}{busy ? "Guardando…" : "Guardar horario"}</button>
                         </div>
                     </div>
                 </div>
@@ -486,7 +518,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     {error && !review && errorMessage}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
-                            <p className="font-semibold text-neutral-900">{headline}{dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText.replace(/ ([apm])\./g, "\u00a0$1.")}</span>}</p>
+                            <p className="font-semibold text-neutral-900">{headline}{dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText}</span>}</p>
                             <p className="text-neutral-600">{nextStep}<span className={replace ? "" : "max-sm:hidden"}>{weeklyNote}</span></p>
                         </div>
                         <div className="flex gap-2 max-sm:w-full">
@@ -503,7 +535,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                 <h3 id={reviewId} ref={reviewTitle} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-brand-600">Revisa antes de publicar</h3>
                 <p className="font-semibold">{review.serviceName} · {review.venueName}</p>
                 <p>{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"}{review.turns !== null && ` · ${review.turns} turnos previstos`} · Hora de Costa Rica</p>
-                <p>{review.payload.mode === "GROUP" ? `Cada día, de ${hoursText}, con ${review.payload.capacity} ${review.payload.capacity === 1 ? "cupo" : "cupos"}` : <>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}: {review.payload.hours.map(hour => hour.end ? `${hour.start} – ${hour.end}` : hour.start).join(" · ")}</>}</p>
+                <p>{review.payload.mode === "GROUP" ? `Cada día, de ${hoursText}, con ${review.payload.capacity} ${review.payload.capacity === 1 ? "cupo" : "cupos"}` : <>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}: {review.payload.hours.map(hour => spokenHours(hour.start, hour.end)).join(" · ")}</>}</p>
                 <details>
                     <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver todas las fechas que se publicarán</summary>
                     <ul className="grid gap-1 sm:grid-cols-2">{review.payload.dates.map(day => <li key={day}>{selectedDate.format(parseDay(day)!)}</li>)}</ul>

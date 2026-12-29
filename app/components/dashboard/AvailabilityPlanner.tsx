@@ -11,7 +11,7 @@ import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-
 import { compactTime, dayLength, type Block } from "./agenda-events";
 import LegacyHours from "./LegacyHours";
 import BlockDialog, { type BlockRequest } from "./BlockDialog";
-import { blockText, scheduleBlockRange } from "./schedule-block-form";
+import { blockText, spokenHours, scheduleBlockRange } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
@@ -458,7 +458,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                 <h3 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">¿Eliminar esta disponibilidad?</h3>
                 <p className="text-sm break-words"><strong>{removal.service.name}</strong> · {removal.venue.name}</p>
                 <p className="text-sm first-letter:uppercase">{removalDateName.format(parseDay(removal.date)!)} · Hora de Costa Rica</p>
-                <p className="text-sm">{removal.hours.map(hour => `${hour.start}${hour.end ? `–${hour.end}` : ""}`).join(", ")} · {removal.mode === "GROUP" ? "Sesión grupal" : "Citas individuales"}</p>
+                <p className="text-sm">{removal.hours.map(hour => spokenHours(hour.start, hour.end)).join(", ")} · {removal.mode === "GROUP" ? "Sesión grupal" : "Citas individuales"}</p>
                 <p className="text-sm text-neutral-600">Se quitarán estos horarios. Tus otros horarios y reservas no cambian. Si estos horarios tienen reservas activas, no se podrán eliminar.</p>
                 {removal.replacesWeekly && <p className="text-sm text-brand-900">Esta configuración dejará de reemplazar el horario habitual. Otros horarios personalizados de la fecha pueden seguir reemplazándolo.</p>}
                 {actionError && <p ref={removalError} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
@@ -528,13 +528,13 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-neutral-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
                         {view.recurring.map(row => row.venueId === null
-                            ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={`${row.startTime}–${row.endTime}`}
+                            ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={spokenHours(row.startTime, row.endTime)}
                                 scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={legacyRemoved} />
                             : <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
-                                <strong>{row.service.name}</strong> · {row.startTime}–{row.endTime} · {venues.find(venue => venue.id === row.venueId)?.name}
+                                <strong>{row.service.name}</strong> · {spokenHours(row.startTime, row.endTime)} · {venues.find(venue => venue.id === row.venueId)?.name}
                                 <span className="block text-xs text-neutral-600">Horario habitual</span>
                             </li>)}
-                        {openings.map(({ row, rows }) => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} hours={`${row.startTime}–${row.endTime}${row.venueId === null ? "" : ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}`}
+                        {openings.map(({ row, rows }) => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} hours={`${spokenHours(row.startTime, row.endTime)}${row.venueId === null ? "" : ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}`}
                             service={rows.length === 1 ? row.service.name : services?.every(service => rows.some(item => item.service.id === service.id)) ? "Todos tus servicios" : rows.map(item => item.service.name).join(", ")}
                             endpoint={rows.length > 1 ? `${endpoint}&openingId=${row.id}` : undefined}
                             scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={legacyRemoved} />)}
@@ -566,7 +566,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                                     `${confirmed} confirmadas · ${remaining} turnos disponibles`}</p>
                                 <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
                                     {entry.slots.map(slot => <li key={slot.id} className="rounded bg-white px-2 py-1">
-                                        {time(slot.startsAt)}–{time(slot.endsAt)}{slot.blocked ? " · Bloqueado" : !group && slot.appointments.length ? " · Reservado" : ""}
+                                        {spokenHours(time(slot.startsAt), time(slot.endsAt))}{slot.blocked ? " · Bloqueado" : !group && slot.appointments.length ? " · Reservado" : ""}
                                     </li>)}
                                 </ul>
                                 {reservations.length > 0 && <p className="mt-2 text-xs text-neutral-700">Para editar o eliminar este horario, cancela primero las reservas desde Agenda.</p>}

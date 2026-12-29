@@ -16,7 +16,7 @@ export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], du
     return "";
 }
 
-/** "Lunes a viernes, 9 a. m. a 5 p. m. · Sábado, 9 a. m. a 12 p. m.": une los días seguidos con las mismas horas. */
+/** "Lunes a viernes, 9:00 am a 5:00 pm · Sábado, 9:00 am a 12:00 pm": une los días seguidos con las mismas horas. */
 export function weekSummary(days: Record<string, Hours[]>): string {
     const spoken = (value = "") => spokenTime(Number(value.slice(0, 2)) * 60 + Number(value.slice(3)));
     const groups: { first: string; last: string; count: number; hours: string; next: number }[] = [];

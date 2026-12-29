@@ -1,4 +1,3 @@
-import { hourNames } from "@/app/components/calendar/TimePicker";
 import { calendarDate, calendarInstant, parseDay } from "@/app/lib/calendar";
 import { compactTime } from "./agenda-events";
 
@@ -29,10 +28,16 @@ const longDay = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeri
 const shortDay = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", timeZone: "UTC" });
 const dayText = (day: string, format = longDay) => format.format(parseDay(day)!).replace(",", "");
 
-/** 750 -> "12:30 p. m." */
+/** 750 -> "12:30 pm". Siempre con minutos: así se escriben las horas al configurar la disponibilidad. */
 export function spokenTime(minutes: number) {
-    const name = hourNames[Math.floor(minutes / 60) % 24];
-    return minutes % 60 ? name.replace(" ", `:${String(minutes % 60).padStart(2, "0")} `) : name;
+    const hour = Math.floor(minutes / 60);
+    return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, "0")}\u00a0${hour % 24 < 12 ? "am" : "pm"}`;
+}
+
+/** "09:00", "17:00" -> "9:00 am – 5:00 pm". Sin final, solo la hora de inicio. */
+export function spokenHours(start: string, end?: string | null) {
+    const spoken = (time: string) => spokenTime(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
+    return end ? `${spoken(start)} – ${spoken(end)}` : spoken(start);
 }
 
 /** Días inclusivos: "del lunes 4 al viernes 8 de enero", o "el lunes 4 de enero". */
@@ -40,7 +45,7 @@ export function dayRangeText(first: string, last: string) {
     return first === last ? `el ${dayText(first)}` : `del ${dayText(first, first.slice(0, 7) === last.slice(0, 7) ? shortDay : longDay)} al ${dayText(last)}`;
 }
 
-/** "a la 1 p. m.", "a las 12:30 p. m." */
+/** "a la 1:00 pm", "a las 12:30 pm" */
 export function atTime(minutes: number) {
     const text = spokenTime(minutes);
     return `a ${/^1[ :]/.test(text) ? "la" : "las"} ${text}`;

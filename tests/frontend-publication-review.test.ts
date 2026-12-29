@@ -44,7 +44,7 @@ describe("VB-40 dated publication review", () => {
         expect(apiPut).not.toHaveBeenCalled();
         expect(panel.textContent).toContain("Consulta QA · Sala QA");
         expect(panel.textContent).toContain("2 fechas · 32 turnos previstos");
-        expect(panel.textContent).toContain("09:00 – 17:00");
+        expect(panel.textContent!.replaceAll("\u00a0", " ")).toContain("9:00 am – 5:00 pm");
         expect(panel.textContent).toContain("sin reemplazar");
         await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("heading")));
         await userEvent.click(within(panel).getByText("Ver todas las fechas que se publicarán"));
@@ -189,8 +189,8 @@ describe("VB-40 dated publication review", () => {
         await userEvent.tab(); await userEvent.tab(); await userEvent.tab();
         expect(here()).toBe("2. Elige los días");
         expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
-        expect(screen.queryByRole("button", { name: "Ver medias horas" })).toBeNull();
-        const times = [...document.querySelectorAll('tbody th[scope="row"]')].map(cell => cell.textContent);
+        expect(screen.queryByText(/medias horas/)).toBeNull();
+        const times = [...document.querySelectorAll('tbody th[scope="row"]')].map(cell => cell.textContent!.replace("\u00a0", " "));
         expect(times).toHaveLength(48);
         expect(times.filter(time => ["12:00 am", "9:30 am", "12:00 pm", "2:00 pm", "11:30 pm"].includes(time!))).toHaveLength(5);
     });
@@ -267,7 +267,7 @@ describe("VB-40 dated publication review", () => {
         await userEvent.click(button("Cambiar días"));
         await waitFor(() => expect(document.activeElement?.textContent).toBe("2. Elige los días"));
         expect(button("2099-01-04").getAttribute("aria-pressed")).toBe("true");
-        expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9 a. m. a 5:30 p. m.");
+        expect(screen.getByRole("status").textContent!.replaceAll("\u00a0", " ")).toContain("1 día: el domingo 4 de enero · 9:00 am a 5:30 pm");
         expect(screen.getByRole("status").textContent).toContain("17 turnos previstos de 30 min");
     });
 });

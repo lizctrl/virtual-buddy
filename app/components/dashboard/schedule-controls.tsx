@@ -137,15 +137,15 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd, inline =
     const addButton = useRef<HTMLButtonElement>(null);
     const select = useRef<HTMLSelectElement>(null);
     return (
-        <div className={inline ? "flex min-w-0 items-center gap-2 max-sm:flex-wrap sm:gap-3" : "relative min-w-0"}>
-            <label className={inline ? inlineField : "block min-w-0 text-sm font-semibold"}>{inline ? <span className="max-sm:w-16">Lugar</span> : "Lugar de atención"}
+        <div className={inline ? "flex min-w-0 items-center gap-2 max-sm:flex-wrap sm:gap-3" : "flex min-w-0 items-end gap-3 max-sm:flex-wrap"}>
+            <label className={inline ? inlineField : "block min-w-0 flex-1 text-sm font-semibold max-sm:basis-full"}>{inline ? <span className="max-sm:w-16">Lugar</span> : "Lugar de atención"}
                 <IconField icon="location" inline={inline}><select ref={select} aria-label={inline ? "Lugar de atención" : undefined} required={!optional} className={`${field} pl-10`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
                     <option value="">{optional ? "Sin lugar definido" : "Selecciona un lugar"}</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
                 </select></IconField>
             </label>
-            <button ref={addButton} type="button" className={inline ? `${action} min-h-11 shrink-0 rounded-lg border border-line bg-white px-3 max-sm:ml-18 lg:min-h-10` : `${action} absolute -top-1.5 right-0`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
+            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-white px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
             {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());
@@ -171,7 +171,7 @@ export function ServicePicker({ services, value, onChange }: { services: { id: n
         <span id={labelId} className="block text-sm font-semibold">Servicios con este horario</span>
         <button ref={button} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-labelledby={`${labelId} ${valueId}`} onClick={() => setOpen(!open)}
             className={`${field} mt-1.5 flex items-center justify-between gap-2 text-left`}>
-            <span id={valueId} className="min-w-0 truncate">{text}</span>
+            <AppIcon name="services" className="size-5 shrink-0 text-brand-700" /><span id={valueId} className="min-w-0 flex-1 truncate">{text}</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`size-4 shrink-0 text-neutral-600 ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
         </button>
         {open && <div id={panelId} tabIndex={-1} role="group" aria-labelledby={labelId} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(16_40_45/0.35)] outline-none">

@@ -3,7 +3,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import type { Hours } from "@/app/lib/flexible-schedule";
 import AppIcon from "@/app/components/ui/AppIcon";
-import { hourNames } from "@/app/components/calendar/TimePicker";
 import { atTime, spokenTime } from "./schedule-block-form";
 import { daysOfWeek, firstHours } from "./schedule-controls";
 
@@ -15,8 +14,6 @@ type Cell = { row: number; col: number };
 const minute = (time = "") => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
 const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
-/** "2:00 pm": siempre con minutos, para que las horas completas y las medias se lean igual. */
-const fullClock = (value: number) => `${Math.floor(value / 60) % 12 || 12}:${String(value % 60).padStart(2, "0")} ${Math.floor(value / 60) % 24 < 12 ? "am" : "pm"}`;
 
 /** Marca o borra un tramo del día. Trabaja en minutos: lo que queda fuera del tramo se conserva exacto. */
 export function paintHours(hours: Hours[], from: number, to: number, on: boolean): Hours[] {
@@ -52,9 +49,8 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     // Junto al calendario de fechas, la tabla ocupa todo el alto de ese paso y basta la columna de horas: el encabezado queda para lectores de pantalla.
     const days = columns.length > 1;
     const single = Boolean(heading) && !days;
-    const [halfHours, setHalfHours] = useState(() => editable && columns.some(column => column.hours.some(row => minute(row.start) % 60 || minute(row.end) % 60)));
-    // Con una sola columna hay espacio: las medias horas se ven siempre.
-    const half = single || halfHours;
+    // Al elegir horas, las medias horas se ven siempre (decisión de la propietaria): sin botón ni interruptor.
+    const half = interactive;
     const [drag, setDrag] = useState<{ start: Cell; end: Cell; on: boolean } | null>(null);
     const [active, setActive] = useState<Cell | null>(null);
     const closedDays = useRef<Record<string, Hours[]>>({});
@@ -100,7 +96,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
         else if (blockId !== undefined) onBlock?.(blockId);
         else {
             setAnchor(cell);
-            setMessage(`Empieza el ${column.label.replace(",", "")} ${atTime(rows[cell.row])} Ahora toca la última hora, o toca la misma para bloquear solo esa.`);
+            setMessage(`Empieza el ${column.label.replace(",", "")} ${atTime(rows[cell.row])}. Ahora toca la última hora, o toca la misma para bloquear solo esa media hora.`);
         }
     }
     const finishDrag = useEffectEvent(() => {
@@ -130,21 +126,23 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     }
     const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b);
     const focused = active && active.row < rows.length ? active : { row: Math.min(rows.length - 1, firstHour * 60 / step), col: 0 };
-    const marked = editable && !soft ? "bg-success-200" : "bg-success-100";
+    // En la semana, cada tramo es claro con contorno; con una sola columna, el tono marca si ya toca este paso.
+    const outlined = editable && days;
+    const marked = editable && !soft && !days ? "bg-success-200" : "bg-success-100";
     const height = onSelect ? "max-h-[max(18rem,calc(100dvh-21rem))]" : !editable ? "max-h-[32rem]" : single ? "max-h-[max(16rem,calc(100dvh-22rem))] pt-1 lg:max-h-none lg:min-h-[22rem] lg:shrink-0 lg:grow lg:basis-0" : "max-h-[max(18rem,calc(100dvh-26rem))]";
 
     // La tabla puede desplazarse dentro de su caja en móvil, sin ensanchar toda la página.
     return <section className={`w-full min-w-0 max-w-full overflow-hidden ${single ? "flex grow flex-col gap-2" : "space-y-2"}`} style={{ contain: "inline-size layout paint" }}>
         <div className={`flex items-center justify-between gap-2 ${single ? "lg:min-h-12" : "flex-wrap"}`}>
-            <div className={single ? "min-w-0" : "flex min-w-0 flex-wrap items-baseline gap-x-3"}>{heading}<p id={hint} className={`max-w-2xl text-sm text-neutral-600 ${single ? "mt-0.5" : ""}`}>{onSelect ? <>
+            <div className={single ? "min-w-0" : "min-w-0 flex-1 basis-72"}>{heading}<p id={hint} className={`max-w-2xl text-sm text-neutral-600 ${heading ? "mt-0.5" : ""}`}>{onSelect ? <>
                 Arrastra sobre las horas, o toca la primera y luego la última. Para todo el día, toca su nombre.{columns.some(column => column.blocks?.some(block => block.id !== undefined)) && " Toca un bloque rojo para quitarlo."}
                 <span className="sr-only"> Con teclado, las flechas mueven el foco y Espacio elige.</span>
             </> : editable ? <>
                 {days ? "Arrastra o toca para marcar tus horas." : "Arrastra o toca para marcarlas."}{days && " Toca el nombre de un día para abrirlo o cerrarlo."}
                 <span className="sr-only"> Con teclado, las flechas mueven el foco, Espacio marca o borra, y Mayúsculas con flechas extiende.</span>
             </> : <>Esta vista no indica cupos libres.</>}</p></div>
-            <div className={`flex flex-wrap items-center gap-x-4 ${single ? "shrink-0" : ""}`}>{actions}{!single && <button type="button" disabled={disabled} aria-pressed={interactive ? half : fullDay} onClick={() => { if (interactive) { setHalfHours(value => !value); setActive(null); setAnchor(null); setMessage(""); } else setFullDay(value => !value); }}
-                className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{interactive ? half ? "Ver horas completas" : "Ver medias horas" : fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
+            <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${single ? "shrink-0" : ""}`}>{actions}{!interactive && <button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)}
+                    className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
         </div>
         {message && <p role="status" className={`rounded-lg p-3 text-sm ${anchor ? "bg-brand-50 font-semibold text-brand-900" : "bg-warning-50 text-warning-950"}`}>{message}</p>}
         <div className={`block w-full min-w-0 max-w-full overflow-auto rounded-2xl border border-line bg-white pr-2 pb-1 ${height}`} style={{ contain: "inline-size layout paint" }} tabIndex={0} role="region" aria-label={label} aria-describedby={hint}>
@@ -152,17 +150,17 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                 <caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption>
                 {single && <colgroup><col className="w-20" /><col /></colgroup>}
                 <thead className={single ? "sr-only" : "sticky top-0 z-10 bg-white"}><tr>
-                    <th scope="col" className="w-16 p-2 text-right text-xs font-medium text-neutral-600">Hora</th>
+                    <th scope="col" className="sticky left-0 z-[2] w-16 bg-white p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled || (column.pastUntil ?? 0) >= 1440} aria-label={`Bloquear todo el día, ${column.label}`} title="Bloquear todo el día" onClick={() => { setAnchor(null); setMessage(""); onSelect(column.key, 0, 1440); }}
                             className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-800 transition-colors first-letter:uppercase hover:bg-blocked-200 hover:text-blocked-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:bg-transparent disabled:text-neutral-400 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? "Cerrar este día" : "Abrir este día"} onClick={() => toggleDay(column)}
-                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
+                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
                     </th>)}
                 </tr></thead>
                 <tbody>{rows.map((from, row) => <tr key={from} data-minute={from}>
-                    <th scope="row" className={`px-2 pr-3 text-right align-top text-xs whitespace-nowrap ${!single ? "font-medium text-neutral-600" : from % 60 ? "font-normal text-neutral-500" : "font-bold text-neutral-900"}`}>{single ? fullClock(from) : from % 60 ? <span className="sr-only">{clock(from)}</span> : hourNames[from / 60]}</th>
+                    <th scope="row" className={`sticky left-0 z-[2] bg-white px-2 pr-3 text-right align-top text-xs whitespace-nowrap max-sm:px-1 ${from % 60 ? "font-normal text-neutral-500" : "font-bold text-neutral-900"}`}>{spokenTime(from)}</th>
                     {columns.map((column, col) => {
                         const to = from + step;
                         const ranges = column.hours.filter(range => minute(range.start) < to && minute(range.end) > from);
@@ -208,19 +206,19 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             const top = Math.max(0, minute(range.start) - from) / step * 100;
                             return <span key={range.start} aria-hidden="true" className={`absolute ${days ? "inset-x-0.5" : "inset-x-0"} ${marked}`} style={{ top: `${top}%`, height: `${Math.min(100, (minute(range.end) - from) / step * 100) - top}%` }} />;
                         });
-                        return <td key={column.key} className={`relative border-neutral-100 p-0 ${past ? "opacity-45" : ""} ${shown !== "" && !closes ? "" : "border-b"}`}>
+                        return <td key={column.key} className={`relative border-neutral-100 p-0 ${past ? "opacity-45" : ""} ${shown !== "" && !closes ? "" : "border-b"} ${outlined ? `border-l ${column.hours.length ? "" : "bg-neutral-50"}` : ""}`}>
                             {partial}
-                            {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${look.fill} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
-                            {opens && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 z-[1] flex items-center font-semibold whitespace-nowrap ${look.text} ${days ? "inset-x-1 justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs" : "left-3 gap-2 text-sm"}`}>
+                            {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${look.fill} ${outlined && shown === "on" ? `border-x border-success-300 ${opens ? "border-t" : ""} ${closes ? "border-b" : ""}` : ""} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
+                            {opens && <span aria-hidden="true" className={`pointer-events-none absolute z-[1] flex font-semibold ${days && last > row ? "top-1.5 items-start" : "inset-y-0 items-center"} ${days ? "" : "whitespace-nowrap"} ${look.text} ${days ? `${outlined ? "inset-x-2.5" : "inset-x-1"} justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs` : "left-3 gap-2 text-sm"}`}>
                                 <AppIcon name={look.name} className={`shrink-0 stroke-[2.5] ${look.icon} ${days ? "size-3.5" : "size-4"}`} />
-                                <span className={days ? "hidden xl:inline" : ""}>{shown.startsWith("block") ? "Bloqueado" : own && !["on", "pick"].includes(shown) ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : single ? `${fullClock(begin)} – ${fullClock(finish)}` : `${spokenTime(begin)} – ${spokenTime(finish)}`}</span></span>}
+                                <span className={days ? "hidden min-w-0 text-center leading-tight xl:inline" : ""}>{shown.startsWith("block") ? "Bloqueado" : own && !["on", "pick"].includes(shown) ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : <><span className="whitespace-nowrap">{spokenTime(begin)} –</span> <span className="whitespace-nowrap">{spokenTime(finish)}</span></>}</span></span>}
                             {!interactive && onBlock && block?.id !== undefined ? <button type="button" aria-label={`Quitar bloqueo. ${cellLabel}`} title="Quitar bloqueo" disabled={disabled}
                                 tabIndex={minute(block.start) >= from || row === 0 ? 0 : -1} onClick={() => onBlock(block.id!)}
                                 className="relative block min-h-9 w-full hover:bg-neutral-500/15 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600" />
                             : !interactive ? <span title={cellLabel} aria-label={cellLabel} className="relative block min-h-9"><span className="sr-only">{state}</span></span>
                                 : <button type="button" data-row={row} data-col={col} aria-label={cellLabel} aria-pressed={onSelect ? chosen : full} aria-disabled={past || undefined} disabled={disabled}
                                     tabIndex={focused.row === row && focused.col === col ? 0 : -1} onFocus={() => setActive({ row, col })}
-                                    className={`relative block w-full ${onSelect ? "hover:bg-blocked-500/15" : "hover:bg-brand-600/15"} focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${single ? "min-h-11 lg:min-h-7" : half ? "min-h-7" : "min-h-11 lg:min-h-9"}`}
+                                    className={`relative block w-full ${onSelect ? "hover:bg-blocked-500/15" : "hover:bg-brand-600/15"} focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 min-h-11 lg:min-h-7`}
                                     onPointerDown={event => { if (event.pointerType !== "touch" && event.button === 0 && !past) setDrag({ start: { row, col }, end: { row, col }, on: !full }); }}
                                     onPointerEnter={() => { if (drag) setDrag({ ...drag, end: { row, col: onSelect ? drag.start.col : col } }); }}
                                     onClick={() => onSelect ? pick({ row, col }, block?.id) : paint({ row, col }, { row, col }, !full)}

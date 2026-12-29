@@ -732,6 +732,7 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 ### Disponibilidad en pestañas — 2026-12-29
 
+- «Configurar horario» usa `WeekOverview` (resumen lateral, solo desde `xl`) y tramos con contorno en `WeeklyHoursGrid` cuando la semana es editable. Al elegir horas, las medias horas se ven siempre (sin botón ni interruptor), en formato «2:00 pm» y con las horas completas más oscuras (`spokenTime`): decisión de la propietaria para toda Disponibilidad.
 - La pestaña Calendario es `AppointmentCalendar` (`bare`), la misma Agenda: no crear otro calendario de consulta. Lo configurado del día elegido se edita debajo.
 - «Agregar fechas» guarda sin servicio ni lugar (`serviceId`/`venueId` null, solo INTERVALS). Requiere `prisma/proposals/0009_open-availability.sql` antes de desplegar.
 - POST GROUP acepta varias fechas: un evento por día con cupos propios, todo o nada. PUT sigue siendo de una fecha. Ambos cambios del servidor esperan la revisión de German.
