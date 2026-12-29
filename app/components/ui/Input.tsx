@@ -1,11 +1,12 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useId, useState, InputHTMLAttributes } from "react";
+import { useId, useState, InputHTMLAttributes, Ref } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
     label?: string;
     error?: string;
+    ref?: Ref<HTMLInputElement>;
 }
 
 export default function Input({

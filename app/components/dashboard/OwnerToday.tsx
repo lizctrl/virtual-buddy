@@ -130,7 +130,7 @@ export default function OwnerToday({ businessId, ownerId, data, onChanged, onAct
                     <dd className="text-3xl font-semibold text-ink">{revenue.totals.length ? revenue.totals.map(total => <span key={total.currency} className="block">{displayMoney(total.amount, total.currency)}</span>) : <span className="text-base">{revenue.bookings ? "Sin precios registrados" : "Sin citas confirmadas"}</span>}</dd></div>
             </dl>
         </Card>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1"><p className="text-sm text-muted">Comparte tu página para que tus clientes reserven.</p><PublicShare kind="business" id={businessId} name={data.business.name} /></div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1"><p className="text-sm text-muted">Comparte tu página para que tus clientes reserven.</p><div className="ml-auto"><PublicShare kind="business" id={businessId} name={data.business.name} /></div></div>
         {detail && <AppointmentDetail appointment={detail.appointment} anchor={detail.anchor} trigger={detail.trigger} close={close}
             saving={saving} actionError={actionError} personal={false} updateStatus={updateStatus} />}
     </div>;

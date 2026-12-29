@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { deliverPublicLink, publicShareData, whatsappShareUrl, type PublicShareTarget } from "@/app/lib/public-share";
@@ -19,6 +19,14 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
     const input = useRef<HTMLInputElement>(null);
     const disclosure = useRef<HTMLDetailsElement>(null);
     const labelId = useId();
+    useEffect(() => {
+        const closeOutside = (event: PointerEvent) => {
+            const details = disclosure.current;
+            if (details?.open && !details.contains(event.target as Node)) details.open = false;
+        };
+        document.addEventListener("pointerdown", closeOutside);
+        return () => document.removeEventListener("pointerdown", closeOutside);
+    }, []);
 
     async function share(native: boolean, trigger: HTMLButtonElement) {
         if (submitting.current) return;
@@ -50,7 +58,7 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
     }
 
     return <section aria-label={`Compartir ${name}`} className="relative min-w-0 text-sm text-neutral-900" aria-busy={busy}>
-        <details ref={disclosure} className="group" onKeyDown={event => {
+        <details ref={disclosure} className="group" onToggle={event => { if (event.currentTarget.open) event.currentTarget.lastElementChild?.scrollIntoView?.({ block: "nearest" }); }} onKeyDown={event => {
             if (event.key === "Escape") {
                 event.preventDefault();
                 const disclosure = event.currentTarget;
@@ -59,7 +67,8 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
             }
         }}>
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden"><AppIcon name="share" className="size-4" /> Compartir</summary>
-            <div className="mt-2 w-full min-w-0 space-y-3 rounded-xl border border-neutral-200 bg-white p-3 sm:max-w-sm">
+            {/* Flota: abrirlo no mueve el botón ni el resto de la página. */}
+            <div className="absolute top-full right-0 z-20 mt-1 scroll-my-4 w-80 max-w-[calc(100vw-4rem)] space-y-3 rounded-card border border-line bg-white p-3 shadow-popover">
         <div className="flex flex-wrap gap-2">
             <button type="button" className={shareControl} disabled={busy} onClick={event => void share(true, event.currentTarget)}>
                 <AppIcon name="share" className="size-4 shrink-0" /> {busy ? "Preparando enlace…" : "Compartir"}

@@ -14,8 +14,8 @@ export default function BusinessCover({ name, cover, title, bandAction, actions,
     name: string; cover: BusinessCoverFields; title: ReactNode; bandAction?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
     const color = { backgroundColor: coverHex(cover.coverColor) };
-    return <div className="min-w-0 overflow-hidden rounded-card border border-line bg-white shadow-card">
-        <div className={`relative overflow-hidden text-white ${isCoverArt(cover.coverArt) ? "h-20 sm:h-28" : "h-17 sm:h-22"}`} style={color}>
+    return <div className="min-w-0 rounded-card border border-line bg-white shadow-card">
+        <div className="relative h-16 overflow-hidden rounded-t-[calc(var(--radius-card)-1px)] text-white sm:h-20" style={color}>
             {isCoverArt(cover.coverArt) && <>
                 <CoverArtIcon art={cover.coverArt} className="absolute -bottom-5 right-[38%] size-24 -rotate-12 opacity-30 sm:-bottom-6 sm:right-[14%] sm:size-44 sm:opacity-25" />
                 <CoverArtIcon art={cover.coverArt} className="absolute right-[42%] top-3 size-14 rotate-12 opacity-15 max-sm:hidden" />
@@ -24,12 +24,12 @@ export default function BusinessCover({ name, cover, title, bandAction, actions,
         </div>
         <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
             <span aria-hidden="true" className="relative -mt-8 flex size-18 shrink-0 items-center justify-center rounded-2xl border-4 border-white text-xl font-semibold text-white sm:-mt-10 sm:size-22 sm:text-2xl" style={color}>{businessInitials(name)}</span>
-            <div className="min-w-0 flex-1 basis-52 pt-3">
+            <div className={`min-w-0 flex-1 basis-52 sm:pt-3 ${actions ? "max-sm:order-last max-sm:basis-full" : "pt-3"}`}>
                 {title}
                 {cover.tagline && <p className="mt-1 text-base break-words text-neutral-700">{cover.tagline}</p>}
                 {children}
             </div>
-            {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:pt-3">{actions}</div>}
+            {actions && <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 pt-1 sm:pt-3">{actions}</div>}
         </div>
     </div>;
 }

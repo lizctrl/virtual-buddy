@@ -24,14 +24,18 @@ export const publicBusinessSelect = {
             services: {
                 where: { state: true },
                 orderBy: [{ name: "asc" }, { id: "asc" }],
-                select: { id: true, name: true, durationMinutes: true }
+                select: { id: true, name: true, durationMinutes: true, priceAmount: true, currency: true }
             }
         }
     }
 } satisfies Prisma.BusinessSelect;
 
 export function publicBusiness({ owner, cantonCode, ...business }: Prisma.BusinessGetPayload<{ select: typeof publicBusinessSelect }>) {
-    return { ...business, location: businessLocation(cantonCode), acceptsBookings: owner?.state === true && business.catalogs.some(catalog => catalog.services.length > 0) };
+    // The price is already public on the booking page. It travels as text so no decimal is rounded.
+    const catalogs = business.catalogs.map(catalog => ({
+        ...catalog, services: catalog.services.map(service => ({ ...service, priceAmount: service.priceAmount?.toString() ?? null }))
+    }));
+    return { ...business, catalogs, location: businessLocation(cantonCode), acceptsBookings: owner?.state === true && business.catalogs.some(catalog => catalog.services.length > 0) };
 }
 
 /** The contact comes only from the business detail, never from the directory list. */
