@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { confirmAction, runRequest, showSuccess, showToast } from "@/app/components/ui/alerts";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
 
 /** A private link that calendar apps read by themselves, so bookings appear and change there. */
@@ -28,20 +29,28 @@ export default function CalendarSubscription() {
         if (result.ok) setActive(result.data.active); else setError(result.message);
     });
     const create = () => run(async () => {
-        const result = await apiPost<{ path: string }>("/api/v1/calendar-feed", {});
-        if (!result.ok) { setError(result.message); return; }
+        const request = () => apiPost<{ path: string }>("/api/v1/calendar-feed", {});
+        const labels = { busy: "Creando enlace…", failed: "No pudimos crear el enlace" };
+        // El servidor cambia la clave: lo que ya estaba conectado con el enlace anterior deja de actualizarse.
+        const result = active ? await confirmAction({ ...labels, title: "¿Crear otro enlace?", text: "El enlace anterior dejará de funcionar. Tendrás que conectar tu calendario de nuevo.", action: "Crear otro enlace", request })
+            : await runRequest({ ...labels, request });
+        if (!result?.ok) return;
         setActive(true);
         setUrl(window.location.origin + result.data.path);
+        void showToast("¡Enlace creado correctamente!");
     });
     const remove = () => run(async () => {
-        const result = await apiDelete("/api/v1/calendar-feed");
-        if (!result.ok) { setError(result.message); return; }
+        const result = await confirmAction({
+            title: "¿Desactivar tu enlace?", text: "Tu calendario dejará de recibir tus citas. Tus citas en Virtual Buddy no cambian.", danger: true,
+            action: "Sí, desactivar", busy: "Desactivando enlace…", failed: "No pudimos desactivar el enlace", request: () => apiDelete("/api/v1/calendar-feed")
+        });
+        if (!result?.ok) return;
         setActive(false); setUrl("");
-        setNotice("Enlace desactivado. Quita también la suscripción en tu calendario.");
+        await showSuccess({ title: "¡Enlace desactivado correctamente!", text: "Quita también la suscripción en tu calendario." });
         heading.current?.focus();
     });
     async function copy() {
-        try { await navigator.clipboard.writeText(url); setNotice("Enlace copiado."); }
+        try { await navigator.clipboard.writeText(url); setNotice(""); void showToast("¡Enlace copiado!"); }
         catch { input.current?.focus(); input.current?.select(); setNotice("Copia el enlace seleccionado."); }
     }
 

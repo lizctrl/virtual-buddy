@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PageFooter } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
+import { confirmAction, runRequest } from "@/app/components/ui/alerts";
 import { apiDelete, apiPost, apiPut } from "@/app/lib/api/client";
 import { calendarDate, maxDuration, parseDay } from "@/app/lib/calendar";
 import type { AvailabilityEntry, Hours, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
 import type { Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, daysOfWeek, field, firstHours, HoursFields, IconField, inlineField, ServicePicker, VenuePicker } from "./schedule-controls";
-import ConfirmDialog from "./ConfirmDialog";
 import { groupSessionPreview } from "./group-session-form";
 import { addRange, describeWeek, intervalError, weeklyHoursError } from "./weekly-schedule-form";
 import WeekInspector from "./WeekInspector";
@@ -67,7 +67,6 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     const [inspecting, setInspecting] = useState(false);
     const [gridVersion, setGridVersion] = useState(0);
     const closedHours = useRef<Record<string, Hours[]>>({});
-    const [removing, setRemoving] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const missingId = useId(), basicsId = useId(), hintId = useId();
@@ -147,13 +146,25 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         submitting.current = true;
         setBusy(true);
         try {
-            const result = await apiPut(endpoint, { venueId: venueId || null, serviceIds: everyService ? null : selectedServices.map(service => service.id), days: schedule });
+            const result = await runRequest({ busy: "Guardando horario…", failed: "No pudimos guardar el horario", request: () => apiPut(endpoint, { venueId: venueId || null, serviceIds: everyService ? null : selectedServices.map(service => service.id), days: schedule }) });
             if (result.ok) onSave();
-            else reportError(result.message);
         } finally {
             submitting.current = false;
             setBusy(false);
         }
+    }
+
+    async function remove() {
+        if (submitting.current) return;
+        submitting.current = true;
+        try {
+            const result = await confirmAction({
+                title: "¿Eliminar tu horario habitual?", danger: true, action: "Eliminar horario", busy: "Eliminando horario…", failed: "No pudimos eliminar el horario",
+                text: "Se quitan las horas de todos los días y de todos tus servicios, y tus clientes no podrán reservar en ellas hasta que configures otro horario. Tus citas, las fechas que agregaste y los bloqueos se conservan.",
+                request: () => apiDelete(endpoint)
+            });
+            if (result?.ok) onRemove();
+        } finally { submitting.current = false; }
     }
 
     return (
@@ -179,7 +190,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     <WeeklyHoursGrid key={gridVersion} describedBy={hintId} columns={weeklyColumns(draft)} maxRanges={2} disabled={busy} selection={selection} onSelect={select} onChange={changes => setDays(current => ({ ...current, ...changes }))} />
                     <WeekInspector week={week} days={draft} duration={serviceDuration} selection={selection} time={selected ? pending?.time ?? selected : null} timeError={pending?.error ?? ""}
                         dirty={weeklyDirty || Boolean(pending)} saved={editing} open={inspecting} onOpen={setInspecting} onSelect={select} onChange={change} onTime={changeTime} onToggleDay={toggleDay}
-                        onTemplate={replaceWeek} onReset={() => { replaceWeek(start.days); setVenueId(start.venueId); setServiceIds(start.serviceIds); }} onRemove={() => setRemoving(true)} />
+                        onTemplate={replaceWeek} onReset={() => { replaceWeek(start.days); setVenueId(start.venueId); setServiceIds(start.serviceIds); }} onRemove={() => void remove()} />
                 </div>
                 <PageFooter sticky notice={error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
                         /* Alto fijo: solo el estado de los cambios. */
@@ -188,21 +199,11 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                             <button className={`${panelPrimary} max-sm:flex-1`} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{!busy && <AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />}{busy ? "Guardando…" : "Guardar horario"}</button>
                 </PageFooter>
             </fieldset>
-            {removing && <ConfirmDialog look="warning" title="¿Eliminar tu horario habitual?" icon="remove" action="Eliminar horario" busyAction="Eliminando…" danger
-                request={() => apiDelete(endpoint)} onClose={() => setRemoving(false)} onDone={onRemove}>
-                <p>Se quitan las horas de todos los días y de todos tus servicios. Tus clientes no podrán reservar en ellas hasta que configures otro horario.</p>
-                <p className="text-neutral-600">Tus citas, las fechas que agregaste y los bloqueos se conservan.</p>
-            </ConfirmDialog>}
         </form>
     );
 }
 
-function ReviewDates({ dates }: { dates: string[] }) {
-    return <ul aria-label="Fechas" className="flex flex-wrap justify-center gap-1.5 text-sm">
-        {dates.map(day => <li key={day} className="rounded-full border border-line bg-white px-2.5 py-1">{selectedDate.format(parseDay(day)!)}</li>)}
-    </ul>;
-}
-
+type Payload = { id?: number; serviceId: number | null; venueId: number | null; dates: string[]; mode: ScheduleMode; hours: Hours[]; durationMinutes: number; capacity: number; replacesWeekly: boolean };
 export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose,
     entry, edit, initialMode, calendar, onShowDay, hasWeekly, onDraftStateChange }: EditorProps & {
     entry?: AvailabilityEntry; edit: boolean; initialMode: ScheduleMode; hasWeekly: boolean;
@@ -226,11 +227,6 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const [durationMinutes, setDuration] = useState(String(entry?.durationMinutes ?? services.find(service => service.id === serviceId)?.durationMinutes ?? 60));
     const [capacity, setCapacity] = useState(String(entry?.capacity ?? 15));
     const [replace, setReplace] = useState(entry?.replacesWeekly ?? false);
-    const [review, setReview] = useState<{
-        payload: { id?: number; serviceId: number | null; venueId: number | null; dates: string[]; mode: ScheduleMode; hours: Hours[]; durationMinutes: number; capacity: number; replacesWeekly: boolean };
-        serviceName: string; venueName: string; /** Sin servicio, cada uno corta sus turnos. */ turns: number | null;
-    } | null>(null);
-    const saveButton = useRef<HTMLButtonElement>(null);
     const reviewId = useId();
     // En pantallas angostas los días y las horas son dos pasos; en las anchas se ven juntos.
     const [step, setStep] = useState<"days" | "hours">("days");
@@ -371,35 +367,18 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
-    function returnToDraft() {
-        if (submitting.current) return;
-        setReview(null);
-        setError("");
-        requestAnimationFrame(() => saveButton.current?.focus());
-    }
-
-    async function publish(payload: NonNullable<typeof review>["payload"]) {
-        submitting.current = true;
+    async function publish(payload: Payload) {
         onDraftStateChange?.({ dirty, busy: true });
         setBusy(true);
-        setError("");
-        let saved = false;
-        try {
-            const result = await (edit ? apiPut : apiPost)(endpoint, payload);
-            if (result.ok) { saved = true; onSave(); }
-            // Con la revisión abierta, el motivo se muestra en esa ventana.
-            else if (!review) reportDatedError(result.message);
-            return result;
-        } finally {
-            submitting.current = false;
-            onDraftStateChange?.({ dirty: !saved && dirty, busy: false });
-            setBusy(false);
-        }
+        const result = await (edit ? apiPut : apiPost)(endpoint, payload);
+        onDraftStateChange?.({ dirty: !result.ok && dirty, busy: false });
+        setBusy(false);
+        return result;
     }
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        if (submitting.current || review) return;
+        if (submitting.current) return;
         if (group && (!dates.length || !service || !venue)) {
             setError("Selecciona un servicio, un lugar activo y al menos una fecha para el evento.");
             return;
@@ -419,16 +398,31 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
             return;
         }
         setError("");
-        const payload = {
+        const payload: Payload = {
             id: entry?.id, serviceId: service?.id ?? null, venueId: venue?.id ?? null, dates: [...dates].sort(), mode, hours: hours.map(hour => ({ ...hour })),
             durationMinutes: Number(durationMinutes), capacity: Number(capacity), replacesWeekly: replace
         };
         if (groupError) { reportDatedError(groupError); return; }
-        if (dates.length > 1 || (!group && replace)) {
-            setReview({ payload, serviceName: service?.name ?? "Todos tus servicios", venueName: venue?.name ?? "Sin lugar definido", turns: preview && service ? preview.turns : null });
-            return;
-        }
-        await publish(payload);
+        const labels = { busy: edit ? "Guardando cambios…" : group ? "Creando evento…" : "Agregando disponibilidad…", failed: edit ? "No pudimos guardar los cambios" : group ? "No pudimos crear el evento" : "No pudimos agregar la disponibilidad" };
+        const several = dates.length > 1;
+        submitting.current = true;
+        try {
+            // Varias fechas, o reemplazar el horario habitual, se revisan antes.
+            const result = !several && (group || !replace) ? await runRequest({ ...labels, request: () => publish(payload) }) : await confirmAction({
+                ...labels, icon: payload.replacesWeekly ? "warning" : "question", cancel: "Volver a editar",
+                title: edit ? "¿Guardar los cambios?" : group ? "¿Publicar estos eventos?" : several ? "¿Publicar estas fechas?" : "¿Publicar esta fecha?",
+                action: edit ? "Guardar cambios" : "Publicar",
+                text: payload.replacesWeekly ? "Reemplazará el horario habitual de todo el negocio solo en estas fechas. Tus reservas y otros horarios personalizados se conservan."
+                    : group ? "Será un evento aparte por día, cada uno con sus propios cupos. Si un día no se puede, no se guarda ninguno."
+                    : hasWeekly ? "Se suma a tu horario habitual, sin reemplazarlo." : "Tus clientes podrán reservar en estas horas.",
+                details: [["Horario", group ? `Cada día, de ${hoursText}` : payload.hours.map(hour => spokenHours(hour.start, hour.end)).join(" · ")],
+                    ["Cupos", group ? `${payload.capacity} por día` : undefined], ["Servicio", service?.name ?? "Todos tus servicios"], ["Lugar", venue?.name ?? "Sin lugar definido"],
+                    ["Turnos previstos", preview && service ? String(preview.turns) : undefined],
+                    [several ? `${dates.length} fechas` : "Fecha", payload.dates.map(day => selectedDate.format(parseDay(day)!)).join(", ")]],
+                request: () => publish(payload)
+            });
+            if (result?.ok) onSave();
+        } finally { submitting.current = false; }
     }
 
     const errorMessage = <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>;
@@ -540,26 +534,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             {step === "days"
                                 ? <button type="button" className={`${panelPrimary} max-sm:flex-1 lg:hidden`} disabled={!dates.length || basics !== ""} onClick={() => showStep("hours")}>Seguir con las horas</button>
                                 : <button type="button" className={`${panelSecondary} lg:hidden`} onClick={() => showStep("days")}>Cambiar días</button>}
-                            <button ref={saveButton} className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? dates.length > 1 ? "Guardar eventos" : "Guardar evento" : "Guardar disponibilidad"}</button>
+                            <button className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? dates.length > 1 ? "Guardar eventos" : "Guardar evento" : "Guardar disponibilidad"}</button>
                 </PageFooter>
             </fieldset>
-            {review && <ConfirmDialog role="dialog" look="info" cancel="Volver a editar"
-                title={edit ? "¿Guardar los cambios?" : group ? "¿Publicar estos eventos?" : review.payload.dates.length === 1 ? "¿Publicar esta fecha?" : "¿Publicar estas fechas?"}
-                action={edit ? "Guardar cambios" : "Publicar"} busyAction={edit ? "Guardando…" : "Publicando…"}
-                request={() => publish(review.payload)} onClose={returnToDraft} onDone={() => {}}>
-                <div className="space-y-2 rounded-lg bg-neutral-50 p-3 break-words">
-                    <p className="font-semibold">{review.payload.mode === "GROUP" ? `Cada día, de ${hoursText}, con ${review.payload.capacity} ${review.payload.capacity === 1 ? "cupo" : "cupos"}` : review.payload.hours.map(hour => spokenHours(hour.start, hour.end)).join(" · ")}</p>
-                    <p className="text-sm text-neutral-700">{review.serviceName} · {review.venueName}</p>
-                    <p className="text-sm text-neutral-700">{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"}{review.turns !== null && ` · ${review.turns} turnos previstos`}</p>
-                    {review.payload.dates.length <= 8 ? <ReviewDates dates={review.payload.dates} /> : <details>
-                        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-brand-800">Ver todas las fechas</summary>
-                        <ReviewDates dates={review.payload.dates} />
-                    </details>}
-                </div>
-                <p className={`text-sm ${review.payload.replacesWeekly ? "rounded-lg bg-warning-50 p-3 font-semibold text-warning-950" : "text-neutral-600"}`}>{review.payload.replacesWeekly
-                    ? "Reemplazará el horario habitual de todo el negocio solo en estas fechas. Tus reservas y otros horarios personalizados se conservan."
-                    : review.payload.mode === "GROUP" ? "Será un evento aparte por día, cada uno con sus propios cupos. Si un día no se puede, no se guarda ninguno." : hasWeekly ? "Se suma a tu horario habitual, sin reemplazarlo." : "Tus clientes podrán reservar en estas horas."}</p>
-            </ConfirmDialog>}
         </form>
     );
 }

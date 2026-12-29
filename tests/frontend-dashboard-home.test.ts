@@ -8,6 +8,7 @@ import { apiDelete, apiGet, apiPatch, apiPut, apiUpload } from "@/app/lib/api/cl
 import { defaultDashboard, type DashboardSettings, type WidgetId } from "@/app/lib/dashboard-layout";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
 import type { OwnerOverview } from "@/app/lib/owner-overview-types";
+import { accept, ask, press, toast } from "./helpers/alerts";
 
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn(), apiDelete: vi.fn(), apiUpload: vi.fn() }));
 vi.mock("@/app/lib/image-file", async original => ({ ...await original<object>(), optimizeImage: vi.fn(async () => new Blob(["x"], { type: "image/webp" })) }));
@@ -126,9 +127,10 @@ describe("home of a business", () => {
         const dialog = await screen.findByRole("dialog");
         for (const text of ["8888-0000", "Alergia al tinte"]) expect(within(dialog).getByText(text)).toBeTruthy();
         await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar cita" }));
-        await userEvent.type(within(dialog).getByLabelText("Motivo de la cancelación"), "Emergencia");
-        await userEvent.click(within(dialog).getByRole("button", { name: "Sí, cancelar cita" }));
-        await within(dialog).findByText(/Cancelaste la cita de Ana QA/);
+        await ask("¿Cancelar esta cita?");
+        await userEvent.type(screen.getByRole("textbox", { name: "Motivo de la cancelación" }), "Emergencia");
+        await press("Sí, cancelar cita");
+        expect(await accept("¡Cita cancelada correctamente!")).toContain("Cancelaste la cita de Ana QA");
         expect(apiPut).toHaveBeenCalledExactlyOnceWith("/api/v1/appointment/3", { status: "cancelled", reason: "Emergencia" });
     });
     it("explains a failure in the widget and retries", async () => {
@@ -162,7 +164,7 @@ describe("customizing", () => {
         await userEvent.click(within(drawer).getByRole("tab", { name: "Apariencia" }));
         await userEvent.click(within(drawer).getByRole("radio", { name: "Morado" }));
         await userEvent.click(within(drawer).getByRole("button", { name: "Guardar cambios" }));
-        await screen.findByText("Dashboard guardado.");
+        await toast("¡Dashboard personalizado correctamente!");
         expect(screen.queryByRole("dialog")).toBeNull();
         expect(apiPut).toHaveBeenCalledExactlyOnceWith(`/api/v1/owner/dashboard?businessId=${id}`, expect.objectContaining({ accent: "morado" }));
         expect(apiPatch).not.toHaveBeenCalled(); expect(apiUpload).not.toHaveBeenCalled();
@@ -213,7 +215,7 @@ describe("customizing", () => {
         await userEvent.click(within(drawer).getByRole("switch", { name: "Mostrar Agenda de hoy" }));
         expect(drafts).toHaveBeenLastCalledWith({ dirty: true, busy: false });
         await userEvent.click(within(drawer).getByRole("button", { name: "Cancelar" }));
-        await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /Descartar/ }));
+        await press("Descartar y salir");
         expect(screen.queryByRole("dialog", { name: "Personaliza tu dashboard" })).toBeNull();
         expect(await region("Agenda de hoy")).toBeTruthy(); expect(apiPut).not.toHaveBeenCalled();
     });
@@ -229,10 +231,9 @@ describe("customizing", () => {
         await within(drawer).findByAltText("Vista previa de tu banner");
         await userEvent.click(within(drawer).getByRole("radio", { name: "Violeta" }));
         await userEvent.click(within(drawer).getByRole("button", { name: "Guardar cambios" }));
-        expect((await within(drawer).findByRole("alert")).textContent).toContain("Ya se guardó el logo y el banner. Falta el resto: Sin conexión.");
-        expect(screen.queryByText("Dashboard guardado.")).toBeNull();
-        await userEvent.click(within(drawer).getByRole("button", { name: "Reintentar" }));
-        await screen.findByText("Dashboard guardado.");
+        expect(await accept("No pudimos guardar los cambios")).toContain("Ya se guardó el logo y el banner. Falta el resto: Sin conexión.");
+        await userEvent.click(within(drawer).getByRole("button", { name: "Guardar cambios" }));
+        await toast("¡Dashboard personalizado correctamente!");
         expect(apiUpload).toHaveBeenCalledTimes(2); expect(apiPatch).toHaveBeenLastCalledWith(`/api/v1/business/${id}`, expect.objectContaining({ coverColor: "violeta", bannerStyle: "image" }));
         expect(container.querySelector(`img[src="/api/v1/business/${id}/image/logo?v=v1"]`)).toBeTruthy();
     });

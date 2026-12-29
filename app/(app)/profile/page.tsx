@@ -4,9 +4,10 @@ import PageLayout, { PageFooter, PageHeader } from "@/app/components/layout/Page
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAppAccount } from "@/app/components/layout/AppLayout";
+import { runRequest, showToast } from "@/app/components/ui/alerts";
 import AppIcon from "@/app/components/ui/AppIcon";
 import Input from "@/app/components/ui/Input";
-import PanelSection, { failedNotice, savedNotice } from "@/app/components/dashboard/PanelSection";
+import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
 import { profileFields } from "@/app/lib/profile-form";
@@ -34,19 +35,13 @@ function ProfileAvatar({ picture, initials }: { picture: string; initials: strin
 function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => void }) {
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
     const submitting = useRef(false);
     const editButton = useRef<HTMLButtonElement>(null);
     const form = useRef<HTMLFormElement>(null);
     const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof profileFields>["errors"]>({});
-    const errorAlert = useRef<HTMLParagraphElement>(null);
-    useEffect(() => { if (error) errorAlert.current?.focus(); }, [error]);
 
     function edit(open: boolean) {
         setEditing(open);
-        setError("");
-        setNotice("");
         setFieldErrors({});
         if (!open) requestAnimationFrame(() => editButton.current?.focus());
     }
@@ -56,7 +51,6 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
         if (submitting.current) return;
         const fields = profileFields(new FormData(event.currentTarget));
         setFieldErrors(fields.errors);
-        setError("");
         const first = Object.keys(fields.errors)[0];
         if (first) {
             requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus());
@@ -65,15 +59,11 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
         submitting.current = true;
         setSaving(true);
         try {
-            const result = await apiPut<{ user: User }>(`/api/v1/user/${user.id}`, fields.data);
-            if (!result.ok) {
-                setError(result.message);
-                requestAnimationFrame(() => errorAlert.current?.focus());
-                return;
-            }
+            const result = await runRequest({ busy: "Guardando cambios…", failed: "No pudimos guardar tus datos", request: () => apiPut<{ user: User }>(`/api/v1/user/${user.id}`, fields.data) });
+            if (!result.ok) return;
             onSave(result.data.user);
             setEditing(false);
-            setNotice("Datos guardados.");
+            void showToast("¡Perfil actualizado correctamente!");
             requestAnimationFrame(() => editButton.current?.focus());
         } finally { setSaving(false); submitting.current = false; }
     }
@@ -82,7 +72,7 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
         <PanelSection id="account-details-title" icon="profile" tone="petrol" title="Tus datos" text="Los negocios los usan para tus citas."
             aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}><AppIcon name="edit" className="size-4 shrink-0" />Editar datos</button>}>
             {editing ? (
-                <form ref={form} onSubmit={save} aria-busy={saving} aria-describedby={error ? "account-save-error" : undefined} className="space-y-4">
+                <form ref={form} onSubmit={save} aria-busy={saving} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2"><Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
                         error={fieldErrors.name} onChange={() => setFieldErrors(previous => ({ ...previous, name: undefined }))}
                         autoComplete="given-name" autoFocus required maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
@@ -93,7 +83,6 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
                         error={fieldErrors.phone} onChange={() => setFieldErrors(previous => ({ ...previous, phone: undefined }))}
                         type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
                     <p className="text-sm text-neutral-600">Entras con <strong className="font-semibold break-all text-ink">{user.email}</strong>. El correo no se cambia aquí.</p>
-                    {error && <p id="account-save-error" ref={errorAlert} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
                     <PageFooter>
                         <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>Cancelar edición</button>
                         <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
@@ -108,7 +97,6 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
                         </div>)}
                 </dl>
             )}
-            {notice && <p role="status" className={`mt-4 ${savedNotice}`}>{notice}</p>}
         </PanelSection>
     );
 }
@@ -120,7 +108,6 @@ export default function ProfilePage() {
     const [picture, setPicture] = useState("");
     const [error, setError] = useState<{ message: string; status: number } | null>(null);
     const [saveError, setSaveError] = useState("");
-    const [notice, setNotice] = useState("");
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [retry, setRetry] = useState(0);
@@ -162,7 +149,6 @@ export default function ProfilePage() {
     function editPicture(value: string) {
         setPicture(value);
         setInvalidPicture(false);
-        setNotice("");
         setSaveError("");
     }
 
@@ -180,16 +166,12 @@ export default function ProfilePage() {
         submitting.current = true;
         setSaving(true);
         setSaveError("");
-        setNotice("");
         try {
-            const result = await apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value });
+            const result = await runRequest({ busy: "Guardando imagen…", failed: "No pudimos guardar tu foto", request: () => apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value }) });
             if (result.ok) {
                 setSavedPicture(result.data.profile.picture);
                 setPicture(result.data.profile.picture);
-                setNotice("Foto guardada.");
-            } else {
-                setSaveError(result.message);
-                requestAnimationFrame(() => pictureError.current?.focus());
+                void showToast(value ? "¡Foto actualizada correctamente!" : "¡Foto eliminada correctamente!");
             }
         } finally { setSaving(false); submitting.current = false; }
     }
@@ -239,7 +221,6 @@ export default function ProfilePage() {
                                 {saving ? "Guardando…" : "Guardar foto"}
                             </button>
                         </PageFooter>
-                        {notice && <p role="status" className={savedNotice}>{notice}</p>}
                         {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className={failedNotice}>{saveError}</p>}
                     </form>
                 </PanelSection>

@@ -1,5 +1,5 @@
-import { bookingAttempt, swalDetails } from "@/app/components/calendar/booking-swal";
-import { fireSwal, Swal } from "@/app/components/ui/swal";
+import { bookingAttempt } from "@/app/components/calendar/booking-swal";
+import { fireSwal, Swal, swalDetails } from "@/app/components/ui/swal";
 import type { ApiResult } from "@/app/lib/api/client";
 import type { CreatedAppointment } from "./new-appointment";
 

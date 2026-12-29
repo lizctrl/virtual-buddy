@@ -392,7 +392,7 @@ message is rejected at `git commit` time. Bypass deliberately with
   summary and save button stay in a sticky bar; the pair must fit in 1440x787.
 - Business blocks are made and removed on the same calendar ("Bloquear
   tiempo", rules in the `BlockEditor` entry below) and always
-  removed through `BlockDialog`. `ScheduleBlocks` no longer exists; do not add
+  removed through `removeBlock` (`dashboard/remove-block.ts`). `ScheduleBlocks` no longer exists; do not add
   a second calendar or a separate form for blocks.
 - Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
   shared set of weekday hours and one venue per business, for the chosen
@@ -761,7 +761,7 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - La barra inferior (`late-bar`) espera 0,4 s y se oculta al arrastrar: si tapa los días, corta el gesto. No quitarlo.
 - Se guarda todo junto: POST schedule-block con `blocks`, antes con `dryRun`. Con citas dentro, el servidor responde 409 salvo `keepReservations`; nunca se cancelan. Desde 7 días también pide confirmar. «Deshacer» usa DELETE con `ids`. `ScheduleBlock.reason` es privado del negocio: no incluirlo en respuestas públicas ni en correos.
 - La pestaña Calendario es `AppointmentCalendar` (`bare`), la misma Agenda: no crear otro calendario de consulta. Lo configurado del día elegido se edita debajo.
-- La revisión antes de publicar varias fechas es una ventana (`ConfirmDialog` con `role="dialog"`), no un panel en la página: el borrador sigue detrás y los errores se muestran en la ventana.
+- La revisión antes de publicar varias fechas es una pregunta de `confirmAction`, no un panel en la página: el borrador sigue detrás y los errores se muestran en la ventana.
 - «Eliminar horario» (DELETE weekly) quita todas las horas semanales del negocio, también las antiguas por servicio, para que no vuelvan a regir; conserva citas, fechas agregadas y bloqueos. Sin horario guardado el botón es «Limpiar horas» y solo vacía el borrador.
 - El horario habitual también se guarda sin servicio ni lugar: `serviceIds: null` y `venueId: null` en PUT weekly, con filas `managed`. Usar `isManaged` para distinguirlo de las horas antiguas por servicio; nunca mirar solo `venueId`. Un servicio creado después no entra solo: hay que volver a guardar el horario.
 - «Agregar fechas» guarda sin servicio ni lugar (`serviceId`/`venueId` null, solo INTERVALS). Requiere `prisma/proposals/0009_open-availability.sql` antes de desplegar.
@@ -834,3 +834,11 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
   fields (new-appointment/fields.tsx), one picker open at a time below its row, and the
   submit button stays disabled while `missingFields` names what is left in the footer.
   Recent accounts come from the owner's latest appointments; never list other accounts.
+
+### Sistema global de avisos con SweetAlert2 — 2026-12-29
+
+- `app/components/ui/alerts.ts` es la única entrada para confirmar, cargar, avisar un éxito o un error. Reglas de uso en DESIGN_SYSTEM.md («Diálogos con SweetAlert2»). `ConfirmDialog` y `BlockDialog` ya no existen; no recrearlos.
+- Quien llama actualiza la pantalla y luego muestra el éxito. No volver a llamar a la API ni a `onSave` dentro de `request`. Mover el foco solo después de `await showSuccess(...)`.
+- `UpdateStatus` (agenda) devuelve el `ApiResult`; ya no hay `actionError`. Un 401 no muestra aviso: lo atiende AppLayout. En login, registro y contraseña, `showServiceFailure` avisa solo lo que no depende de lo escrito.
+- `title` es siempre un texto fijo; los datos de personas van en `text` o `details`.
+- Pruebas: usar `tests/helpers/alerts.ts` (`ask`, `press`, `accept`, `escape`, `toast`). SweetAlert2 devuelve el foco 100 ms después de cerrar y el ayudante ya lo espera.

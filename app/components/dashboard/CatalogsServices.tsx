@@ -14,7 +14,7 @@ import { defaultDuration, maxDuration } from "@/app/lib/calendar";
 import { loadCatalogs, type Catalog, type Service } from "./business-catalogs";
 import { panelCount, panelFilter, panelPrimary as primary, panelSecondary as secondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import ConfirmDialog from "./ConfirmDialog";
+import { confirmAction, runRequest, showSuccess, type Message } from "@/app/components/ui/alerts";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { catalogDurationError, catalogNameError, serviceFormFields } from "./catalog-form";
 
@@ -47,11 +47,9 @@ export default function CatalogsServices({ businessId }: { businessId: number })
     const [loadError, setLoadError] = useState("");
     const [error, setError] = useState("");
     const [fieldErrors, setFieldErrors] = useState<{ name?: string; catalogId?: string; durationMinutes?: string }>({});
-    const [notice, setNotice] = useState("");
     const [retry, setRetry] = useState(0);
     const [dirty, setDirty] = useState(false);
     const [pendingChange, setPendingChange] = useState<{ editor: typeof editor; catalogId?: number | null } | null>(null);
-    const [removing, setRemoving] = useState<Service | null>(null);
     const discardTrigger = useRef<HTMLElement | null>(null);
     const submitting = useRef(false);
     const errorRef = useRef<HTMLParagraphElement>(null);
@@ -85,11 +83,11 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         setDirty(false);
         setError("");
         setFieldErrors({});
-        setNotice("");
-        if (closing) requestAnimationFrame(() => {
-            if (triggerRef.current?.isConnected) triggerRef.current.focus();
-            else titleRef.current?.focus();
-        });
+        if (closing) requestAnimationFrame(focusTrigger);
+    }
+    function focusTrigger() {
+        if (triggerRef.current?.isConnected) triggerRef.current.focus();
+        else titleRef.current?.focus();
     }
 
     function navigate(next: typeof editor, catalogId?: number | null) {
@@ -108,27 +106,30 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         requestAnimationFrame(() => discardTrigger.current?.focus());
     }
 
-    async function save<T>(request: () => Promise<ApiResult<T>>, update: (data: T) => void, message: string) {
+    async function save<T>({ busy, failed, request, update, success }: {
+        busy: string; failed: string; request: () => Promise<ApiResult<T>>; update: (data: T) => void; success: (data: T) => Message;
+    }) {
         if (submitting.current || pendingChange) return;
         submitting.current = true;
         setSaving(true);
         setError("");
-        setNotice("");
         try {
-            const result = await request();
-            if (!result.ok) {
-                setError(result.message);
-                requestAnimationFrame(() => errorRef.current?.focus());
-                return;
-            }
+            const result = await runRequest({ busy, failed, request });
+            if (!result.ok) return;
             update(result.data);
-            open(null);
-            setNotice(message);
+            setEditor(null);
+            setDirty(false);
+            setFieldErrors({});
+            setSaving(false);
+            await showSuccess(success(result.data));
+            focusTrigger();
         } finally {
             setSaving(false);
             submitting.current = false;
         }
     }
+    const serviceDetails = (service: Service): Message["details"] => [["Servicio", service.name], ["Duración", `${service.durationMinutes} min`],
+        ["Precio", service.priceAmount != null && service.currency ? displayMoney(service.priceAmount, service.currency) : undefined]];
 
     function addCatalog(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -139,11 +140,15 @@ export default function CatalogsServices({ businessId }: { businessId: number })
             focusInvalid(event.currentTarget);
             return;
         }
-        void save(() => apiPost<{ catalog: Omit<Catalog, "services"> }>("/api/v1/catalog", { name, businessId }),
-            ({ catalog }) => {
+        void save({
+            busy: "Creando catálogo…", failed: "No pudimos crear el catálogo",
+            request: () => apiPost<{ catalog: Omit<Catalog, "services"> }>("/api/v1/catalog", { name, businessId }),
+            update: ({ catalog }) => {
                 setCatalogs(previous => [...(previous ?? []), { ...catalog, services: [] }]);
                 setSelectedId(catalog.id);
-            }, "Catálogo creado.");
+            },
+            success: ({ catalog }) => ({ title: "¡Catálogo creado correctamente!", text: "Ya puedes agregarle servicios.", details: [["Catálogo", catalog.name]] })
+        });
     }
 
     function addService(event: FormEvent<HTMLFormElement>) {
@@ -157,13 +162,17 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         }
         const pricing = priceFields(values);
         if (!pricing.ok) { setError(pricing.message); return; }
-        void save(() => apiPost<{ service: Service }>("/api/v1/service", { ...data, ...pricing.data }),
-            ({ service }) => {
+        void save({
+            busy: "Creando servicio…", failed: "No pudimos crear el servicio",
+            request: () => apiPost<{ service: Service }>("/api/v1/service", { ...data, ...pricing.data }),
+            update: ({ service }) => {
                 setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                     ? { ...catalog, services: [...catalog.services, service] }
                     : catalog) ?? []);
                 if (selected) setSelectedId(service.catalogId);
-            }, "Servicio creado.");
+            },
+            success: ({ service }) => ({ title: "¡Servicio creado correctamente!", text: "Tus clientes podrán reservarlo en las horas que tengas disponibles.", details: serviceDetails(service) })
+        });
     }
 
     function saveService(event: FormEvent<HTMLFormElement>, serviceId: number) {
@@ -177,22 +186,33 @@ export default function CatalogsServices({ businessId }: { businessId: number })
         setFieldErrors(errors);
         if (errors.name || errors.durationMinutes) { focusInvalid(event.currentTarget); return; }
         const durationMinutes = Number(raw);
-        void save(() => apiPut<{ service: Service }>(`/api/v1/service/${serviceId}`, { name, durationMinutes, ...pricing.data }),
-            ({ service }) => setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
+        void save({
+            busy: "Guardando cambios…", failed: "No pudimos guardar los cambios",
+            request: () => apiPut<{ service: Service }>(`/api/v1/service/${serviceId}`, { name, durationMinutes, ...pricing.data }),
+            update: ({ service }) => setCatalogs(previous => previous?.map(catalog => catalog.id === service.catalogId
                 ? { ...catalog, services: catalog.services.map(item => item.id === service.id ? service : item) }
-                : catalog) ?? []), "Servicio actualizado.");
+                : catalog) ?? []),
+            success: ({ service }) => ({ title: "¡Servicio actualizado correctamente!", text: "Los cambios se aplican a las reservas nuevas.", details: serviceDetails(service) })
+        });
     }
 
-    function removed(service: Service) {
-        setCatalogs(previous => previous?.map(catalog => ({ ...catalog, services: catalog.services.filter(item => item.id !== service.id) })) ?? []);
-        setRemoving(null);
-        setNotice(`Servicio eliminado: ${service.name}.`);
-        requestAnimationFrame(() => titleRef.current?.focus());
+    async function removeService(service: Service) {
+        if (submitting.current || pendingChange) return;
+        submitting.current = true;
+        try {
+            const result = await confirmAction({
+                title: "¿Eliminar este servicio?", text: "Tus clientes ya no podrán reservarlo. Las citas pasadas se conservan.", details: [["Servicio", service.name]],
+                action: "Sí, eliminar", busy: "Eliminando servicio…", failed: "No pudimos eliminar el servicio", danger: true, request: () => apiDelete(`/api/v1/service/${service.id}`)
+            });
+            if (!result?.ok) return;
+            setCatalogs(previous => previous?.map(catalog => ({ ...catalog, services: catalog.services.filter(item => item.id !== service.id) })) ?? []);
+            await showSuccess({ title: "¡Servicio eliminado correctamente!", text: `${service.name} ya no aparece en tu catálogo.` });
+            titleRef.current?.focus();
+        } finally { submitting.current = false; }
     }
 
     function focusInvalid(form: HTMLFormElement) {
         setError("");
-        setNotice("");
         requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
     }
 
@@ -205,7 +225,6 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                 {(loadError || !catalogs) && <RequestFeedback loading="Cargando catálogos…" error={loadError}
                     successFocusId="catalog-panel-title"
                     onRetry={() => { setLoadError(""); setRetry(n => n + 1); }} />}
-                {notice && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-success-100 px-4 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
 
                 {catalogs && (
                     <div className="space-y-4">
@@ -316,7 +335,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                     <div className="flex gap-2">
                                                         <button type="button" className={secondary} aria-label={`Editar ${service.name}`} disabled={saving} onClick={() => navigate(service.id)}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
                                                         <button type="button" title="Eliminar" className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-white text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-10 lg:w-10" aria-label={`Eliminar ${service.name}`} disabled={saving}
-                                                            onClick={() => { setNotice(""); setRemoving(service); }}><AppIcon name="remove" className="size-4" /></button>
+                                                            onClick={() => void removeService(service)}><AppIcon name="remove" className="size-4" /></button>
                                                     </div>
                                                 </div>
                                             )}
@@ -328,12 +347,7 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                     </div>
                 )}
             </div>
-            {removing && <ConfirmDialog look="warning" title="¿Eliminar este servicio?" icon="remove" action="Eliminar" busyAction="Eliminando…" danger
-                request={() => apiDelete(`/api/v1/service/${removing.id}`)} onClose={() => setRemoving(null)} onDone={() => removed(removing)}>
-                <p className="rounded-lg bg-neutral-50 p-3 font-semibold break-words">{removing.name}</p>
-                <p className="text-neutral-600">Tus clientes ya no podrán reservarlo. Las citas pasadas se conservan.</p>
-            </ConfirmDialog>}
-            {pendingChange && <DiscardDraftDialog label="Descartar cambios de catálogos y servicios"
+            {pendingChange && <DiscardDraftDialog
                 question="¿Descartar los cambios sin guardar?"
                 description={editor === "catalog" ? "El nuevo catálogo aún no se ha guardado. Si continúas, perderás su nombre."
                     : editor === "service" ? "El nuevo servicio aún no se ha guardado. Si continúas, perderás su nombre, catálogo, duración y precio."

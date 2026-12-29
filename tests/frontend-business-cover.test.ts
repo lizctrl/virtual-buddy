@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BusinessDetailPage from "@/app/(app)/businesses/[id]/page";
@@ -8,6 +8,7 @@ import BusinessAppearance from "@/app/components/dashboard/BusinessAppearance";
 import { apiGet, apiPatch } from "@/app/lib/api/client";
 import { coverColors, coverError, coverHex, parseCover } from "@/app/lib/business-cover";
 import { apiErrorMessage } from "@/app/lib/api/error-messages";
+import { accept, toast } from "./helpers/alerts";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "7" }) }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPatch: vi.fn() }));
@@ -45,16 +46,16 @@ describe("cover editor", () => {
         expect(apiPatch).toHaveBeenCalledTimes(1);
         expect(apiPatch).toHaveBeenCalledWith("/api/v1/business/7", saved);
         finish({ ok: true, data: saved, message: "" });
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("status")));
+        await toast("¡Portada actualizada correctamente!");
         expect(onSave).toHaveBeenCalledWith(saved);
     });
-    it("keeps the draft and focuses the alert each time saving fails", async () => {
+    it("keeps the draft and explains it each time saving fails", async () => {
         vi.mocked(apiPatch).mockResolvedValue({ ok: false, data: null, code: null, status: 503, message: "Intenta de nuevo." });
         const onSave = mount({ coverColor: "azul", coverArt: "salud", tagline: "Hola" });
         await userEvent.click(screen.getByRole("radio", { name: "Sin dibujo" }));
         for (let attempt = 0; attempt < 2; attempt++) {
             await userEvent.click(saveButton());
-            await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+            expect(await accept("No pudimos guardar la portada")).toContain("Intenta de nuevo.");
         }
         expect(apiPatch).toHaveBeenLastCalledWith("/api/v1/business/7", { coverColor: "azul", coverArt: null, tagline: "Hola" });
         expect((screen.getByRole("radio", { name: "Sin dibujo" }) as HTMLInputElement).checked).toBe(true);

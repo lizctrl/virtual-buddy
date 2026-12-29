@@ -1,3 +1,4 @@
+import type { ApiResult } from "@/app/lib/api/client";
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarDate, calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
@@ -15,11 +16,10 @@ export interface AppointmentSession {
     endsAt: string;
 }
 
-/** false: not saved. true: saved. An email outcome also means saved. */
-export type StatusUpdate = boolean | BookingEmailOutcome;
+export type StatusResult = { appointment: { status: string }; email?: BookingEmailOutcome };
 /** slot moves the booking to another time; reason is shown to both parties. */
 export type AppointmentChange = { slot?: BookingSlot; reason?: string };
-export type UpdateStatus = (appointment: Appointment, status: string, change?: AppointmentChange) => Promise<StatusUpdate>;
+export type UpdateStatus = (appointment: Appointment, status: string, change?: AppointmentChange) => Promise<ApiResult<StatusResult>>;
 
 export interface Appointment {
     id: number;

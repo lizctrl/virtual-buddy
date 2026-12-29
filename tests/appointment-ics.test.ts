@@ -99,7 +99,7 @@ describe("approved personal .ics download", () => {
         const render = (personal: boolean, year = 2099) => renderToStaticMarkup(createElement(AppointmentDetail, {
             appointment: { id: 150, userId: 1, serviceId: 2, dueDate: `${year}-01-15T15:00:00Z`, endsAt: `${year}-01-15T16:30:00Z`, status: "confirmed" },
             personal, anchor: { left: 100, right: 200, top: 100 } as DOMRect,
-            trigger: {} as HTMLElement, close() {}, saving: null, actionError: "", updateStatus: undefined
+            trigger: {} as HTMLElement, close() {}, saving: null, updateStatus: undefined
         }));
         expect(render(true)).toContain("u Outlook (archivo .ics)");
         expect(render(false)).not.toContain(".ics");

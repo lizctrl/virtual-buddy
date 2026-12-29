@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import { apiDelete, apiGet, apiPut } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant } from "@/app/lib/calendar";
+import { accept, ask, press } from "./helpers/alerts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/my-appointments" }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiDelete: vi.fn(), apiPost: vi.fn(), apiPatch: vi.fn() }));
@@ -34,6 +35,7 @@ async function openCancellation() {
     await userEvent.selectOptions(await screen.findByLabelText("Estado de la cita"), "confirmed");
     await userEvent.click(await screen.findByRole("button", { name: /Corte/ }));
     await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+    await ask("¿Cancelar tu cita?");
 }
 
 describe("client cancellation from Mis citas", () => {
@@ -41,20 +43,20 @@ describe("client cancellation from Mis citas", () => {
         vi.mocked(apiDelete).mockImplementation(async () => { status = "cancelled"; return { ok: true, message: "", data: { appointment: { status } } } as never; });
         await openCancellation();
         const reads = vi.mocked(apiGet).mock.calls.length;
-        await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar mi cita" }));
-        expect(await screen.findByText("Cancelaste tu cita de Corte.")).toBeTruthy();
+        await press("Sí, cancelar mi cita");
+        expect(await accept("¡Cita cancelada correctamente!")).toContain("Cancelaste tu cita de Corte.");
         expect(apiDelete).toHaveBeenCalledTimes(1);
         expect(apiDelete).toHaveBeenCalledWith("/api/v1/appointment/31");
         expect(apiPut).not.toHaveBeenCalled();
         await waitFor(() => expect(vi.mocked(apiGet).mock.calls.length).toBe(reads + 1));
         expect(screen.queryByRole("button", { name: "Cancelar cita" })).toBeNull();
     });
-    it("keeps the appointment and focuses the reason when the server refuses", async () => {
+    it("keeps the appointment and explains the reason when the server refuses", async () => {
         const message = "La cita ya empezó y no se puede cancelar. Comunícate con el negocio.";
         vi.mocked(apiDelete).mockResolvedValue({ ok: false, data: null, code: null, status: 409, message });
         await openCancellation();
-        await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar mi cita" }));
-        await waitFor(() => expect(document.activeElement?.textContent).toBe(message));
-        expect(screen.getByRole("region", { name: "¿Cancelar tu cita?" })).toBeTruthy();
+        await press("Sí, cancelar mi cita");
+        expect(await accept("No pudimos cancelar la cita")).toContain(message);
+        expect(screen.getByRole("button", { name: "Cancelar cita" })).toBeTruthy();
     });
 });

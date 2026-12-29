@@ -7,7 +7,6 @@ import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { accentStyle, accentTokens } from "@/app/lib/dashboard-accent";
 import { accents, applyLayout, defaultDashboard, isHex, moveItem, widgetRules, type Accent, type DashboardLayout, type DashboardSettings, type WidgetId, type WidgetSetting } from "@/app/lib/dashboard-layout";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
-import { failedNotice } from "../PanelSection";
 import { panelPrimary, panelSecondary } from "../panel-styles";
 import { Group, SortableList, swatch, textButton } from "./customizer-parts";
 import type { IdentityDraft } from "./dashboard-draft";
@@ -47,8 +46,8 @@ function LayoutPreview({ rows, dense }: { rows: number[][]; dense: boolean }) {
             {row.map((size, cell) => <span key={cell} style={{ flexGrow: size }} className="basis-0 rounded-[2px] bg-current opacity-30" />)}</span>)}</span>;
 }
 
-export default function DashboardCustomizer({ business, settings, identity, tab, busy, error, dirty, onTab, onSettings, onIdentity, onCancel, onSave }: {
-    business: OwnedBusiness; settings: DashboardSettings; identity: IdentityDraft; tab: CustomizerTab; busy: boolean; error: { message: string } | null; dirty: boolean;
+export default function DashboardCustomizer({ business, settings, identity, tab, busy, dirty, onTab, onSettings, onIdentity, onCancel, onSave }: {
+    business: OwnedBusiness; settings: DashboardSettings; identity: IdentityDraft; tab: CustomizerTab; busy: boolean; dirty: boolean;
     onTab: (tab: CustomizerTab) => void; onSettings: (settings: DashboardSettings, said?: string) => void; onIdentity: (change: Partial<IdentityDraft>) => void; onCancel: () => void; onSave: () => void;
 }) {
     const [picking, setPicking] = useState(false);
@@ -57,10 +56,8 @@ export default function DashboardCustomizer({ business, settings, identity, tab,
     const inList = (widget: WidgetSetting) => widget.visible || widgetRules[widget.id].visible || listed.includes(widget.id);
     const extra = settings.widgets.filter(widget => !inList(widget)).map(widget => widget.id);
     const heading = useRef<HTMLHeadingElement>(null);
-    const alert = useRef<HTMLParagraphElement>(null);
     const id = useId();
     useEffect(() => heading.current?.focus(), []);
-    useEffect(() => { if (error) alert.current?.focus(); }, [error]);
     const nameOf = (item: string) => widgetRegistry[item as WidgetId]?.name ?? quickActions[item as keyof typeof quickActions].label;
     const move = (field: "widgets" | "actions") => (item: string, target: string) => {
         const next = moveItem<{ id: string }>(settings[field], item, target);
@@ -136,10 +133,9 @@ export default function DashboardCustomizer({ business, settings, identity, tab,
         </header>
         <div key={tab} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">{panels[tab]}</div>
         <footer className="shrink-0 space-y-2 border-t border-line px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             {tab !== "identity" && <button type="button" disabled={busy || original} className={`${textButton} -ml-1 text-xs`} onClick={() => onSettings(defaultDashboard(), "Diseño original recuperado. Falta guardar.")}><AppIcon name="undo" className="size-3.5 shrink-0" />Restablecer diseño</button>}
             <div className={`flex gap-2 ${tab === "identity" ? "pt-2" : ""}`}><button type="button" disabled={busy} className={`${panelSecondary} flex-1`} onClick={onCancel}>Cancelar</button>
-                <button type="button" disabled={busy || !dirty} className={`${panelPrimary} flex-[1.6]`} onClick={onSave}>{busy ? "Guardando…" : error ? "Reintentar" : "Guardar cambios"}</button></div>
+                <button type="button" disabled={busy || !dirty} className={`${panelPrimary} flex-[1.6]`} onClick={onSave}>{busy ? "Guardando…" : "Guardar cambios"}</button></div>
         </footer>
     </aside>, document.body);
 }

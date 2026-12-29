@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import Dashboard from "@/app/(app)/dashboard/page";
 import { apiGet, apiPost } from "@/app/lib/api/client";
+import { press } from "./helpers/alerts";
 
 vi.mock("@/app/components/dashboard/OwnerHome", () => ({ default: () => null }));
 vi.mock("@/app/components/dashboard/home/BusinessDashboard", () => ({ default: () => null }));
@@ -45,7 +46,7 @@ it("VB-30 returns from a new business without remounting or reloading the select
     expect(screen.queryByRole("textbox", { name: /WhatsApp/ })).toBeNull();
     await userEvent.type(screen.getByLabelText("Nombre del negocio"), "Otro negocio QA");
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Descartar y salir" }));
+    await press("Descartar y salir");
     expect(screen.getByRole("textbox", { name: /WhatsApp/ })).toBe(input);
     expect((input as HTMLInputElement).value).toBe("8888");
     expect(screen.getByRole("button", { name: "Mi negocio" }).getAttribute("aria-pressed")).toBe("true");

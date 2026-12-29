@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { displayMoney } from "@/app/lib/service-pricing";
 import type { AdminCommerceAction } from "@/app/lib/commerce-types";
 
-export type ConfirmAction = (action: AdminCommerceAction, title: string, detail: string, trigger: HTMLElement) => void;
+export type ConfirmAction = (action: AdminCommerceAction, title: string, detail: string) => void;
 
 const dateTime = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Costa_Rica" });
 const day = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: "America/Costa_Rica" });

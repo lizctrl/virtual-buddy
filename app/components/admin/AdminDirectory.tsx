@@ -23,7 +23,7 @@ export default function AdminDirectory({ data, busy, businessName, userName, con
                     {active && <details><summary className={folded}>Quitar acceso</summary><form method="post" onSubmit={event => {
                         event.preventDefault();
                         const reason = formText(new FormData(event.currentTarget), "reason");
-                        confirm({ action: "revokeOwner", businessId: row.businessId, reason }, "¿Quitar el acceso al negocio?", `${person} ya no podrá administrar ${business}. Motivo: ${reason}. Su cuenta personal y su historial se conservan.`, document.activeElement as HTMLElement);
+                        confirm({ action: "revokeOwner", businessId: row.businessId, reason }, "¿Quitar el acceso al negocio?", `${person} ya no podrá administrar ${business}. Motivo: ${reason}. Su cuenta personal y su historial se conservan.`);
                     }}><fieldset disabled={busy} className="min-w-0 space-y-3 rounded-xl bg-canvas p-3">
                         <Input name="reason" label="Motivo" aria-label={`Motivo para quitar el acceso de ${person} a ${business}`} required maxLength={500} />
                         <Button type="submit" variant="secondary">Revisar cambio</Button>

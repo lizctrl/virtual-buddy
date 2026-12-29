@@ -10,6 +10,7 @@ import { useNotificationCenter, type NoticeChange } from "@/app/components/notif
 import NotificationDetail from "@/app/components/notifications/NotificationDetail";
 import NotificationItem from "@/app/components/notifications/NotificationItem";
 import { useDismiss } from "@/app/components/notifications/use-dismiss";
+import { showFailure, showToast } from "@/app/components/ui/alerts";
 import AppIcon from "@/app/components/ui/AppIcon";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import Select from "@/app/components/ui/Select";
@@ -80,13 +81,6 @@ export default function NotificationsPage() {
         .sort((a, b) => Date.parse(b.createTime) - Date.parse(a.createTime) || b.id - a.id);
 
     const [loadingMore, setLoadingMore] = useState(false);
-    const [notice, setNotice] = useState<{ text: string; error?: boolean; undo?: () => void } | null>(null);
-    useEffect(() => {
-        if (!notice || notice.error) return;
-        const timer = window.setTimeout(() => setNotice(null), 8000);
-        return () => window.clearTimeout(timer);
-    }, [notice]);
-
     async function more() {
         // Se continúa desde el aviso más antiguo ya recibido: archivar o recibir uno nuevo no salta ninguno.
         const known = [...new Set([...(query ? [] : inbox?.latest ?? []), ...(current?.ids ?? [])])].flatMap(id => rows[id] ?? []);
@@ -97,7 +91,7 @@ export default function NotificationsPage() {
         setLoadingMore(true);
         const result = await load(params.toString());
         setLoadingMore(false);
-        if (!result.ok) return setNotice({ text: result.message, error: true });
+        if (!result.ok) return void showFailure("No pudimos cargar más notificaciones", result);
         const { notifications, pagination } = result.data;
         setPages(previous => ({ key, ids: [...(previous?.key === key ? previous.ids : []), ...notifications.map(row => row.id)], hasMore: pagination.hasNextPage }));
         requestAnimationFrame(() => { if (notifications[0]) document.getElementById(`notice-${notifications[0].id}`)?.focus(); });
@@ -108,19 +102,16 @@ export default function NotificationsPage() {
     const selected = list.filter(row => chosen.has(row.id)).map(row => row.id);
     const stopSelecting = () => { setSelecting(false); setChosen(new Set()); };
     /** Cambiar lo que se ve descarta la selección: nunca actúa sobre algo que ya no está a la vista. */
-    const filter = (apply: () => void) => () => { setChosen(new Set()); setNotice(null); apply(); };
+    const filter = (apply: () => void) => () => { setChosen(new Set()); apply(); };
 
     async function mark(ids: number[], next: NoticeChange) {
-        setNotice(null);
-        const message = await change(ids, next);
-        if (message) return setNotice({ text: message, error: true });
+        // La fila que se había quitado vuelve a su lugar, y el foco con ella.
+        if (!await change(ids, next)) return document.getElementById(`notice-${ids[0]}`)?.focus({ preventScroll: true });
         setChosen(new Set());
-        if (next.archived === undefined) return;
         const many = ids.length > 1;
-        setNotice({
-            text: next.archived ? many ? `${ids.length} notificaciones archivadas.` : "Notificación archivada." : many ? `${ids.length} notificaciones de vuelta en la bandeja.` : "De vuelta en la bandeja.",
-            undo: () => { setNotice(null); void change(ids, { archived: !next.archived }).then(failed => { if (failed) setNotice({ text: failed, error: true }); }); }
-        });
+        if (next.archived === undefined) return void showToast(`¡${many ? "Notificaciones marcadas" : "Notificación marcada"} como ${next.read ? "" : "no "}leída${many ? "s" : ""}!`);
+        const title = next.archived ? many ? `¡${ids.length} notificaciones archivadas!` : "¡Notificación archivada!" : many ? `¡${ids.length} notificaciones de vuelta en la bandeja!` : "¡De vuelta en la bandeja!";
+        if (await showToast(title, { action: "Deshacer" })) void change(ids, { archived: !next.archived });
     }
     function archive(ids: number[], archived: boolean) {
         // La fila desaparece: el foco sigue en la lista.
@@ -151,7 +142,7 @@ export default function NotificationsPage() {
         <PageHeader id="notifications-title" title="Notificaciones" description={manages ? "Mantente al día con tus citas y negocios." : "Mantente al día con tus citas."}
             secondaryActions={inbox && <>
                 <p role="status" className="text-sm text-muted max-sm:w-full">{unread ? `${unread} sin leer` : "Todo leído"}</p>
-                {unread > 0 && <button type="button" className={panelSecondary} onClick={() => { setNotice(null); void change("all", { read: true }).then(failed => { if (failed) setNotice({ text: failed, error: true }); }); }}>
+                {unread > 0 && <button type="button" className={panelSecondary} onClick={() => void change("all", { read: true }).then(saved => { if (saved) void showToast("¡Notificaciones marcadas como leídas!"); })}>
                     <AppIcon name="success" className="size-4 shrink-0" />Marcar todas como leídas</button>}
                 <ActionsMenu bordered label="Más opciones de notificaciones" actions={[view === "archived" ? { label: "Volver a la bandeja", run: filter(() => setView("inbox")) } : { label: "Ver archivadas", run: filter(() => setView("archived")) }]} />
             </>} />
@@ -217,10 +208,5 @@ export default function NotificationsPage() {
             {detail && <NotificationDetail notice={detail} viewerId={viewerId!} onClose={closeDetail} onRead={read => void mark([detail.id], { read })} onArchive={archived => archive([detail.id], archived)} />}
         </div>
 
-        {notice && <div role={notice.error ? "alert" : "status"} className={`fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit max-w-md items-center gap-3 rounded-control border bg-white py-1.5 pr-2 pl-4 text-sm shadow-popover ${notice.error ? "border-danger-200 text-danger-800" : "border-line text-ink"}`}>
-            <p className="py-1.5">{notice.text}</p>
-            {notice.undo && <button type="button" onClick={notice.undo} className="min-h-11 rounded-control px-2 font-semibold text-brand-strong hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand lg:min-h-9">Deshacer</button>}
-            {notice.error && <button type="button" aria-label="Cerrar aviso" onClick={() => setNotice(null)} className="grid size-11 place-items-center rounded-control hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand lg:size-9"><AppIcon name="close" className="size-4" /></button>}
-        </div>}
     </PageLayout>;
 }

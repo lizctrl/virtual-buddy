@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import ForgotPasswordForm from "@/app/components/auth/ForgotPasswordForm";
 import ResetPasswordForm from "@/app/components/auth/ResetPasswordForm";
 import { apiPost } from "@/app/lib/api/client";
+import { accept } from "./helpers/alerts";
 
 vi.mock("@/app/lib/api/client", () => ({ apiPost: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.location.hash = ""; });
@@ -41,7 +42,8 @@ it("changes the password with the key from the link and keeps the form after a r
     expect((await screen.findByText(/ya venció/)).getAttribute("role")).toBe("alert");
     expect(screen.getByRole("link", { name: "Pedir otro enlace" }).getAttribute("href")).toBe("/forgot-password");
     await send();
-    expect((await screen.findByRole("status")).textContent).toContain("Tu contraseña cambió");
+    await accept("¡Contraseña actualizada correctamente!");
+    expect(screen.getByText(/Usa tu contraseña nueva para entrar/)).toBeTruthy();
     expect(apiPost).toHaveBeenLastCalledWith("/api/v1/auth/reset-password", { token: "secret-key", password: "new-password" });
 });
 

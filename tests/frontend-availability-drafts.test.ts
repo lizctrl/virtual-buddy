@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 
 import { chosen, pickTwoDates } from "./dated-days";
+import { accept, ask, escape, modal, press } from "./helpers/alerts";
 
 // La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
 vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
@@ -19,7 +20,6 @@ const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
 const pagination = { hasNextPage: false };
 const service = { id: 2, name: "Consulta QA", catalogId: 3, state: true, durationMinutes: 30 };
 const venue = { id: 4, name: "Sala QA", address: null, information: null, state: true };
-const dialogName = "Descartar borrador de disponibilidad";
 
 beforeAll(() => {
     // jsdom does not implement native top-layer behavior or layout.
@@ -64,7 +64,7 @@ describe("VB-40 dated availability draft protection", () => {
         await setup(false);
         expect(unload()).toBe(false);
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(modal()).toBeNull();
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
         expectNoWrites();
     });
@@ -72,24 +72,24 @@ describe("VB-40 dated availability draft protection", () => {
         await setup();
         const cancel = screen.getByRole("button", { name: "Cancelar" });
         await userEvent.click(cancel);
-        let dialog = screen.getByRole("alertdialog", { name: dialogName });
+        const dialog = await ask(/^¿Descartar/);
         expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Seguir editando" }));
         expect(dialog.textContent).toContain("los horarios publicados y las reservas se conservan");
-        await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        await press("Seguir editando");
         await waitFor(() => expect(document.activeElement).toBe(cancel));
         expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         await userEvent.click(cancel);
-        dialog = screen.getByRole("alertdialog");
-        fireEvent(dialog, new Event("cancel", { cancelable: true }));
+        await ask(/^¿Descartar/);
+        await escape();
         await waitFor(() => expect(document.activeElement).toBe(cancel));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(modal()).toBeNull();
         expect(unload()).toBe(true);
         expectNoWrites();
     });
     it("discards only after confirmation, removes the unload listener and restores the opener", async () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        await press("Descartar y salir");
         expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar fechas" })));
         expect(unload()).toBe(false);
@@ -100,25 +100,27 @@ describe("VB-40 dated availability draft protection", () => {
         const form = screen.getByRole("form", { name: "Configurar horario personalizado" });
         const target = screen.getByRole("button", { name: destination });
         await userEvent.click(target);
-        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+        await press("Seguir editando");
         expect(form.isConnected).toBe(true);
         expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         await waitFor(() => expect(document.activeElement).toBe(target));
         await userEvent.click(target);
-        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        await press("Descartar y salir");
         expect(form.isConnected).toBe(false);
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(modal()).toBeNull();
         expect(unload()).toBe(false);
         expectNoWrites();
     });
     it("keeps a reviewed draft intact when another editor is requested", async () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const review = screen.getByRole("dialog", { name: /^¿Publicar est/ });
+        const review = await ask(/^¿Publicar est/);
+        expect(review.textContent).toContain("2 fechas");
+        expect(review.textContent).toContain("Turnos previstos32");
+        await press("Volver a editar");
         await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
-        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(review.isConnected).toBe(true);
-        expect(review.textContent).toContain("2 fechas · 32 turnos previstos");
+        await press("Seguir editando");
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expectNoWrites();
     });
     it("prevents switching during publication and clears protection after success", async () => {
@@ -126,29 +128,31 @@ describe("VB-40 dated availability draft protection", () => {
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         let finish!: (value: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await ask(/^¿Publicar est/);
         await userEvent.dblClick(screen.getByRole("button", { name: "Publicar" }));
-        await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
-        expect(screen.getByRole("button", { name: "Publicando…" })).toBeTruthy();
+        // Mientras publica, el aviso no se cierra ni con Escape, y lo de atrás no cambia de editor.
+        await userEvent.keyboard("{Escape}");
+        await userEvent.click(screen.getByRole("button", { name: "Configurar horario", hidden: true }));
+        expect((await ask(/^¿Publicar est/)).textContent).toContain("Agregando disponibilidad…");
         expect(unload()).toBe(true);
         expect(apiPost).toHaveBeenCalledTimes(1);
         await act(async () => finish(ok(null)));
-        expect(await screen.findByText("Disponibilidad guardada.")).toBeTruthy();
+        await accept("¡Disponibilidad agregada correctamente!");
         expect(unload()).toBe(false);
         await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(modal()).toBeNull();
         expect(screen.getByRole("form", { name: "Configurar horario habitual" })).toBeTruthy();
     });
     it.each([409, 503])("keeps the draft protected after a %s response", async status => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, status, code: null, data: null, message: "No se pudo publicar QA" });
-        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
-        expect((await screen.findByRole("alert")).textContent).toContain("No se pudo publicar QA");
+        await press("Publicar");
+        expect(await accept("No pudimos agregar la disponibilidad")).toContain("No se pudo publicar QA");
         await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
-        expect(screen.getByRole("alertdialog", { name: dialogName })).toBeTruthy();
-        await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ }).textContent).toContain("2 fechas");
+        await ask(/^¿Descartar/);
+        await press("Seguir editando");
+        expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(unload()).toBe(true);
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
@@ -164,12 +168,14 @@ it("VB-40 restores the Add dates opener after a slow successful publication refr
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
     vi.mocked(apiPost).mockResolvedValueOnce(ok(null));
-    await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
-    const opener = screen.getByRole("button", { name: "Agregar fechas" });
+    await press("Publicar");
+    await ask("¡Disponibilidad agregada correctamente!");
+    const opener = screen.getByRole("button", { name: "Agregar fechas", hidden: true });
     expect((opener as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { frames.splice(0).forEach(callback => callback(0)); });
     expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
     await act(async () => refresh(ok({ entries: [], venues: [venue], weekly: [], dated: [], blocks: [] })));
+    await press("Entendido");
     await waitFor(() => expect(document.activeElement).toBe(opener));
     expect(apiPost).toHaveBeenCalledTimes(1);
     expect(unload()).toBe(false);
@@ -180,8 +186,9 @@ it("returns to the calendar from its tab, asking first when a draft would be los
     const calendar = screen.getByRole("button", { name: "Calendario" });
     expect(calendar.getAttribute("aria-pressed")).toBe("false");
     await userEvent.click(calendar);
-    expect(screen.getByRole("form", { name: "Configurar horario personalizado" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+    await ask(/^¿Descartar/);
+    expect(screen.getByRole("form", { name: "Configurar horario personalizado", hidden: true })).toBeTruthy();
+    await press("Descartar y salir");
     expect(screen.queryByRole("form", { name: "Configurar horario personalizado" })).toBeNull();
     expect(calendar.getAttribute("aria-pressed")).toBe("true");
 });

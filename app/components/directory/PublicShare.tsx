@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { showToast } from "@/app/components/ui/alerts";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { panelSecondary } from "@/app/components/dashboard/panel-styles";
 import { deliverPublicLink, publicShareData, whatsappShareUrl, type PublicShareTarget } from "@/app/lib/public-share";
@@ -43,7 +44,8 @@ export default function PublicShare({ kind, id, name, compact = false, trigger }
                 copy: navigator.clipboard?.writeText ? value => navigator.clipboard.writeText(value) : undefined
             });
             if (outcome === "cancelled") return;
-            setNotice(outcome === "copied" ? "Enlace copiado." : outcome === "shared" ? "Enlace preparado para compartir." : "Puedes copiar el enlace manualmente.");
+            if (outcome === "copied") void showToast("¡Enlace copiado!");
+            else setNotice(outcome === "shared" ? "Enlace preparado para compartir." : "Puedes copiar el enlace manualmente.");
             if (outcome === "manual") {
                 manualCopy = true;
                 setManual(data.url);

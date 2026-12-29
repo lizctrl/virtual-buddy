@@ -1,4 +1,4 @@
-import { clockIcon, fireSwal, messageIcon, Swal } from "@/app/components/ui/swal";
+import { clockIcon, fireSwal, messageIcon, Swal, swalDetails } from "@/app/components/ui/swal";
 import type { ApiResult } from "@/app/lib/api/client";
 import { maxAppointmentDescription } from "@/app/lib/calendar";
 
@@ -16,23 +16,6 @@ export function bookingAttempt<T, Args extends unknown[]>(book: (...args: Args) 
         return false as const;
     }
     return (...args: Args) => pending ??= send(...args).finally(() => { pending = null; });
-}
-
-/** Un mensaje y los datos de la cita. Todo entra como texto, nunca como HTML. */
-export function swalDetails(text: string, rows: [string, string | undefined][]) {
-    const content = document.createElement("div"), message = document.createElement("p"), details = document.createElement("dl");
-    message.textContent = text;
-    details.className = "vb-swal-details";
-    for (const [label, value] of rows) {
-        if (!value) continue;
-        const row = document.createElement("div"), term = document.createElement("dt"), data = document.createElement("dd");
-        term.textContent = label;
-        data.textContent = value;
-        row.append(term, data);
-        details.append(row);
-    }
-    content.append(message, details);
-    return content;
 }
 
 /** Pide la nota opcional y reserva. Solo `book` llama al servidor; aquí nunca se da por hecha la cita.

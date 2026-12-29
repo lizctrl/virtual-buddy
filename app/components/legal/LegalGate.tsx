@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { runRequest } from "@/app/components/ui/alerts";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
 import LegalAcceptanceFields, { legalPayload } from "./LegalAcceptanceFields";
@@ -10,24 +11,18 @@ import LegalAcceptanceFields, { legalPayload } from "./LegalAcceptanceFields";
 export default function LegalGate({ onAccepted }: { onAccepted: () => void }) {
     const [choice, setChoice] = useState(false);
     const [saving, setSaving] = useState(false);
-    // A new object per failure, so the same message is focused again.
-    const [error, setError] = useState<{ message: string } | null>(null);
     const submitting = useRef(false);
     const heading = useRef<HTMLHeadingElement>(null);
-    const alert = useRef<HTMLParagraphElement>(null);
     useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-    useEffect(() => { if (error) alert.current?.focus(); }, [error]);
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (submitting.current) return;
         submitting.current = true;
         setSaving(true);
-        setError(null);
         try {
-            const result = await apiPost("/api/v1/auth/legal", legalPayload(choice));
+            const result = await runRequest({ busy: "Guardando…", failed: "No pudimos guardar tu aceptación", request: () => apiPost("/api/v1/auth/legal", legalPayload(choice)) });
             if (result.ok) onAccepted();
-            else setError({ message: result.message });
         } finally {
             submitting.current = false;
             setSaving(false);
@@ -42,7 +37,6 @@ export default function LegalGate({ onAccepted }: { onAccepted: () => void }) {
                 <fieldset disabled={saving} className="space-y-4">
                     <legend className="sr-only">Aceptación de los textos vigentes</legend>
                     <LegalAcceptanceFields value={choice} onChange={setChoice} />
-                    {error && <p ref={alert} role="alert" tabIndex={-1} className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{error.message}</p>}
                     <Button type="submit" className="w-full">{saving ? "Guardando…" : "Aceptar y continuar"}</Button>
                 </fieldset>
             </form>

@@ -54,7 +54,7 @@ describe("accessible names, field errors and non-color states", () => {
     });
     it("includes textual status in the timeline and in its action names", () => {
         const appointment: Appointment = { id: 1, serviceId: 1, userId: 1, dueDate: "2027-01-07T15:00:00Z", endsAt: "2027-01-07T16:00:00Z", status: "pending" };
-        const html = renderToStaticMarkup(createElement(AgendaDay, { day: "2027-01-07", title: "7 de enero", appointments: [appointment], blocks: [], loading: false, loadError: "", actionError: null, saving: null, personal: true, calendar: null }));
+        const html = renderToStaticMarkup(createElement(AgendaDay, { day: "2027-01-07", title: "7 de enero", appointments: [appointment], blocks: [], loading: false, loadError: "", saving: null, personal: true, calendar: null }));
         expect(html).toMatch(/aria-label="Ver detalles de [^"]*, Pendiente"/);
         expect(html).toContain("<strong>Pendiente · </strong>");
         expect(html).not.toContain("Cancelar cita");

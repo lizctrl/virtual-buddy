@@ -1,6 +1,7 @@
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import TimePicker from "@/app/components/calendar/TimePicker";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { runRequest, showToast } from "@/app/components/ui/alerts";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
@@ -77,9 +78,10 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
         setError(null);
         try {
             const body = { name: name.trim(), address: address.trim(), information: information.trim(), state: active, id: initial?.id };
-            const result = await (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body);
-            if (result.ok) onSave(result.data.venue);
-            else reportError({ message: result.message });
+            const result = await runRequest({ busy: "Guardando lugar…", failed: "No pudimos guardar el lugar", request: () => (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body) });
+            if (!result.ok) return;
+            onSave(result.data.venue);
+            void showToast(initial ? "¡Lugar actualizado correctamente!" : "¡Lugar agregado correctamente!");
         } finally {
             submitting.current = false;
             setBusy(false);

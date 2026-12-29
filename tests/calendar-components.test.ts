@@ -182,7 +182,7 @@ describe("VB-62 shared appointment list", () => {
     const row = { id: 21, userId: 1, serviceId: 2, status: "cancelled", dueDate: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T15:30:00Z",
         service: { name: "Corte clásico", catalog: { business: { id: 4, name: "Salón Aurora" } } },
         description: "Nota privada", user: { name: "Privado", last_name: "Secreto", email: "secreto@example.test" } };
-    const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, actionError: null };
+    const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, };
     it("shows public service, business, time and cancellation without private notes or contacts", () => {
         const html = renderToStaticMarkup(createElement(AppointmentList, base));
         for (const text of ["Corte clásico", "Salón Aurora", "9:00 a. m.", "Cancelada", "Ver detalles"]) expect(html).toContain(text);

@@ -12,7 +12,7 @@ const days = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-30"].map(day =>
 function show(rows: Appointment[], filtered = false, personal = false) {
     const byDay = new Map<string, Appointment[]>();
     for (const item of rows) byDay.set(item.dueDate.slice(0, 10), [...(byDay.get(item.dueDate.slice(0, 10)) ?? []), item]);
-    render(createElement(AppointmentList, { days, byDay, personal, filtered, saving: null, actionError: null, updateStatus: undefined } as never));
+    render(createElement(AppointmentList, { days, byDay, personal, filtered, saving: null, updateStatus: undefined } as never));
 }
 
 describe("going to another date", () => {

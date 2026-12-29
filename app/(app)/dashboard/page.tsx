@@ -267,7 +267,6 @@ export default function DashboardPage() {
     return (
         <>
             {pendingExit && exitTarget && <DiscardDraftDialog
-                label={tab === "overview" ? "Salir con el dashboard sin guardar" : exitTarget.kind === "business" ? "Cambiar de negocio con disponibilidad sin guardar" : "Salir de disponibilidad sin guardar"}
                 question={tab === "overview" ? "¿Descartar los cambios de tu dashboard?" : exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
                 description={tab === "overview" ? `El diseño y la identidad de ${business.name} quedarán como estaban.` : exitTarget.kind === "business"
                     ? `Cambiar de ${business.name} a ${businesses.find(item => item.id === exitTarget.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`

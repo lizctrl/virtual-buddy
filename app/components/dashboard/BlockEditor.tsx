@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type Ref } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
+import { confirmAction, runRequest, showSuccess } from "@/app/components/ui/alerts";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import CalendarToolbar, { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 import { SegmentedControl } from "@/app/components/calendar/ViewSwitcher";
@@ -10,11 +11,10 @@ import { clipRanges, coversRange, mergeRanges, subtractRanges, totalLength, type
 import { calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
 import { calendarEvents, clientName, occupiedSeats, type Appointment, type Block } from "./agenda-events";
 import { attentionHours, type Openings } from "./attention-hours";
-import BlockDialog from "./BlockDialog";
+import { blockRemoved, removeBlock } from "./remove-block";
 import BlockPopover, { DatesForm, isPartial, TimesForm } from "./BlockPopover";
 import { dayMinutes, dayOf, dayRange, daysText, describeSelection, durationText, minuteOf, monthRange, rangeText, segmentAt, slotMinutes, wallInstant, wallOf, wallText, weekRange } from "./block-selection";
 import { BlockLegend, HoursView, MonthView, YearView, visibleDays, type Booking, type DayInfo, type SavedBlock } from "./BlockViews";
-import ConfirmDialog from "./ConfirmDialog";
 import { loadAppointments } from "./load-appointments";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { field } from "./schedule-controls";
@@ -48,17 +48,10 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     const [touched, setTouched] = useState<Cell | null>(null);
     const [panel, setPanel] = useState<"details" | "dates" | null>(null);
     const [reason, setReason] = useState("");
-    const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
-    const [review, setReview] = useState<Review | null>(null);
-    const [notice, setNotice] = useState<{ text: string; ids: number[] } | null>(null);
-    const [removing, setRemoving] = useState<SavedBlock | null>(null);
     const submitting = useRef(false);
-    const confirmed = useRef<Review | null>(null);
     const surface = useRef<HTMLDivElement>(null);
     const anchor = useRef<HTMLElement | null>(null);
-    const alert = useRef<HTMLParagraphElement>(null);
-    useEffect(() => { if (error) alert.current?.focus(); }, [error]);
 
     const url = `/api/v1/schedule-block?businessId=${businessId}`;
     const now = wallInstant(new Date()), limit = Math.floor(now / slotMinutes) * slotMinutes;
@@ -120,7 +113,7 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     function find(cell: Cell) { return surface.current?.querySelector<HTMLElement>(`[data-kind="${cell.kind}"][data-start="${cell.start}"]`) ?? null; }
     const selection = useCalendarSelection({
         surface, draft, saved: savedRanges, limit, disabled: busy || !savedBlocks.blocks, cancelClick, onOpen: open,
-        commit: next => { commit(next); setError(""); setNotice(null); },
+        commit,
         onTouch: (cell, blocked) => { setTouched(cell); if (blocked) anchor.current = find(cell); setPanel(blocked ? "details" : null); }
     });
     const { shown } = selection;
@@ -136,7 +129,7 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     }, [dirty]);
 
     const onKey = useEffectEvent((event: KeyboardEvent) => {
-        if (event.defaultPrevented || busy || review || removing || document.querySelector("dialog[open]")) return;
+        if (event.defaultPrevented || busy || document.querySelector("dialog[open], .vb-swal")) return;
         if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "z") {
             if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select")) return;
             event.preventDefault();
@@ -190,42 +183,63 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     }
 
     const body = { blocks: summary.pending.map(range => ({ startsAt: wallText(range.start), endsAt: wallText(range.end) })), ...(reason.trim() && { reason: reason.trim() }) };
-    function finish(result: Review) {
+    async function finish(result: Review) {
         const kept = result.reservations ? ` ${result.reservations === 1 ? "La cita que tenías se conserva." : `Las ${result.reservations} citas que tenías se conservan.`}` : "";
-        setNotice({ text: `Bloqueo guardado: ${summary.period}.${kept}`, ids: result.blocks.map(block => block.id) });
-        setReview(null);
         setReason("");
         setTouched(null);
         reset();
         setReload(value => value + 1);
         onChange();
+        const undone = await showSuccess({ title: "¡Tiempo bloqueado correctamente!", text: `Tus clientes no podrán reservar en ese tiempo.${kept}`, details: [["Cuándo", summary.period]], secondary: "Deshacer" });
+        if (undone) await undoSave(result.blocks.map(block => block.id));
     }
     async function run(task: () => Promise<void>) {
         if (submitting.current) return;
         submitting.current = true;
         setBusy(true);
-        setError("");
         setPanel(null);
-        await task();
-        submitting.current = false;
-        setBusy(false);
+        try { await task(); } finally {
+            submitting.current = false;
+            setBusy(false);
+        }
     }
-    // El mismo mensaje dos veces también debe volver a recibir el foco.
-    function fail(message: string) { setError(message); alert.current?.focus(); }
     const save = () => run(async () => {
-        const check = await apiPost<Review>(url, { ...body, dryRun: true });
-        if (!check.ok) return fail(check.message);
-        if (check.data.reservations || totalLength(summary.pending) >= longPeriod) return setReview(check.data);
-        const result = await apiPost<Review>(url, body);
-        if (result.ok) finish(result.data);
-        else fail(result.message);
+        const request = { busy: "Guardando bloqueos…", failed: "No pudimos guardar los bloqueos" };
+        const check = await runRequest({ ...request, busy: "Revisando tus citas…", request: () => apiPost<Review>(url, { ...body, dryRun: true }) });
+        if (!check.ok) return;
+        const { reservations, firstReservations } = check.data;
+        if (!reservations && totalLength(summary.pending) < longPeriod) {
+            const result = await runRequest({ ...request, request: () => apiPost<Review>(url, body) });
+            if (result.ok) await finish(result.data);
+            return;
+        }
+        const one = reservations === 1;
+        const dates = firstReservations.map(date => `${daysText(dayOf(wallInstant(date)), dayOf(wallInstant(date)), today)}, ${spokenTime(minuteOf(wallInstant(date)))}`);
+        const result = await confirmAction({
+            ...request, icon: reservations ? "warning" : "question",
+            title: !reservations ? "¿Guardar estos bloqueos?" : one ? "Ya tienes una cita en ese tiempo" : `Ya tienes ${reservations} citas en ese tiempo`,
+            text: !reservations ? "Tus clientes no podrán reservar en ese tiempo. No tienes citas ahí."
+                : `${one ? "No se cancela. Si no puedes atenderla, cámbiala o cancélala" : "No se cancelan. Si no puedes atenderlas, cámbialas o cancélalas"} desde la Agenda.`,
+            details: [["Bloqueo", summary.title], ["Cuándo", summary.period],
+                [one ? "Cita" : "Citas", dates.length ? [...dates, ...(reservations > dates.length ? [`y ${reservations - dates.length} más`] : [])].join("\n") : undefined]],
+            action: reservations ? "Bloquear igual" : "Guardar bloqueos", cancel: "Volver",
+            request: () => apiPost<Review>(url, { ...body, ...(reservations && { keepReservations: true }) })
+        });
+        if (result?.ok) await finish(result.data);
     });
-    const undoSave = (ids: number[]) => run(async () => {
-        const result = await apiDelete(`${url}&ids=${ids.join(",")}`);
-        if (!result.ok) return fail(result.message);
-        setNotice({ text: "Bloqueo deshecho.", ids: [] });
+    async function undoSave(ids: number[]) {
+        const result = await runRequest({ busy: "Deshaciendo el bloqueo…", failed: "No pudimos deshacer el bloqueo", request: () => apiDelete(`${url}&ids=${ids.join(",")}`) });
+        if (!result.ok) return;
         setReload(value => value + 1);
         onChange();
+        await showSuccess(blockRemoved);
+    }
+    const remove = (block: SavedBlock) => run(async () => {
+        const { startsAt, endsAt } = savedBlocks.blocks!.find(item => item.id === block.id)!;
+        if (!await removeBlock(businessId, { id: block.id, startsAt, endsAt })) return;
+        setReload(value => value + 1);
+        onChange();
+        await showSuccess(blockRemoved);
     });
 
     const shared = { today, limit, draft: shown, saved };
@@ -254,8 +268,8 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
         </div>
         <BlockLegend />
         {/* Mientras se arrastra no tapa los días de abajo. */}
-        {(shown.length > 0 || error || notice) && <PageFooter sticky className={`late-bar ${selection.dragging ? "invisible" : ""}`} notice={error && <p ref={alert} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
-            status={shown.length > 0 ? <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-0.5">
+        {shown.length > 0 && <PageFooter sticky className={`late-bar ${selection.dragging ? "invisible" : ""}`}
+            status={<div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-0.5">
                     <div role="status" className="min-w-0 text-sm break-words"><p className="font-semibold text-ink">{summary.title}</p><p className="text-neutral-600 first-letter:uppercase">{summary.period}</p></div>
                     <div className="-ml-2 flex flex-wrap">
                         {touched && lastDay && <button type="button" className={link} disabled={busy} onClick={() => selection.openDay(touched)}><AppIcon name="hours" className="size-4 shrink-0" />Elegir horas</button>}
@@ -263,15 +277,12 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
                         <button type="button" className={link} disabled={busy} aria-haspopup="dialog" onClick={event => showDetails(event.currentTarget)}><AppIcon name="note" className="size-4 shrink-0" />{reason.trim() ? "Ver motivo" : "Detalles"}</button>
                         <button type="button" className={link} disabled={busy} onClick={() => { setPanel(null); commit([]); }}><span>Limpiar<span className="max-sm:sr-only"> selección</span></span></button>
                     </div>
-                </div>
-            : notice && <p role="status" className="flex min-w-0 items-center gap-2 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice.text}</p>}>
-            {shown.length > 0 ? <>
+                </div>}>
                     <button type="button" className={panelSecondary} disabled={busy} onClick={onClose}>Cancelar</button>
                     <button type="button" className={`${panelPrimary} max-sm:flex-1`} disabled={busy || !summary.pending.length} onClick={() => void save()}>{!busy && <AppIcon name="block" className="size-4 shrink-0" />}{busy ? "Guardando…" : "Guardar bloqueos"}</button>
-            </> : notice && notice.ids.length > 0 && <button type="button" className={panelSecondary} disabled={busy} onClick={() => void undoSave(notice.ids)}><AppIcon name="undo" className="size-4 shrink-0" />Deshacer</button>}
         </PageFooter>}
         {panel === "dates" && <BlockPopover title="Elegir fechas" anchor={anchor} onClose={() => setPanel(null)}>
-            <DatesForm day={day < today ? today : day} today={today} onAdd={range => { commit(mergeRanges([...draft, range])); setNotice(null); setTouched({ kind: "day", ...range }); setPanel(null); onShowDay(dayOf(range.start)); }} />
+            <DatesForm day={day < today ? today : day} today={today} onAdd={range => { commit(mergeRanges([...draft, range])); setTouched({ kind: "day", ...range }); setPanel(null); onShowDay(dayOf(range.start)); }} />
         </BlockPopover>}
         {panel === "details" && target && <BlockPopover title={chosen ? rangeText(chosen, today) : rangeText(target, today)} anchor={anchor} onClose={() => setPanel(null)}>
             {chosen && <>
@@ -285,25 +296,10 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
             {savedHere.length > 0 && <ul aria-label="Bloqueos guardados" className="space-y-2">
                 {savedHere.slice(0, 5).map(block => <li key={block.id} className="space-y-2 rounded-lg bg-blocked-100 p-3 text-blocked-900">
                     <p className="flex gap-2 font-semibold"><AppIcon name="block" className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{block.reason || "Bloqueado"}<span className="block font-normal first-letter:uppercase">{rangeText(block, today)}</span></span></p>
-                    <button type="button" className={`${panelSecondary} w-full`} onClick={() => { setPanel(null); setRemoving(block); }}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button></li>)}
+                    <button type="button" className={`${panelSecondary} w-full`} onClick={() => { setPanel(null); void remove(block); }}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button></li>)}
                 {savedHere.length > 5 && <li className="text-neutral-600">Hay {savedHere.length - 5} más. Abre el día para verlos.</li>}
             </ul>}
             {view !== "day" && touched && touched.kind !== "week" && !(chosen && lastDay) && <button type="button" className={`${panelSecondary} w-full`} onClick={() => open(touched)}>{touched.kind === "month" ? "Abrir mes" : "Abrir día"}</button>}
         </BlockPopover>}
-        {removing && <BlockDialog businessId={businessId} request={{ id: removing.id, startsAt: savedBlocks.blocks!.find(block => block.id === removing.id)!.startsAt, endsAt: savedBlocks.blocks!.find(block => block.id === removing.id)!.endsAt }} onClose={() => setRemoving(null)}
-            onDone={message => { setRemoving(null); setNotice({ text: message, ids: [] }); setReload(value => value + 1); onChange(); }} />}
-        {review && <ConfirmDialog look={review.reservations ? "warning" : "info"} title={review.reservations ? review.reservations === 1 ? "Ya tienes una cita en ese tiempo" : `Ya tienes ${review.reservations} citas en ese tiempo` : "¿Guardar estos bloqueos?"}
-            icon="block" action={review.reservations ? "Bloquear igual" : "Guardar bloqueos"} busyAction="Guardando…" cancel="Volver"
-            request={async () => {
-                const result = await apiPost<Review>(url, { ...body, ...(review.reservations && { keepReservations: true }) });
-                if (result.ok) confirmed.current = result.data;
-                return result;
-            }}
-            onClose={() => setReview(null)} onDone={() => { if (confirmed.current) finish(confirmed.current); }}>
-            <div className="rounded-lg bg-neutral-50 p-3"><p className="font-semibold">{summary.title}</p><p className="first-letter:uppercase">{summary.period}</p></div>
-            {review.reservations > 0 && <><ul className="space-y-1 text-sm">{review.firstReservations.map((date, index) => <li key={index}>{daysText(dayOf(wallInstant(date)), dayOf(wallInstant(date)), today)}, {spokenTime(minuteOf(wallInstant(date)))}</li>)}{review.reservations > review.firstReservations.length && <li>y {review.reservations - review.firstReservations.length} más</li>}</ul>
-                <p className="text-neutral-600">{review.reservations === 1 ? "No se cancela. Si no puedes atenderla, cámbiala o cancélala" : "No se cancelan. Si no puedes atenderlas, cámbialas o cancélalas"} desde la Agenda.</p></>}
-            {!review.reservations && <p className="text-neutral-600">Tus clientes no podrán reservar en ese tiempo. No tienes citas ahí.</p>}
-        </ConfirmDialog>}
     </section>;
 }

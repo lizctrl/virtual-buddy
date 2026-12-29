@@ -31,8 +31,8 @@ export default function AdminPayments({ data, busy, businessName, confirm, onPay
         <PanelSection id="admin-pay-2" icon="success" tone="sand" title="2. Comprueba que llegó" text="Revisa tu cuenta antes de confirmar.">
             {data.payments.length ? <Rows>{[...data.payments].sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING")).map(row => <Row key={row.id}
                 title={money(row.currency, row.amount)} chip={<StatusChip value={row.appliedAt ? "APPLIED" : row.status} />}
-                action={row.status === "PENDING" && <Button type="button" variant="secondary" disabled={busy} onClick={event => confirm({ action: "verifyPayment", paymentId: row.id }, "¿Llegó este pago?",
-                    `Confirma que recibiste ${money(row.currency, row.amount)}, comprobante ${row.reference}. Todavía no activa el negocio.`, event.currentTarget)}>Comprobar pago</Button>}>
+                action={row.status === "PENDING" && <Button type="button" variant="secondary" disabled={busy} onClick={() => confirm({ action: "verifyPayment", paymentId: row.id }, "¿Llegó este pago?",
+                    `Confirma que recibiste ${money(row.currency, row.amount)}, comprobante ${row.reference}. Todavía no activa el negocio.`)}>Comprobar pago</Button>}>
                 <p>{payer(row)}</p><p>{row.method} · {row.reference} · {formatDate(row.paidAt)}</p>
             </Row>)}</Rows> : <Empty>Todavía no hay pagos.</Empty>}
             <Partial shown={data.payments.length} total={data.totals.payments} />
@@ -69,7 +69,7 @@ function SubscriptionActions({ name, businessId, busy, onConfirm }: { name: stri
     return <form method="post" onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget), action = formText(form, "action") as keyof typeof changes, reason = formText(form, "reason");
-        onConfirm({ action, businessId, reason }, changes[action].title, `Negocio: ${name}. Motivo: ${reason}. Sus datos y las citas que ya tiene se conservan.`, document.activeElement as HTMLElement);
+        onConfirm({ action, businessId, reason }, changes[action].title, `Negocio: ${name}. Motivo: ${reason}. Sus datos y las citas que ya tiene se conservan.`);
     }}><fieldset disabled={busy} className="min-w-0 space-y-3 rounded-xl bg-canvas p-3">
         <Select name="action" label="Cambio" aria-label={`Cambio para ${name}`} options={Object.entries(changes).map(([value, change]) => ({ value, label: change.label }))} />
         <Input name="reason" label="Motivo" aria-label={`Motivo para ${name}`} required maxLength={500} />

@@ -11,6 +11,7 @@ import { apiGet, apiPost } from "@/app/lib/api/client";
 import { announceUnauthenticated } from "@/app/lib/session-ended";
 import { sessionLoginHref } from "@/app/lib/auth-navigation";
 import { acceptedLegal } from "./helpers/legal";
+import { accept } from "./helpers/alerts";
 
 const navigation = vi.hoisted(() => ({ path: "/dashboard", push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.path, useRouter: () => navigation }));
@@ -212,15 +213,15 @@ describe("VB-67 legal acceptance for earlier accounts", () => {
         expect(document.activeElement).toBe(heading);
         expect(screen.queryByText("Agenda QA")).toBeNull();
         expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeTruthy();
-        const accept = screen.getByRole("button", { name: "Aceptar y continuar" });
-        await userEvent.click(accept);
+        const send = screen.getByRole("button", { name: "Aceptar y continuar" });
+        await userEvent.click(send);
         expect(apiPost).not.toHaveBeenCalled();
         const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
         for (const box of boxes) { expect(box.checked).toBe(false); await userEvent.click(box); }
-        await userEvent.click(accept);
-        await waitFor(() => expect(document.activeElement).toBe(screen.getByText("Fallo QA")));
+        await userEvent.click(send);
+        expect(await accept("No pudimos guardar tu aceptación")).toContain("Fallo QA");
         expect(boxes.every(box => box.checked)).toBe(true);
-        await userEvent.click(accept);
+        await userEvent.click(send);
         expect(await screen.findByRole("heading", { name: "Agenda QA" })).toBeTruthy();
         expect(document.activeElement).toBe(screen.getByRole("main"));
         expect(vi.mocked(apiPost).mock.calls).toEqual([["/api/v1/auth/legal", acceptedLegal], ["/api/v1/auth/legal", acceptedLegal]]);

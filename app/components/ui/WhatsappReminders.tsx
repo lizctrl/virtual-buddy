@@ -2,8 +2,9 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import PanelSection, { failedNotice, PublishedChip } from "@/app/components/dashboard/PanelSection";
+import PanelSection, { PublishedChip } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { runRequest, showToast } from "@/app/components/ui/alerts";
 import { apiGet, apiPut } from "@/app/lib/api/client";
 import { reminderConsentText, reminderHours, type ReminderPreference } from "@/app/lib/reminder-rules";
 
@@ -15,10 +16,8 @@ export default function WhatsappReminders({ startsAt }: { startsAt?: string }) {
     const [preference, setPreference] = useState<ReminderPreference | null>(null);
     const [soon] = useState(() => !!startsAt && Date.parse(startsAt) - Date.now() < reminderHours * 3_600_000);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
     const submitting = useRef(false);
     const title = useRef<HTMLDivElement>(null);
-    const alert = useRef<HTMLParagraphElement>(null);
 
     useEffect(() => {
         if (soon) return;
@@ -31,17 +30,14 @@ export default function WhatsappReminders({ startsAt }: { startsAt?: string }) {
         if (submitting.current) return;
         submitting.current = true;
         setSaving(true);
-        setError("");
-        const result = await apiPut<ReminderPreference>("/api/v1/reminders", { active });
+        const result = await runRequest({ busy: "Guardando preferencia…", failed: "No pudimos guardar tu preferencia", request: () => apiPut<ReminderPreference>("/api/v1/reminders", { active }) });
         submitting.current = false;
         setSaving(false);
         if (result.ok) {
             setPreference(result.data);
             // The button that was pressed is replaced by the other one.
             requestAnimationFrame(() => title.current?.querySelector<HTMLElement>("h2")?.focus());
-        } else {
-            setError(result.message);
-            requestAnimationFrame(() => alert.current?.focus());
+            void showToast(active ? "¡Recordatorios activados correctamente!" : "¡Recordatorios desactivados correctamente!");
         }
     }
 
@@ -59,7 +55,6 @@ export default function WhatsappReminders({ startsAt }: { startsAt?: string }) {
                     <button type="button" className={`${panelPrimary} mt-3`} disabled={saving} onClick={() => change(true)}>{saving ? "Guardando…" : "Acepto, activar recordatorios"}</button>
                     <p className="mt-2 text-xs text-neutral-600">Puedes desactivarlos cuando quieras en Mi perfil.</p>
                 </Fragment>}
-            {error && <p ref={alert} tabIndex={-1} role="alert" className={`mt-3 ${failedNotice}`}>{error}</p>}
         </PanelSection>
     </div>;
 }

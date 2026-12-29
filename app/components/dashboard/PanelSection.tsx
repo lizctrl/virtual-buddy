@@ -28,5 +28,4 @@ export function PublishedChip({ on, yes, no }: { on: boolean; yes: string; no: s
         {on && <AppIcon name="success" className="size-3.5 stroke-[2.5]" />}{on ? yes : no}</span>;
 }
 
-export const savedNotice = "rounded-xl bg-success-100 px-3 py-2 text-sm font-semibold text-success-900 focus-visible:outline-2 focus-visible:outline-brand-600";
 export const failedNotice = "rounded-xl bg-danger-50 px-3 py-2 text-sm break-words text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600";

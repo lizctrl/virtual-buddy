@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
+import { accept, ask, press } from "./helpers/alerts";
 
 // La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
 vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
@@ -51,8 +52,6 @@ async function open(start = true) {
 }
 const cell = (name: RegExp) => screen.getByRole("button", { name });
 const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
-const confirm = (name: string) => userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
-
 
 const sent = (index = -1) => vi.mocked(apiPost).mock.calls.at(index)![1] as { blocks: object[]; dryRun?: boolean; reason?: string; keepReservations?: boolean };
 const save = () => userEvent.click(cell(/^Guardar bloqueos$/));
@@ -75,16 +74,15 @@ describe("blocking time on the calendar", () => {
         expect(apiPost).not.toHaveBeenCalled();
         const button = cell(/^Guardar bloqueos$/);
         fireEvent.click(button); fireEvent.click(button);
-        expect(await screen.findByText(/^Bloqueo guardado: 8 de enero\.$/)).toBeTruthy();
+        expect((await ask("¡Tiempo bloqueado correctamente!")).textContent).toContain("8 de enero");
         expect(apiPost).toHaveBeenCalledTimes(2);
         expect(sent(0)).toMatchObject({ dryRun: true });
         expect(sent()).toEqual({ blocks: [{ startsAt: "2027-01-08T00:00", endsAt: "2027-01-09T00:00" }] });
         expect(vi.mocked(apiPost).mock.calls[0][0]).toBe(endpoint);
-        expect(pressed(/^viernes, 8 de enero/)).toBe("false");
-        await waitFor(() => expect((cell(/^viernes, 8 de enero/) as HTMLButtonElement).disabled).toBe(false));
-        await userEvent.click(screen.getAllByRole("button", { name: "Deshacer" }).at(-1)!);
+        await press("Deshacer");
         expect(apiDelete).toHaveBeenCalledExactlyOnceWith(`${endpoint}&ids=31`);
-        expect(await screen.findByText("Bloqueo deshecho.")).toBeTruthy();
+        await accept("¡Bloqueo eliminado correctamente!");
+        expect(pressed(/^viernes, 8 de enero/)).toBe("false");
     });
     it("deselects, undoes and redoes with buttons and keys, and Escape clears", async () => {
         await open();
@@ -139,7 +137,7 @@ describe("blocking time on the calendar", () => {
         await userEvent.type(popover.getByRole("textbox", { name: /^Motivo/ }), " Capacitación ");
         await userEvent.click(popover.getByRole("button", { name: "Aplicar horas" }));
         await save();
-        await screen.findByText(/^Bloqueo guardado/);
+        await accept("¡Tiempo bloqueado correctamente!");
         expect(sent()).toEqual({ blocks: [{ startsAt: "2027-01-06T14:00", endsAt: "2027-01-06T16:15" }], reason: "Capacitación" });
     });
     it("keeps a selected month while opening a day to leave some hours free", async () => {
@@ -153,8 +151,9 @@ describe("blocking time on the calendar", () => {
         await see("Año");
         expect(cell(/^febrero de 2027/).getAttribute("aria-label")).toContain("selección parcial");
         await save();
-        await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Guardar bloqueos" }));
-        await screen.findByText(/^Bloqueo guardado/);
+        await ask("¿Guardar estos bloqueos?");
+        await press("Guardar bloqueos");
+        await accept("¡Tiempo bloqueado correctamente!");
         expect(sent().blocks).toEqual([{ startsAt: "2027-02-01T00:00", endsAt: "2027-02-10T09:00" }, { startsAt: "2027-02-10T09:30", endsAt: "2027-03-01T00:00" }]);
     });
     it("lets a finger choose hours after touching a day, and dates without dragging", async () => {
@@ -176,12 +175,11 @@ describe("blocking time on the calendar", () => {
         await open();
         await userEvent.click(cell(/^miércoles, 6 de enero/));
         await save();
-        const dialog = await screen.findByRole("alertdialog");
-        expect(dialog.textContent).toContain("Ya tienes una cita en ese tiempo");
+        const dialog = await ask("Ya tienes una cita en ese tiempo");
         expect(dialog.textContent).toContain("No se cancela.");
         expect(apiPost).toHaveBeenCalledTimes(1);
-        await confirm("Bloquear igual");
-        expect(await screen.findByText(/La cita que tenías se conserva\./)).toBeTruthy();
+        await press("Bloquear igual");
+        expect(await accept("¡Tiempo bloqueado correctamente!")).toContain("La cita que tenías se conserva.");
         expect(sent()).toMatchObject({ keepReservations: true });
     });
     it("keeps the draft when the server fails, and asks before leaving it", async () => {
@@ -189,15 +187,13 @@ describe("blocking time on the calendar", () => {
         await userEvent.click(cell(/^viernes, 8 de enero/));
         vi.mocked(apiPost).mockResolvedValueOnce(failure("Fallo QA"));
         await save();
-        const alert = await screen.findByRole("alert");
-        expect(alert.textContent).toBe("Fallo QA");
-        expect(document.activeElement).toBe(alert);
+        expect(await accept("No pudimos guardar los bloqueos")).toContain("Fallo QA");
         expect(bar()).toContain("1 día seleccionado");
         const leaving = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(leaving);
         expect(leaving.defaultPrevented).toBe(true);
         await userEvent.click(cell(/^Cancelar$/));
-        await userEvent.click(await screen.findByRole("button", { name: /^Descartar/ }));
+        await press("Descartar y salir");
         expect(screen.getByRole("region", { name: "Agenda" })).toBeTruthy();
     });
     it("moves through days and hours with the arrow keys", async () => {
@@ -222,12 +218,15 @@ describe("blocking time on the calendar", () => {
         expect(screen.queryByRole("button", { name: "Guardar bloqueos" })).toBeNull();
         await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar bloqueo" }));
         vi.mocked(apiDelete).mockResolvedValueOnce(failure("Fallo QA"));
-        await confirm("Quitar bloqueo");
-        expect((await screen.findByRole("alert")).textContent).toBe("Fallo QA");
+        await ask("¿Quitar este bloqueo?");
+        await press("Quitar bloqueo");
+        expect((await ask("No pudimos quitar el bloqueo")).textContent).toContain("Fallo QA");
         blocks = blocks.slice(0, 1);
-        await confirm("Quitar bloqueo");
+        await press("Reintentar");
+        await ask("¿Quitar este bloqueo?");
+        await press("Quitar bloqueo");
         expect(apiDelete).toHaveBeenLastCalledWith(`${endpoint}&id=14`);
-        expect(await screen.findByText(/^Bloqueo quitado: el jueves 7 de enero/)).toBeTruthy();
+        await accept("¡Bloqueo eliminado correctamente!");
         await waitFor(() => expect(screen.queryByRole("button", { name: /^jueves, 7 de enero, bloqueado/ })).toBeNull());
     });
     it("says when the calendar did not load, and retries", async () => {
@@ -244,8 +243,9 @@ describe("blocking time on the calendar", () => {
         blocks = [{ id: 13, startsAt: "2027-01-04T06:00:00Z", endsAt: "2027-01-09T06:00:00Z" }];
         await open(false);
         await userEvent.click(await screen.findByRole("button", { name: /^Quitar bloqueo, / }));
-        expect(screen.getByRole("alertdialog").textContent).toContain("del lunes 4 al viernes 8 de enero");
-        await confirm("Quitar bloqueo");
+        expect((await ask("¿Quitar este bloqueo?")).textContent).toContain("del lunes 4 al viernes 8 de enero");
+        await press("Quitar bloqueo");
+        await accept("¡Bloqueo eliminado correctamente!");
         expect(apiDelete).toHaveBeenCalledExactlyOnceWith(`${endpoint}&id=13`);
     });
 });

@@ -89,7 +89,7 @@ describe("VB-62 shared week viewport behavior", () => {
     it("keeps owner and personal day navigation and the existing list alternative", async () => {
         for (const personal of [false, true]) {
             const onSelect = vi.fn();
-            const { unmount } = render(createElement(WeekView, { days, selected, onSelect, byDay: new Map(), blocksForDay: () => [], loading: false, personal, saving: null, actionError: null }));
+            const { unmount } = render(createElement(WeekView, { days, selected, onSelect, byDay: new Map(), blocksForDay: () => [], loading: false, personal, saving: null, }));
             const view = screen.getByRole("region", { name: "Cuadrícula semanal desplazable" });
             const sunday = view.querySelector<HTMLButtonElement>(`button[data-week-day="${selected}"]`)!;
             expect(sunday.getAttribute("aria-pressed")).toBe("true");

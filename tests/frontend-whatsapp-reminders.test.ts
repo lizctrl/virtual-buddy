@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
 import { apiGet, apiPut } from "@/app/lib/api/client";
 import { reminderConsentText } from "@/app/lib/reminder-rules";
+import { accept } from "./helpers/alerts";
 
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn() }));
 const ok = (data: unknown) => ({ ok: true, data, message: "" }) as never;
@@ -40,5 +41,5 @@ it("explains a missing phone and a failed change", async () => {
     expect((await screen.findByRole("link", { name: "Mi perfil" })).getAttribute("href")).toBe("/profile"); cleanup();
     vi.mocked(apiPut).mockResolvedValue({ ok: false, status: 503, message: "Sin servicio", code: null, data: null } as never);
     render(createElement(WhatsappReminders)); await userEvent.click(await screen.findByRole("button", { name: /Acepto/ }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert"))); expect(screen.getByRole("alert").textContent).toBe("Sin servicio");
+    expect(await accept("No pudimos guardar tu preferencia")).toContain("Sin servicio");
 });

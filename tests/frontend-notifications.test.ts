@@ -8,6 +8,7 @@ import NotificationBell from "@/app/components/notifications/NotificationBell";
 import NotificationCenter from "@/app/components/notifications/NotificationCenter";
 import { apiGet, apiPatch } from "@/app/lib/api/client";
 import type { Notice } from "@/app/lib/notifications";
+import { accept, toast } from "./helpers/alerts";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -97,12 +98,12 @@ describe("notification center page", () => {
         const menu = async () => { await userEvent.click(await screen.findByRole("button", { name: "Opciones de Cita cancelada, Aurora" })); await userEvent.click(screen.getByRole("button", { name: "Archivar" })); };
         vi.mocked(apiPatch).mockResolvedValueOnce({ ok: false, data: null, code: null, status: 503, message: "Sin servicio." } as never);
         await menu();
-        expect((await screen.findByRole("alert")).textContent).toContain("Sin servicio.");
+        expect(await accept("No pudimos actualizar tus notificaciones")).toContain("Sin servicio.");
         expect(screen.getByRole("region", { name: "Hoy" })).toBeTruthy();
-        // Focus moves to the next notice before the menu is used again.
-        await waitFor(() => expect(document.activeElement?.id).toBe("notice-3"));
+        // The row is back, and so is the focus.
+        await waitFor(() => expect(document.activeElement?.id).toBe("notice-4"));
         await menu();
-        expect(await screen.findByText("Notificación archivada.")).toBeTruthy();
+        await toast("¡Notificación archivada!");
         expect(screen.queryByRole("region", { name: "Hoy" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Deshacer" }));
         expect(await screen.findByRole("region", { name: "Hoy" })).toBeTruthy();
@@ -113,7 +114,7 @@ describe("notification center page", () => {
         open();
         await userEvent.click(await screen.findByRole("button", { name: "Opciones de Cita cancelada, Aurora" }));
         await userEvent.click(screen.getByRole("button", { name: "Devolver a la bandeja" }));
-        expect(await screen.findByText("De vuelta en la bandeja.")).toBeTruthy();
+        await toast("¡De vuelta en la bandeja!");
         await userEvent.click(screen.getByRole("button", { name: "Volver a la bandeja" }));
         expect(await screen.findByRole("button", { name: /Cita cancelada$/ })).toBeTruthy();
     });

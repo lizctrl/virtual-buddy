@@ -40,7 +40,6 @@ export default function AppointmentRows({ items, nextId, fallbackId }: { items: 
     const [openError, setOpenError] = useState("");
     const [detail, setDetail] = useState<{ appointment: FullAppointment; trigger: HTMLElement; anchor: DOMRect } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
-    const [actionError, setActionError] = useState("");
     const request = useRef(0);
 
     async function load(id: number) {
@@ -59,20 +58,18 @@ export default function AppointmentRows({ items, nextId, fallbackId }: { items: 
         const { appointment, message } = await load(id);
         if (current !== request.current) return;
         setOpening(null);
-        setActionError("");
         if (appointment) setDetail({ appointment, trigger, anchor: trigger.getBoundingClientRect() });
         else setOpenError(message);
     }
 
     async function updateStatus(appointment: FullAppointment, status: string, change?: AppointmentChange) {
-        setActionError("");
         setSaving(appointment.id);
         const result = await saveAppointmentChange(appointment, status, change);
         setSaving(null);
-        if (!result.ok) { setActionError(result.message); return false; }
+        if (!result.ok) return result;
         setDetail(previous => previous && { ...previous, appointment: applyAppointmentChange(previous.appointment, result.data.appointment.status, change?.slot) });
         changed();
-        return result.data.email ?? true;
+        return result;
     }
 
     function close() {
@@ -86,6 +83,6 @@ export default function AppointmentRows({ items, nextId, fallbackId }: { items: 
         <ol>{items.map(item => <Row key={item.id} appointment={item} next={item.id === nextId} busy={opening === item.id} onOpen={open} />)}</ol>
         {openError && <p role="alert" className="mt-2 rounded-xl bg-danger-50 p-3 text-sm text-danger-800">{openError}</p>}
         {detail && <AppointmentDetail appointment={detail.appointment} anchor={detail.anchor} trigger={detail.trigger} close={close}
-            saving={saving} actionError={actionError} personal={false} updateStatus={updateStatus} />}
+            saving={saving} personal={false} updateStatus={updateStatus} />}
     </>;
 }

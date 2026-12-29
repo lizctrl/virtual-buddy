@@ -2,10 +2,11 @@
 
 import { PageFooter } from "@/app/components/layout/PageLayout";
 import { useRef, useState, type FormEvent } from "react";
+import { runRequest, showToast } from "@/app/components/ui/alerts";
 import Select from "@/app/components/ui/Select";
 import { apiPatch } from "@/app/lib/api/client";
 import { businessLocation, provinces } from "@/app/lib/costa-rica-locations";
-import PanelSection, { failedNotice, PublishedChip, savedNotice } from "./PanelSection";
+import PanelSection, { PublishedChip } from "./PanelSection";
 import { panelPrimary } from "./panel-styles";
 
 export function LocationFields({ initialCode = null }: { initialCode?: number | null }) {
@@ -40,10 +41,7 @@ function LocationForm({ businessId, cantonCode, onSave }: {
     businessId: number; cantonCode: number | null; onSave: (code: number | null) => void;
 }) {
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
     const submitting = useRef(false);
-    const errorRef = useRef<HTMLParagraphElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
 
     async function save(event: FormEvent<HTMLFormElement>) {
@@ -52,18 +50,12 @@ function LocationForm({ businessId, cantonCode, onSave }: {
         const code = Number(new FormData(event.currentTarget).get("cantonCode")) || null;
         submitting.current = true;
         setSaving(true);
-        setError("");
-        setNotice("");
         try {
-            const result = await apiPatch<{ cantonCode: number | null }>(`/api/v1/business/${businessId}`, { cantonCode: code });
-            if (result.ok) {
-                onSave(result.data.cantonCode);
-                setNotice("Ubicación guardada.");
-                requestAnimationFrame(() => saveButton.current?.focus());
-            } else {
-                setError(result.message);
-                requestAnimationFrame(() => errorRef.current?.focus());
-            }
+            const result = await runRequest({ busy: "Guardando cambios…", failed: "No pudimos guardar la ubicación", request: () => apiPatch<{ cantonCode: number | null }>(`/api/v1/business/${businessId}`, { cantonCode: code }) });
+            if (!result.ok) return;
+            onSave(result.data.cantonCode);
+            requestAnimationFrame(() => saveButton.current?.focus());
+            void showToast("¡Ubicación actualizada correctamente!");
         } finally { submitting.current = false; setSaving(false); }
     }
 
@@ -73,8 +65,6 @@ function LocationForm({ businessId, cantonCode, onSave }: {
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
                 <fieldset disabled={saving} className="min-w-0"><LocationFields initialCode={cantonCode} /></fieldset>
                 <PageFooter><button ref={saveButton} type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar ubicación"}</button></PageFooter>
-                {notice && <p role="status" className={savedNotice}>{notice}</p>}
-                {error && <p ref={errorRef} tabIndex={-1} role="alert" className={failedNotice}>{error}</p>}
             </form>
         </PanelSection>
     );

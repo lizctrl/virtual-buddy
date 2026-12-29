@@ -13,7 +13,8 @@ import { isManaged, type AvailabilityEntry, type ScheduleMode, type Venue } from
 import { compactTime, dayLength, type Block } from "./agenda-events";
 import LegacyHours from "./LegacyHours";
 import BlockEditor from "./BlockEditor";
-import BlockDialog, { type BlockRequest } from "./BlockDialog";
+import { blockRemoved, removeBlock } from "./remove-block";
+import { confirmAction, showSuccess, type Message } from "@/app/components/ui/alerts";
 import { blockText, spokenHours } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelSecondary } from "./panel-styles";
@@ -65,11 +66,8 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
     const [blocking, setBlocking] = useState(initialAction === "block");
-    const [blockRequest, setBlockRequest] = useState<BlockRequest | null>(null);
     const calendarHeading = useRef<HTMLHeadingElement>(null);
     const [catalogRetry, setCatalogRetry] = useState(0);
-    const [notice, setNotice] = useState("");
-    const [actionError, setActionError] = useState("");
     const [editor, setEditor] = useState<Editor | null>(null);
     const [editorVersion, setEditorVersion] = useState(0);
     const editing = Boolean(editor) || blocking;
@@ -84,15 +82,8 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const [pendingEditorChange, setPendingEditorChange] = useState<{ run: () => void; trigger: HTMLElement | null } | null>(null);
     const [editingVenue, setEditingVenue] = useState<number | "new" | null>(null);
     const [removing, setRemoving] = useState<number | null>(null);
-    const [removal, setRemoval] = useState<AvailabilityEntry | null>(null);
     const deleting = useRef(false);
-    const removalTrigger = useRef<HTMLElement | null>(null);
-    const removalHeading = useRef<HTMLHeadingElement>(null);
-    const removalError = useRef<HTMLParagraphElement>(null);
-    const removalHeadingId = useId();
     const keyboardHelpId = useId();
-    useEffect(() => { if (removal) removalHeading.current?.focus(); }, [removal]);
-    useEffect(() => { if (actionError) removalError.current?.focus(); }, [actionError]);
     const tabs = useRef<HTMLDivElement>(null);
     const editorAnchor = useRef<HTMLDivElement>(null);
     const headingRef = useRef<HTMLHeadingElement>(null);
@@ -202,10 +193,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         requestEditorChange(() => {
             onDraftStateChange({ dirty: false, busy: false });
-            setRemoval(null);
             editorTrigger.current = trigger;
-            setNotice("");
-            setActionError("");
             setEditorVersion(value => value + 1);
             setEditor(next);
             setBlocking(false);
@@ -221,8 +209,6 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         requestEditorChange(() => {
             onDraftStateChange({ dirty: false, busy: false });
             setEditor(null);
-            setRemoval(null);
-            setNotice("");
             setBlocking(true);
             if (selected < today) goToday();
             focusCalendar();
@@ -261,16 +247,15 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
     }
 
-    function askUnblock(id: number) {
-        const block = data?.blocks.find(item => item.id === id);
-        if (block) setBlockRequest({ id, startsAt: block.startsAt, endsAt: block.endsAt });
-    }
-
-    function blockRemoved(message: string) {
-        setBlockRequest(null);
-        setNotice(message);
-        changed();
-        focusCalendar();
+    async function unblock(block: Block) {
+        if (deleting.current) return;
+        deleting.current = true;
+        try {
+            if (!await removeBlock(businessId, block)) return;
+            changed();
+            await showSuccess(blockRemoved);
+            focusCalendar();
+        } finally { deleting.current = false; }
     }
 
     function changed() {
@@ -278,10 +263,10 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         setReload(value => value + 1);
     }
 
-    function legacyRemoved() {
-        setNotice("Horario eliminado.");
+    async function legacyRemoved() {
         changed();
-        requestAnimationFrame(() => dayHeadingRef.current?.focus());
+        await showSuccess({ title: "¡Horario eliminado correctamente!", text: "Tus clientes ya no verán esas horas." });
+        dayHeadingRef.current?.focus();
     }
 
     function retryLoading() {
@@ -289,11 +274,13 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         changed();
     }
 
-    function saved(message: string) {
+    /** El editor se cierra y el calendario se actualiza detrás del aviso. */
+    function saved(message: Message) {
         onDraftStateChange({ dirty: false, busy: false });
-        closeEditor();
-        setNotice(message);
+        setEditor(null);
         changed();
+        // El foco vuelve al calendario cuando la persona cierra el aviso.
+        void showSuccess(message).then(() => (editorTrigger.current?.isConnected && !editorTrigger.current.matches(":disabled") ? editorTrigger.current : headingRef.current)?.focus());
     }
 
     function saveVenue(venue: Venue) {
@@ -302,42 +289,25 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         changed();
     }
 
-    function askRemoval(entry: AvailabilityEntry) {
+    async function remove(entry: AvailabilityEntry) {
         if (deleting.current) return;
-        removalTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setEditor(null);
-        setRemoval(entry);
-        setActionError("");
-        setNotice("");
-    }
-
-    function cancelRemoval() {
-        if (deleting.current) return;
-        setRemoval(null);
-        setActionError("");
-        requestAnimationFrame(() => {
-            const target = removalTrigger.current;
-            if (target?.isConnected && !(target instanceof HTMLButtonElement && target.disabled)) target.focus();
-            else headingRef.current?.focus();
-        });
-    }
-
-    async function remove() {
-        if (!removal || deleting.current) return;
         deleting.current = true;
-        setRemoving(removal.id);
-        setActionError("");
+        setEditor(null);
+        setRemoving(entry.id);
         try {
-            const result = await apiDelete(`${endpoint}&id=${removal.id}`);
-            if (result.ok) {
-                setRemoval(null);
-                setNotice("Disponibilidad eliminada.");
-                changed();
-                requestAnimationFrame(() => headingRef.current?.focus());
-            } else {
-                setActionError(result.message);
-                if (result.status === 409 || result.status === 404) changed();
-            }
+            const group = entry.mode === "GROUP";
+            const result = await confirmAction({
+                title: group ? "¿Eliminar este evento grupal?" : "¿Eliminar esta disponibilidad?", danger: true,
+                action: "Sí, eliminar", busy: "Eliminando…", failed: group ? "No pudimos eliminar el evento" : "No pudimos eliminar la disponibilidad",
+                text: `Tus otros horarios y reservas no cambian.${entry.replacesWeekly ? " Este día dejará de reemplazar tu horario habitual." : ""}`,
+                details: [["Servicio", entry.service.name], ["Lugar", entry.venue.name], ["Fecha", removalDateName.format(parseDay(entry.date)!)], ["Horario", entry.hours.map(hour => spokenHours(hour.start, hour.end)).join(", ")]],
+                request: () => apiDelete(`${endpoint}&id=${entry.id}`)
+            });
+            if (!result) return;
+            if (result.ok || result.status === 409 || result.status === 404) changed();
+            if (!result.ok) return;
+            await showSuccess({ title: group ? "¡Evento grupal eliminado correctamente!" : "¡Disponibilidad eliminada correctamente!", text: "Tus clientes ya no podrán reservar en esas horas." });
+            headingRef.current?.focus();
         } finally {
             deleting.current = false;
             setRemoving(null);
@@ -401,7 +371,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
 
     return (
         <section lang="es" aria-labelledby="availability-heading" className="relative min-w-0 space-y-5 text-neutral-900">
-            {pendingEditorChange && <DiscardDraftDialog label="Descartar borrador de disponibilidad"
+            {pendingEditorChange && <DiscardDraftDialog
                 question="¿Descartar los cambios de disponibilidad?"
                 description="Las fechas y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
                 onKeep={keepDraft} onDiscard={() => {
@@ -411,21 +381,6 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                     run();
                 }} />}
             <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="sr-only">Tu disponibilidad</h2>
-            {removal && <section aria-labelledby={removalHeadingId} aria-busy={removing !== null}
-                onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelRemoval(); } }}
-                className={`${card} space-y-3 border-danger-200`}>
-                <h3 id={removalHeadingId} ref={removalHeading} tabIndex={-1} className="font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">¿Eliminar esta disponibilidad?</h3>
-                <p className="text-sm break-words"><strong>{removal.service.name}</strong> · {removal.venue.name}</p>
-                <p className="text-sm first-letter:uppercase">{removalDateName.format(parseDay(removal.date)!)} · Hora de Costa Rica</p>
-                <p className="text-sm">{removal.hours.map(hour => spokenHours(hour.start, hour.end)).join(", ")} · {removal.mode === "GROUP" ? "Sesión grupal" : "Citas individuales"}</p>
-                <p className="text-sm text-neutral-600">Se quitarán estos horarios. Tus otros horarios y reservas no cambian. Si estos horarios tienen reservas activas, no se podrán eliminar.</p>
-                {removal.replacesWeekly && <p className="text-sm text-brand-900">Esta configuración dejará de reemplazar el horario habitual. Otros horarios personalizados de la fecha pueden seguir reemplazándolo.</p>}
-                {actionError && <p ref={removalError} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{actionError}</p>}
-                <div className="flex flex-wrap gap-2">
-                    <button type="button" className={`${panelSecondary} text-danger-800`} disabled={removing !== null} onClick={() => void remove()}>{removing === null && <AppIcon name="remove" className="size-4 shrink-0" />}{removing !== null ? "Eliminando…" : "Eliminar disponibilidad"}</button>
-                    <button type="button" className={panelSecondary} disabled={removing !== null} onClick={cancelRemoval}>Conservar disponibilidad</button>
-                </div>
-            </section>}
             {/* Pestañas sobre una línea: la elegida lleva fondo claro, letra gruesa y subrayado. */}
             <div ref={tabs} className="scroll-mt-4 rounded-card border border-line bg-white shadow-card">
             <PageToolbar attached label="Qué quieres hacer" className="mx-1.5 pt-1.5 sm:mx-5 sm:pt-3 [&>div]:w-full [&>div]:flex-nowrap [&>div]:items-stretch [&>div]:gap-0.5 sm:[&>div]:gap-1" center={<>
@@ -438,18 +393,18 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             </>} />
             {/* «Bloquear tiempo» carga y avisa por su cuenta. */}
             {(editor ? loadError || !data || !services : loadError && !blocking) && <div className="p-4 pb-0 sm:p-5 sm:pb-0"><RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" /></div>}
-            {notice && <p role="status" className="mx-4 mt-4 flex items-center gap-2 rounded-xl bg-success-100 px-4 sm:mx-5 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved("Horario habitual eliminado. Tus citas, fechas agregadas y bloqueos se conservan.")} onSave={() => saved("Horario habitual guardado. Se repite todas las semanas, en todos los meses.")} /> :
+                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved({ title: "¡Horario eliminado correctamente!", text: "Tus citas, las fechas que agregaste y los bloqueos se conservan." })} onSave={() => saved({ title: managed.length ? "¡Horario actualizado correctamente!" : "¡Horario guardado correctamente!", text: "Se repite todas las semanas, en todos los meses." })} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
-                        onSave={() => saved("Disponibilidad guardada.")}
+                        onSave={() => saved(editor.edit ? { title: "¡Disponibilidad actualizada correctamente!", text: "Tus clientes ya ven los cambios." }
+                            : editor.mode === "GROUP" ? { title: "¡Evento grupal creado correctamente!", text: "Tus clientes ya pueden reservar su cupo." }
+                            : { title: "¡Disponibilidad agregada correctamente!", text: "Tus clientes ya pueden reservar en esas fechas." })}
                         onShowDay={showDay}
                         calendar={(dates, onDay) => renderCalendar(dates, day => { setSelected(day); onDay(day); })} />}
             </div>}
-            {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockRemoved} />}
             {/* La misma Agenda, para que se vea y funcione igual en los dos lugares. */}
             {!editing && <AppointmentCalendar mode="business" bare initialView="day" initialDay={selected} ownerId={ownerId} businessId={businessId}
                 refresh={agendaRefresh + refresh} onCreate={onCreate} onDayChange={showDay} onChange={() => setReload(value => value + 1)} />}
@@ -467,7 +422,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                     <ul className="mt-2 space-y-2">
                         {view.recurring.map(row => !isManaged(row)
                             ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={spokenHours(row.startTime, row.endTime)}
-                                scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={legacyRemoved} />
+                                scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={() => void legacyRemoved()} />
                             : <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
                                 <strong>{row.service.name}</strong> · {spokenHours(row.startTime, row.endTime)}{row.venueId !== null && ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}
                                 <span className="block text-xs text-neutral-600">Horario habitual</span>
@@ -475,10 +430,10 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                         {openings.map(({ row, rows }) => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} hours={`${spokenHours(row.startTime, row.endTime)}${row.venueId === null ? "" : ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}`}
                             service={rows.length === 1 ? row.service.name : services?.every(service => rows.some(item => item.service.id === service.id)) ? "Todos tus servicios" : rows.map(item => item.service.name).join(", ")}
                             endpoint={rows.length > 1 ? `${endpoint}&openingId=${row.id}` : undefined}
-                            scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={legacyRemoved} />)}
+                            scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={() => void legacyRemoved()} />)}
                         {view.blocks.map(block => <li key={`block-${block.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blocked-100 p-3 text-sm text-blocked-900">
                             <p className="min-w-0"><Mark tone="block" /><strong>{block.reason || "Tiempo bloqueado"}</strong> · {blockText(block.startsAt, block.endsAt)}</p>
-                            <button type="button" className={`${action} min-h-11 bg-white`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => askUnblock(block.id)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
+                            <button type="button" className={`${action} min-h-11 bg-white`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => void unblock(block)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
                         </li>)}
                         {view.entries.map(entry => {
                             const reservations = entry.slots.flatMap(slot => slot.appointments);
@@ -497,7 +452,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                                             onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: true })}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
                                         <button type="button" className={action} disabled={removing !== null} onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: false })}>Duplicar</button>
                                         <button type="button" className={`${action} text-danger-800`} disabled={reservations.length > 0 || removing !== null}
-                                            onClick={() => askRemoval(entry)}><AppIcon name="remove" className="size-4 shrink-0" />Eliminar</button>
+                                            onClick={() => void remove(entry)}><AppIcon name="remove" className="size-4 shrink-0" />Eliminar</button>
                                     </div>
                                 </div>
                                 <p className="mt-1 text-sm">{group ? `${reservations.length} / ${entry.capacity} participantes · ${remaining} cupos disponibles` :

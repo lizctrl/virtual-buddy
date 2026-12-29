@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import DatePicker from "@/app/components/calendar/DatePicker";
 import { BusinessMark } from "@/app/components/directory/BusinessIdentity";
 import AppIcon from "@/app/components/ui/AppIcon";
+import { showFailure } from "@/app/components/ui/alerts";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
@@ -150,6 +151,8 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
         else close();
     }
     function close() {
+        // El aviso puede cerrarse después de salir de esta pantalla.
+        if (!title.current) return;
         setClosing(true);
         closeTimer.current = window.setTimeout(onClose, 160);
     }
@@ -185,7 +188,9 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
                     setSlotAttempt(value => value + 1);
                     if (uncertain.current) onCreated();
                 }
-                return setError({ message: result.status === 409 && uncertain.current ? `${result.message} Antes, revisa tu agenda: es posible que la cita ya se haya guardado.` : result.message });
+                const message = result.status === 409 && uncertain.current ? `${result.message} Antes, revisa tu agenda: es posible que la cita ya se haya guardado.` : result.message;
+                await showFailure("No pudimos agendar la cita", { ...result, message });
+                return;
             }
             onCreated();
             if (await showAppointmentCreated(summary, result.data)) onView(calendarDate(new Date(result.data.appointment.dueDate)), result.data.appointment.id);
@@ -296,6 +301,6 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
                         {saving ? <LoaderCircle aria-hidden="true" className="size-[1.125rem] shrink-0 motion-safe:animate-spin" /> : <AppIcon name="book" className="size-[1.125rem] shrink-0" />}{saving ? "Agendando…" : "Agendar cita"}</button></div>
             </footer>
         </aside>
-        {discarding && <DiscardDraftDialog label="Cita sin guardar" question="¿Descartar esta cita?" description="Todavía no se ha agregado a tu agenda." onKeep={() => { setDiscarding(false); requestAnimationFrame(() => title.current?.focus()); }} onDiscard={() => { setDiscarding(false); close(); }} />}
+        {discarding && <DiscardDraftDialog question="¿Descartar esta cita?" description="Todavía no se ha agregado a tu agenda." onKeep={() => { setDiscarding(false); requestAnimationFrame(() => title.current?.focus()); }} onDiscard={() => { setDiscarding(false); close(); }} />}
     </div>, document.body);
 }

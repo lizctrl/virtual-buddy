@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceDetailPage from "@/app/(app)/services/[id]/page";
 import { Swal } from "@/app/components/ui/swal";
 import { apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
+import { press as answer } from "./helpers/alerts";
 
 // Actual booking page/calendar; only session navigation and API transport are simulated.
 // These checks do not prove database integrity, email delivery or remote authorization.
@@ -235,7 +236,8 @@ describe("VB-94 client booking and recovery", () => {
         const replacement = { ...slot, id: 12, startsAt: "2099-01-05T16:00:00.000Z", endsAt: "2099-01-05T16:30:00.000Z" };
         vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, slots: [replacement] }));
         await userEvent.click(confirm);
-        await screen.findByText("Fallo QA 409");
+        expect((await screen.findByRole("dialog", { name: "No pudimos agendar tu cita" })).textContent).toContain("Fallo QA 409");
+        await answer("Elegir otro horario");
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiGet).toHaveBeenCalledTimes(2);
@@ -268,10 +270,10 @@ describe("VB-94 client booking and recovery", () => {
         await userEvent.type(note, "Conflicto QA");
         vi.mocked(apiGet).mockResolvedValueOnce(fail(503));
         await userEvent.click(confirm);
+        expect((await screen.findByRole("dialog", { name: "No pudimos agendar tu cita" })).textContent).toContain("Fallo QA 409");
+        await answer("Elegir otro horario");
         await screen.findByRole("heading", { name: "No se pudieron actualizar los horarios" });
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
-        // Behind the closing dialog the page takes no action yet.
-        await screen.findByText("Fallo QA 409");
         await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
         await screen.findByRole("heading", { name: "Servicio QA" });
         expect(screen.queryByRole("alert")).toBeNull();

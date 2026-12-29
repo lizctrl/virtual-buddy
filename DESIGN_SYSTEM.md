@@ -164,7 +164,13 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 
 - Entrada única: `fireSwal` en `app/components/ui/swal.ts`, con los estilos en `ui/swal.css` (tokens de `globals.css`): 420 px, radio 16, espacio 24, título 22/600, texto 14, botones de 44 px con radio 8. No llamar a `Swal.fire` directamente ni estilizar un diálogo suelto.
 - Se carga con `import()`, solo donde se usa. Los nombres de personas, negocios o servicios van en `text` o como elementos, nunca en `title` o `html` en texto.
-- Los diálogos existentes (`ConfirmDialog`, bloqueos, detalle de cita) siguen con `<dialog>`; no se migraron.
+- Avisos de toda la aplicación: `app/components/ui/alerts.ts`. Un componente no llama a `fireSwal` ni configura un Swal propio.
+  - `confirmAction`: pregunta, envía y explica el fallo. Devuelve null si la persona cancela. `danger` (rojo) solo si borra, cancela o bloquea; `reason` pide un motivo.
+  - `runRequest`: envía sin preguntar. El cargador sale solo después de 600 ms. «Reintentar» solo sin conexión o con el servidor caído.
+  - `showSuccess` (modal): citas, oferta, horario, clientes, acceso y todo lo que se elimina. `showToast` (compacto, 3 s; 8 s con botón): ajustes frecuentes. Nunca los dos.
+  - `confirmDiscard` y `DiscardDraftDialog`: borradores sin guardar.
+- El éxito se anuncia una vez, con la respuesta del servidor y después de actualizar la pantalla. Los errores de un campo se quedan junto al campo. Navegar, filtrar o elegir fechas no avisa.
+- Siguen en `<dialog>` las ventanas con contenido o formulario (detalle de cita, historial, lugar nuevo). Un Swal abierto sobre ellas va en su propia capa, encima.
 - Reserva (`calendar/booking-swal.ts`): «Confirmar cita» pregunta por la nota; «Sí» la pide, «No» reserva sin nota; cancelar, Escape o el fondo no reservan. Mientras se envía no se puede cerrar. 401 y 409 cierran el diálogo y se resuelven en la página; los demás errores se muestran dentro y conservan la nota. El resultado usa el estado que devolvió el servidor y solo menciona el correo si el proveedor lo aceptó o falló.
 
 ### Encabezado de la reserva (2026-12-29)

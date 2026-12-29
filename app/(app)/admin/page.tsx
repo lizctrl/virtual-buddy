@@ -7,15 +7,15 @@ import AdminDirectory from "@/app/components/admin/AdminDirectory";
 import AdminHome from "@/app/components/admin/AdminHome";
 import AdminPayments from "@/app/components/admin/AdminPayments";
 import { Empty, formatDate, formText as text, money, Partial, Row, Rows, StatusChip } from "@/app/components/admin/parts";
-import PanelSection, { failedNotice, savedNotice } from "@/app/components/dashboard/PanelSection";
-import { alertButton, alertSecondary, panelPrimary } from "@/app/components/dashboard/panel-styles";
+import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
+import { panelPrimary } from "@/app/components/dashboard/panel-styles";
 import AlertIcon from "@/app/components/ui/AlertIcon";
+import { confirmAction, runRequest, showSuccess } from "@/app/components/ui/alerts";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import Button from "@/app/components/ui/Button";
 import Input from "@/app/components/ui/Input";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import SectionNavigation from "@/app/components/ui/SectionNavigation";
-import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarInstant } from "@/app/lib/calendar";
 import { useUrlPlace } from "@/app/lib/url-place";
@@ -34,7 +34,10 @@ const instant = (form: FormData, key: string) => {
 type AdminSection = "inicio" | "solicitudes" | "suscripciones" | "operacion" | "planes" | "auditoria";
 /** El nombre de cada sección en la dirección. */
 const adminPlaces: Record<AdminSection, string> = { inicio: "inicio", solicitudes: "solicitudes", suscripciones: "pagos", operacion: "negocios", planes: "planes", auditoria: "historial" };
-type Confirmation = { title: string; detail: string; action: AdminCommerceAction; trigger: HTMLElement | null };
+const done: Record<AdminCommerceAction["action"], string> = {
+    plan: "¡Plan creado correctamente!", payment: "¡Pago registrado correctamente!", verifyPayment: "¡Pago comprobado correctamente!", activate: "¡Negocio activado correctamente!",
+    suspend: "¡Suscripción suspendida correctamente!", resume: "¡Suscripción reanudada correctamente!", cancel: "¡Suscripción cancelada correctamente!", revokeOwner: "¡Acceso retirado correctamente!"
+};
 
 export default function AdminPage() {
     const [data, setData] = useState<AdminCommerceOverview | null>(null);
@@ -47,10 +50,7 @@ export default function AdminPage() {
     // Conservamos la clave del mismo intento de pago para poder reintentarlo sin duplicarlo en el servidor.
     const paymentAttempt = useRef<{ payload: string; key: string } | null>(null);
     const [period, setPeriod] = useState({ from: "", to: "" });
-    const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
-    const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-    const noticeRef = useRef<HTMLParagraphElement>(null);
     useEffect(() => {
         // Si cambian los filtros o salimos de la pantalla, no aplicamos una respuesta que llegue tarde.
         let current = true;
@@ -61,22 +61,22 @@ export default function AdminPage() {
         });
         return () => { current = false; };
     }, [version, period]);
-    useEffect(() => { if (notice) noticeRef.current?.focus(); }, [notice]);
 
-    async function mutate(action: AdminCommerceAction, close = false) {
+    async function mutate(action: AdminCommerceAction, question?: { title: string; text: string }) {
         if (mutating.current) return;
-        mutating.current = true; setBusy(true); setActionError(""); setNotice("");
+        mutating.current = true; setBusy(true); setActionError("");
         try {
-            const result = await apiPost<unknown>(endpoint, action);
-            if (!result.ok) { setActionError(result.message); return; }
-            if (close) setConfirmation(null);
-            setNotice(result.message || "Cambio registrado correctamente.");
+            const request = () => apiPost<unknown>(endpoint, action);
+            const labels = { busy: "Guardando cambios…", failed: "No pudimos guardar el cambio" };
+            const result = question ? await confirmAction({ ...labels, ...question, action: "Sí, confirmar", cancel: "Volver", danger: ["suspend", "cancel", "revokeOwner"].includes(action.action), request })
+                : await runRequest({ ...labels, request });
+            if (!result?.ok) return;
             setVersion(value => value + 1);
+            setBusy(false);
+            await showSuccess({ title: done[action.action], text: "Quedó registrado en el historial." });
         } finally { mutating.current = false; setBusy(false); }
     }
-    function confirm(action: AdminCommerceAction, title: string, detail: string, trigger: HTMLElement) {
-        setActionError(""); setConfirmation({ action, title, detail, trigger });
-    }
+    const confirm = (action: AdminCommerceAction, title: string, text: string) => void mutate(action, { title, text });
     function handlePlan(event: FormEvent<HTMLFormElement>) {
         event.preventDefault(); const form = new FormData(event.currentTarget);
         void mutate({ action: "plan", name: text(form, "name"), amount: text(form, "amount"), currency: text(form, "currency").toUpperCase(), intervalMonths: number(form, "intervalMonths") });
@@ -96,7 +96,7 @@ export default function AdminPage() {
         const paymentId = number(form, "paymentId"), periodStart = instant(form, "periodStart"), periodEnd = instant(form, "periodEnd");
         const paid = data?.payments.find(row => row.id === paymentId);
         const target = (kind === "request" ? data?.requests : data?.businesses)?.find(row => row.id === Number(id))?.name ?? "Negocio";
-        confirm({ action: "activate", ...(kind === "request" ? { requestId: Number(id) } : { businessId: Number(id) }), paymentId, planId: number(form, "planId"), periodStart, periodEnd }, "¿Activar este negocio?", `${target}: se usará el pago de ${paid ? money(paid.currency, paid.amount) : `#${paymentId}`} y podrá recibir citas nuevas. Período: ${formatDate(periodStart)} al ${formatDate(periodEnd)}`, document.activeElement as HTMLElement);
+        confirm({ action: "activate", ...(kind === "request" ? { requestId: Number(id) } : { businessId: Number(id) }), paymentId, planId: number(form, "planId"), periodStart, periodEnd }, "¿Activar este negocio?", `${target}: se usará el pago de ${paid ? money(paid.currency, paid.amount) : `#${paymentId}`} y podrá recibir citas nuevas. Período: ${formatDate(periodStart)} al ${formatDate(periodEnd)}`);
     }
 
     if (failure?.denied) return <section aria-labelledby="admin-denied" className="mx-auto max-w-lg rounded-card border border-line bg-white p-6 text-center shadow-card">
@@ -118,7 +118,7 @@ export default function AdminPage() {
         { id: "auditoria", label: "Historial", icon: "hours", text: "Los cambios hechos desde aquí." }
     ];
     const current = sections.find(item => item.id === section)!;
-    function open(next: string) { setSection(next as AdminSection); setActionError(""); setNotice(""); }
+    function open(next: string) { setSection(next as AdminSection); setActionError(""); }
     return <PageLayout>
         <PageCrumb>{current.label}</PageCrumb>
         <PageHeader id="admin-title" title={section === "inicio" ? "Administración" : current.label} description={current.text}
@@ -128,8 +128,7 @@ export default function AdminPage() {
             <AppIcon name={item.icon} className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{item.label}</span>
             {!!item.pending && <span className="grid min-w-6 place-items-center rounded-full bg-pending-100 px-1.5 py-0.5 text-xs font-bold text-pending-900 tabular-nums">{item.pending}<span className="sr-only"> por atender</span></span>}
         </button>)}</SectionNavigation>
-        {notice && <p ref={noticeRef} tabIndex={-1} role="status" className={savedNotice}>{notice}</p>}
-        {actionError && !confirmation && <p role="alert" className={failedNotice}>{actionError}</p>}
+        {actionError && <p role="alert" className={failedNotice}>{actionError}</p>}
         {section === "inicio" && <AdminHome data={data} period={period} onPeriod={setPeriod} onError={setActionError} onOpen={open} />}
         {section === "suscripciones" && <AdminPayments data={data} busy={busy} businessName={businessName} confirm={confirm} onPayment={handlePayment} onActivation={handleActivation} />}
         {section === "operacion" && <AdminDirectory data={data} busy={busy} businessName={businessName} userName={userName} confirm={confirm} />}
@@ -159,28 +158,5 @@ export default function AdminPage() {
                 <p>{row.targetType === "BUSINESS" ? businessName(row.targetId) : `${targetLabels[row.targetType] ?? row.targetType} #${row.targetId}`} · {userName(row.actorId)} · {formatDate(row.createdAt)}</p></Row>)}</Rows> : <Empty>Todavía no hay cambios.</Empty>}
             <Partial shown={data.audits.length} total={data.totals.audits} />
         </PanelSection>}
-        {confirmation && <ConfirmChange confirmation={confirmation} busy={busy} error={actionError} onCancel={() => { setActionError(""); setConfirmation(null); }} onConfirm={() => void mutate(confirmation.action, true)} />}
     </PageLayout>;
-}
-
-function ConfirmChange({ confirmation, busy, error, onCancel, onConfirm }: { confirmation: Confirmation; busy: boolean; error: string; onCancel: () => void; onConfirm: () => void }) {
-    const dialog = useRef<HTMLDialogElement>(null);
-    const cancel = useRef<HTMLButtonElement>(null);
-    const danger = ["suspend", "cancel", "revokeOwner"].includes(confirmation.action.action);
-    useEffect(() => {
-        dialog.current?.showModal();
-        cancel.current?.focus();
-        return () => { if (confirmation.trigger?.isConnected) confirmation.trigger.focus(); };
-    }, [confirmation]);
-    return <dialog ref={dialog} aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-text" aria-busy={busy} onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}
-        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-center text-ink shadow-dialog backdrop:bg-brand-900/60">
-        <AlertIcon look="warning" small />
-        <h2 id="admin-confirm-title" className="mt-4 text-xl font-bold">{confirmation.title}</h2>
-        <p id="admin-confirm-text" className="mt-3 text-base text-neutral-700 [overflow-wrap:anywhere]">{confirmation.detail}</p>
-        {error && <p role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{error}</p>}
-        <div className="mt-5 flex flex-wrap gap-3">
-            <button ref={cancel} type="button" disabled={busy} onClick={onCancel} className={alertSecondary}>Volver</button>
-            <button type="button" disabled={busy} onClick={onConfirm} className={`${alertButton} ${danger ? "bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700" : "bg-brand hover:bg-brand-strong focus-visible:outline-brand-700"}`}>{busy ? "Guardando…" : "Sí, confirmar"}</button>
-        </div>
-    </dialog>;
 }

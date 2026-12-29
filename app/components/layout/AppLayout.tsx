@@ -14,6 +14,7 @@ import { apiGet, apiPost } from "@/app/lib/api/client";
 import { isPrivatePath, loginHrefForPath, sessionLoginHref } from "@/app/lib/auth-navigation";
 import { onUnauthenticated } from "@/app/lib/session-ended";
 import LegalGate from "@/app/components/legal/LegalGate";
+import { preloadAlerts, runRequest } from "@/app/components/ui/alerts";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { User } from "@/app/types/types";
 
@@ -52,13 +53,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
 
     const [menuOpen, setMenuOpen] = useState(false);
+    useEffect(preloadAlerts, []);
     const main = useRef<HTMLElement>(null);
     const menuButton = useRef<HTMLButtonElement>(null);
     function closeNavigation() {
         setMenuOpen(false);
         if (menuOpen) requestAnimationFrame(() => {
             // Si hay un aviso de borrador, su botón conserva el foco.
-            if (!document.querySelector('dialog[open], [role="alertdialog"], [role="dialog"]')) main.current?.focus({ preventScroll: true });
+            if (!document.querySelector('dialog[open], .vb-swal, [role="alertdialog"], [role="dialog"]')) main.current?.focus({ preventScroll: true });
         });
     }
     /** El enlace de la página actual no navega: borraría de la dirección la sección en la que está la persona. */
@@ -77,7 +79,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [sessionError, setSessionError] = useState("");
     const [retry, setRetry] = useState(0);
-    const [logoutError, setLogoutError] = useState("");
     const [loggingOut, setLoggingOut] = useState(false);
     const [loading, setLoading] = useState(true);
     /** Momento en que vence la sesión, según el servidor. */
@@ -140,9 +141,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     async function handleLogout() {
         if (loggingOut) return;
         setLoggingOut(true);
-        setLogoutError("");
-        const result = await apiPost("/api/v1/auth/logout");
-        if (!result.ok) { setLogoutError(result.message); setLoggingOut(false); return; }
+        const result = await runRequest({ busy: "Cerrando sesión…", failed: "No pudimos cerrar tu sesión", request: () => apiPost("/api/v1/auth/logout") });
+        if (!result.ok) { setLoggingOut(false); return; }
         router.push("/login");
         router.refresh();
     }
@@ -213,7 +213,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             <button type="button" onClick={handleLogout} disabled={loggingOut} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-danger-700 hover:underline focus-visible:outline-2">
                                 <AppIcon name="logout" className="size-4" /> {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                             </button>
-                            {logoutError && <p role="alert" className="mt-2 text-sm text-danger-800">{logoutError}</p>}
                         </>
                     ) : (
                         <Link href={loginHrefForPath(pathname)} onClick={closeNavigation} className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-2">

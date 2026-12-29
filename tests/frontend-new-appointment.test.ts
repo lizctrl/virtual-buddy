@@ -13,6 +13,7 @@ import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarInstant } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
+import { accept, ask, press } from "./helpers/alerts";
 
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const ok = (data: unknown) => ({ ok: true as const, data, message: "" }) as never;
@@ -129,8 +130,7 @@ describe("new appointment drawer", () => {
         slots[1] = [slotAt("15:00")];
         vi.mocked(apiPost).mockResolvedValue(failed(409, "Este horario ya no está disponible. Elige otro."));
         fireEvent.click(Swal.getConfirmButton()!);
-        const alert = await screen.findByText("Este horario ya no está disponible. Elige otro.");
-        await waitFor(() => expect(document.activeElement).toBe(alert));
+        expect(await accept("No pudimos agendar la cita")).toContain("Este horario ya no está disponible. Elige otro.");
         await waitFor(() => expect(slotCalls()).toBe(before + 1));
         expect(within(drawer()).getByText("Carla Soto")).toBeTruthy();
         // The hours left open by themselves, so choosing another one is a single step.
@@ -215,7 +215,10 @@ describe("new appointment drawer", () => {
         await userEvent.type(screen.getByRole("textbox", { name: "Nombre del cliente" }), "Eva");
         await userEvent.click(within(drawer()).getByRole("button", { name: "Cancelar" }));
         expect(onClose).not.toHaveBeenCalled();
-        expect(screen.getByRole("alertdialog", { name: "Cita sin guardar" })).toBeTruthy();
+        await ask(/^¿Descartar/);
+        await press("Seguir editando");
+        expect((screen.getByRole("textbox", { name: "Nombre del cliente" }) as HTMLInputElement).value).toBe("Eva");
+        expect(onClose).not.toHaveBeenCalled();
     });
 });
 

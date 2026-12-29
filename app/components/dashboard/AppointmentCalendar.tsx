@@ -13,19 +13,19 @@ import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/Month
 import { PageToolbar } from "@/app/components/layout/PageLayout";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { apiDelete, apiGet } from "@/app/lib/api/client";
+import { apiDelete, apiGet, type ApiResult } from "@/app/lib/api/client";
 import { loadAppointments } from "./load-appointments";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import { attentionHours, type Openings } from "./attention-hours";
 import { spokenHours } from "./schedule-block-form";
-import AgendaDay, { rescheduleNotice } from "./AgendaDay";
-import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
+import AgendaDay from "./AgendaDay";
+import { applyAppointmentChange, saveAppointmentChange } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
 import ReservationFilters from "./ReservationFilters";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
 import { appointmentsInPeriod, filterBusinessEvents, filterPersonalAppointments, noOriginFilters, type OriginFilters, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type Block } from "./agenda-events";
+import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type StatusResult, type Block } from "./agenda-events";
 
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const weekLabel = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -85,17 +85,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const loadError = failure?.scope === scope
         ? personal && failure.status === 401 ? "Inicia sesión para consultar tus citas." : failure.message
         : "";
-    const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
     const mutating = useRef(false);
-    const [movedNotice, setMovedNotice] = useState("");
-    const movedNoticeRef = useRef<HTMLParagraphElement>(null);
-
-    // Moving a booking to another day removes it from this view and closes its detail.
-    useEffect(() => {
-        if (movedNotice && !document.querySelector("dialog[open]")) movedNoticeRef.current?.focus();
-    }, [movedNotice]);
 
     useEffect(() => {
         let active = true;
@@ -166,7 +158,6 @@ export default function AppointmentCalendar(props: CalendarProps) {
     }
 
     function selectDay(day: string) {
-        setActionError(null);
         setSelected(day);
         if (!personal) props.onDayChange?.(day);
     }
@@ -187,12 +178,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
         else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
-    async function updateStatus(appointment: Appointment, status: string, change?: AppointmentChange) {
+    async function updateStatus(appointment: Appointment, status: string, change?: AppointmentChange): Promise<ApiResult<StatusResult>> {
         // The client can only cancel; every other status belongs to the business.
-        if ((personal && status !== "cancelled") || mutating.current || appointment.id <= 0) return false;
+        if ((personal && status !== "cancelled") || mutating.current || appointment.id <= 0)
+            return { ok: false, data: null, code: null, status: 400, message: "Espera a que termine el cambio anterior e inténtalo de nuevo." };
         mutating.current = true;
-        setActionError(null);
-        setMovedNotice("");
         setSaving(appointment.id);
         const result = personal ? await apiDelete<StatusResult>(`/api/v1/appointment/${appointment.id}`)
             : await saveAppointmentChange(appointment, status, change);
@@ -209,11 +199,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
             // Reload the authorized calendar so every participant shares current metadata.
             setRetry(value => value + 1);
             if (!personal) props.onChange?.();
-            if (change?.slot) setMovedNotice(rescheduleNotice(appointment, change.slot, result.data.email ?? true));
-        } else setActionError({ id: appointment.id, message: result.message });
+        }
         setSaving(null);
         mutating.current = false;
-        return result.ok && (result.data.email ?? true);
+        return result;
     }
 
     /** El mes al lado del día: solo números y puntos, sin cuadrícula. */
@@ -340,7 +329,6 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
 
-                {movedNotice && <p ref={movedNoticeRef} tabIndex={-1} role="status" className="mb-3 rounded-lg bg-success-50 p-3 text-sm text-success-900 focus-visible:outline-2 focus-visible:outline-brand-600">{movedNotice}</p>}
                 {(loading || loadError) && <RequestFeedback loading="Cargando agenda…" error={loadError && `No se pudo cargar la agenda. ${loadError}`}
                     successFocusId={personal ? "personal-calendar-title" : "owner-calendar-title"}
                     onRetry={() => { setSnapshot(null); setFailure(null); setRetry(n => n + 1); }} />}
@@ -348,12 +336,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
 
                 {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
                                         <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal || hasFilters ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
-                        saving={saving} actionError={actionError} updateStatus={updateStatus} />
+                        saving={saving} updateStatus={updateStatus} />
                 </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} hoursForDay={hoursForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
-                    saving={saving} actionError={actionError} updateStatus={updateStatus} onCreate={onCreate} /> : view === "day" ? (
+                    saving={saving} updateStatus={updateStatus} onCreate={onCreate} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
-                        blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError} actionError={actionError}
+                        blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError}
                         saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus} onCreate={onCreate} openId={personal ? undefined : props.openId}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-line bg-white p-3">

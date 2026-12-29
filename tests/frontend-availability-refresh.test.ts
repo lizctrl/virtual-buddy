@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiGet, apiPost, apiPut, type ApiResult } from "@/app/lib/api/client";
 import { chosen, pickTwoDates, openBasics } from "./dated-days";
+import { accept } from "./helpers/alerts";
 
 // La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
 vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
@@ -79,7 +80,7 @@ describe("VB-23 availability refresh after saving a venue", () => {
         await userEvent.click(dialog);
         vi.mocked(apiPost).mockResolvedValueOnce(unavailable);
         await userEvent.type(name(), "{Enter}");
-        expect((await within(dialog).findByRole("alert")).textContent).toContain(unavailable.message);
+        expect(await accept("No pudimos guardar el lugar")).toContain(unavailable.message);
         expect(name().value).toBe("Local QA");
         expect(apiPost).toHaveBeenCalledTimes(1);
         await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
@@ -111,15 +112,14 @@ describe("VB-23 availability refresh after saving a venue", () => {
             ? ++refreshes === 1 ? pending.promise : Promise.resolve(ok({ ...schedule, venues: [venue, newVenue] })) : original(url));
         await addVenue(form);
         await act(async () => pending.resolve(unavailable));
-        const alert = await screen.findByRole("alert");
-        expect(alert.textContent).toContain(unavailable.message);
+        const alert = (await screen.findByText(new RegExp(unavailable.message))).closest<HTMLElement>("[role=alert]")!;
         expect(form.isConnected).toBe(true);
         expect((within(form).getByRole("combobox", { name: /^Servicio/ }) as HTMLSelectElement).value).toBe("2");
         expect(within(form).getByText(/32 turnos previstos de 30 min/)).toBeTruthy();
         expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(catalogCalls()).toHaveLength(1);
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
-        await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+        await waitFor(() => expect(alert.isConnected).toBe(false));
         expect(form.isConnected).toBe(true);
         expect((within(form).getByRole("combobox", { name: "Lugar de atención" }) as HTMLSelectElement).value).toBe("5");
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Tu disponibilidad" })));

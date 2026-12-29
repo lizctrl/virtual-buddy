@@ -1,11 +1,12 @@
 "use client";
 
 import { PageFooter } from "@/app/components/layout/PageLayout";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { runRequest, showToast } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
 import { apiPatch } from "@/app/lib/api/client";
 import { formatWhatsapp, whatsappDigits, whatsappError } from "@/app/lib/whatsapp";
-import PanelSection, { failedNotice, PublishedChip, savedNotice } from "./PanelSection";
+import PanelSection, { PublishedChip } from "./PanelSection";
 import { panelPrimary } from "./panel-styles";
 
 /** Optional public number. Mount with key={businessId}: a draft never moves to another business. */
@@ -15,20 +16,10 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
     const [value, setValue] = useState(whatsapp ? formatWhatsapp(whatsapp) : "");
     const [saving, setSaving] = useState(false);
     const [fieldError, setFieldError] = useState("");
-    // A new object per failure, so the same message is focused again.
-    const [error, setError] = useState<{ message: string } | null>(null);
-    const [notice, setNotice] = useState("");
     const submitting = useRef(false);
-    const alert = useRef<HTMLParagraphElement>(null);
-    const status = useRef<HTMLParagraphElement>(null);
-    useEffect(() => { if (error) alert.current?.focus(); }, [error]);
-    useEffect(() => { if (notice) status.current?.focus(); }, [notice]);
-
     async function save(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (submitting.current) return;
-        setError(null);
-        setNotice("");
         const digits = whatsappDigits(value);
         if (digits === undefined) {
             setFieldError(whatsappError);
@@ -38,11 +29,11 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
         submitting.current = true;
         setSaving(true);
         try {
-            const result = await apiPatch<{ whatsapp: string | null }>(`/api/v1/business/${businessId}`, { whatsapp: digits });
-            if (!result.ok) { setError({ message: result.message }); return; }
+            const result = await runRequest({ busy: "Guardando cambios…", failed: "No pudimos guardar el WhatsApp", request: () => apiPatch<{ whatsapp: string | null }>(`/api/v1/business/${businessId}`, { whatsapp: digits }) });
+            if (!result.ok) return;
             setValue(result.data.whatsapp ? formatWhatsapp(result.data.whatsapp) : "");
             onSave(result.data.whatsapp);
-            setNotice(result.data.whatsapp ? "WhatsApp publicado." : "Tu negocio no muestra ningún WhatsApp.");
+            void showToast(result.data.whatsapp ? "¡WhatsApp actualizado correctamente!" : "Tu negocio ya no muestra WhatsApp");
         } finally {
             submitting.current = false;
             setSaving(false);
@@ -56,12 +47,10 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
                 <fieldset disabled={saving} className="min-w-0">
                     <Input id="business-whatsapp" type="tel" autoComplete="off" maxLength={30} label="Número de WhatsApp" placeholder="8888 7777"
                         aria-describedby="business-whatsapp-help" error={fieldError || undefined} value={value}
-                        onChange={event => { setValue(event.target.value); setFieldError(""); setNotice(""); }} />
+                        onChange={event => { setValue(event.target.value); setFieldError(""); }} />
                     <p id="business-whatsapp-help" className="mt-1 text-xs text-neutral-600">Es público: usa el número del negocio. Déjalo vacío para no mostrarlo.</p>
                 </fieldset>
                 <PageFooter><button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar WhatsApp"}</button></PageFooter>
-                {notice && <p ref={status} role="status" tabIndex={-1} className={savedNotice}>{notice}</p>}
-                {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
             </form>
         </PanelSection>
     );

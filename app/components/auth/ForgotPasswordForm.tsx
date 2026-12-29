@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
@@ -14,6 +15,7 @@ export default function ForgotPasswordForm({ loginHref }: { loginHref: string })
     const [error, setError] = useState<{ message: string } | null>(null);
     const [loading, setLoading] = useState(false);
     const submitting = useRef(false);
+    useEffect(preloadAlerts, []);
     const message = useRef<HTMLDivElement>(null);
     useEffect(() => { if (error || outcome) message.current?.focus(); }, [error, outcome]);
 
@@ -26,7 +28,7 @@ export default function ForgotPasswordForm({ loginHref }: { loginHref: string })
         setLoading(true); setError(null);
         try {
             const result = await apiPost<{ email: "requested" | "unconfigured" }>("/api/v1/auth/forgot-password", { email });
-            if (result.ok) setOutcome(result.data.email); else setError({ message: result.message });
+            if (result.ok) setOutcome(result.data.email); else if (!await showServiceFailure("No pudimos enviar el enlace", result)) setError({ message: result.message });
         } finally { submitting.current = false; setLoading(false); }
     }
 

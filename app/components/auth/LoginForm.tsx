@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
@@ -26,6 +27,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
     const formRef = useRef<HTMLFormElement>(null);
+    useEffect(preloadAlerts, []);
     useEffect(() => {
         const email = takeLoginEmail();
         const field = formRef.current?.elements.namedItem("email");
@@ -48,6 +50,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
             const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", { email: String(data.get("email") ?? ""), password: String(data.get("password") ?? "") });
 
             if (!result.ok) {
+                if (await showServiceFailure("No pudimos iniciar tu sesión", result)) return;
                 setError(
                     result.message || "No se pudo iniciar sesión."
                 );

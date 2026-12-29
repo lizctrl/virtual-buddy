@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import PublicShare from "@/app/components/directory/PublicShare";
+import { showToast } from "@/app/components/ui/alerts";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import { apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, calendarTimeZone, dayKey, parseDay } from "@/app/lib/calendar";
@@ -282,7 +283,8 @@ function LinkWidget() {
     async function copy() {
         try {
             await navigator.clipboard.writeText(link!);
-            setNotice("Enlace copiado.");
+            setNotice("");
+            void showToast("¡Enlace copiado!");
         } catch {
             setNotice("No se pudo copiar. Selecciona el enlace y cópialo.");
         }

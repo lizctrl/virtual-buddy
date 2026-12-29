@@ -32,9 +32,9 @@ function StatusChip({ row, personal }: { row: Appointment; personal: boolean }) 
 }
 
 /** Shared list: one framed box per day, what comes next first and past days folded. Presentation of the calendar's authorized projection. */
-export default function AppointmentList({ days, byDay, blocksForDay, personal, filtered, saving, actionError, updateStatus }: {
+export default function AppointmentList({ days, byDay, blocksForDay, personal, filtered, saving, updateStatus }: {
     days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay?: (day: string) => Block[];
-} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus">) {
+} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "updateStatus">) {
     const [detail, setDetail] = useState<{ id: number; trigger: HTMLElement; anchor: DOMRect } | null>(null);
     const sections = days.map(date => ({ date, key: dayKey(date), appointments: [...(byDay.get(dayKey(date)) ?? [])].sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate) || a.id - b.id), blocks: personal ? [] : blocksForDay?.(dayKey(date)) ?? [] }))
         .filter(day => day.appointments.length || day.blocks.length);
@@ -101,7 +101,6 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
             <div className="mt-2 space-y-3">{past.map(dayBox)}</div>
         </details>}
         {active && detail && <AppointmentDetail appointment={active} anchor={detail.anchor} trigger={detail.trigger} close={() => setDetail(null)}
-            personal={personal} saving={saving} updateStatus={updateStatus}
-            actionError={actionError && (active.id === actionError.id || active.group?.participants.some(row => row.id === actionError.id)) ? actionError.message : ""} />}
+            personal={personal} saving={saving} updateStatus={updateStatus} />}
     </div>;
 }

@@ -3,13 +3,13 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PageActions } from "@/app/components/layout/PageLayout";
+import { confirmAction, runRequest, showToast } from "@/app/components/ui/alerts";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { apiGet } from "@/app/lib/api/client";
 import { dayKey, parseDay } from "@/app/lib/calendar";
 import { imageUrl, logoUrl } from "@/app/lib/business-image";
 import { defaultDashboard, moveItem, type DashboardSettings, type WidgetId } from "@/app/lib/dashboard-layout";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
-import { savedNotice } from "../PanelSection";
 import { panelSecondary } from "../panel-styles";
 import { statisticsPeriods } from "../OwnerStatistics";
 import DashboardCustomizer, { type CustomizerTab } from "./DashboardCustomizer";
@@ -41,8 +41,6 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
     const [draft, setDraft] = useState<{ settings: DashboardSettings; identity: IdentityDraft } | null>(null);
     const [tab, setTab] = useState<CustomizerTab>("content");
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<{ message: string } | null>(null);
-    const [notice, setNotice] = useState("");
     const [said, setSaid] = useState("");
     const [discarding, setDiscarding] = useState(false);
     const saving = useRef(false);
@@ -84,30 +82,27 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
         setTab(next);
         if (draft || !saved) return;
         opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setNotice("");
         setSaid("");
-        setError(null);
         setDraft({ settings: saved, identity: identityOf(business) });
     }
     function close() {
         setDraft(null);
         setDiscarding(false);
-        setError(null);
         requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : customize.current)?.focus({ preventScroll: true }));
     }
     function change(next: DashboardSettings, message = "") {
         setDraft(current => current && { ...current, settings: next });
         setSaid(message);
-        setError(null);
     }
     async function save() {
         if (!draft || !saved || saving.current) return;
         saving.current = true;
         setBusy(true);
-        setError(null);
         try {
-            const result = await saveDashboard({
-                business, identity: draft.identity, settings: draft.settings, saved,
+            const { identity, settings } = draft;
+            const reset = settingsChanged(settings, saved) && !settingsChanged(settings, defaultDashboard());
+            const request = () => saveDashboard({
+                business, identity, settings, saved,
                 onIdentity: onBusinessChange,
                 onPicture: (kind, version) => {
                     onBusinessChange(kind === "logo" ? { logoVersion: version } : { bannerVersion: version });
@@ -115,11 +110,21 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
                 },
                 onSettings: next => { cache.set(cacheKey, next); setSaved(next); }
             });
-            if (!result.ok) { setError({ message: result.message }); return; }
-            setNotice("Dashboard guardado.");
+            const uploading = !!identity.logo || !!identity.banner;
+            const labels = { busy: uploading ? "Subiendo imagen…" : "Guardando cambios…", failed: "No pudimos guardar los cambios" };
+            // Lo que se pierde al guardar se pregunta; lo demás se puede volver a cambiar.
+            const lost = [identity.logo === null && "tu logotipo", identity.banner === null && "tu banner"].filter(Boolean).join(" y ");
+            const result = lost || reset ? await confirmAction({
+                ...labels, request, danger: !!lost, action: lost ? "Sí, eliminar" : "Sí, restablecer",
+                title: lost ? "¿Eliminar la imagen de tu negocio?" : "¿Restablecer el diseño original?",
+                text: [lost && `Se eliminará ${lost} y tus clientes dejarán de verlo.`, reset && "Tus tarjetas, atajos y colores volverán a estar como al principio."].filter(Boolean).join(" ")
+            }) : await runRequest({ ...labels, request });
+            if (!result?.ok) return;
             close();
-        } catch {
-            setError({ message: "No se pudo guardar. Tus cambios siguen aquí: inténtalo de nuevo." });
+            const changes = [identity.logo !== undefined && "logo", identity.banner !== undefined && "banner", settingsChanged(settings, saved) && "settings"].filter(Boolean);
+            void showToast(changes.length === 1 && changes[0] === "logo" ? `¡Logotipo ${identity.logo ? "actualizado" : "eliminado"} correctamente!`
+                : changes.length === 1 && changes[0] === "banner" ? `¡Banner ${identity.banner ? "actualizado" : "eliminado"} correctamente!`
+                : reset ? "¡Diseño restablecido correctamente!" : "¡Dashboard personalizado correctamente!");
         } finally {
             saving.current = false;
             setBusy(false);
@@ -137,7 +142,6 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
         <PageActions><button ref={customize} type="button" disabled={!saved} aria-expanded={!!draft} aria-haspopup="dialog" className={panelSecondary} onClick={() => open("content")}><SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />Personalizar dashboard</button></PageActions>
         <p role="status" className="sr-only">{said}</p>
         <div className="@container min-w-0 space-y-[var(--home-gap,1.25rem)]" style={compact ? compactSizes : undefined}>
-            {notice && <p role="status" className={savedNotice}>{notice}</p>}
             {loadError && !saved && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4 text-sm text-ink"><p>No se pudo cargar tu diseño, así que ves el original. {loadError}</p>
                 <button type="button" className={panelSecondary} onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Reintentar</button></div>}
             <DashboardWelcomeBanner userName={user.name} name={business.name} logo={shownLogo} image={shownBanner} compact={compact}
@@ -149,9 +153,9 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
                 onHide: id => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, visible: false } : widget), "Tarjeta oculta.")
             } : undefined} /> : <div className="rounded-card border border-line bg-white p-5"><WidgetSkeleton lines={6} /></div>}
         </div>
-        {draft && <DashboardCustomizer business={business} settings={draft.settings} identity={draft.identity} tab={tab} busy={busy} error={error} dirty={dirty} onTab={setTab}
-            onSettings={change} onIdentity={next => { setDraft(current => current && { ...current, identity: { ...current.identity, ...next } }); setError(null); }} onCancel={() => dirty ? setDiscarding(true) : close()} onSave={save} />}
-        {discarding && <DiscardDraftDialog label="Cambios sin guardar" question="¿Descartar los cambios de tu dashboard?" description="Volverás a ver tu diseño anterior. Tus citas y tus datos no cambian."
+        {draft && <DashboardCustomizer business={business} settings={draft.settings} identity={draft.identity} tab={tab} busy={busy} dirty={dirty} onTab={setTab}
+            onSettings={change} onIdentity={next => { setDraft(current => current && { ...current, identity: { ...current.identity, ...next } }); }} onCancel={() => dirty ? setDiscarding(true) : close()} onSave={save} />}
+        {discarding && <DiscardDraftDialog question="¿Descartar los cambios de tu dashboard?" description="Volverás a ver tu diseño anterior. Tus citas y tus datos no cambian."
             onKeep={() => setDiscarding(false)} onDiscard={close} />}
     </HomeProvider>;
 }

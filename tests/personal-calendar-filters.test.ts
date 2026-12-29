@@ -58,7 +58,7 @@ describe("personal calendar discovery", () => {
         expect(renderToStaticMarkup(createElement(AppointmentCalendar, { mode: "business", ownerId: 1, businessId: 1 }))).not.toContain("Filtrar mis citas");
     });
     it("distinguishes an empty filtered day or week from an empty agenda", () => {
-        const shared = { personal: true, filtered: true, saving: null, actionError: null, loading: false };
+        const shared = { personal: true, filtered: true, saving: null, loading: false };
         const day = renderToStaticMarkup(createElement(AgendaDay, { ...shared, day: "2026-12-15", title: "Martes", appointments: [], blocks: [], loadError: "", calendar: null }));
         const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 11, 14 + i)));
         const week = renderToStaticMarkup(createElement(WeekView, { ...shared, days, byDay: new Map(), blocksForDay: () => [], selected: "2026-12-15", onSelect: () => {} }));

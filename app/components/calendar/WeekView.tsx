@@ -11,10 +11,10 @@ import WeekViewport from "./WeekViewport";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus, onCreate }: {
+export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selected, onSelect, loading, personal, filtered, saving, updateStatus, onCreate }: {
     days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay: (day: string) => Block[]; hoursForDay?: (day: string) => Hours[]; selected: string;
     onSelect: (day: string) => void; loading: boolean;
-} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus" | "onCreate">) {
+} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "updateStatus" | "onCreate">) {
     const [detail, setDetail] = useState<{ appointment: Appointment; trigger: HTMLElement; anchor: DOMRect } | null>(null);
     // Resolve the event again after owner actions so capacity/status never stays stale.
     const active = detail && [...byDay.values()].flat().find(row => row.id === detail.appointment.id);
@@ -43,10 +43,9 @@ export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selec
         <details className="bg-white text-sm text-neutral-900">
             <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver citas de la semana como lista</summary>
             {!loading && <AppointmentList days={days} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay}
-                personal={personal} filtered={filtered} saving={saving} actionError={actionError} updateStatus={updateStatus} />}
+                personal={personal} filtered={filtered} saving={saving} updateStatus={updateStatus} />}
         </details>
         {active && detail && <AppointmentDetail appointment={active} anchor={detail.anchor} trigger={detail.trigger} close={() => setDetail(null)}
-            saving={saving} personal={personal} updateStatus={updateStatus}
-            actionError={actionError && (active.id === actionError.id || active.group?.participants.some(row => row.id === actionError.id)) ? actionError.message : ""} />}
+            saving={saving} personal={personal} updateStatus={updateStatus} />}
     </section>;
 }

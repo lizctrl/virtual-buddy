@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Input from "@/app/components/ui/Input";
+import { runRequest, showSuccess, showWarning } from "@/app/components/ui/alerts";
 import Button from "@/app/components/ui/Button";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 import { apiPost } from "@/app/lib/api/client";
@@ -16,14 +17,12 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
 }) {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
-    const [error, setError] = useState("");
     const [errors, setErrors] = useState<ReturnType<typeof businessCreateFields>["errors"]>({});
     const [loading, setLoading] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [discarding, setDiscarding] = useState(false);
     const submitting = useRef(false);
     const form = useRef<HTMLFormElement>(null);
-    const alert = useRef<HTMLParagraphElement>(null);
     const cancel = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -43,7 +42,6 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
         if (submitting.current || discarding) return;
         const fields = businessCreateFields(name, description, new FormData(event.currentTarget).get("cantonCode"));
         setErrors(fields.errors);
-        setError("");
         const first = Object.keys(fields.errors)[0];
         if (first) {
             requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus());
@@ -53,20 +51,21 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
         setLoading(true);
         try {
             if (activationRequest) {
-                const result = await apiPost("/api/v1/commerce", fields.data);
-                if (!result.ok) { setError(result.message); requestAnimationFrame(() => alert.current?.focus()); return; }
+                const result = await runRequest({ busy: "Enviando solicitud…", failed: "No pudimos enviar tu solicitud", request: () => apiPost("/api/v1/commerce", fields.data) });
+                if (!result.ok) return;
                 setDirty(false);
                 onRequested?.();
                 return;
             }
-            const result = await apiPost<{ business: OwnedBusiness }>("/api/v1/business", fields.data);
-            const created = result.ok ? result.data?.business : undefined;
+            const result = await runRequest({ busy: "Creando negocio…", failed: "No pudimos crear el negocio", request: () => apiPost<{ business: OwnedBusiness }>("/api/v1/business", fields.data) });
+            if (!result.ok) return;
+            const created = result.data?.business;
             if (!created) {
-                setError((!result.ok && result.message) || "No se pudo confirmar la creación del negocio. Revisa el panel antes de volver a intentarlo.");
-                requestAnimationFrame(() => alert.current?.focus());
+                await showWarning({ title: "No pudimos confirmar tu negocio", text: "Es posible que ya se haya creado. Revisa el panel antes de volver a intentarlo." });
                 return;
             }
             setDirty(false);
+            await showSuccess({ title: "¡Negocio creado correctamente!", details: [["Negocio", created.name]] });
             onCreated?.(created);
         } finally {
             submitting.current = false;
@@ -95,8 +94,7 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
                     onClick={() => { if (dirty) setDiscarding(true); else onCancel(); }}>Cancelar</button>
                     : <p className="text-center text-sm text-neutral-500">¿Solo quieres reservar servicios? <Link href="/explore" className="font-medium text-brand-600 hover:underline">Explora como cliente</Link></p>}
             </fieldset>
-            {error && <p ref={alert} role="alert" tabIndex={-1} className="mt-4 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-600">{error}</p>}
-            {discarding && <DiscardDraftDialog label="Descartar nuevo negocio"
+            {discarding && <DiscardDraftDialog
                 question="¿Descartar los datos del nuevo negocio?"
                 description="Aún no se han guardado. Si sales, tendrás que escribirlos de nuevo."
                 onKeep={continueEditing} onDiscard={() => onCancel?.()} />}

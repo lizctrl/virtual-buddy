@@ -10,6 +10,7 @@ import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner"
 import { apiDelete, apiGet, apiPut } from "@/app/lib/api/client";
 import type { Hours } from "@/app/lib/flexible-schedule";
 import { openBasics } from "./dated-days";
+import { accept, ask, escape, modal, press } from "./helpers/alerts";
 
 // La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
 vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
@@ -253,16 +254,19 @@ describe("weekly form integration with the existing API", () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }];
         render(createElement(WeeklyEditor, { ...props, rows }));
         await userEvent.click(screen.getByRole("button", { name: "Eliminar horario" }));
-        const dialog = () => within(screen.getByRole("alertdialog", { name: "¿Eliminar tu horario habitual?" }));
-        await userEvent.click(dialog().getByRole("button", { name: "Cancelar" }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await ask("¿Eliminar tu horario habitual?");
+        await press("Cancelar");
+        expect(modal()).toBeNull();
         expect(apiDelete).not.toHaveBeenCalled();
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, data: null, code: null, status: 500, message: "Sin conexión" }).mockResolvedValueOnce({ ok: true, data: null, message: "" });
         await userEvent.click(screen.getByRole("button", { name: "Eliminar horario" }));
-        await userEvent.click(dialog().getByRole("button", { name: "Eliminar horario" }));
-        expect((await dialog().findByRole("alert")).textContent).toBe("Sin conexión");
+        await ask("¿Eliminar tu horario habitual?");
+        await press("Eliminar horario");
+        expect((await ask("No pudimos eliminar el horario")).textContent).toContain("Sin conexión");
         expect(props.onRemove).not.toHaveBeenCalled();
-        await userEvent.click(dialog().getByRole("button", { name: "Eliminar horario" }));
+        await press("Reintentar");
+        await ask("¿Eliminar tu horario habitual?");
+        await press("Eliminar horario");
         await waitFor(() => expect(props.onRemove).toHaveBeenCalledOnce());
         expect(apiDelete).toHaveBeenLastCalledWith(endpoint);
         expect(apiPut).not.toHaveBeenCalled();
@@ -395,20 +399,23 @@ describe("hours created before the shared schedule", () => {
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
         mockSchedule([], [{ id: 10, venueId: null, replacesWeekly: false, date: today, startTime: "09:00", endTime: "10:00", status: "available", service: { id: 2, name: "Servicio 2" } }]);
         vi.mocked(apiDelete).mockResolvedValueOnce({ ok: false, status: 409, data: null, code: null, message: "Conflicto QA" });
-        const ask = await screen.findByRole("button", { name: /^Quitar Servicio 2/ });
-        await userEvent.click(ask);
-        fireEvent.keyDown(screen.getByRole("group", { name: /¿Quitar este horario/ }), { key: "Escape" });
+        await userEvent.click(await screen.findByRole("button", { name: /^Quitar Servicio 2/ }));
+        await ask("¿Quitar este horario?");
+        await escape();
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Quitar Servicio 2/ })));
         expect(apiDelete).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: /^Quitar Servicio 2/ }));
-        const confirm = screen.getByRole("button", { name: "Quitar horario" });
+        await ask("¿Quitar este horario?");
+        const confirm = within(modal()!).getByRole("button", { name: "Quitar horario" });
         fireEvent.click(confirm); fireEvent.click(confirm);
-        expect(apiDelete).toHaveBeenCalledOnce();
-        expect((await screen.findByRole("alert")).textContent).toBe("Conflicto QA");
+        await waitFor(() => expect(apiDelete).toHaveBeenCalledOnce());
+        expect(await accept("No pudimos quitar el horario")).toContain("Conflicto QA");
         vi.mocked(apiDelete).mockClear();
         vi.mocked(apiDelete).mockResolvedValue({ ok: true, data: null, message: "" });
-        await userEvent.click(screen.getByRole("button", { name: "Quitar horario" }));
-        expect(await screen.findByText("Horario eliminado.")).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: /^Quitar Servicio 2/ }));
+        await ask("¿Quitar este horario?");
+        await press("Quitar horario");
+        await accept("¡Horario eliminado correctamente!");
         expect(apiDelete).toHaveBeenCalledExactlyOnceWith("/api/v1/availability/10");
     });
     it("shows an opening for every service once and removes it whole", async () => {

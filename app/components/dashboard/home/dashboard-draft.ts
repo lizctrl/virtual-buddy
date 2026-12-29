@@ -1,4 +1,4 @@
-import { apiDelete, apiPatch, apiPut, apiUpload } from "@/app/lib/api/client";
+import { apiDelete, apiPatch, apiPut, apiUpload, type ApiResult } from "@/app/lib/api/client";
 import type { BusinessBannerFields } from "@/app/lib/business-cover";
 import type { ImageKind } from "@/app/lib/business-image";
 import type { DashboardSettings } from "@/app/lib/dashboard-layout";
@@ -20,17 +20,17 @@ export const identityChanged = (draft: IdentityDraft, business: OwnedBusiness) =
     draft.logo !== undefined || draft.banner !== undefined || Object.keys(changedFields(draft, business)).length > 0;
 export const settingsChanged = (draft: DashboardSettings, saved: DashboardSettings) => JSON.stringify(draft) !== JSON.stringify(saved);
 
-export type Saved = { ok: true } | { ok: false; message: string };
+export type Saved = ApiResult<null>;
 
 /**
- * Guarda solo lo que cambió. Cada parte avisa al terminar, así que si una falla, reintentar envía únicamente lo que falta.
+ * Guarda solo lo que cambió. Cada parte avisa al terminar, así que si una falla, guardar otra vez envía únicamente lo que falta.
  */
 export async function saveDashboard({ business, identity, settings, saved, onIdentity, onPicture, onSettings }: {
     business: OwnedBusiness; identity: IdentityDraft; settings: DashboardSettings; saved: DashboardSettings;
     onIdentity: (fields: Partial<OwnedBusiness>) => void; onPicture: (kind: ImageKind, version: string | null) => void; onSettings: (settings: DashboardSettings) => void;
 }): Promise<Saved> {
     const done: string[] = [];
-    const failed = (message: string): Saved => ({ ok: false, message: done.length ? `Ya se guardó ${done.join(" y ")}. Falta el resto: ${message}` : message });
+    const failed = (message: string): Saved => ({ ok: false, data: null, code: null, status: 400, message: done.length ? `Ya se guardó ${done.join(" y ")}. Falta el resto: ${message}` : message });
     for (const [kind, name] of [["logo", "el logo"], ["banner", "el banner"]] as const) {
         const picked = identity[kind];
         if (picked === undefined) continue;
@@ -59,5 +59,5 @@ export async function saveDashboard({ business, identity, settings, saved, onIde
         if (!result.ok) return failed(result.message);
         onSettings(result.data.settings);
     }
-    return { ok: true };
+    return { ok: true, data: null, message: "" };
 }

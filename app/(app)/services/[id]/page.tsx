@@ -10,6 +10,7 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import BookingHeader, { type BookingService } from "@/app/components/calendar/BookingHeader";
 import { apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
+import { showError } from "@/app/components/ui/alerts";
 import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
 import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary } from "@/app/components/dashboard/panel-styles";
@@ -154,8 +155,10 @@ function Booking({ id }: { id: string }) {
             const result = await dialogs.confirmBooking({ draft: () => note.current, onDraft: value => { note.current = value; }, book: value => book(slot, value) });
             if (!result) return;
             if (!result.ok) {
-                setBookingError(result.status === 401 ? "Inicia sesión para confirmar tu cita. El horario todavía no está reservado." : result.message);
-                setNeedsLogin(result.status === 401);
+                if (result.status === 401) {
+                    setBookingError("Inicia sesión para confirmar tu cita. El horario todavía no está reservado.");
+                    setNeedsLogin(true);
+                } else await showError({ title: "No pudimos agendar tu cita", text: result.message, button: "Elegir otro horario" });
                 return;
             }
             note.current = "";

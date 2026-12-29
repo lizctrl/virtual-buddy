@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { preloadAlerts, showServiceFailure, showSuccess } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import { apiPost } from "@/app/lib/api/client";
@@ -23,6 +24,7 @@ export default function ResetPasswordForm() {
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
     const submitting = useRef(false);
+    useEffect(preloadAlerts, []);
     const message = useRef<HTMLDivElement>(null);
     useEffect(() => { if (error || done) message.current?.focus(); }, [error, done]);
 
@@ -36,12 +38,16 @@ export default function ResetPasswordForm() {
         setLoading(true); setError(null);
         try {
             const result = await apiPost("/api/v1/auth/reset-password", { token, password });
-            if (result.ok) setDone(true); else setError({ message: result.message });
+            if (result.ok) {
+                setDone(true);
+                // La pantalla de atrás ya ofrece iniciar sesión; sin poder abrir el aviso, alcanza con ella.
+                await showSuccess({ title: "¡Contraseña actualizada correctamente!", text: "Ya puedes iniciar sesión con la nueva." }).catch(() => {});
+            } else if (!await showServiceFailure("No pudimos cambiar tu contraseña", result)) setError({ message: result.message });
         } finally { submitting.current = false; setLoading(false); }
     }
 
-    if (done) return <AuthShell centered headline={headline} title="¡Listo!">
-        <div ref={message} tabIndex={-1} role="status" className="mb-6 text-balance text-center text-base text-neutral-700 outline-none">Tu contraseña cambió. Ya puedes iniciar sesión con la nueva.</div>
+    if (done) return <AuthShell centered headline={headline} title="Inicia sesión">
+        <div ref={message} tabIndex={-1} role="status" className="mb-6 text-balance text-center text-base text-neutral-700 outline-none">Usa tu contraseña nueva para entrar.</div>
         <Link className={primary} href="/login">Iniciar sesión</Link>
     </AuthShell>;
     if (token === "") return <AuthShell centered headline={headline} title="Falta parte del enlace">

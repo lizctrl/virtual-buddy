@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import CalendarSubscription from "@/app/components/calendar/CalendarSubscription";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
+import { accept, ask, press } from "./helpers/alerts";
 
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -27,7 +28,10 @@ it("creates the link once, shows it and lets the person turn it off", async () =
     expect(apiPost).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: "Abrir en Calendario" }).getAttribute("href")).toBe(field.value.replace("http:", "webcal:"));
     await userEvent.click(screen.getByRole("button", { name: "Desactivar enlace" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Enlace desactivado/));
+    await ask("¿Desactivar tu enlace?");
+    expect(apiDelete).not.toHaveBeenCalled();
+    await press("Sí, desactivar");
+    await accept("¡Enlace desactivado correctamente!");
     expect(screen.queryByLabelText("Tu enlace privado")).toBeNull();
 });
 

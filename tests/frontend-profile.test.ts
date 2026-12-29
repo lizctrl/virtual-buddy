@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProfilePage from "@/app/(app)/profile/page";
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
+import { toast } from "./helpers/alerts";
 
 const updateAccount = vi.hoisted(() => vi.fn());
 vi.mock("@/app/components/layout/AppLayout", () => ({ useAppAccount: () => ({ updateAccount }) }));
@@ -29,7 +30,7 @@ describe("profile page", () => {
         await userEvent.type(name, "Anita");
         vi.mocked(apiPut).mockResolvedValueOnce(ok({ user: { ...user, name: "Anita" } }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
-        await screen.findByText("Datos guardados.");
+        await toast("¡Perfil actualizado correctamente!");
         expect(vi.mocked(apiPut).mock.lastCall?.[0]).toBe("/api/v1/user/5");
         expect(updateAccount).toHaveBeenCalledExactlyOnceWith({ ...user, name: "Anita" });
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Editar datos" })));

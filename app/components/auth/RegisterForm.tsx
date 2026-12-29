@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
@@ -32,6 +33,7 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
     const formRef = useRef<HTMLFormElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
+    useEffect(preloadAlerts, []);
     const target = authNavigation(navigation.service, intent);
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error, step]);
     useEffect(() => {
@@ -93,6 +95,7 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
         try {
             const result = await apiPost("/api/v1/auth/register", { ...values, ...legalPayload(accepted) });
             if (!result.ok) {
+                if (await showServiceFailure("No pudimos crear tu cuenta", result)) return;
                 const taken = result.message === emailTaken;
                 setError({ message: result.message || "No se pudo crear la cuenta.", field: taken ? "email" : undefined });
                 if (taken && window.history.state?.registerStep === 2) window.history.back();

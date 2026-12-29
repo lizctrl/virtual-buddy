@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { showFailure } from "@/app/components/ui/alerts";
 import { apiGet, apiPatch, type ApiResult, type Pagination } from "@/app/lib/api/client";
 import type { Notice, NoticeBusiness, UnreadCounts } from "@/app/lib/notifications";
 
@@ -22,8 +23,8 @@ interface Center {
     error: { message: string; status: number } | null;
     refresh: (maxAge?: number) => void;
     load: (query: string) => Promise<ApiResult<NoticePage>>;
-    /** Resuelve el mensaje de error, o null si se guardó. */
-    change: (ids: number[] | "all", change: NoticeChange) => Promise<string | null>;
+    /** Explica el fallo por su cuenta. True si se guardó. */
+    change: (ids: number[] | "all", change: NoticeChange) => Promise<boolean>;
     opened: number | null;
     /** Abrir un aviso lo marca como leído; nunca toca su cita. */
     open: (id: number | null) => void;
@@ -98,7 +99,7 @@ export default function NotificationCenter({ userId, path, children }: { userId:
 
     async function change(ids: number[] | "all", next: NoticeChange) {
         const newestId = store.inbox?.newestId;
-        if (ids === "all" && !newestId) return null;
+        if (ids === "all" && !newestId) return true;
         const touched = (ids === "all" ? Object.values(store.rows).filter(row => row.id <= newestId! && !row.archived) : ids.flatMap(id => store.rows[id] ?? []));
         const apply = (rows: Notice[], changes: NoticeChange) => update(store => ({ ...store, rows: { ...store.rows, ...Object.fromEntries(rows.map(row => [row.id, { ...store.rows[row.id] ?? row, ...changes }])) } }));
         version.current++;
@@ -107,12 +108,13 @@ export default function NotificationCenter({ userId, path, children }: { userId:
         version.current++;
         if (!result.ok) {
             update(store => ({ ...store, rows: { ...store.rows, ...Object.fromEntries(touched.map(row => [row.id, row])) } }));
-            return result.message;
+            await showFailure("No pudimos actualizar tus notificaciones", result);
+            return false;
         }
         update(store => ({ ...store, inbox: store.inbox && { ...store.inbox, unread: result.data.unread } }));
         // Lo que vuelve a la bandeja puede no estar en la primera página ya cargada.
         if (next.archived === false) refresh();
-        return null;
+        return true;
     }
 
     function open(id: number | null) {

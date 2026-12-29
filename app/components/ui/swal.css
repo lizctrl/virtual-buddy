@@ -1,7 +1,7 @@
 /* Estilo único de SweetAlert2 en Virtual Buddy. Todo sale de los tokens de globals.css; no estilizar un Swal por separado. */
 .swal2-container.vb-swal-container {
   --swal2-container-padding: 1rem;
-  --swal2-backdrop: rgb(24 52 59 / 50%);
+  --swal2-backdrop: rgb(24 52 59 / 40%);
   --swal2-width: 26.25rem;
   --swal2-padding: 1.5rem;
   --swal2-border-radius: 1rem;
@@ -39,6 +39,8 @@
 .vb-swal-button:disabled { cursor: not-allowed; opacity: .5; }
 .vb-swal-primary { background: var(--app-brand); color: #fff; }
 .vb-swal-primary:hover:enabled { background: var(--app-brand-strong); }
+.vb-swal-danger { background: var(--app-danger, #B44949); color: #fff; }
+.vb-swal-danger:hover:enabled { background: color-mix(in srgb, var(--app-danger, #B44949) 86%, #000); }
 .vb-swal-secondary { border-color: var(--app-line); background: var(--app-surface); color: var(--app-ink); }
 .vb-swal-secondary:hover:enabled { background: var(--app-canvas); }
 .vb-swal-quiet { background: transparent; color: var(--app-muted); font-weight: 500; }
@@ -64,8 +66,35 @@
 .vb-swal-details dd { margin: 0; min-width: 0; text-align: right; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; text-wrap: balance; }
 .vb-swal-details dd::first-letter { text-transform: uppercase; }
 
+.vb-swal-details dd { max-height: 8rem; overflow-y: auto; white-space: pre-line; }
+.vb-swal .swal2-input-label { justify-content: flex-start; margin: 1rem 0 0; font-size: .875rem; font-weight: 600; color: var(--app-ink); }
+.vb-swal .swal2-input-label + .swal2-textarea { margin-top: .375rem; }
+.vb-swal .swal2-textarea[aria-invalid="true"] { border-color: var(--app-danger, #B44949); }
+
+/* Iconos con los colores de estado de la aplicación. */
+.vb-swal .swal2-icon.swal2-error { border-color: var(--app-danger, #B44949); color: var(--app-danger, #B44949); }
+.vb-swal .swal2-icon.swal2-error [class^="swal2-x-mark-line"] { background-color: var(--app-danger, #B44949); }
+.vb-swal .swal2-icon.swal2-warning { border-color: #D5A04F; color: #9A6716; }
+.vb-swal .swal2-icon.swal2-info, .vb-swal .swal2-icon.swal2-question:not(.vb-swal-glyph) { border-color: var(--app-brand); color: var(--app-brand-strong); }
+
+/* Capa superior para salir encima de un <dialog> abierto. */
+.vb-swal-host { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
+.vb-swal-host::backdrop { background: transparent; }
+
+/* Aviso compacto. */
+.swal2-container.vb-swal-container .vb-swal-toast { width: auto; max-width: min(24rem, calc(100vw - 2rem)); padding: .75rem 1rem; border: 1px solid var(--app-line); border-radius: .75rem; background: var(--app-surface); color: var(--app-ink); font-family: inherit; box-shadow: var(--app-shadow-popover, 0 8px 24px rgb(24 52 59 / 14%)); }
+.vb-swal-toast .swal2-title { margin: 0 .25rem 0 .625rem; padding: 0; font-size: .875rem; line-height: 1.4; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; }
+.vb-swal-toast .swal2-icon.swal2-success { border-color: var(--app-success); color: var(--app-success); }
+.vb-swal-toast .swal2-icon.swal2-success [class^="swal2-success-line"] { background-color: var(--app-success); }
+.vb-swal-toast .swal2-icon.swal2-success .swal2-success-ring { border-color: color-mix(in srgb, var(--app-success) 28%, transparent); }
+.vb-swal-toast .swal2-icon.swal2-info { border-color: var(--app-brand); color: var(--app-brand-strong); }
+.vb-swal-toast .swal2-timer-progress-bar { height: 2px; background: var(--app-brand); opacity: .35; }
+.vb-swal-link { min-height: 2.75rem; padding: 0 .5rem; border: 0; border-radius: .5rem; background: transparent; color: var(--app-brand-strong); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.vb-swal-link:hover { background: var(--app-canvas); }
+.vb-swal-link:focus-visible { outline: 2px solid var(--app-brand-strong); }
+
 @media (prefers-reduced-motion: reduce) {
   .swal2-container.vb-swal-container { --swal2-show-animation: none; --swal2-hide-animation: none; }
-  .vb-swal .swal2-icon, .vb-swal .swal2-icon * { animation: none !important; }
+  .vb-swal .swal2-icon, .vb-swal .swal2-icon *, .vb-swal-toast .swal2-icon, .vb-swal-toast .swal2-icon * { animation: none !important; }
   .vb-swal-spinner { animation-duration: 2s; }
 }

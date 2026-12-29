@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminPage from "@/app/(app)/admin/page";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import type { AdminCommerceOverview } from "@/app/lib/commerce-types";
+import { accept, ask, press } from "./helpers/alerts";
 
 // Test-only API fixtures. No actual administrator, payment or database writes.
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
@@ -64,9 +65,9 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
         await setupPayments();
         const form = fillPayment();
         fireEvent.submit(form);
-        expect((await screen.findByRole("alert")).textContent).toBe("Error QA");
-        fireEvent.submit(form);
-        await screen.findByText("Operación QA registrada");
+        expect((await ask("No pudimos guardar el cambio")).textContent).toContain("Error QA");
+        await press("Reintentar");
+        await accept("¡Pago registrado correctamente!");
         expect(apiPost).toHaveBeenCalledTimes(2);
         const first = vi.mocked(apiPost).mock.calls[0][1];
         expect(first).toMatchObject({ action: "payment", requestId: 9, amount: "10000.00", paidAt: "2026-12-15T15:00:00.000Z" });
@@ -77,14 +78,15 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
         await setupPayments();
         const trigger = screen.getByRole("button", { name: "Comprobar pago" });
         await userEvent.click(trigger);
-        let dialog = screen.getByRole("dialog", { name: "¿Llegó este pago?" });
+        const dialog = await ask("¿Llegó este pago?");
         expect(dialog.textContent).toContain("QA-REF");
         expect(apiPost).not.toHaveBeenCalled();
-        await userEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
-        expect(document.activeElement).toBe(trigger);
+        await press("Volver");
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
         await userEvent.click(trigger);
-        dialog = screen.getByRole("dialog", { name: "¿Llegó este pago?" });
-        await userEvent.click(within(dialog).getByRole("button", { name: "Sí, confirmar" }));
+        await ask("¿Llegó este pago?");
+        await press("Sí, confirmar");
+        await accept("¡Pago comprobado correctamente!");
         await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/admin/commerce", { action: "verifyPayment", paymentId: 6 }));
     });
     it("activates only through explicit confirmation using a verified payment and Costa Rica dates", async () => {
@@ -95,9 +97,9 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
         fireEvent.change(form.querySelector('[name="periodStart"]')!, { target: { value: "2026-12-15T09:00:30" } });
         fireEvent.change(form.querySelector('[name="periodEnd"]')!, { target: { value: "2027-01-15T09:00:30" } });
         fireEvent.submit(form);
-        const dialog = screen.getByRole("dialog", { name: "¿Activar este negocio?" });
+        await ask("¿Activar este negocio?");
         expect(apiPost).not.toHaveBeenCalled();
-        await userEvent.click(within(dialog).getByRole("button", { name: "Sí, confirmar" }));
+        await press("Sí, confirmar");
         expect(apiPost).toHaveBeenCalledWith("/api/v1/admin/commerce", { action: "activate", requestId: 9, paymentId: 6, planId: 5, periodStart: "2026-12-15T15:00:30.000Z", periodEnd: "2027-01-15T15:00:30.000Z" });
     });
     it("does not offer activation without an available verified payment", async () => {
@@ -129,7 +131,7 @@ describe("SuperAdmin commerce UI with simulated transport", () => {
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(screen.getByRole("button", { name: "Registrando…" }).matches(":disabled")).toBe(true);
         await act(async () => finish({ ok: true, data: {}, message: "Operación QA registrada" }));
-        await screen.findByText("Operación QA registrada");
+        await accept("¡Pago registrado correctamente!");
         fireEvent.submit(form);
         await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
         expect(vi.mocked(apiPost).mock.calls[1][1]).toEqual(vi.mocked(apiPost).mock.calls[0][1]);
