@@ -28,7 +28,7 @@ it("changes the password with the key from the link and keeps the form after a r
     window.location.hash = "secret-key";
     vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, message: "El enlace no es válido o ya venció. Pide uno nuevo." } as never).mockResolvedValue({ ok: true, data: null } as never);
     render(createElement(ResetPasswordForm));
-    const first = screen.getByLabelText("Contraseña nueva (8 a 100 caracteres)"), second = screen.getByLabelText("Repite la contraseña");
+    const first = screen.getByLabelText("Contraseña nueva (mínimo 8)"), second = screen.getByLabelText("Repite la contraseña");
     const send = () => userEvent.click(screen.getByRole("button", { name: "Cambiar contraseña" }));
     await userEvent.type(first, "new-password");
     await userEvent.type(second, "different-one");
@@ -39,6 +39,7 @@ it("changes the password with the key from the link and keeps the form after a r
     await userEvent.type(second, "new-password");
     await send();
     expect((await screen.findByText(/ya venció/)).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("link", { name: "Pedir otro enlace" }).getAttribute("href")).toBe("/forgot-password");
     await send();
     expect((await screen.findByRole("status")).textContent).toContain("Tu contraseña cambió");
     expect(apiPost).toHaveBeenLastCalledWith("/api/v1/auth/reset-password", { token: "secret-key", password: "new-password" });

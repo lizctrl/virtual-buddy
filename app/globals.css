@@ -126,7 +126,6 @@
 .dashboard-tabs { border: 1px solid var(--app-line); border-radius: 14px; background: white; padding: 6px; gap: 4px; }
 .dashboard-tabs button { border: 0; border-radius: 10px; }
 .dashboard-tabs button[aria-pressed="true"] { background: var(--app-brand-soft); color: var(--app-brand-strong); }
-.auth-surface { box-shadow: 0 12px 48px rgb(19 71 76 / 7%); }
 .calendar-timeline-event { border-left-width: 3px; }
 .calendar-timeline-event:is(:hover, :focus-within) { min-height: 3.25rem; overflow: visible; z-index: 30; }
 .calendar-timeline-event:is(:hover, :focus-within) > span { height: auto; min-height: 100%; overflow: visible; }

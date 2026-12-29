@@ -127,7 +127,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                     : "Iniciar sesión"
                 }
             </Button>
-            <p className="-mt-1 text-center text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={`/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
+            <p className="-mt-1 text-center text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
 
             </fieldset>
             <p className="-mt-3 text-center text-sm">
