@@ -3,6 +3,7 @@
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
+import type { Hours } from "@/app/lib/flexible-schedule";
 import { isGroupSession, appointmentEnd, appointmentHours, clockTime, hourLabels, eventRelatedName, serviceName, eventTone, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import CurrentTimeLine from "./CurrentTimeLine";
 import { timelineLayout } from "./timeline-layout";
@@ -11,8 +12,8 @@ const minutesPerDay = 1440;
 const hourHeight = 84;
 const minuteHeight = hourHeight / 60;
 
-export default function TimeGrid({ day, appointments, blocks, personal, showDetail, scrollable = true, showHours = true }: {
-    day: string; appointments: Appointment[]; blocks: Block[]; personal: boolean; scrollable?: boolean; showHours?: boolean;
+export default function TimeGrid({ day, appointments, blocks, hours = [], personal, showDetail, scrollable = true, showHours = true }: {
+    day: string; appointments: Appointment[]; blocks: Block[]; /** Horas en que atiende el negocio: el fondo del día. */ hours?: Hours[]; personal: boolean; scrollable?: boolean; showHours?: boolean;
     showDetail: (appointment: Appointment, anchor: HTMLElement, trigger?: HTMLElement) => void;
 }) {
     const scroll = useRef<HTMLDivElement>(null);
@@ -20,6 +21,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
     const midnight = +calendarInstant(day, "00:00");
     const minute = (instant: string | Date) => (+new Date(instant) - midnight) / 60_000;
     const timedBlocks = blocks;
+    const open = hours.map(hour => [hour.start, hour.end!].map(time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))));
     const events = timelineLayout(appointments.map(appointment => {
         const start = Math.max(0, minute(appointment.dueDate));
         const end = Math.min(minutesPerDay, minute(appointmentEnd(appointment)));
@@ -28,6 +30,7 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
 
     const firstMinute = Math.min(
         events[0]?.start ?? Infinity,
+        open[0]?.[0] ?? Infinity,
         ...timedBlocks.map(block => Math.max(0, minute(block.startsAt)))
     );
     const initialHour = Math.max(0, Math.floor((Number.isFinite(firstMinute) ? firstMinute : 480) / 60) - 1);
@@ -46,6 +49,8 @@ export default function TimeGrid({ day, appointments, blocks, personal, showDeta
                             </div>
                         ))}
                         <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-neutral-100 ${showHours ? "left-14 sm:left-18" : "left-0"}`}>
+                            {open.map(([start, end]) => <div key={start} aria-hidden="true" className="absolute right-0 left-0 rounded-md bg-brand-100/50 ring-1 ring-brand-200 ring-inset"
+                                style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }} />)}
                             {timedBlocks.map(block => {
                                 const start = Math.max(0, minute(block.startsAt));
                                 const end = Math.min(minutesPerDay, minute(block.endsAt));

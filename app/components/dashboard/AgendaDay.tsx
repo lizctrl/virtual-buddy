@@ -15,7 +15,8 @@ import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
-import type { BookingSlot } from "@/app/lib/flexible-schedule";
+import type { BookingSlot, Hours } from "@/app/lib/flexible-schedule";
+import { spokenHours } from "./schedule-block-form";
 import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, eventTone, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
     title: string;
     appointments: Appointment[];
     blocks: Block[];
+    hours?: Hours[];
     loading: boolean;
     loadError: string;
     actionError: { id: number; message: string } | null;
@@ -33,7 +35,7 @@ interface Props {
     calendar: ReactNode;
 }
 
-export default function AgendaDay({ day, title, appointments, blocks, loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
+export default function AgendaDay({ day, title, appointments, blocks, hours = [], loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
     const [detail, setDetail] = useState<{ id: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
     const activeAppointment = appointments.find(appointment => appointment.id === detail?.id);
     const midnight = +calendarInstant(day, "00:00");
@@ -49,8 +51,8 @@ export default function AgendaDay({ day, title, appointments, blocks, loading, l
                 <h3 className="sr-only">{title}</h3>
                 {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
                 {loading && <p role="status" className="px-4 py-3 text-sm text-muted">Cargando agenda…</p>}
-                {!loading && !loadError && !wholeDay && !appointments.length && <p className="border-b border-line px-4 py-3 text-sm text-muted">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}</p>}
-                <TimeGrid day={day} appointments={appointments} blocks={blocks} personal={personal} showDetail={showDetail} />
+                {!loading && !loadError && !wholeDay && !appointments.length && <p className="border-b border-line px-4 py-3 text-sm text-muted">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}{hours.length > 0 && ` Atiendes ${hours.map(hour => spokenHours(hour.start, hour.end)).join(" y ")}.`}</p>}
+                <TimeGrid day={day} appointments={appointments} blocks={blocks} hours={hours} personal={personal} showDetail={showDetail} />
             </section>
 
             {/* On a phone the date at the top already opens the month. */}

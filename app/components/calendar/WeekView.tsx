@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps } from "react";
 import { dayKey } from "@/app/lib/calendar";
+import type { Hours } from "@/app/lib/flexible-schedule";
 import { type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 import TimeGrid from "./TimeGrid";
@@ -10,8 +11,8 @@ import WeekViewport from "./WeekViewport";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-export default function WeekView({ days, byDay, blocksForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus }: {
-    days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay: (day: string) => Block[]; selected: string;
+export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus }: {
+    days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay: (day: string) => Block[]; hoursForDay?: (day: string) => Hours[]; selected: string;
     onSelect: (day: string) => void; loading: boolean;
 } & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus">) {
     const [detail, setDetail] = useState<{ appointment: Appointment; trigger: HTMLElement; anchor: DOMRect } | null>(null);
@@ -34,7 +35,7 @@ export default function WeekView({ days, byDay, blocksForDay, selected, onSelect
                             {dateLabel.format(date)}
                             {blocks.length > 0 && <span className="block text-[11px] font-normal text-neutral-600">Contiene bloqueos</span>}
                         </button>
-                        <TimeGrid day={day} appointments={byDay.get(day) ?? []} blocks={blocks} personal={personal}
+                        <TimeGrid day={day} appointments={byDay.get(day) ?? []} blocks={blocks} hours={hoursForDay?.(day)} personal={personal}
                             showDetail={showDetail} showHours={false} scrollable={false} />
                     </div>;
                 })}

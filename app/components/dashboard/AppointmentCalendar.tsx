@@ -11,7 +11,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet, type Pagination } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
-import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
+import { attentionHours, type Openings } from "./attention-hours";
+import { spokenHours } from "./schedule-block-form";
 import AgendaDay, { rescheduleNotice } from "./AgendaDay";
 import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
@@ -76,7 +77,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
     const scope = `${props.mode}:${ownerId ?? "mine"}:${businessId ?? "mine"}:${from}`;
-    const [snapshot, setSnapshot] = useState<{ scope: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
+    const [snapshot, setSnapshot] = useState<{ scope: string; appointments: Appointment[]; blocks: Block[]; openings: Openings } | null>(null);
     const [failure, setFailure] = useState<{ scope: string; message: string; status?: number } | null>(null);
     const data = snapshot?.scope === scope ? snapshot : null;
     const loadError = failure?.scope === scope
@@ -111,15 +112,15 @@ export default function AppointmentCalendar(props: CalendarProps) {
         Promise.all([
             loadAppointments(params),
             personal
-                ? Promise.resolve({ ok: true as const, data: { blocks: [], entries: [] } })
-                : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
+                ? Promise.resolve({ ok: true as const, data: { blocks: [], entries: [], venues: [], weekly: [], dated: [] } })
+                : apiGet<{ blocks: Block[] } & Openings>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
             if (!appointments.ok) setFailure({ scope, message: appointments.message, status: appointments.status });
             else if (!blocks.ok) setFailure({ scope, message: blocks.message, status: blocks.status });
             else {
                 setFailure(null);
-                setSnapshot({ scope, appointments: appointments.data, blocks: blocks.data.blocks, entries: blocks.data.entries });
+                setSnapshot({ scope, appointments: appointments.data, blocks: blocks.data.blocks, openings: blocks.data });
             }
         });
         return () => { active = false; };
@@ -128,7 +129,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const byDay = new Map<string, Appointment[]>();
     const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
     const hasFilters = personal && (query.trim() !== "" || statusFilter !== "all");
-    for (const appointment of calendarEvents(filtered, data?.entries ?? [], personal)) {
+    for (const appointment of calendarEvents(filtered, data?.openings.entries ?? [], personal)) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -141,6 +142,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         const end = new Date(+start + dayLength);
         return (data?.blocks ?? []).filter(block => new Date(block.startsAt) < end && new Date(block.endsAt) > start);
     };
+    const hoursForDay = (key: string) => personal || !data ? [] : attentionHours(key, data.openings, blocksForDay(key), today);
     const selectedBlocks = blocksForDay(selected);
     const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
     const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
@@ -226,13 +228,14 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     const dayPending = (byDay.get(key) ?? []).filter(a => a.status === "pending").length;
                     const dayBlocks = entries.length - dayAppointments;
                     const currentMonth = key.startsWith(monthKey);
+                    const open = hoursForDay(key).map(hour => spokenHours(hour.start, hour.end));
                     return (
                         <button key={key} data-calendar-day={key} type="button"
                             ref={view === "month" && key === selected ? selectedDayButton : undefined}
                             onClick={() => { selectDay(key); changeView("day"); }}
                             aria-current={key === today ? "date" : undefined}
                             aria-pressed={key === selected}
-                            aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayPending ? `, ${dayPending} ${dayPending === 1 ? "pendiente" : "pendientes"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}`}
+                            aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayPending ? `, ${dayPending} ${dayPending === 1 ? "pendiente" : "pendientes"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}${open.length ? `, atiendes ${open.join(" y ")}` : ""}`}
                             className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
                                 ? "border-brand-100 bg-brand-50/40 ring-1 ring-inset ring-brand-200"
                                 : currentMonth ? "border-white bg-white hover:bg-brand-50/70" : "border-transparent bg-neutral-50/50 text-neutral-500 hover:border-brand-200"}`}>
@@ -242,7 +245,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             <span className={`flex max-w-full items-center gap-0.5 ${view === "month" ? "sm:hidden" : ""}`} aria-hidden="true">
                                 {entries.slice(0, 3).map(entry => <span key={entry.key} className={`${view === "day" ? "size-1.5" : "size-2"} rounded-full ${toneFor(entry.status).dot}`} />)}
                             </span>
+                            {open.length > 0 && view === "month" && <span className="h-1 w-5 rounded-full bg-brand-300 sm:hidden" aria-hidden="true" />}
                             <span className={view === "month" ? "hidden min-w-0 space-y-1 sm:block" : "hidden"} aria-hidden="true">
+                                {open.slice(0, 2).map(hours => <span key={hours} className="block rounded bg-brand-50 px-1.5 py-0.5 text-[11px] leading-tight text-brand-800">{hours}</span>)}
+                                {open.length > 2 && <span className="block px-1.5 text-[11px] text-brand-800">y {open.length - 2} más</span>}
                                 {entries.slice(0, 2).map(entry => (
                                     <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
                                         {entry.status === "pending" && <span className="block truncate font-semibold">Pendiente</span>}
@@ -315,11 +321,11 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
                                         <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
                         saving={saving} actionError={actionError} updateStatus={updateStatus} />
-                </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} hoursForDay={hoursForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
                     saving={saving} actionError={actionError} updateStatus={updateStatus} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
-                        blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
+                        blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError} actionError={actionError}
                         saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-neutral-200 bg-white p-3">
@@ -341,6 +347,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                 ))}
                     {/* The list writes the status on every row, so it needs no color key. */}
                     {view !== "list" && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-neutral-700">
+                        {!personal && <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-brand-100 ring-1 ring-brand-300" />Horario de atención</span>}
                         {[tones.confirmed, tones.pending, { ...tones.cancelled, label: "Cancelada o rechazada" }, ...(!personal ? [tones.block] : [])].map(tone => (
                             <span key={tone.label} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${tone.dot}`} />{tone.label}</span>
                         ))}
