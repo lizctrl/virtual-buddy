@@ -43,6 +43,7 @@ export interface Block {
     id: number;
     startsAt: string;
     endsAt: string;
+    /** Private to the business. */ reason?: string | null;
 }
 
 export const dayLength = 86_400_000;

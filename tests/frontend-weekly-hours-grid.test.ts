@@ -21,6 +21,8 @@ vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPo
 const endpoint = "/api/v1/business-schedule/weekly?businessId=7";
 const save = vi.fn();
 const props = { endpoint, venueEndpoint: "/api/v1/business-schedule/venues?businessId=7", services: [{ id: 2, name: "Servicio QA", catalogId: 3, durationMinutes: 30, state: true }], venues: [{ id: 4, name: "Sede QA", address: null, information: null, state: true }], onAddVenue: vi.fn(), onSave: save, onClose: vi.fn() };
+// jsdom no desplaza la página.
+HTMLElement.prototype.scrollIntoView = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiPut).mockResolvedValue({ ok: true, data: {}, message: "Correcto" }); });
 afterEach(cleanup);
 

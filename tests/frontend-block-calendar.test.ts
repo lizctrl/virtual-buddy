@@ -48,53 +48,89 @@ const cell = (name: RegExp) => screen.getByRole("button", { name });
 const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
 const confirm = (name: string) => userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
 
+const panel = () => screen.getByRole("region", { name: "Nuevo bloqueo" });
+const summary = () => words(within(panel()).getByRole("status"));
+const send = () => screen.getAllByRole("button", { name: "Bloquear tiempo" }).at(-1) as HTMLButtonElement;
+const list = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+
 describe("blocking time on the calendar", () => {
-    it("blocks some hours by dragging, only after confirming in words", async () => {
+    it("shows dragged hours in the panel, and saves them once with their reason", async () => {
         await open();
+        expect(send().disabled).toBe(true);
+        expect(summary()).toContain("Para bloquear, elige las horas");
         fireEvent.pointerDown(cell(/^martes, 5 de enero, 12:00/), { button: 0, pointerType: "mouse" });
         // Pasar por otro día no extiende el bloqueo a ese día.
         fireEvent.pointerEnter(cell(/^miércoles, 6 de enero, 14:30/));
         fireEvent.pointerUp(window);
-        expect(words(screen.getByRole("alertdialog"))).toContain("el martes 5 de enero, de 12:00 pm a 3:00 pm");
+        expect(summary()).toContain("el martes 5 de enero, de 12:00 pm a 3:00 pm");
+        expect(summary()).toContain("Duración: 3 horas");
+        expect([list("Desde").value, list("Hasta").value]).toEqual(["720", "900"]);
+        await userEvent.type(screen.getByRole("textbox", { name: /^Motivo/ }), " Capacitación ");
         expect(apiPost).not.toHaveBeenCalled();
-        await confirm("Bloquear");
-        expect(apiPost).toHaveBeenCalledExactlyOnceWith(endpoint, { startsAt: "2027-01-05T12:00", endsAt: "2027-01-05T15:00" });
+        fireEvent.click(send()); fireEvent.click(send());
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith(endpoint, { startsAt: "2027-01-05T12:00", endsAt: "2027-01-05T15:00", reason: "Capacitación" });
         expect(await screen.findByText(/^Tiempo bloqueado: el martes 5 de enero, de 12:00\spm a 3:00\spm\.$/)).toBeTruthy();
-        expect(screen.queryByText("¿Qué tiempo quieres bloquear?")).toBeNull();
+        expect(screen.queryByRole("region", { name: "Nuevo bloqueo" })).toBeNull();
     });
-    it("blocks with two taps, or half an hour by tapping it twice, up to midnight", async () => {
+    it("changes the hours from the panel and by dragging an edge", async () => {
         await open();
-        await userEvent.click(cell(/^martes, 5 de enero, 23:30/));
-        expect(words(screen.getByRole("status"))).toContain("Empieza el martes 5 de enero a las 11:30 pm. Ahora toca");
-        expect(screen.queryByRole("alertdialog")).toBeNull();
-        await userEvent.click(cell(/^martes, 5 de enero, 23:30/));
-        expect(words(screen.getByRole("alertdialog"))).toContain("de 11:30 pm a medianoche");
-        await confirm("Bloquear");
-        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-05T23:30", endsAt: "2027-01-06T00:00" });
+        await userEvent.selectOptions(list("Desde"), "660");
+        expect(summary()).toContain("el lunes 4 de enero, de 11:00 am a 12:00 pm");
+        expect(cell(/^lunes, 4 de enero, 11:30/).getAttribute("aria-pressed")).toBe("true");
+        await userEvent.selectOptions(list("Hasta"), "780");
+        expect(summary()).toContain("Duración: 2 horas");
+        fireEvent.pointerDown(cell(/^lunes, 4 de enero, 12:30/), { button: 0, pointerType: "mouse" });
+        fireEvent.pointerEnter(cell(/^lunes, 4 de enero, 14:00/));
+        fireEvent.pointerUp(window);
+        expect(summary()).toContain("de 11:00 am a 2:30 pm");
+        // Un clic en el borde no borra lo elegido.
+        fireEvent.pointerDown(cell(/^lunes, 4 de enero, 14:00/), { button: 0, pointerType: "mouse" });
+        fireEvent.pointerUp(window);
+        fireEvent.click(cell(/^lunes, 4 de enero, 14:00/), { detail: 1 });
+        expect(summary()).toContain("de 11:00 am a 2:30 pm");
     });
-    it("blocks a whole day from its name and refuses time already past", async () => {
+    it("blocks with taps, up to midnight", async () => {
+        await open();
+        await userEvent.click(cell(/^martes, 5 de enero, 22:00/));
+        expect(summary()).toContain("de 10:00 pm a 10:30 pm");
+        await userEvent.click(cell(/^martes, 5 de enero, 23:30/));
+        expect(summary()).toContain("de 10:00 pm a medianoche");
+        await userEvent.click(send());
+        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-05T22:00", endsAt: "2027-01-06T00:00" });
+    });
+    it("blocks a whole day from its name, and refuses time already past", async () => {
         await open();
         await userEvent.click(cell(/^lunes, 4 de enero, 09:00/));
-        expect(screen.getByRole("status").textContent).toContain("ya pasó");
+        expect(screen.getAllByRole("status").some(item => item.textContent?.includes("ya pasó"))).toBe(true);
+        await userEvent.selectOptions(list("Desde"), "480");
+        await userEvent.click(send());
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain("después de la hora actual");
+        expect(document.activeElement).toBe(alert);
         await userEvent.click(cell(/^Bloquear todo el día, viernes, 8 de enero/));
-        expect(screen.getByRole("alertdialog").textContent).toContain("el viernes 8 de enero, todo el día");
-        await confirm("Bloquear");
-        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-08T00:00", endsAt: "2027-01-09T00:00" });
+        expect(cell(/^Día completo$/).getAttribute("aria-pressed")).toBe("true");
+        expect(summary()).toContain("el viernes 8 de enero, todo el día");
+        await userEvent.click(send());
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith(endpoint, { startsAt: "2027-01-08T00:00", endsAt: "2027-01-09T00:00" });
     });
-    it("blocks a holiday period with the first and last day, across months", async () => {
+    it("picks the date in the panel and takes the calendar there", async () => {
         await open();
-        await userEvent.click(cell(/^Varios días o vacaciones$/));
+        await userEvent.click(cell(/^Día completo$/));
+        const date = screen.getByRole("button", { name: /^Fecha lun/ });
+        await userEvent.click(date);
+        expect((cell(/^domingo, 3 de enero de 2027/) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.click(cell(/^miércoles, 20 de enero de 2027/));
+        expect(document.activeElement).toBe(date);
+        expect(summary()).toContain("el miércoles 20 de enero, todo el día");
+        expect(await screen.findByRole("button", { name: /^miércoles, 20 de enero, 12:00/ })).toBeTruthy();
+        await userEvent.click(cell(/^Día$/));
+        expect(screen.queryByRole("button", { name: /^jueves, 21 de enero, 12:00/ })).toBeNull();
+    });
+    it("blocks a holiday period with the first and last day, across months, through a failed refresh", async () => {
+        await open();
+        await userEvent.click(cell(/^Vacaciones$/));
+        expect(send().disabled).toBe(true);
         expect((screen.getByRole("button", { name: "domingo, 3 de enero" }) as HTMLButtonElement).disabled).toBe(true);
-        await userEvent.click(cell(/^jueves, 28 de enero/));
-        await userEvent.click(cell(/^mes siguiente$/));
-        await userEvent.click(await screen.findByRole("button", { name: "martes, 2 de febrero" }));
-        expect(screen.getByRole("alertdialog").textContent).toContain("del jueves 28 de enero al martes 2 de febrero");
-        await confirm("Bloquear");
-        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-28T00:00", endsAt: "2027-02-03T00:00" });
-    });
-    it("keeps the first day through a failed refresh", async () => {
-        await open();
-        await userEvent.click(cell(/^Varios días o vacaciones$/));
         await userEvent.click(cell(/^jueves, 28 de enero/));
         scheduleFails = true;
         await userEvent.click(cell(/^mes siguiente$/));
@@ -102,15 +138,25 @@ describe("blocking time on the calendar", () => {
         scheduleFails = false;
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
         await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-        await userEvent.click(cell(/^lunes, 1 de febrero/));
-        expect(screen.getByRole("alertdialog").textContent).toContain("del jueves 28 de enero al lunes 1 de febrero");
+        await userEvent.click(await screen.findByRole("button", { name: "martes, 2 de febrero" }));
+        expect(summary()).toContain("del jueves 28 de enero al martes 2 de febrero");
+        expect(summary()).toContain("Duración: 6 días");
+        await userEvent.click(send());
+        expect(apiPost).toHaveBeenCalledWith(endpoint, { startsAt: "2027-01-28T00:00", endsAt: "2027-02-03T00:00" });
     });
-    it("cancels without writing, and Escape leaves the mode", async () => {
+    it("keeps the draft when the server fails, and asks before leaving it", async () => {
         await open();
         await userEvent.click(cell(/^Bloquear todo el día, viernes/));
-        fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
-        expect(screen.getByText("¿Qué tiempo quieres bloquear?")).toBeTruthy();
+        vi.mocked(apiPost).mockResolvedValueOnce(failure("Fallo QA"));
+        await userEvent.click(send());
+        expect((await screen.findByRole("alert")).textContent).toBe("Fallo QA");
+        expect(summary()).toContain("el viernes 8 de enero");
+        await userEvent.click(cell(/^Cancelar$/));
+        await userEvent.click(await screen.findByRole("button", { name: /^Descartar/ }));
+        expect(screen.getByRole("region", { name: "Agenda" })).toBeTruthy();
+    });
+    it("leaves with Escape when nothing was chosen", async () => {
+        await open();
         fireEvent.keyDown(cell(/^martes, 5 de enero, 12:00/), { key: "Escape" });
         expect(screen.getByRole("region", { name: "Agenda" })).toBeTruthy();
         expect(apiPost).not.toHaveBeenCalled();
@@ -141,6 +187,7 @@ describe("blocking time on the calendar", () => {
         blocks = [];
         finish(ok(null));
         expect(await screen.findByText(/^Bloqueo quitado: el miércoles 6 de enero/)).toBeTruthy();
+        expect(panel()).toBeTruthy();
     });
     it("removes a block from the day chosen in the calendar", async () => {
         blocks = [{ id: 13, startsAt: "2027-01-04T06:00:00Z", endsAt: "2027-01-09T06:00:00Z" }];

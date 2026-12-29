@@ -8,8 +8,10 @@ import { daysOfWeek, firstHours } from "./schedule-controls";
 
 export type ScheduleColumn = { key: string; label: string; short?: string; hours: Hours[];
     /** Tramos que se pintan aparte del horario habitual; también van en `hours`. */ special?: (Hours & { tone: "individual" | "group" })[];
-    /** Con `id`, el tramo es un bloqueo del negocio y se puede quitar. */ blocks?: (Hours & { id?: number })[];
+    /** Con `id`, el tramo es un bloqueo del negocio y se puede quitar. */ blocks?: (Hours & { id?: number; reason?: string | null })[];
     /** Minuto del día hasta el que ya pasó el tiempo. */ pastUntil?: number };
+/** Un día sin horario, al bloquear tiempo. */
+export const closedPattern = "bg-neutral-50 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(16_40_45/0.05)_6px_7px)]";
 type Cell = { row: number; col: number };
 const minute = (time = "") => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
 const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
@@ -32,10 +34,11 @@ const mergeHours = (hours: Hours[]) => hours.length ? paintHours(hours, minute(h
 const covers = (hours: Hours[], from: number, to: number) => hours.some(row => minute(row.start) <= from && minute(row.end) >= to);
 
 /** El calendario de horas. Con `onChange` se edita: arrastrar marca un bloque; un toque, una sola celda. */
-export default function WeeklyHoursGrid({ columns, onChange, disabled = false, label = "Horario semanal por horas", maxRanges, onSelect, onBlock, heading, actions, shown, soft }: {
+export default function WeeklyHoursGrid({ columns, onChange, disabled = false, label = "Horario semanal por horas", maxRanges, onSelect, picked, onBlock, heading, actions, shown, soft }: {
     columns: ScheduleColumn[]; onChange?: (changes: Record<string, Hours[]>) => void; disabled?: boolean; label?: string;
     /** El horario habitual admite dos tramos por día: un solo descanso. */ maxRanges?: number;
     /** Elegir un tramo de un solo día, en minutos, sin cambiar el horario. */ onSelect?: (key: string, from: number, to: number) => void;
+    /** Lo elegido hasta ahora, en minutos. */ picked?: { key: string; start: number; end: number };
     /** Tocar un bloqueo del negocio. */ onBlock?: (id: number) => void;
     /** Título en la misma línea que la ayuda. */ heading?: ReactNode; actions?: ReactNode; /** Verde suave mientras aún no toca este paso. */ soft?: boolean;
     /** Cambia cuando la tabla vuelve a mostrarse, para abrir de nuevo en la primera hora. */ shown?: string;
@@ -51,7 +54,9 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     const single = Boolean(heading) && !days;
     // Al elegir horas, las medias horas se ven siempre (decisión de la propietaria): sin botón ni interruptor.
     const half = interactive;
-    const [drag, setDrag] = useState<{ start: Cell; end: Cell; on: boolean } | null>(null);
+    const [drag, setDrag] = useState<{ start: Cell; end: Cell; on: boolean; resize?: boolean } | null>(null);
+    const resized = useRef(false);
+    const isPicked = (index: number, col: number) => picked !== undefined && columns[col].key === picked.key && index >= 0 && index < rows.length && rows[index] >= picked.start && rows[index] < picked.end;
     const [active, setActive] = useState<Cell | null>(null);
     const closedDays = useRef<Record<string, Hours[]>>({});
     const table = useRef<HTMLTableElement>(null);
@@ -96,12 +101,14 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
         else if (blockId !== undefined) onBlock?.(blockId);
         else {
             setAnchor(cell);
-            setMessage(`Empieza el ${column.label.replace(",", "")} ${atTime(rows[cell.row])}. Ahora toca la última hora, o toca la misma para bloquear solo esa media hora.`);
+            onSelect?.(column.key, rows[cell.row], rows[cell.row] + step);
+            setMessage(`Empieza el ${column.label.replace(",", "")} ${atTime(rows[cell.row])}. Ahora toca la última hora, o ajústala en «Hasta».`);
         }
     }
     const finishDrag = useEffectEvent(() => {
         // Sin movimiento lo resuelve el clic, igual que con teclado o con el dedo.
-        if (drag && (drag.start.row !== drag.end.row || drag.start.col !== drag.end.col)) {
+        if (drag && (drag.resize || drag.start.row !== drag.end.row || drag.start.col !== drag.end.col)) {
+            if (drag.resize) resized.current = true;
             if (onSelect) choose(drag.start, drag.end);
             else paint(drag.start, drag.end, drag.on);
         }
@@ -127,7 +134,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b);
     const focused = active && active.row < rows.length ? active : { row: Math.min(rows.length - 1, firstHour * 60 / step), col: 0 };
     // En la semana, cada tramo es claro con contorno; con una sola columna, el tono marca si ya toca este paso.
-    const outlined = editable && days;
+    const outlined = interactive && days;
     const marked = editable && !soft && !days ? "bg-success-200" : "bg-success-100";
     const height = onSelect ? "max-h-[max(18rem,calc(100dvh-21rem))]" : !editable ? "max-h-[32rem]" : single ? "max-h-[max(16rem,calc(100dvh-22rem))] pt-1 lg:max-h-none lg:min-h-[22rem] lg:shrink-0 lg:grow lg:basis-0" : "max-h-[max(18rem,calc(100dvh-26rem))]";
 
@@ -153,7 +160,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     <th scope="col" className="sticky left-0 z-[2] w-16 bg-white p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled || (column.pastUntil ?? 0) >= 1440} aria-label={`Bloquear todo el día, ${column.label}`} title="Bloquear todo el día" onClick={() => { setAnchor(null); setMessage(""); onSelect(column.key, 0, 1440); }}
-                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-800 transition-colors first-letter:uppercase hover:bg-blocked-200 hover:text-blocked-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:bg-transparent disabled:text-neutral-400 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
+                            className={`min-h-11 w-full rounded-xl px-1 transition-colors first-letter:uppercase ${column.hours.length ? "bg-success-100 text-success-900" : "bg-neutral-100 text-neutral-700"} hover:bg-blocked-200 hover:text-blocked-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 disabled:bg-transparent disabled:text-neutral-400 max-sm:px-0 max-sm:text-xs lg:min-h-9`}>{column.short ?? column.label}</button>
                             : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? "Cerrar este día" : "Abrir este día"} onClick={() => toggleDay(column)}
                             className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
@@ -167,7 +174,8 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                         const block = column.blocks?.find(range => minute(range.start) < to && minute(range.end) > from);
                         const blocked = Boolean(block);
                         const past = Boolean(onSelect) && to <= (column.pastUntil ?? 0);
-                        const chosen = anchor?.row === row && anchor.col === col;
+                        const chosen = isPicked(row, col);
+                        const closed = Boolean(onSelect) && !column.hours.length && !column.blocks?.length;
                         // Une los tramos seguidos (por ejemplo, turnos de media hora) para dibujarlos como un solo bloque.
                         const merged = mergeHours(column.hours);
                         // Cada evento grupal queda como su propio bloque, aunque haya otro enseguida.
@@ -185,6 +193,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             const dragged = drag && within(index, drag.start.row, drag.end.row) && within(col, drag.start.col, drag.end.col);
                             if (onSelect && (dragged || (anchor?.row === index && anchor.col === col))) return "pick";
                             if (dragged) return drag.on ? "on" : "";
+                            if (!drag && isPicked(index, col)) return "pick";
                             const covering = column.blocks?.find(range => minute(range.start) < rows[index] + step && minute(range.end) > rows[index]);
                             if (covering) return `block ${covering.id ?? covering.start}`;
                             const other = specialAt(index);
@@ -206,12 +215,14 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             const top = Math.max(0, minute(range.start) - from) / step * 100;
                             return <span key={range.start} aria-hidden="true" className={`absolute ${days ? "inset-x-0.5" : "inset-x-0"} ${marked}`} style={{ top: `${top}%`, height: `${Math.min(100, (minute(range.end) - from) / step * 100) - top}%` }} />;
                         });
-                        return <td key={column.key} className={`relative border-neutral-100 p-0 ${past ? "opacity-45" : ""} ${shown !== "" && !closes ? "" : "border-b"} ${outlined ? `border-l ${column.hours.length ? "" : "bg-neutral-50"}` : ""}`}>
+                        return <td key={column.key} className={`relative border-neutral-100 p-0 ${past ? "opacity-45" : ""} ${shown !== "" && !closes ? "" : "border-b"} ${outlined ? "border-l" : ""} ${closed ? closedPattern : outlined && !column.hours.length ? "bg-neutral-50" : ""}`}>
+                            {closed && from === 720 && !shown && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1 hidden text-center text-xs font-medium text-neutral-600 sm:block">Cerrado</span>}
                             {partial}
-                            {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${look.fill} ${outlined && shown === "on" ? `border-x border-success-300 ${opens ? "border-t" : ""} ${closes ? "border-b" : ""}` : ""} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
-                            {opens && <span aria-hidden="true" className={`pointer-events-none absolute z-[1] flex font-semibold ${days && last > row ? "top-1.5 items-start" : "inset-y-0 items-center"} ${days ? "" : "whitespace-nowrap"} ${look.text} ${days ? `${outlined ? "inset-x-2.5" : "inset-x-1"} justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs` : "left-3 gap-2 text-sm"}`}>
+                            {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${look.fill} ${outlined || shown === "pick" ? `border-x ${shown === "on" ? "border-success-300" : shown === "pick" ? "border-blocked-500" : shown.startsWith("block") ? "border-blocked-200" : "border-transparent"} ${opens ? "border-t" : ""} ${closes ? "border-b" : ""}` : ""} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
+                            {shown === "pick" && !drag && [opens && "-top-1", closes && "-bottom-1"].filter(Boolean).map(side => <span key={String(side)} aria-hidden="true" className={`pointer-events-none absolute left-1/2 z-[3] hidden size-2.5 -translate-x-1/2 rounded-full border-2 border-blocked-500 bg-white pointer-fine:block ${side}`} />)}
+                            {opens && <span aria-hidden="true" className={`pointer-events-none absolute z-[1] flex font-semibold ${days && last > row ? "top-1.5 items-center 2xl:items-start" : "inset-y-0 items-center"} ${days ? "" : "whitespace-nowrap"} ${look.text} ${days ? `inset-x-1 ${outlined ? "2xl:inset-x-2.5" : ""} ${last > row + 1 ? "flex-col 2xl:flex-row" : ""} justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs` : "left-3 gap-2 text-sm"}`}>
                                 <AppIcon name={look.name} className={`shrink-0 stroke-[2.5] ${look.icon} ${days ? "size-3.5" : "size-4"}`} />
-                                <span className={days ? "hidden min-w-0 text-center leading-tight xl:inline" : ""}>{shown.startsWith("block") ? "Bloqueado" : own && !["on", "pick"].includes(shown) ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : <><span className="whitespace-nowrap">{spokenTime(begin)} –</span> <span className="whitespace-nowrap">{spokenTime(finish)}</span></>}</span></span>}
+                                <span className={days ? `hidden min-w-0 text-center leading-tight ${last > row + 1 ? "xl:inline" : "2xl:inline"}` : ""}>{shown.startsWith("block") ? <span className="line-clamp-2 break-words">{block?.reason || "Bloqueado"}</span> : own && !["on", "pick"].includes(shown) ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : <><span className="whitespace-nowrap">{spokenTime(begin)} –</span> <span className="whitespace-nowrap">{spokenTime(finish)}</span></>}</span></span>}
                             {!interactive && onBlock && block?.id !== undefined ? <button type="button" aria-label={`Quitar bloqueo. ${cellLabel}`} title="Quitar bloqueo" disabled={disabled}
                                 tabIndex={minute(block.start) >= from || row === 0 ? 0 : -1} onClick={() => onBlock(block.id!)}
                                 className="relative block min-h-9 w-full hover:bg-neutral-500/15 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600" />
@@ -219,9 +230,21 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                                 : <button type="button" data-row={row} data-col={col} aria-label={cellLabel} aria-pressed={onSelect ? chosen : full} aria-disabled={past || undefined} disabled={disabled}
                                     tabIndex={focused.row === row && focused.col === col ? 0 : -1} onFocus={() => setActive({ row, col })}
                                     className={`relative block w-full ${onSelect ? "hover:bg-blocked-500/15" : "hover:bg-brand-600/15"} focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 min-h-11 lg:min-h-7`}
-                                    onPointerDown={event => { if (event.pointerType !== "touch" && event.button === 0 && !past) setDrag({ start: { row, col }, end: { row, col }, on: !full }); }}
+                                    onPointerDown={event => {
+                                        resized.current = false;
+                                        if (event.pointerType === "touch" || event.button !== 0 || past) return;
+                                        // Desde un borde de lo elegido, arrastrar lo alarga o lo acorta.
+                                        const top = isPicked(row, col) && !isPicked(row - 1, col), bottom = isPicked(row, col) && !isPicked(row + 1, col);
+                                        if (picked && onSelect && !anchor && top !== bottom) {
+                                            const other = rows.findIndex(value => top ? value + step >= picked.end : value >= picked.start);
+                                            setDrag({ start: { row: other, col }, end: { row, col }, on: true, resize: true });
+                                        } else setDrag({ start: { row, col }, end: { row, col }, on: !full });
+                                    }}
                                     onPointerEnter={() => { if (drag) setDrag({ ...drag, end: { row, col: onSelect ? drag.start.col : col } }); }}
-                                    onClick={() => onSelect ? pick({ row, col }, block?.id) : paint({ row, col }, { row, col }, !full)}
+                                    onClick={event => {
+                                        if (onSelect) { if (event.detail === 0 || !resized.current) pick({ row, col }, block?.id); }
+                                        else paint({ row, col }, { row, col }, !full);
+                                    }}
                                     onKeyDown={event => {
                                         const directions: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
                                         const direction = directions[event.key]; if (!direction) return;

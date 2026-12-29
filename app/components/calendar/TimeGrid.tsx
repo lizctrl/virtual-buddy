@@ -57,7 +57,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                                 return <div key={block.id}
                                     className="absolute right-0 left-0 overflow-hidden rounded-md border border-blocked-200 bg-blocked-100 px-2 py-1 text-xs font-semibold text-blocked-900"
                                     style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }}>
-                                    <AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />Horario bloqueado · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
+                                    <AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />{block.reason || "Horario bloqueado"} · {start === 0 && end === minutesPerDay ? "Todo el día" : `${start === 0 ? "12:00 a. m." : clockTime.format(new Date(block.startsAt))} – ${end === minutesPerDay ? "12:00 a. m." : clockTime.format(new Date(block.endsAt))}`}
                                 </div>;
                             })}
                             {events.map(({ appointment, start, end, lane, lanes }) => {

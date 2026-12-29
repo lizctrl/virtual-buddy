@@ -9,10 +9,11 @@ import MonthGrid, { CalendarKeyboardHelp } from "./MonthGrid";
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
 
-export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId, bare = false }: {
+export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId, bare = false, min }: {
     value: string; onChange: (day: string) => void; label: string; availableDays?: readonly string[];
     disabled?: boolean; name?: string; required?: boolean; range?: { start: string; end: string }; keyboardHelpId?: string;
     /** Only the month: no frame, visible title, help or typed date. */ bare?: boolean;
+    /** First day that can be chosen. */ min?: string;
 }) {
     const today = calendarDate(new Date());
     const id = useId();
@@ -47,7 +48,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
         <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
             {monthDays(first).map(date => {
                 const key = dayKey(date);
-                const available = !availableDays || availableDays.includes(key);
+                const available = (!availableDays || availableDays.includes(key)) && !(min && key < min);
                 const inRange = range && key >= range.start && key <= range.end;
                 return <button key={key} data-calendar-day={key} type="button" disabled={!available}
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}

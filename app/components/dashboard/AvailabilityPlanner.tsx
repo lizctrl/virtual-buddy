@@ -10,14 +10,15 @@ import AppointmentCalendar from "./AppointmentCalendar";
 import { isManaged, type AvailabilityEntry, type ScheduleMode, type Venue } from "@/app/lib/flexible-schedule";
 import { compactTime, dayLength, type Block } from "./agenda-events";
 import LegacyHours from "./LegacyHours";
+import BlockEditor from "./BlockEditor";
 import BlockDialog, { type BlockRequest } from "./BlockDialog";
-import { blockText, spokenHours, scheduleBlockRange } from "./schedule-block-form";
+import { blockText, spokenHours } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
-import { choice, DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
+import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import WeeklyHoursGrid, { type ScheduleColumn } from "./WeeklyHoursGrid";
+import type { ScheduleColumn } from "./WeeklyHoursGrid";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 
 type DatedRow = Omit<WeeklyRow, "weekDay"> & { date: string; status: string; replacesWeekly: boolean };
@@ -58,17 +59,13 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const today = calendarDate(new Date());
     const [month, setMonth] = useState(() => parseDay(`${today.slice(0, 7)}-01`)!);
     const [selected, setSelected] = useState(today);
-    /** Bloquear unas horas (semana) o varios días (mes). */
-    const [blockDays, setBlockDays] = useState(false);
     const [agendaRefresh, setAgendaRefresh] = useState(0);
     const [catalogResult, setCatalogResult] = useState<{ key: string; services?: Service[]; error?: string } | null>(null);
     const [scheduleResult, setScheduleResult] = useState<{ key: string; data?: CalendarData; error?: string } | null>(null);
     const [venues, setVenues] = useState<Venue[]>([]);
     const [reload, setReload] = useState(0);
     const [blocking, setBlocking] = useState(false);
-    const [firstDay, setFirstDay] = useState("");
     const [blockRequest, setBlockRequest] = useState<BlockRequest | null>(null);
-    const [blockError, setBlockError] = useState("");
     const calendarHeading = useRef<HTMLHeadingElement>(null);
     const [catalogRetry, setCatalogRetry] = useState(0);
     const [notice, setNotice] = useState("");
@@ -214,22 +211,20 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     }
 
     function startBlocking() {
-        if (deleting.current) return;
+        if (deleting.current || blocking) return;
         requestEditorChange(() => {
             onDraftStateChange({ dirty: false, busy: false });
             setEditor(null);
             setRemoval(null);
             setNotice("");
             setBlocking(true);
-            setFirstDay("");
-            setBlockError("");
             if (selected < today) goToday();
-            setBlockDays(false);
             focusCalendar();
         });
     }
 
     function stopBlocking() {
+        onDraftStateChange({ dirty: false, busy: false });
         setBlocking(false);
         focusCalendar();
     }
@@ -241,7 +236,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     }
 
     function showCalendar() {
-        if (blocking) stopBlocking();
+        if (blocking) requestEditorChange(stopBlocking);
         else if (editor) {
             const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             requestEditorChange(() => { editorTrigger.current = trigger; closeEditor(); });
@@ -260,32 +255,21 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
     }
 
-    function askBlock(start: string, end: string, wholeDays: boolean) {
-        const range = scheduleBlockRange(start, end, wholeDays);
-        setBlockError(range.ok ? "" : range.error);
-        if (range.ok) setBlockRequest({ kind: "add", ...range.data });
-    }
-
-    function blockHours(day: string, from: number, to: number) {
-        setSelected(day);
-        if (from === 0 && to === 1440) return askBlock(day, day, true);
-        const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
-        const next = dayKey(new Date(+parseDay(day)! + dayLength));
-        askBlock(`${day}T${clock(from)}`, to === 1440 ? `${next}T00:00` : `${day}T${clock(to)}`, false);
-    }
-
-    function pickBlockDay(day: string) {
-        if (!firstDay) { setFirstDay(day); setBlockError(""); return; }
-        setFirstDay("");
-        askBlock(day < firstDay ? day : firstDay, day < firstDay ? firstDay : day, true);
-    }
-
     function askUnblock(id: number) {
         const block = data?.blocks.find(item => item.id === id);
-        if (block) setBlockRequest({ kind: "remove", id, startsAt: block.startsAt, endsAt: block.endsAt });
+        if (block) setBlockRequest({ id, startsAt: block.startsAt, endsAt: block.endsAt });
+    }
+
+    /** Quitar un bloqueo no cierra la pantalla ni borra lo que se estaba preparando. */
+    function blockRemoved(message: string) {
+        setBlockRequest(null);
+        setNotice(message);
+        changed();
+        focusCalendar();
     }
 
     function blockSaved(message: string) {
+        onDraftStateChange({ dirty: false, busy: false });
         setBlockRequest(null);
         setBlocking(false);
         setNotice(message);
@@ -431,7 +415,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         const ranges = [...items.recurring.map(row => ({ start: row.startTime, end: row.endTime })), ...special.map(({ start, end }) => ({ start, end }))];
         const blocks = [
             ...items.dated.filter(row => row.status !== "available").map(row => ({ start: row.startTime, end: row.endTime })),
-            ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt), id: block.id })),
+            ...items.blocks.map(block => ({ start: +new Date(block.startsAt) <= +items.begin ? "00:00" : time(block.startsAt), end: +new Date(block.endsAt) >= +items.end ? "24:00" : time(block.endsAt), id: block.id, reason: block.reason })),
             ...items.entries.flatMap(entry => entry.slots.filter(slot => slot.blocked).map(slot => ({ start: time(slot.startsAt), end: +new Date(slot.endsAt) >= +items.end ? "24:00" : time(slot.endsAt) })))
         ];
         return { key: day, label: dateName.format(date), short: columnDate.format(date), hours: ranges, special, blocks, pastUntil: day < today ? 1440 : day === today ? nowHour * 60 + nowMinute : 0 };
@@ -489,34 +473,15 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                         onShowDay={showDay}
                         calendar={(dates, onDay) => renderCalendar(dates, day => { setSelected(day); onDay(day); }, "publish")} />}
             </div>}
-            {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockSaved} />}
+            {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockRemoved} />}
             {/* La misma Agenda, para que se vea y funcione igual en los dos lugares. */}
             {!editing && <AppointmentCalendar mode="business" bare initialView="day" initialDay={selected} ownerId={ownerId} businessId={businessId}
                 refresh={agendaRefresh} onDayChange={showDay} onChange={() => setReload(value => value + 1)} />}
-            {blocking && <div className="min-w-0 max-w-full space-y-3 p-4 sm:p-5" aria-busy={!data && !loadError}
-                onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); stopBlocking(); } }}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 ref={calendarHeading} tabIndex={-1} className="text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-brand-600">¿Qué tiempo quieres bloquear?</h3>
-                    <button type="button" className={panelSecondary} onClick={stopBlocking}>Cancelar</button>
-                </div>
-                <div role="group" aria-label="Qué bloquear" className="flex flex-wrap gap-2">
-                    {([[false, "Unas horas o un día"], [true, "Varios días o vacaciones"]] as const).map(([days, label]) => <button key={label} type="button"
-                        aria-pressed={blockDays === days} onClick={() => { setBlockDays(days); setFirstDay(""); setBlockError(""); }}
-                        className={`${choice} sm:flex-none`}>{label}</button>)}
-                </div>
-                {blockError && <p role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{blockError}</p>}
-                {!blockDays ? <div>
-                    <CalendarToolbar compact label={`${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} unit="semana"
-                        onMove={offset => showDay(dayKey(new Date(+selectedDay + offset * 7 * dayLength)))} onToday={goToday} />
-                    {/* Reserva el alto mientras carga otra semana, para que la página no salte. */}
-                    {!data && !loadError && <div className="min-h-[38rem]" />}
-                    {data && !loadError && <WeeklyHoursGrid key={`block-${visibleDates[0]}`} columns={blockColumns} label="Elige las horas que quieres bloquear" onSelect={blockHours} onBlock={askUnblock} />}
-                </div> : <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
-                    <p role="status" className={`rounded-2xl p-4 text-sm lg:order-last ${firstDay ? "bg-blocked-100 font-semibold text-blocked-900" : "bg-neutral-50 text-neutral-700"}`}>
-                        {firstDay ? `Desde el ${dateName.format(parseDay(firstDay)!).replace(",", "")}. Ahora toca el último día, o toca el mismo para bloquear solo ese.` : "Toca el primer día que no atiendes y luego el último."}</p>
-                    {renderCalendar(firstDay ? [firstDay] : [], pickBlockDay, "block")}
-                </div>}
-            </div>}
+            {blocking && <BlockEditor businessId={businessId} today={today} day={selected} columns={blockColumns} ready={Boolean(data) && !loadError}
+                period={`${periodDate.format(visibleDates[0])} – ${periodDate.format(visibleDates[6])}`} headingRef={calendarHeading}
+                onShowDay={showDay} onPickDay={setSelected} onToday={goToday} onUnblock={askUnblock} onDraftStateChange={onDraftStateChange}
+                monthCalendar={(selection, onSelect) => renderCalendar(selection, onSelect, "block")}
+                onClose={() => requestEditorChange(stopBlocking)} onDone={blockSaved} />}
             </div>
             {/* Lo configurado para el día elegido en el calendario: aquí se edita o se quita. */}
             {!editing && !loadError && <details id="schedule-day-detail" className={card} aria-busy={!data}>
@@ -539,7 +504,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                             endpoint={rows.length > 1 ? `${endpoint}&openingId=${row.id}` : undefined}
                             scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={legacyRemoved} />)}
                         {view.blocks.map(block => <li key={`block-${block.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blocked-100 p-3 text-sm text-blocked-900">
-                            <p className="min-w-0"><Mark tone="block" /><strong>Tiempo bloqueado</strong> · {blockText(block.startsAt, block.endsAt)}</p>
+                            <p className="min-w-0"><Mark tone="block" /><strong>{block.reason || "Tiempo bloqueado"}</strong> · {blockText(block.startsAt, block.endsAt)}</p>
                             <button type="button" className={`${action} min-h-11 bg-white`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => askUnblock(block.id)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
                         </li>)}
                         {view.entries.map(entry => {
