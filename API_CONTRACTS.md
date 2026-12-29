@@ -97,7 +97,7 @@ Fechas y horas: calendario en America/Costa_Rica. Horarios semanales y fechas se
 
 ## Sesiones grupales y participantes
 
-Se mantiene el contrato existente: una configuración GROUP corresponde a **una fecha, una hora y un slot**, con duración 1–480 y capacidad entera positiva. No se incorpora lista independiente de invitados, compra múltiple de plazas, lista de espera ni asistencia.
+Cada configuración GROUP corresponde a **una fecha, una hora y un slot**. Desde 2026-12-29, POST acepta varias fechas (máximo 62) y crea una configuración independiente por fecha, cada una con sus propios cupos; si una fecha se cruza, responde 409 y no guarda ninguna. PUT sigue exigiendo exactamente una. Cada sesión va con duración 1–480 y capacidad entera positiva. No se incorpora lista independiente de invitados, compra múltiple de plazas, lista de espera ni asistencia.
 
 ```ts
 POST /business-schedule?businessId=<id>
@@ -138,6 +138,8 @@ session: null | {
 | --- | --- |
 | GET /business-schedule?businessId&from&to | Rango por fecha de hasta 62 días, fin exclusivo; data.entries, venues, weekly, dated, blocks |
 | POST /business-schedule?businessId | Configuraciones INTERVALS, EXACT o GROUP; fechas (máximo 62), hours (máximo 1440), servicio y lugar activos del negocio |
+| POST /business-schedule?businessId (abierta) | Con `serviceId: null` (todos los servicios activos) o `venueId: null` (sin lugar), solo INTERVALS. Crea ventanas `availability` por servicio, visibles en `data.dated` con `venueId` y `replacesWeekly`; repetir las mismas horas no las duplica. Omitir el campo sigue siendo 400. Requiere `prisma/proposals/0009_open-availability.sql` antes de desplegar |
+| DELETE /business-schedule?businessId&openingId | Retira a la vez las filas de esa apertura en todos los servicios; conserva las reservas |
 | PUT /business-schedule?businessId | Añade id de configuración y exactamente una fecha; 409 si tiene reservas activas |
 | DELETE /business-schedule?businessId&id | Baja lógica; 409 si tiene reservas activas |
 | POST/PUT /business-schedule/venues?businessId | Lugar del mismo negocio; cambios incompatibles con próximas reservas se rechazan |

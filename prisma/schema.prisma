@@ -195,6 +195,7 @@ model Venue {
 
   business Business @relation(fields: [businessId], references: [id])
   availability FlexibleAvailability[]
+  openings Availability[]
   workingHours WorkingHours[]
   appointments Appointment[]
 
@@ -252,8 +253,13 @@ model Availability {
   status    String
   serviceId Int
   state     Boolean @default(true)
+  /// Null: the owner did not choose a venue.
+  venueId   Int?
+  /// On that date the weekly hours of the whole business do not apply.
+  replacesWeekly Boolean @default(false)
 
   service Service @relation(fields: [serviceId], references: [id])
+  venue Venue? @relation(fields: [venueId], references: [id], onDelete: Restrict)
 
   @@map("availability")
 }

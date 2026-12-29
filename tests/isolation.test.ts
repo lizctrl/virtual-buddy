@@ -409,6 +409,52 @@ describe("unified business schedule", () => {
         expect((await schedule.GET(req(range()))).status).toBe(404);
     });
 
+    it("opens dates without a defined service or venue for every service, and removes them together", async () => {
+        const date = day(20), nextDate = day(21);
+        const body = { serviceId: null, venueId: null, dates: [date, nextDate], mode: "INTERVALS", hours: [{ start: "19:00", end: "24:00" }], replacesWeekly: true };
+        const starts = async (service: number, on = date) => (await options(service)).filter(slot => calendarDate(new Date(slot.startsAt)) === on);
+        const before = (await starts(serviceB)).length;
+        for (const bad of [{ ...body, serviceId: undefined }, { ...body, venueId: undefined }, { ...body, mode: "EXACT" },
+            { ...body, hours: [{ start: "19:00", end: "19:10" }] }, { ...body, hours: [{ start: "19:00", end: "21:00" }, { start: "20:00", end: "22:00" }] },
+            { ...body, dates: [day(-1)] }]) expect((await schedule.POST(req(range(), "POST", bad))).status).toBe(400);
+        expect((await schedule.PUT(req(range(), "PUT", { ...body, id: 1, dates: [date] }))).status).toBe(400);
+        expect((await schedule.POST(req(range(), "POST", { ...body, serviceId: 999_999 }))).status).toBe(404);
+        signIn(ownerA);
+        expect((await schedule.POST(req(range(), "POST", body))).status).toBe(404);
+        signIn(ownerB);
+        // Repeating the same hours does not duplicate them.
+        for (let i = 0; i < 2; i++) expect((await schedule.POST(req(range(), "POST", body))).status).toBe(201);
+        const services = await prisma.service.count({ where: { state: true, catalog: { businessId: bizB, state: true } } });
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(date)! } })).toBe(services);
+        expect((await starts(serviceB)).map(slot => slot.venue)).toEqual(Array(10).fill(null));
+        expect((await starts(secondService)).map(slot => slot.durationMinutes)).toEqual(Array(5).fill(60));
+        // One client takes the hour for every service.
+        const [slot] = await starts(secondService);
+        signIn(client);
+        const booked = await call(appointments.POST, req("/a", "POST", { serviceId: secondService, dueDate: slot.startsAt, venueId: null }));
+        expect(booked.status).toBe(201);
+        expect((await starts(serviceB)).length).toBe(8);
+        signIn(ownerB);
+        const { dated } = (await (await schedule.GET(req(range()))).json()).data;
+        const opening = dated.find((row: { date: string }) => row.date === date);
+        expect(opening).toMatchObject({ venueId: null, replacesWeekly: true, endTime: "24:00" });
+        const remove = (id: number) => schedule.DELETE(req(`/schedule?businessId=${bizB}&openingId=${id}`, "DELETE"));
+        signIn(ownerA);
+        expect((await schedule.DELETE(req(`/schedule?businessId=${bizA}&openingId=${opening.id}`, "DELETE"))).status).toBe(404);
+        signIn(ownerB);
+        expect((await remove(0)).status).toBe(400);
+        expect((await remove(opening.id)).status).toBe(200);
+        expect((await remove(opening.id)).status).toBe(404);
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(date)! } })).toBe(0);
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(nextDate)! } })).toBe(services);
+        expect((await starts(serviceB)).length).toBe(before);
+        // Only the venue defined: it travels with every slot.
+        expect((await schedule.POST(req(range(), "POST", { ...body, venueId: other, dates: [date], replacesWeekly: false }))).status).toBe(201);
+        expect((await starts(secondService)).find(item => item.startsAt === calendarInstant(date, "20:00").toISOString())?.venue?.id).toBe(other);
+        await prisma.appointment.updateMany({ where: { serviceId: secondService, dueDate: new Date(slot.startsAt) }, data: { state: false } });
+        await prisma.availability.updateMany({ where: { service: { catalog: { businessId: bizB } } }, data: { state: false } });
+    });
+
     it("reserves a shared event atomically, protects reservations, and releases cancelled seats", async () => {
         const date = day(10);
         const dueDate = calendarInstant(date, "15:00").toISOString();

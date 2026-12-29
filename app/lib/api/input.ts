@@ -43,7 +43,9 @@ export function validateWriteBody(body: unknown, resource: string, method: strin
         if (body[field] === undefined) invalid(field);
     }
     for (const [field, value] of Object.entries(body)) {
-        if (idFields.has(field) && !(field === "venueId" && value === null) && !positiveId(value)) invalid(field);
+        // Null means "not defined": any venue, and any service only when publishing dates.
+        const optional = field === "venueId" || (field === "serviceId" && resource === "business-schedule" && method === "POST");
+        if (idFields.has(field) && !(optional && value === null) && !positiveId(value)) invalid(field);
         if (field in textLimits && (typeof value !== "string" || value.length > textLimits[field])) invalid(field);
         if (field === "name" && typeof value === "string" && !value.trim()) invalid(field);
         if (["state", "replacesWeekly"].includes(field) && typeof value !== "boolean") invalid(field);

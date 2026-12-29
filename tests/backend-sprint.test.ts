@@ -317,6 +317,31 @@ describe("group booking participant contract", () => {
         expect((await free.json()).data.slots.find((row: { id: number }) => row.id === slot.id).remaining).toBe(1);
     });
 
+    it("repeats a session on several dates with separate seats, all or none", async () => {
+        const today = +parseDay(calendarDate(new Date()))!;
+        const [first, second, third] = [40, 42, 44].map(offset => dayKey(new Date(today + offset * 86_400_000)));
+        const url = "/schedule?businessId=" + businessId;
+        const input = { serviceId, venueId, dates: [first, second], mode: "GROUP", hours: [{ start: "19:00" }], durationMinutes: 60, capacity: 1 };
+        expect((await schedule.POST(request(url, "POST", input))).status).toBe(201);
+        const rows = () => prisma.flexibleSlot.findMany({
+            where: { state: true, startsAt: { in: [first, second, third].map(day => calendarInstant(day, "19:00")) } }, orderBy: { startsAt: "asc" }
+        });
+        const created = await rows();
+        expect(created).toHaveLength(2);
+        expect(new Set(created.map(row => row.availabilityId)).size).toBe(2);
+        // The free third date is not saved when the second one overlaps.
+        expect((await schedule.POST(request(url, "POST", { ...input, dates: [third, second] }))).status).toBe(409);
+        expect(await rows()).toHaveLength(2);
+        expect((await schedule.PUT(request(url, "PUT", { ...input, id: created[0].availabilityId }))).status).toBe(400);
+        const book = (slot: { id: number; startsAt: Date }) => appointments.POST(request("/appointment", "POST", { serviceId, dueDate: slot.startsAt.toISOString(), slotId: slot.id }));
+        signIn(client);
+        expect((await book(created[0])).status).toBe(201);
+        signIn(other);
+        expect((await book(created[0])).status).toBe(409);
+        expect((await book(created[1])).status).toBe(201);
+        signIn(owner);
+    });
+
     it("lets clients cancel only their own future booking, once, and frees the seat", async () => {
         const day = dayKey(new Date(+parseDay(calendarDate(new Date()))! + 27 * 86_400_000));
         expect((await schedule.POST(request("/schedule?businessId=" + businessId, "POST", {

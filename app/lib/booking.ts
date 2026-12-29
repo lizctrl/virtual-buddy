@@ -102,13 +102,16 @@ async function availableSlots(
     const end = calendarInstant(dayKey(until), "00:00");
     const range = overlappingSlots(begin, end);
     const { businesses } = await calendarScope(db, businessId);
-    const [hours, exceptions, blocks, appointments, fixedSlots, replacements] = await Promise.all([
+    const [hours, exceptions, blocks, appointments, fixedSlots, replacements, openReplacements] = await Promise.all([
         db.workingHours.findMany({
             where: { serviceId, state: true },
             include: { venue: { select: { ...venueSummary, state: true } } },
             orderBy: { id: "asc" }
         }),
-        db.availability.findMany({ where: { serviceId, state: true, date: { gte: from, lt: until } } }),
+        db.availability.findMany({
+            where: { serviceId, state: true, date: { gte: from, lt: until } },
+            include: { venue: { select: { ...venueSummary, state: true } } }
+        }),
         db.scheduleBlock.findMany({ where: { businessId, ...range } }),
         db.appointment.findMany({
             where: {
@@ -128,12 +131,19 @@ async function availableSlots(
         db.flexibleAvailability.findMany({
             where: { ...publishedSlots({ id: businessId }), replacesWeekly: true, date: { gte: from, lt: until } },
             select: { date: true }
+        }),
+        db.availability.findMany({
+            where: {
+                state: true, status: "available", replacesWeekly: true, date: { gte: from, lt: until },
+                service: { state: true, catalog: { state: true, businessId } }, OR: [{ venueId: null }, { venue: { state: true } }]
+            },
+            select: { date: true }
         })
     ]);
     const reserved = appointments.map(row => ({
         ...row, endsAt: row.endsAt ?? new Date(+row.dueDate + defaultDuration * 60_000)
     }));
-    const replacesWeekly = new Set(replacements.map(row => dayKey(row.date)));
+    const replacesWeekly = new Set([...replacements, ...openReplacements].map(row => dayKey(row.date)));
     const managed = hours.some(row => row.venueId !== null);
     const length = durationMinutes * 60_000;
     const result = new Map<number, BookingSlot>();
@@ -159,7 +169,7 @@ async function availableSlots(
                 ...hours.filter(row => !replacesWeekly.has(key) &&
                     (managed ? row.venue?.state : row.venueId === null) &&
                     row.weekDay.toLowerCase() === weekDays[date.getUTCDay()].toLowerCase()),
-                ...dated.filter(row => row.status === "available").map(row => ({ ...row, venue: null }))
+                ...dated.filter(row => row.status === "available" && row.venue?.state !== false)
             ];
             if (Number.isFinite(length) && length > 0) {
                 for (const window of windows) {
