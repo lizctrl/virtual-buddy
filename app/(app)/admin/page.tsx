@@ -18,6 +18,7 @@ import SectionNavigation from "@/app/components/ui/SectionNavigation";
 import { trapDialogFocus } from "@/app/components/ui/dialog-keyboard";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 import { calendarInstant } from "@/app/lib/calendar";
+import { useUrlPlace } from "@/app/lib/url-place";
 import type { AdminCommerceAction, AdminCommerceOverview } from "@/app/lib/commerce-types";
 
 const endpoint = "/api/v1/admin/commerce";
@@ -30,13 +31,16 @@ const instant = (form: FormData, key: string) => {
     result.setUTCSeconds(Number(value.slice(17, 19)) || 0);
     return result.toISOString();
 };
+type AdminSection = "inicio" | "solicitudes" | "suscripciones" | "operacion" | "planes" | "auditoria";
+/** El nombre de cada sección en la dirección. */
+const adminPlaces: Record<AdminSection, string> = { inicio: "inicio", solicitudes: "solicitudes", suscripciones: "pagos", operacion: "negocios", planes: "planes", auditoria: "historial" };
 type Confirmation = { title: string; detail: string; action: AdminCommerceAction; trigger: HTMLElement | null };
 
 export default function AdminPage() {
     const [data, setData] = useState<AdminCommerceOverview | null>(null);
     const [failure, setFailure] = useState<{ message: string; denied: boolean } | null>(null);
     const [version, setVersion] = useState(0);
-    const [section, setSection] = useState("inicio");
+    const [section, setSection] = useUrlPlace<AdminSection>("seccion", adminPlaces, "inicio");
     const [busy, setBusy] = useState(false);
     // La referencia bloquea un segundo clic de inmediato; busy también actualiza los botones en pantalla.
     const mutating = useRef(false);
@@ -105,7 +109,7 @@ export default function AdminPage() {
 
     const businessName = (id: number) => data.businesses.find(row => row.id === id)?.name ?? `Negocio #${id}`;
     const userName = (id: number) => { const user = data.users.find(row => row.id === id); return user ? `${user.name} ${user.last_name}`.trim() : `Persona #${id}`; };
-    const sections: { id: string; label: string; icon: AppIconName; text: string; pending?: number }[] = [
+    const sections: { id: AdminSection; label: string; icon: AppIconName; text: string; pending?: number }[] = [
         { id: "inicio", label: "Inicio", icon: "panel", text: "Lo pendiente y cómo va la plataforma." },
         { id: "solicitudes", label: "Solicitudes", icon: "reservations", text: "Personas que quieren abrir su negocio.", pending: data.counts.pendingRequests },
         { id: "suscripciones", label: "Pagos", icon: "income", text: "Registra, comprueba y activa, en ese orden.", pending: data.counts.pendingPayments },
@@ -114,7 +118,7 @@ export default function AdminPage() {
         { id: "auditoria", label: "Historial", icon: "hours", text: "Los cambios hechos desde aquí." }
     ];
     const current = sections.find(item => item.id === section)!;
-    function open(next: string) { setSection(next); setActionError(""); setNotice(""); }
+    function open(next: string) { setSection(next as AdminSection); setActionError(""); setNotice(""); }
     return <PageLayout>
         <PageCrumb>{current.label}</PageCrumb>
         <PageHeader id="admin-title" title={section === "inicio" ? "Administración" : current.label} description={current.text}

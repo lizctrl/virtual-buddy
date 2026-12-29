@@ -4,7 +4,7 @@ import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
 import AccountMenu from "@/app/components/layout/AccountMenu";
 import { CrumbItem } from "@/app/components/layout/PageLayout";
 import Brand from "@/app/components/ui/Brand";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -58,6 +58,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             // Si hay un aviso de borrador, su botón conserva el foco.
             if (!document.querySelector('dialog[open], [role="alertdialog"], [role="dialog"]')) main.current?.focus({ preventScroll: true });
         });
+    }
+    /** El enlace de la página actual no navega: borraría de la dirección la sección en la que está la persona. */
+    function stayOrGo(event: MouseEvent, href: string) {
+        if (href === pathname && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
+        closeNavigation();
     }
     const previousPath = useRef(pathname);
     useEffect(() => {
@@ -162,7 +167,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-5">
                     <Link
                         href="/dashboard"
-                        onClick={closeNavigation}
+                        onClick={event => stayOrGo(event, "/dashboard")}
                         className="inline-flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight whitespace-nowrap md:max-lg:text-base text-brand-deep"
                     >
                         <Brand />
@@ -183,7 +188,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             key={item.href}
                             href={item.href}
                             aria-current={isActive(item.href) ? "page" : undefined}
-                            onClick={closeNavigation}
+                            onClick={event => stayOrGo(event, item.href)}
                             className={`
                                 flex min-h-(--app-control) items-center gap-3 rounded-control px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-700
                                 ${isActive(item.href)

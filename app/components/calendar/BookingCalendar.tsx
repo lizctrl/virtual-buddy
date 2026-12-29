@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { calendarDate, dayKey, parseDay } from "@/app/lib/calendar";
+import { useUrlPlace } from "@/app/lib/url-place";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import { calendarControl } from "./CalendarToolbar";
 import BookingMonth from "./BookingMonth";
@@ -16,6 +17,9 @@ const dayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numer
 const weekLabel = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const weekdayLetter = new Intl.DateTimeFormat("es-CR", { weekday: "narrow", timeZone: "UTC" });
+
+type BookingView = Exclude<CalendarViewKey, "list">;
+const viewPlaces: Record<BookingView, string> = { day: "dia", week: "semana", month: "mes" };
 
 /** Lunes a domingo de la semana de `day`. */
 function weekOf(day: string) {
@@ -31,7 +35,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
 }) {
     const hours = useRef<HTMLElement>(null);
     const toolbar = useRef<HTMLDivElement>(null);
-    const [view, setView] = useState<CalendarViewKey>("day");
+    const [view, setView] = useUrlPlace<BookingView>("vista", viewPlaces, "day");
     const [chosen, setChosen] = useState(0);
     // Al elegir un día, el foco pasa a su título; si ya trae una hora elegida, pasa a esa hora.
     useEffect(() => {
@@ -78,7 +82,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
     return <>
         <div ref={toolbar} className="flex min-w-0 scroll-mt-20 flex-wrap items-center justify-between gap-x-3 gap-y-3 lg:col-span-2">
             <h3 id="booking-hours-title" tabIndex={-1} aria-live="polite" className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink first-letter:uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 sm:text-xl">{title}</h3>
-            <div className="order-last w-full sm:order-none sm:w-auto"><ViewSwitcher label="Vista del calendario" value={view} onChange={setView} list={false} /></div>
+            <div className="order-last w-full sm:order-none sm:w-auto"><ViewSwitcher label="Vista del calendario" value={view} onChange={next => setView(next as BookingView)} list={false} /></div>
             <div className="flex shrink-0 justify-end gap-1 sm:flex-1">
                 <button type="button" className={calendarControl} aria-label={`${unit} anterior con horarios`} disabled={disabled || !previous} onClick={() => previous && onDayChange(previous)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
                 <button type="button" className={calendarControl} aria-label={`${unit} siguiente con horarios`} disabled={disabled || !next} onClick={() => next && onDayChange(next)}><ChevronRight aria-hidden="true" className="size-4" /></button>

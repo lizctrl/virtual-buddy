@@ -3,6 +3,7 @@
 import PageLayout, { PageHeader, PageToolbar } from "@/app/components/layout/PageLayout";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState } from "react";
+import { useUrlPlace } from "@/app/lib/url-place";
 import Link from "next/link";
 import PanelSection from "@/app/components/dashboard/PanelSection";
 import { panelCount, panelFilter, panelSecondary } from "@/app/components/dashboard/panel-styles";
@@ -19,7 +20,7 @@ const card = "group flex h-full min-w-0 overflow-hidden rounded-card border bord
 const cardAction = "inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-800";
 
 export default function ExplorePage() {
-    const [tab, setTab] = useState<"businesses" | "services">("businesses");
+    const [tab, setTab] = useUrlPlace<"businesses" | "services">("ver", { businesses: "negocios", services: "servicios" }, "businesses");
     const [businesses, setBusinesses] = useState<PublicBusiness[] | null>(null);
     const [search, setSearch] = useState("");
     const [provinceCode, setProvinceCode] = useState(0);

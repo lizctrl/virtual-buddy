@@ -15,6 +15,7 @@ import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSect
 import { panelPrimary } from "@/app/components/dashboard/panel-styles";
 import { slotTime } from "@/app/components/calendar/TimeSlotPicker";
 import { calendarDate, calendarTimeZone } from "@/app/lib/calendar";
+import { useUrlPlace } from "@/app/lib/url-place";
 
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
@@ -45,7 +46,7 @@ function Booking({ id }: { id: string }) {
     const [options, setOptions] = useState<BookingOptions | null>(null);
     const [loading, setLoading] = useState(true);
     const [retry, setRetry] = useState(0);
-    const [selectedDay, setSelectedDay] = useState("");
+    const [selectedDay, setSelectedDay] = useUrlPlace<string>("dia", "day", "");
     const [selected, setSelected] = useState("");
     /** La nota sobrevive a cancelar, a un error y a actualizar los horarios. */
     const note = useRef("");
@@ -96,7 +97,8 @@ function Booking({ id }: { id: string }) {
         byDay.set(day, times);
     }
     const days = [...byDay.keys()];
-    const day = selectedDay || days[0];
+    // Un día guardado en la dirección pudo quedar en el pasado.
+    const day = selectedDay >= days[0] ? selectedDay : days[0];
     const times = byDay.get(day) ?? [];
     const selectedSlot = times.find(slot => slot.startsAt === selected);
 

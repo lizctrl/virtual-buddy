@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlPlace } from "@/app/lib/url-place";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import CalendarToolbar, { calendarControl } from "@/app/components/calendar/CalendarToolbar";
@@ -34,7 +35,10 @@ type CalendarProps = (
     | { mode: "personal" }
     | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void;
         /** Dentro de otro panel, que ya pone el borde. */ bare?: boolean; /** Cambia cuando hay que volver a consultar. */ refresh?: number;
+        /** El día y la vista quedan en la dirección. Mis citas siempre los recuerda. */ remember?: boolean;
         onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
+
+const viewPlaces = { month: "mes", week: "semana", day: "dia", list: "lista" };
 
 const card = "rounded-card border border-line bg-white shadow-card";
 const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-700";
@@ -47,8 +51,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const refresh = personal ? 0 : props.refresh ?? 0;
     const title = personal ? "Mis citas" : props.title ?? "Agenda";
     const today = calendarDate(new Date());
-    const [selected, setSelected] = useState(props.initialDay ?? today);
-    const [view, setView] = useState<"month" | "week" | "day" | "list">(props.initialView ?? "month");
+    const remember = personal || props.remember;
+    const [selected, setSelected] = useUrlPlace<string>(remember ? "dia" : null, "day", props.initialDay ?? today);
+    const [view, setView] = useUrlPlace(remember && props.initialView !== "list" ? "vista" : null, viewPlaces, props.initialView ?? "month");
     const [choosingDate, setChoosingDate] = useState(false);
     const dateTrigger = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState("");

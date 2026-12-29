@@ -12,7 +12,10 @@ const business = (id: number, name: string, extra = {}) => ({ id, name, descript
     catalogs: [{ id, name: "General", services: [{ id: id * 10, name: `Servicio ${id}`, durationMinutes: 30 }] }], ...extra });
 const answer = (businesses: unknown[]) => ({ ok: true, data: { businesses, hasNextPage: false }, message: "" }) as never;
 const canton = provinces[0].cantons[0];
-beforeEach(() => { vi.mocked(apiGet).mockResolvedValue(answer([business(1, "Aurora", { tagline: "Tu estilo", location: businessLocation(canton[0]) }), business(2, "Boreal")])); });
+beforeEach(() => {
+    // The page keeps its place in the address; each case starts clean.
+    window.history.replaceState(null, "", "/");
+ vi.mocked(apiGet).mockResolvedValue(answer([business(1, "Aurora", { tagline: "Tu estilo", location: businessLocation(canton[0]) }), business(2, "Boreal")])); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("explore page", () => {

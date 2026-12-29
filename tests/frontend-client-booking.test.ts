@@ -22,6 +22,8 @@ function deferred() {
     return { promise, resolve };
 }
 beforeEach(() => {
+    // The page keeps its place in the address; each case starts clean.
+    window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.mocked(apiGet).mockResolvedValue(ok(options));

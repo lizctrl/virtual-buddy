@@ -21,6 +21,8 @@ const overview = (): AdminCommerceOverview => ({
     totals: { requests: 1, plans: 1, payments: 1, subscriptions: 0, businesses: 1, users: 1, owners: 1, audits: 0 }, generatedAt: "2026-12-15T15:00:00Z"
 });
 beforeEach(() => {
+    // The page keeps its place in the address; each case starts clean.
+    window.history.replaceState(null, "", "/");
     vi.clearAllMocks();
     vi.mocked(apiGet).mockResolvedValue({ ok: true, data: overview(), message: "" });
     vi.mocked(apiPost).mockResolvedValue({ ok: true, data: {}, message: "Operación QA registrada" });

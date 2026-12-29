@@ -761,3 +761,10 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 - BookingHeader muestra negocio y servicio. `listBookingStarts` añade `businessId` y `coverColor` a `data.service` (aditivo, sin datos privados); pendiente de revisión de backend. El logotipo no existe en el esquema: se usan iniciales y color.
 - «Cambiar servicio» enlaza a `/businesses/{id}#business-services`; el perfil lleva el foco a esa sección cuando termina de cargar.
+
+### Refrescar conserva el lugar — 2026-12-29
+
+- `useUrlPlace` (`app/lib/url-place.ts`) guarda en la dirección la sección del Panel y de Administración (`seccion`), la pestaña de Explorar (`ver`) y la vista y el día de Agenda, Reservas, Mis citas y la reserva (`vista`, `dia`). Usarlo para una sección nueva en vez de `useState`; el nombre de cada valor en la dirección es estable.
+- Reemplaza el historial, no lo añade: «Atrás» conserva su comportamiento y no salta los avisos de borrador. Cambiar de sección o de negocio retira `vista` y `dia`.
+- No guardar ahí búsquedas, notas, contactos ni borradores. El valor de la dirección no da permisos.
+- En pruebas con jsdom, la dirección persiste entre casos: restablecerla en `beforeEach`.

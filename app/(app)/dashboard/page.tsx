@@ -25,6 +25,7 @@ import Button from "@/app/components/ui/Button";
 import { apiGet } from "@/app/lib/api/client";
 import { calendarTimeZone } from "@/app/lib/calendar";
 import { User } from "@/app/types/types";
+import { useUrlPlace, writePlace } from "@/app/lib/url-place";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
@@ -40,6 +41,12 @@ type Tab =
     | "reservations"
     | "statistics"
     | "subscription";
+
+/** El nombre de cada sección en la dirección. Cambiarlo rompe los enlaces guardados. */
+const tabPlaces: Record<Tab, string> = {
+    overview: "inicio", appointments: "agenda", reservations: "reservas", moderation: "clientes", catalogs: "servicios",
+    availability: "disponibilidad", statistics: "estadisticas", location: "negocio", subscription: "suscripcion"
+};
 
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab };
 
@@ -63,12 +70,11 @@ export default function DashboardPage() {
     const [selectedBusiness, setSelectedBusiness] = useState<number | null>(
         null
     );
-    const [tab, setTab] = useState<Tab>("overview");
+    const [tab, rememberTab] = useUrlPlace<Tab>("seccion", tabPlaces, "overview");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [reloadCount, setReloadCount] = useState(0);
     const [creating, setCreating] = useState(false);
-    const [agendaDay, setAgendaDay] = useState<string>();
     const [editingAvailability, setEditingAvailability] = useState(false);
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
@@ -92,6 +98,12 @@ export default function DashboardPage() {
         pendingFocus.current = null;
     });
 
+    /** La vista y el día pertenecen a la sección que se deja. */
+    function setTab(id: Tab) {
+        writePlace({ vista: null, dia: null });
+        rememberTab(id);
+    }
+
     function openCreate() {
         setNavigationError("");
         setCreating(true);
@@ -107,7 +119,7 @@ export default function DashboardPage() {
     function selectBusiness(id: number) {
         if (!user || !businesses.some(item => item.id === id)) return;
         setNavigationError("");
-        setAgendaDay(undefined);
+        writePlace({ vista: null, dia: null });
         setSelectedBusiness(id);
         rememberBusinessSelection(user.id, id);
         pendingFocus.current = "business-title";
@@ -137,13 +149,13 @@ export default function DashboardPage() {
     }
 
     function requestTabChange(id: Tab) {
-        setAgendaDay(undefined);
         if (id !== tab) requestAvailabilityExit({ kind: "tab", id });
     }
 
     function openAgendaDay(day: string) {
-        setAgendaDay(day);
         setTab("appointments");
+        // Agenda se abre en el día que indica la dirección.
+        writePlace({ dia: day });
         pendingFocus.current = "business-title";
     }
 
@@ -302,7 +314,7 @@ export default function DashboardPage() {
                     key={`${business.id}:${tab}`}
                     title={current.label}
                     initialView={tab === "reservations" ? "list" : "day"}
-                    initialDay={tab === "appointments" ? agendaDay : undefined}
+                    remember
                     onOpenDay={openAgendaDay}
                     ownerId={user.id}
                     businessId={business.id}
