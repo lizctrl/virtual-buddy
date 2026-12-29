@@ -137,16 +137,15 @@ describe("VB-40 continuous date selection", () => {
         // Miércoles 30 de diciembre de 2026.
         expect(presets("2026-12-30", false)).toEqual([
             { unit: "Día", periods: [{ label: "Hoy", start: "2026-12-30", end: "2026-12-30" }, { label: "Mañana", start: "2026-12-31", end: "2026-12-31" }] },
-            { unit: "Semana", periods: [{ label: "Esta semana", start: "2026-12-30", end: "2027-01-03" }, { label: "Próxima semana", start: "2027-01-04", end: "2027-01-10" }] },
-            { unit: "Mes", periods: [{ label: "Resto de diciembre", start: "2026-12-30", end: "2026-12-31" }, { label: "Todo enero", start: "2027-01-01", end: "2027-01-31" }] },
-            { unit: "Otro", periods: [{ label: "Próximos 15 días", start: "2026-12-30", end: "2027-01-13" }] }
+            { unit: "Semana", periods: [{ label: "Esta semana", start: "2026-12-30", end: "2027-01-03" }] },
+            { unit: "Otro", periods: [{ label: "Próximos 15 días", start: "2026-12-30", end: "2027-01-13" }] },
+            { unit: "Mes", periods: [{ label: "Resto del mes", start: "2026-12-30", end: "2026-12-31" }, { label: "Mes siguiente", start: "2027-01-01", end: "2027-01-31" }] }
         ]);
         expect(find("2026-12-30", true, "Esta semana")).toMatchObject({ start: "2026-12-31", end: "2027-01-03" });
-        // Domingo: la semana ya termina y la próxima empieza mañana.
-        expect(labels("2026-12-27", false).slice(0, 2)).toEqual([["Hoy", "Mañana"], ["Próxima semana"]]);
-        expect(find("2026-12-27", true, "Próxima semana")).toMatchObject({ start: "2026-12-28", end: "2027-01-03" });
-        expect(labels("2026-12-30", true)).toEqual([["Mañana"], ["Esta semana", "Próxima semana"], ["Todo enero"], ["Próximos 15 días"]]);
-        expect(find("2028-01-31", false, "Todo febrero")).toMatchObject({ end: "2028-02-29" });
+        // Domingo: esta semana ya termina, no se ofrece.
+        expect(labels("2026-12-27", false).slice(0, 2)).toEqual([["Hoy", "Mañana"], []]);
+        expect(labels("2026-12-30", true)).toEqual([["Mañana"], ["Esta semana"], ["Próximos 15 días"], ["Mes siguiente"]]);
+        expect(find("2028-01-31", false, "Mes siguiente")).toMatchObject({ end: "2028-02-29" });
         for (const preset of presets("2026-07-01", false).flatMap(row => row.periods)) expect(range(preset.start, preset.end, new Date("2026-07-01T18:00:00Z")).error).toBe("");
     });
 });

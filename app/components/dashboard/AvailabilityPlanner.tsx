@@ -354,7 +354,7 @@ export default function AvailabilityPlanner({ businessId, onDraftStateChange: no
         const seen = new Map<string, Marker["tone"]>();
         return (
             <div className={`overflow-hidden border border-line bg-white ${compact ? "rounded-2xl" : "rounded-card"}`}>
-                <div className={compact ? "px-3" : "px-3 sm:px-5"}><CalendarToolbar compact={compact} label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
+                <div className={compact ? "px-3" : "px-3 sm:px-5"}><CalendarToolbar compact={compact} atStart={selecting && dayKey(month).slice(0, 7) <= today.slice(0, 7)} label={monthName.format(month)} onMove={offset => changeMonth(offset, selecting)} onToday={() => {
                     setMonth(parseDay(`${today.slice(0, 7)}-01`)!);
                     if (!selecting) setSelected(today);
                 }} /></div>

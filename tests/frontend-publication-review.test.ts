@@ -26,6 +26,7 @@ function setup(selected = dates, group = false) {
     }));
 }
 async function review() {
+    await userEvent.click(screen.getByRole("button", { name: "Días sueltos" }));
     await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
     return screen.getByRole("region", { name: "Revisa antes de publicar" });
@@ -121,10 +122,10 @@ describe("VB-40 dated publication review", () => {
     it("picks a period with two taps in any order, drops one day and publishes the rest", async () => {
         setup();
         const day = (name: string) => screen.getByRole("button", { name });
-        await userEvent.click(day("Elegir inicio y fin"));
+        expect(day("Inicio y fin").getAttribute("aria-pressed")).toBe("true");
         await userEvent.click(day("2099-01-06"));
-        expect(screen.getByRole("status").textContent).toContain("Ahora toca el último día");
-        expect((day("Guardar disponibilidad") as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByRole("group", { name: "Inicio y fin elegidos" }).textContent).toBe("Desdemar 6 eneHastaSolo ese día");
+        expect(screen.getByText("Toca el último día, o sigue si es solo ese.")).toBeTruthy();
         await userEvent.click(day("2099-01-04"));
         expect(screen.getByRole("status").textContent).toContain("3 días: del domingo 4 al martes 6 de enero");
         await userEvent.click(day("2099-01-05"));
@@ -139,13 +140,30 @@ describe("VB-40 dated publication review", () => {
         await userEvent.click(day("Confirmar publicación"));
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ dates: ["2099-01-04", "2099-01-06"] }));
     });
+    it("changes only the end, starts over from the beginning and picks loose days", async () => {
+        setup();
+        const day = (name: string | RegExp) => screen.getByRole("button", { name });
+        const ends = () => screen.getByRole("group", { name: "Inicio y fin elegidos" }).textContent;
+        await userEvent.click(day("2099-01-03")); await userEvent.click(day("2099-01-05"));
+        expect(ends()).toBe("Desdesáb 3 eneHastalun 5 ene");
+        await userEvent.click(day(/^Hasta/)); expect(screen.getByRole("status").textContent).toContain("1 día");
+        await userEvent.click(day("2099-01-06")); expect(screen.getByRole("status").textContent).toContain("4 días");
+        await userEvent.click(day(/^Desde/)); expect(ends()).toBe("DesdePrimer díaHastaÚltimo día");
+        // El mismo día dos veces lo quita.
+        await userEvent.click(day("2099-01-04")); await userEvent.click(day("2099-01-04")); expect(ends()).toContain("Primer día");
+        await userEvent.click(day("2099-01-03")); await userEvent.click(day("Días sueltos"));
+        await userEvent.click(day("2099-01-06"));
+        expect(screen.getByRole("status").textContent).toContain("2 días");
+        expect(day("2099-01-04").getAttribute("aria-pressed")).toBe("false");
+        expect(screen.queryByRole("group", { name: "Inicio y fin elegidos" })).toBeNull();
+        await userEvent.click(day("Inicio y fin")); expect(ends()).toContain("Primer día");
+    });
     it("rejects a period over 62 days, keeping the first day to correct it", async () => {
         setup();
-        await userEvent.click(screen.getByRole("button", { name: "Elegir inicio y fin" }));
         await userEvent.click(screen.getByRole("button", { name: "2099-01-04" }));
         await userEvent.click(screen.getByRole("button", { name: "2099-04-06" }));
         expect(screen.getByRole("alert").textContent).toContain("hasta 62 días");
-        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario personalizado" }));
+        expect(screen.getByRole("status").textContent).toContain("1 día: el domingo 4 de enero");
         expect(apiPost).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: "2099-01-05" }));
         expect(screen.queryByRole("alert")).toBeNull();
@@ -155,7 +173,7 @@ describe("VB-40 dated publication review", () => {
         vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T04:00:00Z") });
         try {
             setup();
-            await userEvent.click(screen.getByRole("button", { name: "Todo enero" }));
+            await userEvent.click(screen.getByRole("button", { name: "Mes siguiente" }));
             expect(screen.getByRole("status").textContent).toContain("31 días: del viernes 1 al domingo 31 de enero");
             const sunday = screen.getByRole("button", { name: "Domingo" });
             await userEvent.click(sunday);
@@ -166,13 +184,14 @@ describe("VB-40 dated publication review", () => {
             await userEvent.click(sunday);
             expect(screen.getByRole("status").textContent).toContain("15 días");
             await userEvent.click(sunday);
-            await userEvent.click(screen.getByRole("button", { name: "Próxima semana" }));
-            expect(screen.getByRole("status").textContent).toContain("6 días: del lunes 28 de diciembre al sábado 2 de enero");
+            // Domingo a las 10 p. m.: ya no caben hoy ni esta semana.
+            expect(within(screen.getByRole("group", { name: "O usa un atajo" })).getAllByRole("button").map(button => button.firstElementChild?.textContent))
+                .toEqual(["Mañana", "Próximos 15 días", "Resto del mes", "Mes siguiente"]);
             // Un solo día no necesita elegir días de la semana.
             await userEvent.click(screen.getByRole("button", { name: "Mañana" }));
             expect(screen.getByRole("status").textContent).toContain("1 día: el lunes 28 de diciembre");
             expect(screen.queryByRole("button", { name: "Domingo" })).toBeNull();
-            await userEvent.click(screen.getByRole("button", { name: "Todo enero" }));
+            await userEvent.click(screen.getByRole("button", { name: "Mes siguiente" }));
             await userEvent.click(screen.getByRole("button", { name: "Empezar de nuevo" }));
             expect(screen.queryByRole("button", { name: "Domingo" })).toBeNull();
             expect((screen.getByRole("button", { name: "Guardar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);

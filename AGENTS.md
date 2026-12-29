@@ -352,6 +352,12 @@ message is rejected at `git commit` time. Bypass deliberately with
   removed from the day detail (`LegacyHours`).
 - "Agregar fechas" picks days on one calendar with one-tap periods
   (`periodPresets`); do not bring back a Desde/Hasta pair of calendars.
+  "Inicio y fin" is the default way and comes first (owner's request,
+  2026-12-29): one tapped day is already valid and the second tap makes the
+  range; Desde/Hasta are buttons that restart or change the end. "Días sueltos"
+  toggles days one by one. Presets are shortcuts after them, in the
+  owner's order: Hoy, Mañana, Esta semana, Próximos 15 días, Resto del mes, Mes
+  siguiente.
   Days and hours sit side by side from `lg`; below it they are two steps. The
   summary and save button stay in a sticky bar; the pair must fit in 1440x787.
 - Business blocks are made and removed on the same calendar ("Bloquear

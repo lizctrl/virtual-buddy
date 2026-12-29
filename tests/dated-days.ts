@@ -14,7 +14,6 @@ export const chosen = (date: number) => dayCell(date).getAttribute("aria-pressed
 
 /** Next month, from the 4th to the 6th without the 5th: two dates, using the real calendar. */
 export async function pickTwoDates() {
-    await userEvent.click(screen.getByRole("button", { name: "Elegir inicio y fin" }));
     await userEvent.click(screen.getByRole("button", { name: "mes siguiente" }));
     await userEvent.click(dayCell(4));
     await userEvent.click(dayCell(6));

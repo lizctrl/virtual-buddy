@@ -25,8 +25,6 @@ export function datedRangeSelection(start: string, end: string, now = new Date()
     return { error: "", dates };
 }
 
-const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", timeZone: "UTC" });
-
 const shortDay = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const shortMonth = new Intl.DateTimeFormat("es-CR", { month: "short", timeZone: "UTC" });
 
@@ -51,14 +49,13 @@ export function periodPresets(today: string, skipToday: boolean) {
     return [
         { unit: "Día", periods: [...(skipToday ? [] : [{ label: "Hoy", ...only(0) }]), { label: "Mañana", ...only(1) }] },
         { unit: "Semana", periods: [
-            ...(first < sunday ? [{ label: "Esta semana", start, end: dayKey(day(sunday)) }] : []),
-            { label: "Próxima semana", start: dayKey(day(sunday + 1)), end: dayKey(day(sunday + 7)) }
+            ...(first < sunday ? [{ label: "Esta semana", start, end: dayKey(day(sunday)) }] : [])
         ] },
+        { unit: "Otro", periods: [{ label: "Próximos 15 días", start, end: dayKey(day(first + 14)) }] },
         { unit: "Mes", periods: [
-            ...(start < monthEnd ? [{ label: `Resto de ${monthName.format(base)}`, start, end: monthEnd }] : []),
-            { label: `Todo ${monthName.format(month(1, 1))}`, start: dayKey(month(1, 1)), end: dayKey(month(2, 0)) }
-        ] },
-        { unit: "Otro", periods: [{ label: "Próximos 15 días", start, end: dayKey(day(first + 14)) }] }
+            ...(start < monthEnd ? [{ label: "Resto del mes", start, end: monthEnd }] : []),
+            { label: "Mes siguiente", start: dayKey(month(1, 1)), end: dayKey(month(2, 0)) }
+        ] }
     ];
 }
 

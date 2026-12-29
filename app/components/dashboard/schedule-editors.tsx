@@ -25,7 +25,11 @@ const stepTitle = "shrink-0 rounded font-semibold focus-visible:outline-2 focus-
 export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-white lg:min-h-10 xl:flex-none";
 /** Cada paso tiene su tono; el que toca lleva además el borde petróleo. */
 const panel = (tone: string, active: boolean) => `min-w-0 rounded-2xl p-3 ring-1 transition-shadow max-sm:-mx-2 sm:p-4 xl:p-5 ${tone} ${active ? "ring-brand-300" : "ring-line/60"}`;
-const periodChoice = "flex min-h-12 min-w-0 flex-col justify-center rounded-xl border border-line bg-white px-3.5 py-1.5 text-left text-sm leading-tight font-semibold text-neutral-800 transition-colors hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white";
+const pressed = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
+const periodChoice = `inline-flex min-h-11 items-center rounded-full border border-line bg-white px-3.5 text-sm font-medium text-neutral-800 hover:border-brand-300 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white xl:min-h-9 xl:w-full xl:justify-between xl:gap-2 xl:rounded-none xl:border-0 xl:px-3 ${pressed} xl:focus-visible:-outline-offset-2`;
+const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-neutral-700 hover:text-ink aria-pressed:bg-white aria-pressed:text-brand-800 aria-pressed:shadow-sm xl:min-h-9 ${pressed}`;
+/** Desde y Hasta: la casilla con borde petróleo es la que llena el próximo toque. */
+const rangeEnd = (next: boolean) => `flex min-h-14 min-w-0 flex-col justify-center rounded-xl border bg-white px-3 py-1.5 text-left leading-tight disabled:cursor-default ${pressed} ${next ? "border-brand ring-1 ring-brand" : "border-line enabled:hover:border-brand-300"}`;
 const saveBar = "sticky bottom-0 z-20 md:-bottom-6 lg:-bottom-8 -mx-4 -mb-4 space-y-3 rounded-b-card border-t border-line bg-white px-4 py-3 shadow-[0_-10px_24px_-18px_rgb(16_40_45/0.35)] sm:-mx-5 sm:-mb-5 sm:px-5";
 const weekdayChoice = "h-11 max-w-14 min-w-9 flex-1 rounded-full xl:size-10 xl:flex-none border border-line bg-white text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
 
@@ -166,7 +170,8 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     // Con un período elegido, los días de la semana se quitan o devuelven en bloque.
     const [period, setPeriod] = useState<{ label: string; start: string; end: string } | null>(null);
     const [closedWeekdays, setClosedWeekdays] = useState<number[]>([]);
-    const [picking, setPicking] = useState(false);
+    // Primero se ofrece inicio y fin; los días sueltos se tocan uno por uno.
+    const [way, setWay] = useState<"range" | "loose">("range");
     const [periodError, setPeriodError] = useState("");
     const [hours, setHours] = useState(entry?.hours ?? (initialMode === "GROUP" ? [{ start: "15:00" }] : firstHours));
     const [serviceId, setServiceId] = useState(entry?.service.id ?? (services.length === 1 ? services[0].id : 0));
@@ -216,23 +221,45 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const today = calendarDate(new Date());
     const presets = periodPresets(today, datedSchedulePreview([today], mode === "EXACT" ? "EXACT" : "INTERVALS", hours, service?.durationMinutes || 30).error !== "");
     const sortedDates = [...dates].sort();
+    // Quitar un día de la orilla no cambia el período elegido.
+    const rangeStart = period?.start ?? sortedDates[0], rangeLast = period?.end ?? sortedDates.at(-1)!;
 
     function choosePeriod(next: { label: string; start: string; end: string }) {
         const open = rangeWeekdays.map(day => day.value).filter(day => !closedWeekdays.includes(day));
         const selection = datedRangeSelection(next.start, next.end, new Date(), next.start === next.end ? undefined : open);
         setPeriodError(selection.error);
         if (selection.error) return;
-        setPicking(false);
+        setWay("range");
         setPeriod(next);
         setDates(selection.dates);
     }
 
     function pickDay(day: string) {
         setPeriodError("");
-        if (single) setDates([day]);
-        else if (!picking) setDates(current => current.includes(day) ? current.filter(date => date !== day) : [...current, day]);
-        else if (!dates.length) setDates([day]);
-        else choosePeriod({ label: "", start: day < dates[0] ? day : dates[0], end: day < dates[0] ? dates[0] : day });
+        if (single) { setDates([day]); return; }
+        if (way === "loose") { setDates(current => current.includes(day) ? current.filter(date => date !== day) : [...current, day]); return; }
+        // Un día solo ya vale; el segundo toque lo convierte en un período.
+        const first = dates.length === 1 && (!period || period.start === period.end) ? dates[0] : "";
+        if (first && first !== day) { choosePeriod({ label: "", start: day < first ? day : first, end: day < first ? first : day }); return; }
+        const next = dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day];
+        if (next.length) setDates(next);
+        else clearDates();
+    }
+
+    function chooseWay(next: "range" | "loose") {
+        if (next === way) return;
+        const kept = dates.length === 1 || next === "loose" ? dates : [];
+        clearDates();
+        setDates(kept);
+        setWay(next);
+    }
+
+    /** Conserva el inicio y espera otro último día. */
+    function changeEnd() {
+        const start = rangeStart;
+        setPeriod(null);
+        setPeriodError("");
+        setDates([start]);
     }
 
     function toggleWeekday(value: number) {
@@ -247,28 +274,29 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         setDates([]);
         setPeriod(null);
         setClosedWeekdays([]);
-        setPicking(false);
         setPeriodError("");
     }
 
-    const daysText = picking ? dates.length ? `Desde ${dayRangeText(dates[0], dates[0])}. Ahora toca el último día.` : "Toca el primer día y luego el último."
-        : !dates.length ? single ? "Elige una fecha en el calendario." : "Elige un período o toca los días."
+    const oneDay = !single && way === "range" && dates.length === 1;
+    const daysHelp = single ? "Toca un día del calendario." : way === "loose" ? "Toca cada día que quieras abrir."
+        : !dates.length ? "Toca el primer día y luego el último." : oneDay ? "Toca el último día, o sigue si es solo ese." : "Toca un día para quitarlo o volver a ponerlo.";
+    const daysText = !dates.length ? single ? "Elige una fecha en el calendario." : way === "loose" ? "Toca los días que quieras abrir." : "Toca el primer día y luego el último."
         : single ? `${dayRangeText(dates[0], dates[0])[0].toUpperCase()}${dayRangeText(dates[0], dates[0]).slice(1)}`
         : `${dates.length} ${dates.length === 1 ? "día" : "días"}: ${dayRangeText(sortedDates[0], sortedDates.at(-1)!)}`;
     const hoursText = group ? endTime && `${spokenTime(toMinutes(hours[0].start))} a ${spokenTime(toMinutes(endTime))}`
         : hours.filter(hour => hour.start).map(hour => hour.end ? `${spokenTime(toMinutes(hour.start))} a ${spokenTime(toMinutes(hour.end))}` : spokenTime(toMinutes(hour.start))).join(", ").replace(/, ([^,]*)$/, " y $1");
     const basics = !services.length ? "Crea un servicio en Servicios antes de publicar." : !service ? "Falta elegir un servicio." : !venue ? venues.some(item => item.state) ? "Falta elegir un lugar de atención." : "Falta agregar un lugar de atención." : "";
-    const detail = occupied > 0 ? "Ya tiene reservas: no se puede cambiar hasta resolverlas." : basics || (picking || !dates.length ? "Falta elegir los días." : group
+    const detail = occupied > 0 ? "Ya tiene reservas: no se puede cambiar hasta resolverlas." : basics || (!dates.length ? "Falta elegir los días." : group
         ? !validStart ? "Falta la hora de inicio." : !validDuration ? `La duración va de 1 a ${maxDuration} minutos.` : !validEnd ? "La sesión debe terminar el mismo día." : !validCapacity ? "Indica cuántas personas caben."
             : `${durationMinutes} min · ${capacity} ${Number(capacity) === 1 ? "cupo" : "cupos"}`
         : preview!.error || `${preview!.turns} ${preview!.turns === 1 ? "turno previsto" : "turnos previstos"} de ${service!.durationMinutes} min`);
     // La barra dice primero lo siguiente que hay que hacer.
-    const chosenDays = !picking && dates.length > 0;
+    const chosenDays = dates.length > 0;
     const current = basics ? 1 : chosenDays ? 3 : 2;
     const stateOf = (number: number) => number === current ? "current" as const : (number === 1 ? !basics : number === 2 && chosenDays) ? "done" as const : "next" as const;
-    const headline = basics && !chosenDays && !picking ? basics : daysText;
+    const headline = basics && !chosenDays ? basics : daysText;
     const nextStep = occupied > 0 || chosenDays ? detail : headline === basics ? "Paso 1 de 3" : basics || "Paso 2 de 3";
-    const weeklyNote = !group && !basics && !picking && dates.length && !preview?.error && !occupied ? replace ? " · Reemplaza tu horario habitual en todo el negocio" : hasWeekly ? " · Se suma a tu horario habitual" : "" : "";
+    const weeklyNote = !group && !basics && dates.length && !preview?.error && !occupied ? replace ? " · Reemplaza tu horario habitual en todo el negocio" : hasWeekly ? " · Se suma a tu horario habitual" : "" : "";
 
     function showStep(next: "days" | "hours") {
         setStep(next);
@@ -310,7 +338,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
 
     async function save(event: FormEvent) {
         event.preventDefault();
-        if (submitting.current || review || picking) return;
+        if (submitting.current || review) return;
         if (group && (dates.length !== 1 || !service || !venue)) {
             setError("Selecciona un servicio, un lugar activo y una fecha para la sesión.");
             return;
@@ -370,26 +398,45 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 lg:min-h-12">
                             <h3 id={`${reviewId}-days`} ref={daysTitle} tabIndex={-1} className={`${stepTitle} mr-auto`}><StepNumber state={stateOf(2)}>2</StepNumber>{single ? "Elige la fecha" : "Elige los días"}</h3>
                             {!single && chosenDays && <button type="button" className="min-h-11 shrink-0 lg:min-h-7 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700" onClick={clearDates}>Empezar de nuevo</button>}
-                            {!single && period && period.start < period.end ? <div role="group" aria-label="Días de la semana que atiendes" className="flex w-full flex-wrap items-center gap-1 xl:gap-1.5">
-                            <span className="w-full text-sm text-neutral-700 xl:w-auto">¿Algún día no atiendes?</span>
-                            {rangeWeekdays.map(day => <button key={day.value} type="button" aria-label={day.label} aria-pressed={!closedWeekdays.includes(day.value)} onClick={() => toggleWeekday(day.value)}
-                                className={weekdayChoice}>{day.label.slice(0, 3)}</button>)}
+                            <p className="w-full text-sm text-neutral-600">{daysHelp}</p>
                         </div>
-                                : <p className="w-full text-sm text-neutral-600">{picking ? daysText : single ? "Toca un día del calendario." : "Un período completo o los días que quieras."}</p>}
-                        </div>
-                        <div className={single ? "" : "grid gap-3 xl:grid-cols-[11.5rem_minmax(0,1fr)]"}>
-                            {!single && <div role="group" aria-label="Períodos" className="grid grid-cols-2 content-start gap-2 xl:grid-cols-1 xl:gap-1.5">
-                                {presets.flatMap(({ periods }) => periods).map((preset, index) => <button key={preset.label} type="button" className={periodChoice} aria-pressed={period?.label === preset.label}
-                                    aria-labelledby={`${reviewId}-period-${index}`} aria-describedby={`${reviewId}-range-${index}`} onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>
-                                    <span id={`${reviewId}-period-${index}`}>{preset.label}</span>
-                                    <span id={`${reviewId}-range-${index}`} className="text-xs font-normal">{shortRange(preset.start, preset.end)}</span>
-                                </button>)}
-                                <button type="button" className={periodChoice} aria-pressed={picking || period?.label === ""} aria-labelledby={`${reviewId}-free`} aria-describedby={`${reviewId}-free-help`} onClick={() => { clearDates(); setPicking(true); }}>
-                                    <span id={`${reviewId}-free`}>Elegir inicio y fin</span>
-                                    <span id={`${reviewId}-free-help`} className="text-xs font-normal">{period?.label === "" ? shortRange(period.start, period.end) : "Toca dos días"}</span>
-                                </button>
+                        <div className={single ? "" : "grid gap-3 xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-4"}>
+                            {!single && <div className="min-w-0 space-y-3">
+                                <div role="group" aria-label="Cómo elegir los días" className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-200/60 p-1">
+                                    <button type="button" className={wayChoice} aria-pressed={way === "range"} onClick={() => chooseWay("range")}>Inicio y fin</button>
+                                    <button type="button" className={wayChoice} aria-pressed={way === "loose"} onClick={() => chooseWay("loose")}>Días sueltos</button>
+                                </div>
+                                {way === "range" && <div role="group" aria-label="Inicio y fin elegidos" className="grid grid-cols-2 gap-2">
+                                    <button type="button" className={rangeEnd(!dates.length)} disabled={!dates.length} onClick={clearDates}>
+                                        <span className="text-xs text-neutral-600">Desde</span>
+                                        <span className="text-sm font-semibold text-ink">{dates.length ? shortRange(rangeStart, rangeStart) : "Primer día"}</span>
+                                    </button>
+                                    <button type="button" className={rangeEnd(oneDay)} disabled={!dates.length || oneDay} onClick={changeEnd}>
+                                        <span className="text-xs text-neutral-600">Hasta</span>
+                                        <span className={`text-sm ${dates.length > 1 ? "font-semibold text-ink" : "text-neutral-700"}`}>{dates.length > 1 ? shortRange(rangeLast, rangeLast) : oneDay ? "Solo ese día" : "Último día"}</span>
+                                    </button>
+                                </div>}
                             </div>}
-                            <div className="min-w-0">{calendar(dates, pickDay)}</div>
+                            <div className={single ? "min-w-0" : "min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1"}>
+                                {calendar(dates, pickDay)}
+                                {!single && period && period.start < period.end && <div role="group" aria-label="Días de la semana que atiendes" className="mt-3">
+                                    <p className="mb-1.5 text-sm text-neutral-700">¿Algún día no atiendes?</p>
+                                    <div className="flex flex-wrap gap-1 xl:justify-between">
+                                        {rangeWeekdays.map(day => <button key={day.value} type="button" aria-label={day.label} aria-pressed={!closedWeekdays.includes(day.value)} onClick={() => toggleWeekday(day.value)}
+                                            className={weekdayChoice}>{day.label.slice(0, 3)}</button>)}
+                                    </div>
+                                </div>}
+                            </div>
+                            {!single && <div role="group" aria-labelledby={`${reviewId}-periods`} className="min-w-0">
+                                <p id={`${reviewId}-periods`} className="mb-1.5 text-sm text-neutral-600">O usa un atajo</p>
+                                <div className="flex flex-wrap gap-1.5 xl:block xl:divide-y xl:divide-line xl:overflow-hidden xl:rounded-xl xl:border xl:border-line xl:bg-white">
+                                    {presets.flatMap(({ periods }) => periods).map((preset, index) => <button key={preset.label} type="button" className={periodChoice} aria-pressed={period?.label === preset.label}
+                                        aria-labelledby={`${reviewId}-period-${index}`} aria-describedby={`${reviewId}-range-${index}`} onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>
+                                        <span id={`${reviewId}-period-${index}`}>{preset.label}</span>
+                                        <span id={`${reviewId}-range-${index}`} className="hidden text-xs font-normal opacity-80 xl:inline">{shortRange(preset.start, preset.end)}</span>
+                                    </button>)}
+                                </div>
+                            </div>}
                         </div>
                         {periodError && <p role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{periodError}</p>}
                     </section>
@@ -420,15 +467,15 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     {error && !review && errorMessage}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
-                            <p className="font-semibold text-neutral-900">{headline}{!picking && dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText.replace(/ ([apm])\./g, "\u00a0$1.")}</span>}</p>
+                            <p className="font-semibold text-neutral-900">{headline}{dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText.replace(/ ([apm])\./g, "\u00a0$1.")}</span>}</p>
                             <p className="text-neutral-600">{nextStep}<span className={replace ? "" : "max-sm:hidden"}>{weeklyNote}</span></p>
                         </div>
                         <div className="flex gap-2 max-sm:w-full">
                             <button type="button" className={`${panelSecondary} ${step === "hours" ? "max-lg:hidden" : ""}`} onClick={onClose}>Cancelar</button>
                             {step === "days"
-                                ? <button type="button" className={`${panelPrimary} max-sm:flex-1 lg:hidden`} disabled={picking || !dates.length || basics !== ""} onClick={() => showStep("hours")}>Seguir con las horas</button>
+                                ? <button type="button" className={`${panelPrimary} max-sm:flex-1 lg:hidden`} disabled={!dates.length || basics !== ""} onClick={() => showStep("hours")}>Seguir con las horas</button>
                                 : <button type="button" className={`${panelSecondary} lg:hidden`} onClick={() => showStep("days")}>Cambiar días</button>}
-                            <button ref={saveButton} className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || picking || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
+                            <button ref={saveButton} className={`${panelPrimary} max-sm:flex-1 ${step === "days" ? "max-lg:hidden" : ""}`} disabled={(group && (!validCapacity || !validEnd || occupied > 0)) || !dates.length || basics !== ""}>{busy ? "Guardando…" : group ? "Guardar evento" : "Guardar disponibilidad"}</button>
                         </div>
                     </div>
                 </div>
