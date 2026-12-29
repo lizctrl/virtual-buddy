@@ -15,6 +15,7 @@ import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/comm
 // TECH-003: bad input must get a controlled 4xx from the handler itself, never a 5xx or leaked Prisma text.
 // Each probe starts from a valid request built on real fixtures and breaks one value at a time, so it
 // passes the shared input boundary and reaches the route logic.
+vi.stubEnv("CRON_SECRET", "fuzz-cron-secret");
 vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getCurrentUser: vi.fn() }));
 
 type Handler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
@@ -29,7 +30,9 @@ const publicHandlers = new Set([
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
     "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
     // The unguessable link is the credential: calendar apps cannot sign in.
-    "GET /v1/calendar-feed/[token]"
+    "GET /v1/calendar-feed/[token]",
+    // The scheduler has no session: it sends CRON_SECRET (tests/whatsapp-reminders.test.ts).
+    "GET /v1/reminders/send"
 ]);
 
 const badIds = ["abc", "-1", "0", "1.5", "99999999999", missingId];
@@ -118,7 +121,7 @@ async function freshFixtures() {
     };
 }
 
-type Base = { query: string; body: Record<string, unknown> | undefined };
+type Base = { query: string; body: Record<string, unknown> | undefined; headers?: Record<string, string> };
 type Change = { param?: [string, string]; query?: [string, string]; body?: unknown };
 
 async function freeSlot(dated: boolean) {
@@ -143,6 +146,8 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "POST /v1/admin/commerce":
             await grantFixtureSuperAdmin(owner.id);
             return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
+        case "PUT /v1/reminders": return body({ active: false });
+        case "GET /v1/reminders/send": return { query: "", body: undefined, headers: { Authorization: "Bearer fuzz-cron-secret" } };
         case "GET /v1/owner/insights":
         case "GET /v1/owner/overview": return { query: scope, body: undefined };
         case "POST /v1/business":
@@ -190,7 +195,7 @@ async function probe(c: (typeof cases)[number], base: Base, change: Change = {})
     const url = "http://test" + c.route.replace(/\[(\w+)\]/g, (_, name) => encodeURIComponent(values[name])) + search;
     const body = c.method === "GET" ? undefined : "body" in change ? change.body : base.body;
     const request = new NextRequest(url, {
-        method: c.method,
+        method: c.method, headers: base.headers,
         ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) })
     });
     const before = vi.mocked(getCurrentUser).mock.calls.length;

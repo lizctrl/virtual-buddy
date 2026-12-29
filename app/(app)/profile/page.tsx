@@ -9,6 +9,7 @@ import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-s
 import { apiGet, apiPost, apiPut } from "@/app/lib/api/client";
 import { profileFields } from "@/app/lib/profile-form";
 import { parseProfilePicture } from "@/app/lib/profile-picture";
+import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
 import type { User } from "@/app/types/types";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
@@ -243,6 +244,8 @@ export default function ProfilePage() {
                         {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className={failedNotice}>{saveError}</p>}
                     </form>
                 </PanelSection>
+                {/* A new phone needs a new acceptance. */}
+                <WhatsappReminders key={user.phone} />
             </div>}
         </section>
     );

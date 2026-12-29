@@ -23,6 +23,7 @@ model User {
   profiles     Profile[]
   legalAcceptances LegalAcceptance[]
   calendarFeed CalendarFeed?
+  whatsappConsents WhatsappConsent[]
 
   @@map("users")
 }
@@ -53,6 +54,43 @@ model CalendarFeed {
   user User @relation(fields: [userId], references: [id])
 
   @@map("calendar_feeds")
+}
+
+/// Each time a person accepts WhatsApp reminders, for that number only. Turning them off closes the row.
+model WhatsappConsent {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  phone      String    @db.VarChar(15)
+  version    String
+  acceptedAt DateTime  @default(now())
+  revokedAt  DateTime?
+  state      Boolean   @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, state])
+  @@map("whatsapp_consents")
+}
+
+/// One reminder per appointment and time: moving the appointment allows a new one.
+model AppointmentReminder {
+  id            Int      @id @default(autoincrement())
+  appointmentId Int
+  dueDate       DateTime
+  /// SENDING, SENT, RETRY or FAILED. A row left in SENDING is never sent again.
+  status        String
+  attempts      Int      @default(1)
+  messageId     String?
+  errorCode     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  state         Boolean  @default(true)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@unique([appointmentId, dueDate])
+  @@index([createdAt])
+  @@map("appointment_reminders")
 }
 
 model Catalog {
@@ -138,6 +176,7 @@ model Appointment {
   flexibleSlot FlexibleSlot? @relation(fields: [flexibleSlotId], references: [id], onDelete: Restrict)
 
   notifications Notification[]
+  reminders AppointmentReminder[]
 
   user    User    @relation(fields: [userId], references: [id])
   service Service @relation(fields: [serviceId], references: [id])

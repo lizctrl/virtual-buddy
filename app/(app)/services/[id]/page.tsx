@@ -11,6 +11,7 @@ import Button from "@/app/components/ui/Button";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import PublicShare from "@/app/components/directory/PublicShare";
 import { apiGet, apiPost } from "@/app/lib/api/client";
+import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
 import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
 import { panelPrimary } from "@/app/components/dashboard/panel-styles";
 import { slotTime } from "@/app/components/calendar/TimeSlotPicker";
@@ -182,6 +183,7 @@ function Booking({ id }: { id: string }) {
                                     </PanelSection>
                                 </div>
                                 <div className="max-w-3xl">
+                                <WhatsappReminders startsAt={confirmation.appointment.dueDate} />
                                 <AppointmentDownload event={{
                                     id: confirmation.appointment.id, serviceName: options.service.name, businessName: options.service.business,
                                     startsAt: confirmation.appointment.dueDate, endsAt: confirmation.appointment.endsAt, status: confirmation.appointment.status

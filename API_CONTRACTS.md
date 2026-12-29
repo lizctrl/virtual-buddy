@@ -231,3 +231,11 @@ Ampliación local pedida por la PO; German debe revisarla antes de publicar. Sin
 - `services`: por moneda, los 5 servicios con mayor suma del precio guardado en citas confirmadas del período.
 
 `freeTime` y `awayClients` no dependen de `from`/`to`. `freeTime` consulta cada servicio activo en secuencia: medir con negocios de muchos servicios antes de publicar.
+
+## Recordatorios por WhatsApp — 2026-12-29
+
+Construidos y apagados; German debe revisarlos. SQL aditivo `prisma/proposals/0008_whatsapp-reminders.sql`, necesario antes de desplegar. Guía: docs/RECORDATORIOS_WHATSAPP.md.
+
+- `GET /reminders` (sesión): `{available, active, phone}`. `available` es falso con la función apagada.
+- `PUT /reminders` `{active: boolean}`: 400 sin teléfono válido, 409 al activar con la función apagada. Desactivar siempre funciona.
+- `GET /reminders/send`: solo para el programador, con `Authorization: Bearer CRON_SECRET`; sin secreto configurado responde 401. Devuelve `{enabled, sent, failed, overLimit, stopped}`.

@@ -702,3 +702,11 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 - Estadísticas usa `GET /owner/insights` (horas libres, clientes que no han vuelto, cancelaciones y servicios que más dejan) mediante `useOwnerInsights` en OwnerInsights.tsx. Contrato en API_CONTRACTS.md; `listFreeTime` reutiliza `availableSlots`: no crear otro cálculo de disponibilidad.
 - Inicio no pide estos datos. Horas libres mira solo hacia adelante; no presentarla como ocupación histórica, que sigue sin medirse. No afirmar que un cliente asistió: solo se conoce la cita confirmada.
+
+### Recordatorios por WhatsApp — 2026-12-29
+
+- Apagados salvo `WHATSAPP_REMINDERS=on` con token e ID de número. Guía y borrador de privacidad en docs/RECORDATORIOS_WHATSAPP.md. No encender sin el texto legal aprobado y publicado.
+- `sendAppointmentReminders` reclama cada fila de `appointment_reminders` (única por cita y hora) antes de enviar. Una respuesta dudosa no se repite: es preferible perder un aviso que duplicarlo. No registrar teléfonos ni textos.
+- El permiso vale para el número aceptado. Si cambia `reminderConsentText`, cambiar `reminderConsentVersion`.
+- `WhatsappReminders` no muestra nada con la función apagada. No ponerlo en Mis citas.
+- Las pruebas sustituyen `fetch`; nunca deben llegar a graph.facebook.com.
