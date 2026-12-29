@@ -1,66 +1,68 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import Input from "@/app/components/ui/Input";
-import AppIcon from "@/app/components/ui/AppIcon";
+import PanelSection from "@/app/components/dashboard/PanelSection";
 import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
-import { filterHelp, helpSupport, type HelpTopic } from "@/app/lib/help";
+import { filterHelp, helpSupport } from "@/app/lib/help";
+
+const groups = [
+    { topic: "booking", icon: "calendar", tone: "petrol", title: "Reservar y mis citas", text: "Para quienes piden una cita." },
+    { topic: "business", icon: "reservations", tone: "sand", title: "Mi cuenta y mi negocio", text: "Para quienes atienden citas." }
+] as const;
 
 export default function HelpCenter() {
     const [query, setQuery] = useState("");
-    const [topic, setTopic] = useState<HelpTopic>("all");
     const search = useRef<HTMLDivElement>(null);
-    const articles = filterHelp(query, topic);
+    const found = groups.map(group => ({ ...group, articles: filterHelp(query, group.topic) })).filter(group => group.articles.length);
+    const count = found.reduce((total, group) => total + group.articles.length, 0);
     function clear() {
-        setQuery(""); setTopic("all");
+        setQuery("");
         search.current?.querySelector("input")?.focus();
     }
-    return <section aria-labelledby="help-title" className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-line bg-white shadow-card">
-        <header className="border-b border-line bg-white p-4 sm:p-6">
-            <span className="mb-3 inline-flex rounded-xl bg-brand-50 p-3 text-brand-700"><AppIcon name="help" /></span>
-            <h1 id="help-title" className="text-2xl font-bold text-neutral-900">Centro de ayuda</h1>
-            <p className="mt-2 text-sm text-neutral-600">Encuentra cómo reservar, consultar tus citas y gestionar tu negocio.</p>
+    return <section lang="es" aria-labelledby="help-title" className="mx-auto max-w-[90rem]">
+        <header className="mb-5">
+            <h1 id="help-title" className="text-2xl font-bold text-neutral-900">Ayuda</h1>
+            <p className="mt-1 text-sm text-muted">Toca una pregunta para ver la respuesta.</p>
         </header>
-        <div className="space-y-4 p-3 sm:p-6">
-            <section aria-labelledby="help-contact-title" className="rounded-xl border border-brand-200 bg-white p-4 sm:p-5">
-                <h2 id="help-contact-title" className="text-lg font-bold text-neutral-900">Contacta con Virtual Buddy</h2>
-                <p className="mt-1 text-sm text-neutral-600">Para consultas sobre el uso de la aplicación, escríbenos por WhatsApp.</p>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <a href={helpSupport.whatsappUrl} target="_blank" rel="noopener noreferrer" className={`${panelPrimary} max-w-full text-center`}>
-                        Escribir por WhatsApp <span className="sr-only">(abre otra pestaña)</span>
-                    </a>
-                    <span className="text-sm font-semibold text-neutral-700">{helpSupport.phone}</span>
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="min-w-0 space-y-4">
+                <div ref={search}>
+                    <Input id="help-search" type="search" aria-label="Buscar en la ayuda" value={query} maxLength={200}
+                        onChange={event => setQuery(event.target.value)} placeholder="Buscar: cancelar, cupos, horarios…" className="min-h-12 text-base" />
+                    <p role="status" aria-atomic="true" className={query.trim() ? "mt-2 text-sm font-semibold text-neutral-700" : "sr-only"}>
+                        {query.trim() && count > 0 && `${count} ${count === 1 ? "respuesta" : "respuestas"}`}
+                        {!count && "No encontramos esa respuesta."}
+                    </p>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-neutral-600">Se abrirá WhatsApp y tú decides qué enviar. No compartas contraseñas, datos de pago ni notas sensibles de tus citas.</p>
-                <p className="mt-2 text-xs leading-relaxed text-neutral-600">Puedes cancelar una cita desde Mis citas hasta su hora de inicio. Para otros cambios, consulta con el negocio.</p>
-            </section>
-            <div ref={search} className="rounded-xl border border-line bg-white p-4">
-                <Input id="help-search" type="search" label="Buscar en la ayuda" value={query} maxLength={200}
-                    onChange={event => setQuery(event.target.value)} placeholder="Por ejemplo: correo, cupos o bloqueos"
-                    aria-describedby="help-search-hint" className="w-full min-w-0" />
-                <p id="help-search-hint" className="mt-2 text-xs text-neutral-600">Escribe una duda general. No incluyas contraseñas ni datos de tus citas.</p>
-                <div role="group" aria-label="Temas de ayuda" className="mt-4 flex flex-wrap gap-2">
-                    {([["all", "Todos los temas"], ["booking", "Reservar una cita"], ["business", "Mi cuenta y mi negocio"]] as const).map(([value, label]) =>
-                        <button key={value} type="button" className={`${panelSecondary} aria-pressed:bg-brand-700 aria-pressed:text-white`}
-                            aria-pressed={topic === value} onClick={() => setTopic(value)}>{label}</button>)}
-                </div>
+                {!count && <div className="rounded-card border border-line bg-white p-5">
+                    <p className="text-sm text-neutral-700">Prueba con otra palabra o escríbenos por WhatsApp.</p>
+                    <button type="button" className={`${panelSecondary} mt-3`} onClick={clear}>Ver todas las preguntas</button>
+                </div>}
+                {found.map(group => <PanelSection key={group.topic} id={`help-${group.topic}-title`} icon={group.icon} tone={group.tone} title={group.title} text={group.text}>
+                    <div className="-my-4 divide-y divide-line sm:-my-5">
+                        {group.articles.map(article => <details key={article.id} id={`help-${article.id}`} className="group min-w-0">
+                            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-3 text-base font-semibold text-ink hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
+                                <span className="min-w-0 break-words">{article.question}</span>
+                                <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-brand transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                            </summary>
+                            <div className="pb-5">
+                                <p className="max-w-prose text-base leading-relaxed break-words text-neutral-700">{article.answer}</p>
+                                <Link href={article.href} className={`${panelSecondary} mt-3 max-w-full text-center`}>{article.action}</Link>
+                            </div>
+                        </details>)}
+                    </div>
+                </PanelSection>)}
             </div>
-            <p role="status" aria-live="polite" aria-atomic="true" className="px-1 text-sm font-semibold text-neutral-700">
-                {articles.length} {articles.length === 1 ? "respuesta encontrada" : "respuestas encontradas"}
-            </p>
-            {!articles.length && <div className="rounded-xl border border-dashed border-brand-200 bg-white p-5">
-                <h2 className="font-bold text-neutral-900">No encontramos esa respuesta</h2>
-                <p className="mt-1 text-sm text-neutral-600">Prueba con otra palabra o consulta todos los temas.</p>
-                <button type="button" className={`${panelSecondary} mt-3`} onClick={clear}>Limpiar búsqueda y filtros</button>
-            </div>}
-            <div className="space-y-3">
-                {articles.map(article => <details key={article.id} id={`help-${article.id}`} className="min-w-0 rounded-xl border border-line bg-white p-4">
-                    <summary className="min-h-11 cursor-pointer content-center break-words rounded-md font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">{article.question}</summary>
-                    <p className="mt-2 break-words text-sm leading-relaxed text-neutral-600">{article.answer}</p>
-                    <Link href={article.href} className={`${panelSecondary} mt-4 max-w-full text-center`}>{article.action}</Link>
-                </details>)}
-            </div>
+            <PanelSection id="help-contact-title" icon="message" tone="green" title="¿Sigues con dudas?" text="Escríbenos por WhatsApp.">
+                <p className="text-lg font-semibold text-ink tabular-nums">{helpSupport.phone}</p>
+                <a href={helpSupport.whatsappUrl} target="_blank" rel="noopener noreferrer" className={`${panelPrimary} mt-3 w-full text-center`}>
+                    Escribir por WhatsApp <span className="sr-only">(abre otra pestaña)</span>
+                </a>
+                <p className="mt-3 text-sm text-neutral-600">No compartas contraseñas ni datos de pago.</p>
+            </PanelSection>
         </div>
     </section>;
 }

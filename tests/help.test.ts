@@ -20,9 +20,8 @@ describe("VB-64 public self-service help", () => {
     });
     it("renders public answers with native keyboard disclosures and a labeled search", () => {
         const html = renderToStaticMarkup(createElement(HelpCenter));
-        expect(html).toContain('for="help-search"');
-        expect(html).toContain('aria-describedby="help-search-hint"');
-        expect(html).toContain('aria-label="Temas de ayuda"');
+        expect(html).toContain('aria-label="Buscar en la ayuda"');
+        for (const title of ["Reservar y mis citas", "Mi cuenta y mi negocio"]) expect(html).toContain(title);
         expect(html.match(/<details /g)).toHaveLength(helpArticles.length);
         expect(html).toContain(`href="${helpSupport.whatsappUrl}"`);
         expect(html).toContain('rel="noopener noreferrer"');
