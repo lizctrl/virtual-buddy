@@ -9,7 +9,8 @@ import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { apiDelete, apiGet, type Pagination } from "@/app/lib/api/client";
+import { apiDelete, apiGet } from "@/app/lib/api/client";
+import { loadAppointments } from "./load-appointments";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import { attentionHours, type Openings } from "./attention-hours";
 import { spokenHours } from "./schedule-block-form";
@@ -24,18 +25,6 @@ import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTi
 const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
 const weekLabel = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", timeZone: "UTC" });
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-async function loadAppointments(params: URLSearchParams) {
-    const appointments: Appointment[] = [];
-
-    for (let page = 1; ; page++) {
-        params.set("page", String(page));
-        const result = await apiGet<{ appointments: Appointment[]; pagination: Pagination }>(`/api/v1/appointment?${params}`);
-        if (!result.ok) return result;
-        appointments.push(...result.data.appointments);
-        if (!result.data.pagination.hasNextPage) return { ok: true as const, data: appointments };
-    }
-}
 
 type CalendarProps = (
     | { mode: "personal" }

@@ -153,6 +153,14 @@
 @keyframes backdrop-in { from { opacity: 0; } }
 .detail-in { animation: detail-in .2s ease-out; }
 .detail-in::backdrop { animation: backdrop-in .2s ease-out; }
+/* Bloquear tiempo: acercarse a un día o alejarse al año. */
+@keyframes zoom-in { from { transform: scale(.97); opacity: 0; } }
+@keyframes zoom-out { from { transform: scale(1.03); opacity: 0; } }
+.zoom-in { animation: zoom-in .18s ease-out; }
+.zoom-out { animation: zoom-out .18s ease-out; }
+/* La barra espera a que termine un doble clic: si cubre el día tocado, el segundo clic lo atraviesa. */
+@keyframes late-bar { 0%, 80% { opacity: 0; pointer-events: none; } }
+.late-bar { animation: late-bar .4s; animation-duration: .4s !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, *::backdrop { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
 @media (forced-colors: active) { button, input, select, textarea, [role="dialog"], .calendar-timeline-event { border: 1px solid ButtonText; } }
 

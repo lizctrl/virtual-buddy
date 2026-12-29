@@ -61,6 +61,7 @@ Decisión de la propietaria para toda la aplicación. Sustituye cualquier color 
 | Pendiente | Amarillo | `pending` |
 | Cancelado o rechazado | Naranja | `cancelled` |
 | Bloqueado | Rojo | `blocked` |
+| Selección sin guardar, al bloquear tiempo | Ámbar con borde | `warning` |
 
 - Las citas toman su color de `tones` y `eventTone` en `agenda-events.ts`; no escribir colores de estado a mano en cada pantalla.
 - Los estados van en color liso, sin rayas ni degradados.

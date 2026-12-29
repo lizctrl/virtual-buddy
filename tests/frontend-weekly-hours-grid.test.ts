@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { weekSummary } from "@/app/components/dashboard/weekly-schedule-form";
 import { createElement, useState } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WeeklyHoursGrid, { paintHours, weeklyColumns } from "@/app/components/dashboard/WeeklyHoursGrid";
@@ -193,6 +193,8 @@ describe("weekly form integration with the existing API", () => {
         vi.mocked(apiGet).mockImplementation(async url => {
             if (url.startsWith("/api/v1/catalog?")) return { ok: true, data: { catalogs: [{ id: 3, name: "QA", services: props.services }], pagination: { hasNextPage: false } }, message: "" };
             if (url.startsWith("/api/v1/business-schedule?")) return { ok: true, data: { entries: [], venues: props.venues, dated: [], blocks: [], weekly: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }] }, message: "" };
+            if (url.startsWith("/api/v1/schedule-block?")) return { ok: true, data: { blocks: [] }, message: "" };
+            if (url.startsWith("/api/v1/appointment?")) return { ok: true, data: { appointments: [], pagination: { hasNextPage: false } }, message: "" };
             throw Error(`Unexpected QA request ${url}`);
         });
         render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
@@ -203,9 +205,10 @@ describe("weekly form integration with the existing API", () => {
         await waitFor(() => expect((block as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(block);
         expect(screen.queryByRole("region", { name: "Agenda" })).toBeNull();
-        const table = screen.getByRole("table", { name: /Elige las horas que quieres bloquear/ });
-        expect(within(table).getAllByRole("columnheader")).toHaveLength(8);
-        expect(within(table).getAllByRole("button", { name: /Horario configurado/ }).length).toBeGreaterThan(0);
+        await userEvent.click(screen.getByRole("button", { name: "mes siguiente" }));
+        // Cada lunes con horario se ve disponible y los demás días, cerrados.
+        await waitFor(() => expect(screen.queryAllByRole("button", { name: /^lunes, .*, disponible$/ }).length).toBeGreaterThan(3));
+        expect(screen.getAllByRole("button", { name: /^martes, .*, cerrado$/ }).length).toBeGreaterThan(3);
         expect(apiPut).not.toHaveBeenCalled();
     });
 

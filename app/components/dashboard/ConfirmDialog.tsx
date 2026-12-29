@@ -53,7 +53,7 @@ export default function ConfirmDialog({ look, title, action, icon, busyAction, d
         {error && <p ref={alert} tabIndex={-1} role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
         <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" className={alertSecondary} disabled={busy} onClick={close}>{cancel}</button>
-            <button type="button" className={`${alertButton} ${danger ? "bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700" : "bg-brand hover:bg-brand-strong focus-visible:outline-brand-700"}`} disabled={busy} onClick={() => void submit()}>
+            <button type="button" className={`inline-flex items-center justify-center gap-2 ${alertButton} ${danger ? "bg-danger-700 hover:bg-danger-800 focus-visible:outline-danger-700" : "bg-brand hover:bg-brand-strong focus-visible:outline-brand-700"}`} disabled={busy} onClick={() => void submit()}>
                 {icon && !busy && <AppIcon name={icon} className="size-4 shrink-0" />}{busy ? busyAction : action}</button>
         </div>
     </dialog>;

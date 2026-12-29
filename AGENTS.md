@@ -369,8 +369,8 @@ message is rejected at `git commit` time. Bypass deliberately with
   Days and hours sit side by side from `lg`; below it they are two steps. The
   summary and save button stay in a sticky bar; the pair must fit in 1440x787.
 - Business blocks are made and removed on the same calendar ("Bloquear
-  tiempo": hours in the week, first and last day in the month) and always
-  confirmed in `BlockDialog`. `ScheduleBlocks` no longer exists; do not add
+  tiempo", rules in the `BlockEditor` entry below) and always
+  removed through `BlockDialog`. `ScheduleBlocks` no longer exists; do not add
   a second calendar or a separate form for blocks.
 - Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
   shared set of weekday hours and one venue per business, for the chosen
@@ -734,7 +734,10 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 - «Configurar horario» usa `WeekOverview` (resumen lateral, solo desde `xl`) y tramos con contorno en `WeeklyHoursGrid` cuando la semana es editable. Al elegir horas, las medias horas se ven siempre (sin botón ni interruptor), en formato «2:00 pm» y con las horas completas más oscuras (`spokenTime`): decisión de la propietaria para toda Disponibilidad.
 - El calendario del negocio (Agenda y pestaña Calendario) muestra las horas de atención de cada día desde hoy con `attentionHours`: horario habitual, fechas agregadas y bloqueos. Sin ellas un mes sin citas parecía no tener horario. Nunca en Mis citas.
-- «Bloquear tiempo» es `BlockEditor`: calendario y panel «Nuevo bloqueo» comparten un solo borrador (referencia de la propietaria). El panel ya es el resumen, por eso crear no abre otra confirmación; quitar sí (`BlockDialog`). `ScheduleBlock.reason` es privado del negocio: no incluirlo en respuestas públicas ni en correos. «Cerrado» va rayado y sin el icono de bloquear.
+- «Bloquear tiempo» es `BlockEditor` (encargo de la propietaria, 29/12/2026): un calendario con Año, Mes, Semana y Día (`BlockViews`), sin panel lateral ni tipos de bloqueo. Seleccionar → revisar en la barra inferior → «Guardar bloqueos». Nada se guarda al seleccionar.
+- El borrador (`useBlockDraft`, con deshacer y rehacer) es una lista de tramos en minutos de reloj de Costa Rica (`block-selection.ts`, `app/lib/block-ranges.ts`); las cuatro vistas lo comparten. `useCalendarSelection` resuelve clic, doble clic, arrastre, Mayúsculas y pulsación prolongada: una celda nueva solo necesita `cellProps`. El doble clic abre y restaura lo que había antes del primer clic.
+- La barra inferior (`late-bar`) espera 0,4 s y se oculta al arrastrar: si tapa los días, corta el gesto. No quitarlo.
+- Se guarda todo junto: POST schedule-block con `blocks`, antes con `dryRun`. Con citas dentro, el servidor responde 409 salvo `keepReservations`; nunca se cancelan. Desde 7 días también pide confirmar. «Deshacer» usa DELETE con `ids`. `ScheduleBlock.reason` es privado del negocio: no incluirlo en respuestas públicas ni en correos.
 - La pestaña Calendario es `AppointmentCalendar` (`bare`), la misma Agenda: no crear otro calendario de consulta. Lo configurado del día elegido se edita debajo.
 - La revisión antes de publicar varias fechas es una ventana (`ConfirmDialog` con `role="dialog"`), no un panel en la página: el borrador sigue detrás y los errores se muestran en la ventana.
 - El horario habitual también se guarda sin servicio ni lugar: `serviceIds: null` y `venueId: null` en PUT weekly, con filas `managed`. Usar `isManaged` para distinguirlo de las horas antiguas por servicio; nunca mirar solo `venueId`. Un servicio creado después no entra solo: hay que volver a guardar el horario.
