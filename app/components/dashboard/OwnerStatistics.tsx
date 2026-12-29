@@ -8,6 +8,7 @@ import { ownerMetricWindows } from "@/app/lib/owner-metric-windows";
 import type { OwnerOverview, RevenueEstimate } from "@/app/lib/owner-overview-types";
 import { displayMoney } from "@/app/lib/service-pricing";
 import { toneFor } from "./agenda-events";
+import { CancellationNote, InsightCards, TopServices, type InsightsState } from "./OwnerInsights";
 import PanelSection from "./PanelSection";
 import { panelFilter } from "./panel-styles";
 
@@ -39,8 +40,8 @@ function Income({ label, revenue }: { label: string; revenue: RevenueEstimate })
 }
 
 /** `now` no depende de las fechas elegidas; `data` y `error` sí. Sin ninguno de los dos, el período está cargando. */
-export default function OwnerStatistics({ now, data, error, period, onPeriod, onRetry }: {
-    now: OwnerOverview | null; data?: OwnerOverview; error?: string; period: Period; onPeriod: (period: Period) => void; onRetry: () => void;
+export default function OwnerStatistics({ insights, now, data, error, period, onPeriod, onRetry }: {
+    insights: InsightsState; now: OwnerOverview | null; data?: OwnerOverview; error?: string; period: Period; onPeriod: (period: Period) => void; onRetry: () => void;
 }) {
     const [custom, setCustom] = useState(false);
     const periods = statisticsPeriods();
@@ -62,6 +63,8 @@ export default function OwnerStatistics({ now, data, error, period, onPeriod, on
             </PanelSection>
         </div>}
 
+        {now && <InsightCards insights={insights} />}
+
         <PanelSection id="statistics-period" icon="statistics" tone="sand" title="Revisa un período" text={start && end && +start <= +end ? rangeText.formatRange(start, end) : "Elige las fechas."}>
             <div role="group" aria-label="Período" className="flex flex-wrap gap-2">
                 {[...periods, null].map(item => {
@@ -75,13 +78,14 @@ export default function OwnerStatistics({ now, data, error, period, onPeriod, on
             {!data ? <div className="mt-4 min-h-60"><RequestFeedback loading="Consultando tu negocio…" error={error} onRetry={onRetry} /></div> : <>
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-4 lg:grid-cols-4">
                     <Figure label="Citas en total">{data.counts.reservations}</Figure>
-                    <Figure label="Canceladas o rechazadas">{data.counts.cancelled}</Figure>
+                    <Figure label="Canceladas o rechazadas" note={<CancellationNote data={insights.data} />}>{data.counts.cancelled}</Figure>
                     <Figure label="Clientes">{data.counts.clients}</Figure>
                     <Figure label="Reservas hechas por tus clientes" note={<>
                         {compare && <span className="mt-1 block text-xs"><strong className="font-semibold text-brand-700">{`${data.automation.percentage}%`}</strong> de {data.automation.measured} reservas</span>}
                         {data.automation.unknown > 0 && <span className="mt-1 block text-xs">Sin contar <span>{data.automation.unknown}</span> {data.automation.unknown === 1 ? "antigua" : "antiguas"}</span>}
                     </>}>{data.automation.autonomous}</Figure>
                 </dl>
+                <TopServices insights={insights} />
                 <h3 className="mt-5 border-t border-line pt-4 font-semibold text-ink">Últimas reservas recibidas</h3>
                 {data.activity.length ? <ul className="mt-1 divide-y divide-line">{data.activity.map(item => {
                     const look = toneFor(item.status);
@@ -98,6 +102,9 @@ export default function OwnerStatistics({ now, data, error, period, onPeriod, on
             <div className="max-w-4xl space-y-2 pb-3 text-neutral-600">
                 <p><strong className="font-semibold text-ink">Ingresos estimados:</strong> suma del precio guardado al reservar en las citas confirmadas de hoy y de todo el mes, incluidas las futuras. Cada moneda va por separado. Es una estimación, no dinero cobrado ni ganancia neta.</p>
                 <p><strong className="font-semibold text-ink">Clientes con cita:</strong> cada persona cuenta una vez por período, aunque tenga varias citas. Incluye confirmadas y pendientes, no canceladas ni rechazadas. La semana va de lunes a domingo.</p>
+                <p><strong className="font-semibold text-ink">Horas libres:</strong> tiempo que tus clientes todavía pueden reservar. Si varios servicios usan la misma hora, cuenta una sola vez. No incluye bloqueos ni sesiones grupales que ya tienen a alguien.</p>
+                <p><strong className="font-semibold text-ink">Clientes que no han vuelto:</strong> personas con alguna cita confirmada, sin otra desde hace más de 60 días y sin ninguna próxima. No incluye clientes bloqueados. Virtual Buddy no sabe si la persona asistió.</p>
+                <p><strong className="font-semibold text-ink">Servicios que más dejan:</strong> suma del precio guardado en las citas confirmadas del período, incluidas las futuras. No descuenta tus gastos.</p>
                 <p><strong className="font-semibold text-ink">El período que eliges:</strong> las citas y los clientes se cuentan por la fecha de la cita, incluidas las canceladas. Las reservas de tus clientes y las últimas recibidas, por el día en que se hicieron. Las reservas antiguas no indican quién las hizo.</p>
                 <h3 className="pt-2 font-semibold text-ink">Lo que todavía no medimos</h3>
                 <dl className="space-y-2">{now.unavailable.map(metric => <div key={metric.label}><dt className="inline font-medium text-ink">{metric.label}: </dt><dd className="inline">{metric.reason}</dd></div>)}</dl>

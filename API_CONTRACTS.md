@@ -218,3 +218,16 @@ Ampliación local pedida por la PO; German debe revisarla antes de publicar. Sin
 - `PUT /appointment/{id}` acepta `reason` opcional (texto, hasta 500). Al cancelar o mover (`dueDate` + `slotId`), el motivo va en la notificación y en el correo de ambas partes. Mover crea el aviso «Cita reprogramada» con el horario anterior y el nuevo, y la respuesta añade `email`.
 - `GET /owner/overview` añade `nextDay`: `{date,total,appointments}` del primer día posterior a hoy con citas confirmadas o pendientes (hasta 10), o `null`. `todayAppointments` devuelve ahora hasta 100.
 - `GET /appointment` y `GET /appointment/{id}` añaden `priceAmount` (texto) y `currency`: el precio acordado al reservar, o `null` en citas sin precio guardado. No cambia quién puede ver cada cita.
+
+## Indicadores para decidir — 2026-12-29
+
+Ampliación local pedida por la PO; German debe revisarla antes de publicar. Sin cambio de esquema.
+
+`GET /owner/insights?businessId&from&to` (mismos permisos, fechas y límite de 366 días que `/owner/overview`, fin exclusivo):
+
+- `freeTime`: minutos reservables por día en los próximos 7 días, hoy incluido. Usa el mismo cálculo que la oferta pública; una hora ofrecida por varios servicios cuenta una vez y una sesión grupal con alguien no cuenta.
+- `awayClients`: `{total,rows}` (hasta 5) con cita confirmada pasada, ninguna desde hace más de 60 días y ninguna próxima. Excluye al dueño, cuentas cerradas y bloqueados. Sin correo ni teléfono.
+- `cancellations`: canceladas o rechazadas del período, porcentaje y el mismo número de días inmediatamente anterior.
+- `services`: por moneda, los 5 servicios con mayor suma del precio guardado en citas confirmadas del período.
+
+`freeTime` y `awayClients` no dependen de `from`/`to`. `freeTime` consulta cada servicio activo en secuencia: medir con negocios de muchos servicios antes de publicar.

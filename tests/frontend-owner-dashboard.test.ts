@@ -7,11 +7,16 @@ import OwnerHome from '@/app/components/dashboard/OwnerHome';
 import { statisticsPeriods } from '@/app/components/dashboard/OwnerStatistics';
 import BusinessActivation from '@/app/components/dashboard/BusinessActivation';
 import { apiGet, apiPost, apiPut } from '@/app/lib/api/client';
+import type { OwnerInsights } from '@/app/lib/owner-insights-types';
 import type { OwnerOverview } from '@/app/lib/owner-overview-types';
 vi.mock('@/app/lib/api/client',()=>({apiGet:vi.fn(),apiPost:vi.fn(),apiPut:vi.fn()}));
 const data:OwnerOverview={metrics:{clients:{today:2,week:4,month:12},revenue:{today:{totals:[{currency:"CRC",amount:"15000"},{currency:"USD",amount:"25.50"}],bookings:3,missingPrices:1},month:{totals:[],bookings:2,missingPrices:2}},windows:{today:{from:"2026-12-15",to:"2026-12-16"},week:{from:"2026-12-14",to:"2026-12-21"},month:{from:"2026-12-01",to:"2027-01-01"}}},business:{id:7,name:'Estudio QA',pilotAccess:true},period:{from:'2026-12-01',to:'2026-12-16',timezone:'America/Costa_Rica'},counts:{today:2,upcoming:3,reservations:321,cancelled:1,catalogs:2,services:3,clients:120},appointments:[],todayAppointments:[],nextDay:null,activity:[],subscription:null,canAcceptBookings:true,automation:{autonomous:2,measured:3,unknown:20,percentage:66.7},unavailable:[{label:'Ingresos estimados de servicios',reason:'No hay precios ni moneda.'}]};
 const ok=(value:unknown)=>({ok:true as const,data:value,message:'Correcto'});
-beforeEach(()=>{vi.clearAllMocks();vi.mocked(apiGet).mockResolvedValue(ok(data));vi.mocked(apiPost).mockResolvedValue(ok({id:10}));});
+const insights:OwnerInsights={period:{from:'2026-12-01',to:'2027-01-01'},freeTime:[['2026-12-15',0],['2026-12-16',90],['2026-12-17',480],['2026-12-18',30],['2026-12-19',0],['2026-12-20',0],['2026-12-21',60]].map(([date,minutes])=>({date:String(date),minutes:Number(minutes)})),
+ awayClients:{total:7,rows:[{id:5,name:'Ana Mora',lastVisit:'2026-09-01T03:00:00Z',service:'Corte'}]},cancellations:{total:40,cancelled:5,percentage:12.5,previous:{total:0,cancelled:0,percentage:null},previousDays:31},
+ services:[{currency:'CRC',total:6,rows:[{id:1,name:'Color',bookings:3,amount:'90000'},{id:2,name:'Peinado',bookings:1,amount:'0'}]},{currency:'USD',total:1,rows:[{id:1,name:'Color',bookings:1,amount:'25.5'}]}]};
+const byUrl=async(url:string)=>ok(url.includes('/insights?')?insights:data) as never;
+beforeEach(()=>{vi.clearAllMocks();vi.mocked(apiGet).mockReset().mockImplementation(byUrl);vi.mocked(apiPost).mockResolvedValue(ok({id:10}));});
 afterEach(cleanup);
 describe('Owner P0 dashboards with simulated transport',()=>{
  it('shows server totals beyond 100 and transparent automation coverage',async()=>{
@@ -131,5 +136,35 @@ describe('statistics period',()=>{
   expect(vi.mocked(apiGet).mock.lastCall?.[0]).toContain(`from=${last.from}&to=${next}`);
   await act(async()=>answer(ok({...data,counts:{...data.counts,reservations:45}})));
   expect(screen.getByText('45')).toBeTruthy();
+ });
+});
+
+describe('decision figures',()=>{
+ const open=()=>render(createElement(OwnerHome,{businessId:7,ownerId:1,section:'statistics',onAction:vi.fn()}));
+ it('shows free time, clients to recover, cancellations and what each service brings in',async()=>{
+  open();
+  const free=await screen.findByRole('region',{name:'Horas libres'}), away=screen.getByRole('region',{name:'Clientes que no han vuelto'});
+  expect(within(free).getByText('11 h')).toBeTruthy(); expect(within(free).getByText('jueves')).toBeTruthy(); expect(within(free).getByText('1 h 30 min')).toBeTruthy(); expect(within(free).getAllByText('Nada libre')).toHaveLength(3);
+  expect(within(away).getByText('7')).toBeTruthy(); expect(within(away).getByText('Ana Mora')).toBeTruthy(); expect(within(away).getByText('31 de agosto de 2026')).toBeTruthy(); expect(within(away).getByText('Y 6 más.')).toBeTruthy();
+  const period=screen.getByRole('region',{name:'Revisa un período'});
+  expect(within(period).getByText('12,5%')).toBeTruthy(); expect(within(period).queryByText(/días anteriores/)).toBeNull();
+  expect(within(period).getByText('₡90 000')).toBeTruthy(); expect(within(period).getByText('Dólares')).toBeTruthy(); expect(within(period).getByText('Se muestran los 2 primeros de 6.')).toBeTruthy();
+ });
+ it('explains a failure and retries only these figures',async()=>{
+  let fail=true;
+  vi.mocked(apiGet).mockImplementation(async url=>url.includes('/insights?')&&fail?{ok:false,status:503,message:'Sin servicio',code:null,data:null} as never:byUrl(url));
+  open(); await screen.findByText('321');
+  expect((await screen.findAllByText('Sin servicio'))).toHaveLength(2); fail=false; vi.mocked(apiGet).mockClear();
+  await userEvent.click(screen.getAllByRole('button',{name:'Reintentar'})[0]);
+  await screen.findByText('Ana Mora'); expect(vi.mocked(apiGet).mock.calls.every(([url])=>url.includes('/insights?'))).toBe(true);
+ });
+ it('says so when there is nothing to fill or recover, and never asks for them on the home page',async()=>{
+  const empty={...insights,freeTime:insights.freeTime.map(day=>({...day,minutes:0})),awayClients:{total:0,rows:[]},services:[]};
+  vi.mocked(apiGet).mockImplementation(async url=>ok(url.includes('/insights?')?{...insights,freeTime:insights.freeTime.map((day,index)=>({...day,minutes:index<2?60:0}))}:data) as never);
+  open(); await screen.findByText('martes y miércoles'); cleanup();
+  vi.mocked(apiGet).mockImplementation(async url=>ok(url.includes('/insights?')?empty:data) as never);
+  open(); await screen.findByText(/No quedan horas libres/); expect(screen.getByText(/clientes por recuperar en/)).toBeTruthy(); expect(screen.getByText(/No hay citas confirmadas con precio/)).toBeTruthy();
+  cleanup(); vi.mocked(apiGet).mockClear(); render(createElement(OwnerHome,{businessId:7,ownerId:1,onAction:vi.fn()}));
+  await screen.findByText('No tienes citas para hoy.'); expect(vi.mocked(apiGet).mock.calls.some(([url])=>url.includes('/insights?'))).toBe(false);
  });
 });

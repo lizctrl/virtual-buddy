@@ -218,6 +218,35 @@ export async function listBookingStarts(serviceId: number) {
     };
 }
 
+// Minutes a client can still book per day, today included. Services share one agenda, so an hour
+// offered by several of them counts once; a group session with someone booked is not free time.
+export async function listFreeTime(businessId: number, days: number) {
+    const today = parseDay(calendarDate(new Date()))!;
+    const services = await prisma.service.findMany({
+        where: { state: true, catalog: { businessId, state: true } }, select: { id: true, durationMinutes: true }
+    });
+    const slots: BookingSlot[] = [];
+    for (const { id, durationMinutes } of services) {
+        slots.push(...await availableSlots(prisma, id, businessId, today, days, durationMinutes));
+    }
+    const free = slots.filter(slot => slot.remaining === slot.capacity)
+        .map(slot => ({ start: Date.parse(slot.startsAt), end: Date.parse(slot.endsAt) }))
+        .sort((a, b) => a.start - b.start);
+    const minutes = new Map<string, number>();
+    let reached = 0;
+    for (const { start, end } of free) {
+        const from = Math.max(start, reached);
+        if (end <= from) continue;
+        const key = calendarDate(new Date(start));
+        minutes.set(key, (minutes.get(key) ?? 0) + (end - from) / 60_000);
+        reached = end;
+    }
+    return Array.from({ length: days }, (_, index) => {
+        const date = dayKey(new Date(+today + index * dayLength));
+        return { date, minutes: Math.round(minutes.get(date) ?? 0) };
+    });
+}
+
 export async function findReservableSlot(
     db: Prisma.TransactionClient,
     booking: { businessId: number; serviceId: number; dueDate: Date; durationMinutes: number;

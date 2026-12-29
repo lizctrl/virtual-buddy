@@ -7,6 +7,7 @@ import { formatAppointment } from "@/app/lib/calendar";
 import type { OwnerOverview } from "@/app/lib/owner-overview-types";
 import OwnerToday, { type OwnerDestination } from "./OwnerToday";
 import OwnerStatistics, { statisticsPeriods, type Period } from "./OwnerStatistics";
+import { useOwnerInsights } from "./OwnerInsights";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { displayMoney } from "@/app/lib/service-pricing";
 import PanelSection, { PublishedChip } from "./PanelSection";
@@ -44,12 +45,13 @@ export default function OwnerHome({ businessId, ownerId, onAction, section = "ho
             });
         return () => { active = false; };
     }, [businessId, from, to, key, refresh]);
+    const insights = useOwnerInsights(businessId, from, to, section === "statistics");
 
     const reload = () => setRetry(value => value + 1);
     if (section === "statistics") {
         const now = current?.data ?? (latest?.business.id === businessId ? latest : null);
         return <div className="space-y-4">{now && !now.canAcceptBookings && <PausedNotice />}
-            <OwnerStatistics now={now} data={current?.data} error={current?.error} period={{ from, until }} onPeriod={setPeriod} onRetry={reload} /></div>;
+            <OwnerStatistics insights={insights} now={now} data={current?.data} error={current?.error} period={{ from, until }} onPeriod={setPeriod} onRetry={reload} /></div>;
     }
     if (!current?.data) return <div className={`${card} p-5`}><RequestFeedback loading="Consultando tu negocio…" error={current?.error} onRetry={reload} /></div>;
     const data = current.data;

@@ -143,6 +143,7 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "POST /v1/admin/commerce":
             await grantFixtureSuperAdmin(owner.id);
             return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
+        case "GET /v1/owner/insights":
         case "GET /v1/owner/overview": return { query: scope, body: undefined };
         case "POST /v1/business":
             await grantFixtureSuperAdmin(owner.id);

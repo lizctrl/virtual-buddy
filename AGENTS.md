@@ -697,3 +697,8 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - 17/12/2026: ajuste al prototipo en codex/uxui-teal-redesign: shell petróleo oscuro, identidad real, Gestión lateral por portal sin duplicar acciones y dashboard reorganizado. Mantener sidebar/navbar presentes desde 768px; móvil colapsable con foco y diálogos conservados. 444 pruebas frontend, build/tipos y lint0errores. Evidencia docs/frontend/SIDEBAR_PROTO_2026-12-17.md. Sin datos/API/Neon/PR15/push.
 
 - Commit local autorizado del rediseño y sus dependencias visuales, incluido el menú oscuro y distribución del prototipo. Mantener codex/uxui-teal-redesign sin push y PR #15 intacto; validación vigente: 444 pruebas frontend, build/TypeScript correctos y lint sin errores (una advertencia previa).
+
+### Indicadores para decidir — 2026-12-29
+
+- Estadísticas usa `GET /owner/insights` (horas libres, clientes que no han vuelto, cancelaciones y servicios que más dejan) mediante `useOwnerInsights` en OwnerInsights.tsx. Contrato en API_CONTRACTS.md; `listFreeTime` reutiliza `availableSlots`: no crear otro cálculo de disponibilidad.
+- Inicio no pide estos datos. Horas libres mira solo hacia adelante; no presentarla como ocupación histórica, que sigue sin medirse. No afirmar que un cliente asistió: solo se conoce la cita confirmada.
