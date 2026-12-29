@@ -427,6 +427,48 @@ describe("unified business schedule", () => {
         expect((await blocks.DELETE(req(`${url}&id=${saved[0].id}`, "DELETE"))).status).toBe(200);
     });
 
+    it("saves a selection of blocks together, without duplicates or silent conflicts", async () => {
+        const business = await prisma.business.create({ data: { name: "Bloqueos", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, business.id);
+        const catalog = await prisma.catalog.create({ data: { name: "Bloqueos", businessId: business.id } });
+        const service = await prisma.service.create({ data: { name: "Cita", catalogId: catalog.id, durationMinutes: 30 } });
+        const url = `/schedule-block?businessId=${business.id}`;
+        const period = (from: string, to: string) => ({ startsAt: from, endsAt: to });
+        const post = (body: object) => blocks.POST(req(url, "POST", body));
+        const stored = () => prisma.scheduleBlock.findMany({ where: { businessId: business.id, state: true }, orderBy: { startsAt: "asc" } });
+        await post(period(`${day(30)}T12:00`, `${day(30)}T14:00`));
+        const appointment = await prisma.appointment.create({ data: { userId: client.id, serviceId: service.id, dueDate: calendarInstant(day(31), "10:00"), endsAt: calendarInstant(day(31), "10:30"), status: "confirmed" } });
+        const selection = { reason: "Vacaciones", blocks: [period(`${day(30)}T00:00`, `${day(31)}T00:00`), period(`${day(30)}T20:00`, `${day(32)}T00:00`), period(`${day(40)}T09:00`, `${day(40)}T10:00`)] };
+
+        for (const bad of [{ blocks: [] }, { blocks: "x" }, { blocks: [null] }, { blocks: [period(`${day(-3)}T00:00`, `${day(-2)}T00:00`)] },
+            { blocks: Array(401).fill(selection.blocks[0]) }, { ...selection, keepReservations: 1 }]) expect((await post(bad)).status).toBe(400);
+        const review = await post({ ...selection, dryRun: true });
+        expect((await review.json()).data).toMatchObject({ blocks: [], reservations: 1, firstReservations: [calendarInstant(day(31), "10:00").toISOString()] });
+        expect((await post(selection)).status).toBe(409);
+        expect(await stored()).toHaveLength(1);
+
+        const saved = await post({ ...selection, keepReservations: true });
+        expect(saved.status).toBe(201);
+        const created = (await saved.json()).data.blocks as { id: number }[];
+        // El día 30 queda antes y después del bloqueo que ya existía; lo demás se une.
+        expect((await stored()).map(row => [row.startsAt, row.endsAt, row.reason])).toEqual([
+            [calendarInstant(day(30), "00:00"), calendarInstant(day(30), "12:00"), "Vacaciones"], [calendarInstant(day(30), "12:00"), calendarInstant(day(30), "14:00"), null],
+            [calendarInstant(day(30), "14:00"), calendarInstant(day(32), "00:00"), "Vacaciones"], [calendarInstant(day(40), "09:00"), calendarInstant(day(40), "10:00"), "Vacaciones"]
+        ]);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status).toBe("confirmed");
+        const again = await post({ ...selection, keepReservations: true });
+        expect((await again.json()).data.blocks).toEqual([]);
+
+        const undo = `${url}&ids=${created.map(block => block.id).join(",")}`;
+        expect((await blocks.DELETE(req(`${url}&ids=${created[0].id},x`, "DELETE"))).status).toBe(400);
+        signIn(ownerA);
+        expect((await post(selection)).status).toBe(404);
+        expect((await blocks.DELETE(req(`/schedule-block?businessId=${bizA}&ids=${created.map(block => block.id).join(",")}`, "DELETE"))).status).toBe(404);
+        signIn(ownerB);
+        expect((await blocks.DELETE(req(undo, "DELETE"))).status).toBe(200);
+        expect(await stored()).toHaveLength(1);
+    });
+
     it("saves the weekly schedule without a service or venue for every service", async () => {
         const fresh = await prisma.business.create({ data: { name: "Horario abierto", description: "", ownerId: ownerB.id } });
         await authorizeFixtureBusiness(ownerB.id, fresh.id);
