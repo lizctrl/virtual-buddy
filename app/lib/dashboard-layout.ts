@@ -27,7 +27,7 @@ export const widgetRules = {
 export type WidgetId = keyof typeof widgetRules;
 export const widgetIds = Object.keys(widgetRules) as WidgetId[];
 
-export const actionIds = ["service", "availability", "block", "group", "share", "public"] as const;
+export const actionIds = ["appointment", "service", "availability", "block", "group", "share", "public"] as const;
 export type ActionId = typeof actionIds[number];
 export const layouts = ["standard", "compact", "focused"] as const;
 export type DashboardLayout = typeof layouts[number];

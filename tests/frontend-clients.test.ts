@@ -12,19 +12,43 @@ const clients = [
     { id: 1, name: "Ana", last_name: "Pérez", email: "ana@qa.test", block: null },
     { id: 2, name: "Beto", last_name: "Mora", email: "beto@qa.test", block: { reason: "Faltó tres veces" } }
 ];
+const onNew = vi.fn(), onOpen = vi.fn();
 beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
 });
 beforeEach(async () => {
     vi.clearAllMocks();
-    vi.mocked(apiGet).mockResolvedValue(ok({ clients }));
-    render(createElement(BusinessModeration, { businessId: 7, businessName: "QA" }));
+    vi.mocked(apiGet).mockResolvedValue(ok({ clients, external: [{ id: 1, name: "Ana Externa", phone: "8888-1234", email: null }] }));
+    render(createElement(BusinessModeration, { businessId: 7, businessName: "QA", ownerId: 3, onNew, onOpen }));
     await screen.findByText("Ana Pérez");
 });
 afterEach(cleanup);
 
 describe("clients panel", () => {
+    it("tells accounts and external people apart, and books from either one", async () => {
+        const card = (name: string) => screen.getByText(name).closest("li")!;
+        expect(within(card("Ana Pérez")).getByText("Usuario de Virtual Buddy")).toBeTruthy();
+        const external = card("Ana Externa");
+        expect(within(external).getByText("Cliente externo")).toBeTruthy();
+        // Same id in both lists: they are different people.
+        expect(within(external).queryByRole("button", { name: /Bloquear/ })).toBeNull();
+        await userEvent.click(within(external).getByRole("button", { name: "Nueva cita para Ana Externa" }));
+        expect(onNew).toHaveBeenLastCalledWith({ type: "external", id: 1, name: "Ana Externa", phone: "8888-1234", email: null });
+        expect(screen.queryByRole("button", { name: "Nueva cita para Beto Mora" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: /^Externos/ }));
+        expect(screen.queryByText("Ana Pérez")).toBeNull();
+    });
+    it("shows the history of one person and opens the chosen appointment", async () => {
+        vi.mocked(apiGet).mockResolvedValue(ok({ appointments: [{ id: 40, userId: null, externalClientId: 1, serviceId: 2, status: "confirmed", dueDate: "2027-01-05T15:00:00Z", service: { name: "Corte", durationMinutes: 30 } }], pagination: { hasNextPage: false } }));
+        await userEvent.click(screen.getByRole("button", { name: "Ver citas de Ana Externa" }));
+        const dialog = screen.getByRole("dialog", { name: "Citas de Ana Externa" });
+        await userEvent.click(await within(dialog).findByRole("button", { name: /Corte/ }));
+        const url = new URL(String(vi.mocked(apiGet).mock.lastCall![0]), "http://test");
+        expect(Object.fromEntries(url.searchParams)).toMatchObject({ ownerId: "3", businessId: "7", externalClientId: "1" });
+        expect(url.searchParams.has("userId")).toBe(false);
+        expect(onOpen).toHaveBeenCalledWith("2027-01-05", 40);
+    });
     it("filters the blocked ones and searches without accents", async () => {
         expect(screen.getByText("Faltó tres veces")).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: /^Bloqueados/ }));

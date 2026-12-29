@@ -6,7 +6,7 @@ import type { ActionSetting, DashboardSettings } from "@/app/lib/dashboard-layou
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
 import type { OwnerOverview } from "@/app/lib/owner-overview-types";
 
-export type OwnerDestination = "appointments" | "reservations" | "statistics" | "availability" | "catalogs" | "moderation" | "location" | "subscription" | "block" | "group";
+export type OwnerDestination = "appointments" | "reservations" | "statistics" | "availability" | "catalogs" | "moderation" | "location" | "subscription" | "block" | "group" | "new-appointment";
 
 export interface HomeData {
     business: OwnedBusiness; ownerId: number; data: OwnerOverview | null; error?: string;
@@ -19,7 +19,7 @@ export const HomeProvider = HomeContext.Provider;
 export const useHome = () => useContext(HomeContext)!;
 
 /** Una sola consulta para todas las tarjetas que la comparten. El componente se monta de nuevo con cada negocio. */
-export function useOverview(businessId: number, period: { from: string; to: string }) {
+export function useOverview(businessId: number, period: { from: string; to: string }, changes = 0) {
     const [version, setVersion] = useState(0);
     const [result, setResult] = useState<{ data?: OwnerOverview; error?: string }>({});
     const { from, to } = period;
@@ -29,9 +29,9 @@ export function useOverview(businessId: number, period: { from: string; to: stri
             if (active) setResult(previous => response.ok ? { data: response.data } : previous.data ? previous : { error: response.message });
         });
         return () => { active = false; };
-    }, [businessId, from, to, version]);
+    }, [businessId, from, to, version, changes]);
     return {
-        ...result, version, refresh: () => setVersion(value => value + 1),
+        ...result, version: version + changes, refresh: () => setVersion(value => value + 1),
         retry: () => { setResult({}); setVersion(value => value + 1); }
     };
 }

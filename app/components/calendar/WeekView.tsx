@@ -11,10 +11,10 @@ import WeekViewport from "./WeekViewport";
 
 const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus }: {
+export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selected, onSelect, loading, personal, filtered, saving, actionError, updateStatus, onCreate }: {
     days: Date[]; byDay: Map<string, Appointment[]>; blocksForDay: (day: string) => Block[]; hoursForDay?: (day: string) => Hours[]; selected: string;
     onSelect: (day: string) => void; loading: boolean;
-} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus">) {
+} & Pick<ComponentProps<typeof AgendaDay>, "personal" | "filtered" | "saving" | "actionError" | "updateStatus" | "onCreate">) {
     const [detail, setDetail] = useState<{ appointment: Appointment; trigger: HTMLElement; anchor: DOMRect } | null>(null);
     // Resolve the event again after owner actions so capacity/status never stays stale.
     const active = detail && [...byDay.values()].flat().find(row => row.id === detail.appointment.id);
@@ -36,7 +36,7 @@ export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selec
                             {blocks.length > 0 && <span className="block text-xs font-normal text-neutral-600">Contiene bloqueos</span>}
                         </button>
                         <TimeGrid day={day} appointments={byDay.get(day) ?? []} blocks={blocks} hours={hoursForDay?.(day)} personal={personal}
-                            showDetail={showDetail} showHours={false} scrollable={false} />
+                            showDetail={showDetail} showHours={false} scrollable={false} onCreate={onCreate} />
                     </div>;
                 })}
         </WeekViewport>

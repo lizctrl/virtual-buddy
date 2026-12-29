@@ -18,6 +18,7 @@ const base: OwnerOverview = {
     metrics: { clients: { today: 0, week: 0, month: 12 }, revenue: { today: none, month: { totals: [{ currency: "CRC", amount: "1063000" }], bookings: 9, missingPrices: 6 } }, windows: { today: { from: "", to: "" }, week: { from: "", to: "" }, month: { from: "", to: "" } } },
     previous: { today: 4, clients: 9, revenue: { totals: [{ currency: "CRC", amount: "900000" }], bookings: 3, missingPrices: 0 } }, attention: { withoutHours: { total: 0, names: [] }, blocked: 0 },
     business: { id: 7, name: "Estudio QA", pilotAccess: true }, period: { from: "2026-12-01", to: "2027-01-01", timezone: "America/Costa_Rica" },
+    sources: [],
     counts: { today: 0, upcoming: 3, reservations: 9, cancelled: 1, pending: 0, catalogs: 1, services: 2, clients: 12 },
     appointments: [], todayAppointments: [], nextDay: null, activity: [], subscription: null, canAcceptBookings: true, automation: { autonomous: 0, measured: 0, unknown: 0, percentage: null }, unavailable: []
 };

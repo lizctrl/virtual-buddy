@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("VB-23 client recovery states", () => {
     it("does not expose moderation actions or a false empty result before an authorized read", () => {
-        const html = renderToStaticMarkup(createElement(BusinessModeration, { businessId: 1, businessName: "QA" }));
+        const html = renderToStaticMarkup(createElement(BusinessModeration, { businessId: 1, businessName: "QA", ownerId: 1, onNew() {}, onOpen() {} }));
         expect(html).toContain('aria-busy="true"');
         expect(html).toContain("Cargando clientes…");
         expect(html).toContain('role="status"');

@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/app/components/calendar/ViewSwitcher";
 import { apiDelete, apiGet, apiPost } from "@/app/lib/api/client";
 import { clipRanges, coversRange, mergeRanges, subtractRanges, totalLength, type Range } from "@/app/lib/block-ranges";
 import { calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
-import { calendarEvents, occupiedSeats, type Appointment, type Block } from "./agenda-events";
+import { calendarEvents, clientName, occupiedSeats, type Appointment, type Block } from "./agenda-events";
 import { attentionHours, type Openings } from "./attention-hours";
 import BlockDialog from "./BlockDialog";
 import BlockPopover, { DatesForm, isPartial, TimesForm } from "./BlockPopover";
@@ -95,7 +95,7 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
 
     const bookings: Booking[] = current?.schedule ? calendarEvents(current.appointments!, current.schedule.entries)
         .map(row => ({ row, seats: row.group ? occupiedSeats(row.group.participants) : occupiedSeats([row]) })).filter(({ row, seats }) => seats > 0 || row.group && !row.group.blocked)
-        .map(({ row, seats }) => ({ id: row.id, seats, title: row.group ? `${row.service?.name ?? "Evento grupal"} · ${seats} inscritos` : [row.user?.name, row.service?.name].filter(Boolean).join(" · ") || "Cita", start: wallInstant(row.dueDate), end: row.endsAt ? wallInstant(row.endsAt) : wallInstant(row.dueDate) + slotMinutes })) : [];
+        .map(({ row, seats }) => ({ id: row.id, seats, title: row.group ? `${row.service?.name ?? "Evento grupal"} · ${seats} inscritos` : [clientName(row), row.service?.name].filter(Boolean).join(" · ") || "Cita", start: wallInstant(row.dueDate), end: row.endsAt ? wallInstant(row.endsAt) : wallInstant(row.dueDate) + slotMinutes })) : [];
     function infoFor(date: string): DayInfo | null {
         if (!current?.schedule) return null;
         const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));

@@ -5,7 +5,7 @@ import { coverHex } from "@/app/lib/business-cover";
 import Link from "next/link";
 
 import BusinessAppearance from "@/app/components/dashboard/BusinessAppearance";
-import { panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
 import BusinessContact from "@/app/components/dashboard/BusinessContact";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
@@ -19,6 +19,9 @@ import BusinessDashboard from "@/app/components/dashboard/home/BusinessDashboard
 import type { OwnerDestination } from "@/app/components/dashboard/home/home-context";
 import { accentStyle } from "@/app/lib/dashboard-accent";
 import { logoUrl } from "@/app/lib/business-image";
+import NewAppointmentDrawer from "@/app/components/dashboard/new-appointment/NewAppointmentDrawer";
+import type { AppointmentStart } from "@/app/components/dashboard/new-appointment/new-appointment";
+import { calendarDate } from "@/app/lib/calendar";
 import BusinessSelector from "@/app/components/dashboard/BusinessSelector";
 import { SidebarBusinessIdentity } from "@/app/components/layout/SidebarSlots";
 import PageLayout, { PageCrumb, PageHeader } from "@/app/components/layout/PageLayout";
@@ -50,13 +53,13 @@ const tabPlaces: Record<Tab, string> = {
     availability: "disponibilidad", statistics: "estadisticas", location: "negocio", subscription: "suscripcion"
 };
 
-type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab };
+type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab; /** Cita que se abre al llegar a la Agenda. */ open?: { day: string; id: number } };
 
 const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
     { id: "overview", label: "Inicio", icon: "panel", hint: "Resumen de tu negocio." },
     { id: "appointments", label: "Agenda", icon: "calendar", hint: "Consulta y organiza tus citas." },
-    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Gestiona las citas que reservan tus clientes." },
-    { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que han reservado contigo." },
+    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas: las que reservan tus clientes y las que agendas tú." },
+    { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que tienen o han tenido citas contigo." },
     { id: "catalogs", label: "Servicios", icon: "services", hint: "Gestiona los servicios que tus clientes pueden reservar." },
     { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Define cuándo pueden reservar tus clientes." },
     { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Descubre cómo va tu negocio." },
@@ -78,6 +81,10 @@ export default function DashboardPage() {
     const [editingAvailability, setEditingAvailability] = useState(false);
     const [availabilityAction, setAvailabilityAction] = useState<"block" | "group">();
     const [homeAccent, setHomeAccent] = useState("petroleo");
+    /** Citas agendadas desde aquí: cada una actualiza lo que está en pantalla. */
+    const [created, setCreated] = useState(0);
+    const [newAppointment, setNewAppointment] = useState<{ key: number; start: AppointmentStart } | null>(null);
+    const [openAppointment, setOpenAppointment] = useState<{ visit: number; id?: number }>({ visit: 0 });
     const availabilityDraft = useRef({ dirty: false, busy: false });
     const [pendingExit, setPendingExit] = useState<{ target: AvailabilityExit; trigger: HTMLElement | null } | null>(null);
     const [navigationError, setNavigationError] = useState("");
@@ -104,6 +111,7 @@ export default function DashboardPage() {
     function setTab(id: Tab) {
         writePlace({ vista: null, dia: null });
         setAvailabilityAction(undefined);
+        setOpenAppointment(current => ({ visit: current.visit }));
         rememberTab(id);
     }
 
@@ -130,7 +138,12 @@ export default function DashboardPage() {
 
     function completeAvailabilityExit(target: AvailabilityExit) {
         if (target.kind === "business") selectBusiness(target.id);
-        else {
+        else if (target.open) {
+            setNavigationError("");
+            openAgendaDay(target.open.day);
+            const { id } = target.open;
+            setOpenAppointment(current => ({ visit: current.visit + 1, id }));
+        } else {
             setNavigationError("");
             setTab(target.id);
             pendingFocus.current = `dashboard-tab-${target.id}`;
@@ -162,7 +175,22 @@ export default function DashboardPage() {
         pendingFocus.current = "business-title";
     }
 
+    function startAppointment(start: AppointmentStart = {}) {
+        setNavigationError("");
+        setNewAppointment(current => ({ key: (current?.key ?? 0) + 1, start }));
+    }
+    /** El botón de la Agenda usa el día que se está viendo, si todavía no pasó. */
+    function startFromHeader() {
+        const day = tab === "appointments" ? new URLSearchParams(window.location.search).get("dia") : null;
+        startAppointment(day && day >= calendarDate(new Date()) ? { day } : {});
+    }
+    function viewAppointment(day: string, id: number) {
+        setNewAppointment(null);
+        requestAvailabilityExit({ kind: "tab", id: "appointments", open: { day, id } });
+    }
+
     function openFromHome(destination: OwnerDestination) {
+        if (destination === "new-appointment") return startAppointment();
         const action = destination === "block" || destination === "group" ? destination : undefined;
         setTab(action ? "availability" : destination as Tab);
         setAvailabilityAction(action);
@@ -262,7 +290,8 @@ export default function DashboardPage() {
             <PageLayout>
             <PageHeader id="business-title" title={<>{current.label}<span className="sr-only"> · {business.name}</span></>} description={tab === "overview" ? undefined : current.hint}
                 status={tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
-                primaryAction={tab === "overview" && <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>}
+                primaryAction={tab === "overview" ? <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>
+                    : (tab === "appointments" || tab === "reservations") && <button type="button" aria-haspopup="dialog" onClick={startFromHeader} className={panelPrimary}><AppIcon name="plus" className="size-4 shrink-0" />Nueva cita</button>}
                 secondaryActions={tab === "appointments" ? <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
                     <AppIcon name="edit" className="size-4 shrink-0" />Modificar horario
                 </button> : tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
@@ -302,22 +331,26 @@ export default function DashboardPage() {
 
             {tab === "overview" && <BusinessDashboard key={business.id} business={business} businesses={businesses} user={user}
                 onSelect={requestBusinessChange} onAction={openFromHome} onBusinessChange={fields => updateBusiness(business.id, fields)}
-                onDraftStateChange={onAvailabilityDraftChange} onAccentChange={setHomeAccent} />}
+                onDraftStateChange={onAvailabilityDraftChange} onAccentChange={setHomeAccent} refresh={created} />}
             {(tab === "statistics" || tab === "subscription") && <OwnerHome key={business.id} businessId={business.id} section={tab} />}
             {tab === "catalogs" && (
                 <CatalogsServices key={business.id} businessId={business.id} />
             )}
             {tab === "availability" && (
-                <AvailabilityPlanner key={business.id} businessId={business.id} ownerId={user.id} initialAction={availabilityAction} onDraftStateChange={onAvailabilityDraftChange} onEditingChange={setEditingAvailability} />
+                <AvailabilityPlanner key={business.id} businessId={business.id} ownerId={user.id} initialAction={availabilityAction} onDraftStateChange={onAvailabilityDraftChange} onEditingChange={setEditingAvailability}
+                    refresh={created} onCreate={(day, start, end) => startAppointment({ day, start, end })} />
             )}
             {(tab === "appointments" || tab === "reservations") && (
                 <AppointmentCalendar
                     mode="business"
-                    key={`${business.id}:${tab}`}
+                    key={`${business.id}:${tab}:${openAppointment.visit}`}
                     title={current.label}
                     initialView={tab === "reservations" ? "list" : "day"}
                     remember
                     onOpenDay={openAgendaDay}
+                    refresh={created}
+                    openId={openAppointment.id}
+                    onCreate={(day, start, end) => startAppointment({ day, start, end })}
                     ownerId={user.id}
                     businessId={business.id}
                 />
@@ -333,9 +366,12 @@ export default function DashboardPage() {
                 </div>
             )}
             {tab === "moderation" && (
-                <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} />
+                <BusinessModeration key={business.id} businessId={business.id} businessName={business.name} ownerId={user.id} refresh={created}
+                    onNew={client => startAppointment({ client })} onOpen={viewAppointment} />
             )}
             </PageLayout>
+            {newAppointment && !creating && <NewAppointmentDrawer key={`${business.id}:${newAppointment.key}`} business={business} start={newAppointment.start} onClose={() => setNewAppointment(null)}
+                onCreated={() => setCreated(value => value + 1)} onView={viewAppointment} />}
             </div>
         </>
     );

@@ -3,6 +3,7 @@
 import { useState, type ComponentProps } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import RowCircle from "@/app/components/ui/RowCircle";
+import { SourceIcon } from "@/app/components/dashboard/BookingOrigin";
 import { calendarDate, calendarInstant, dayKey } from "@/app/lib/calendar";
 import { appointmentEnd, businessName, clientName, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, eventTone, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
@@ -71,10 +72,10 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                     }} className="flex min-h-14 w-full items-center gap-x-3 gap-y-1 px-4 max-sm:flex-wrap max-sm:justify-between py-3 text-left hover:bg-neutral-50 sm:gap-x-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
                         <span className={`shrink-0 text-sm font-semibold text-brand-700 ${personal ? "sm:w-44" : "sm:w-24 lg:w-44"}`}>{clockTime.format(new Date(row.dueDate))}<span className="font-normal text-muted max-[360px]:sr-only"> – {clockTime.format(appointmentEnd(row))}</span></span>
                         <span className="flex min-w-0 flex-1 items-center gap-3 max-sm:order-last max-sm:basis-full">
-                            <RowCircle small icon={row.group ? "clients" : personal ? "business" : "profile"} name={row.group ? undefined : personal ? row.service?.catalog && businessName(row) : row.user && clientName(row)} />
+                            <RowCircle small icon={row.group ? "clients" : personal ? "business" : "profile"} name={row.group ? undefined : personal ? row.service?.catalog && businessName(row) : row.user || row.externalClient ? clientName(row) : undefined} />
                             <span className="min-w-0 break-words">
                                 <span className={`block text-base font-semibold ${closed(row) ? "text-muted" : "text-ink"}`}>{first}</span>
-                                <span className="block text-sm text-muted">{second}</span>
+                                <span className="flex items-center gap-1.5 text-sm text-muted">{second}{!personal && !row.group && <SourceIcon row={row} />}</span>
                             </span>
                         </span>
                         <StatusChip row={row} personal={personal} />

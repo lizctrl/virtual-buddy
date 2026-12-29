@@ -35,7 +35,7 @@ describe("help content", () => {
     });
     it("answers the everyday searches first", () => {
         for (const [query, id] of [["Cancelar una cita", "cancelaciones"], ["Cambiar mi horario", "disponibilidad"], ["Crear un servicio", "crear-servicio"], ["Bloquear vacaciones", "bloqueos"],
-            ["Compartir mi negocio", "compartir"], ["cambiar mi CONTRASENA", "contrasena"], ["  zona horaria ", "horas"], ["cupos", "cupos"], ["reservar", "reservar"], ["crear evento", "evento-grupal"], ["personalizar dashboard", "personalizar-dashboard"], ["mis clientes", "ver-clientes"]]) expect(found(query)[0], query).toBe(id);
+            ["Compartir mi negocio", "compartir"], ["cambiar mi CONTRASENA", "contrasena"], ["  zona horaria ", "horas"], ["cupos", "cupos"], ["reservar", "reservar"], ["crear evento", "evento-grupal"], ["personalizar dashboard", "personalizar-dashboard"], ["mis clientes", "ver-clientes"], ["agendar una cita para un cliente", "agendar-cita"], ["citas por whatsapp", "citas-whatsapp"], ["cliente externo", "cliente-externo"]]) expect(found(query)[0], query).toBe(id);
         expect(found("cupos contraseña")).toEqual([]);
         for (const query of ["", "\t \n", "¿?", ".*"]) expect(found(query)).toEqual([]);
     });

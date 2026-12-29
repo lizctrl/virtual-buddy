@@ -6,12 +6,11 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import CalendarToolbar, { calendarControl } from "@/app/components/calendar/CalendarToolbar";
 import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
 import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
+import type { CreateAt } from "@/app/components/calendar/CreateLayer";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
 import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
 import { PageToolbar } from "@/app/components/layout/PageLayout";
-import Input from "@/app/components/ui/Input";
-import Select from "@/app/components/ui/Select";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
@@ -22,8 +21,9 @@ import { spokenHours } from "./schedule-block-form";
 import AgendaDay, { rescheduleNotice } from "./AgendaDay";
 import { applyAppointmentChange, saveAppointmentChange, type StatusResult } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
+import ReservationFilters from "./ReservationFilters";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
-import { appointmentsInPeriod, appointmentStatuses, filterBusinessEvents, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
+import { appointmentsInPeriod, filterBusinessEvents, filterPersonalAppointments, noOriginFilters, type OriginFilters, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type Block } from "./agenda-events";
 
@@ -36,6 +36,7 @@ type CalendarProps = (
     | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void;
         /** Dentro de otro panel, que ya pone el borde. */ bare?: boolean; /** Cambia cuando hay que volver a consultar. */ refresh?: number;
         /** El día y la vista quedan en la dirección. Mis citas siempre los recuerda. */ remember?: boolean;
+        /** Empieza una cita en la hora o el período que se tocó. */ onCreate?: CreateAt; /** Cita que se abre al llegar. */ openId?: number;
         onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
 const viewPlaces = { month: "mes", week: "semana", day: "dia", list: "lista" };
@@ -58,6 +59,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const dateTrigger = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
+    const [originFilters, setOriginFilters] = useState<OriginFilters>(noOriginFilters);
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
     const gridHelp = useId();
@@ -130,9 +132,9 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
     /** Reservas filtra lo que ya cargó; las vistas de calendario siempre muestran todo. */
     const reservations = !personal && view === "list";
-    const hasFilters = (personal || reservations) && (query.trim() !== "" || statusFilter !== "all");
+    const hasFilters = (personal || reservations) && (query.trim() !== "" || statusFilter !== "all" || reservations && Object.values(originFilters).some(value => value !== "all"));
     const events = calendarEvents(filtered, data?.openings.entries ?? [], personal);
-    for (const appointment of reservations ? filterBusinessEvents(events, query, statusFilter) : events) {
+    for (const appointment of reservations ? filterBusinessEvents(events, query, statusFilter, originFilters) : events) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -160,6 +162,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     function clearFilters() {
         setQuery("");
         setStatusFilter("all");
+        setOriginFilters(noOriginFilters);
     }
 
     function selectDay(day: string) {
@@ -288,17 +291,16 @@ export default function AppointmentCalendar(props: CalendarProps) {
                     else dateTrigger.current?.focus();
                 }} />;
     const bare = !personal && props.bare;
-    const businessToolbar = !personal && <div>
-        <PageToolbar wide={view === "week"} label={view === "list" ? "Buscar y filtrar reservas" : "Fecha y vista del calendario"}
+    const onCreate = personal ? undefined : props.onCreate;
+    const businessToolbar = !personal && <div className="space-y-3">
+        {reservations && <ReservationFilters query={query} onQuery={setQuery} status={statusFilter} onStatus={setStatusFilter} filters={originFilters} onFilters={setOriginFilters} onClear={hasFilters ? clearFilters : undefined} />}
+        <PageToolbar wide={view === "week"} label={view === "list" ? "Fecha de las reservas" : "Fecha y vista del calendario"}
             start={<div className="flex min-w-0 items-center">
                 <button type="button" className={step} aria-label={`${unit} anterior`} onClick={() => movePeriod(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
                 <p aria-live="polite" className="min-w-0 text-base font-semibold text-ink">{dateTriggerButton}</p>
                 <button type="button" className={step} aria-label={`${unit} siguiente`} onClick={() => movePeriod(1)}><ChevronRight aria-hidden="true" className="size-4" /></button>
             </div>}
-            center={view === "list" ? <>
-                <Select aria-label="Estado de la cita" value={statusFilter} options={[...appointmentStatuses]} onChange={event => setStatusFilter(event.target.value as AppointmentStatusFilter)} className="text-sm" />
-                <div className="min-w-0 flex-1 basis-36 lg:w-64"><Input type="search" aria-label="Buscar por cliente o servicio" placeholder="Cliente o servicio" value={query} maxLength={200} onChange={event => setQuery(event.target.value)} className="text-sm" /></div>
-            </> : <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} list={false} />}
+            center={view !== "list" && <ViewSwitcher label="Vista del calendario" value={view} onChange={changeView} list={false} />}
             end={<button type="button" className={calendarControl} onClick={() => selectDay(today)}>Hoy</button>} />
         {datePicker && <div className="relative top-3">{datePicker}</div>}
     </div>;
@@ -349,10 +351,10 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         saving={saving} actionError={actionError} updateStatus={updateStatus} />
                 </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} hoursForDay={hoursForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
-                    saving={saving} actionError={actionError} updateStatus={updateStatus} /> : view === "day" ? (
+                    saving={saving} actionError={actionError} updateStatus={updateStatus} onCreate={onCreate} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
                         blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError} actionError={actionError}
-                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus}
+                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus} onCreate={onCreate} openId={personal ? undefined : props.openId}
                         calendar={
                             <section aria-label="Calendario mensual" className="rounded-xl border border-line bg-white p-3">
                                 <div className="flex items-center justify-between gap-1">

@@ -198,6 +198,7 @@ function AttentionWidget() {
 }
 
 export const quickActions: Record<ActionId, { label: string; icon: AppIconName; to?: OwnerDestination }> = {
+    appointment: { label: "Nueva cita", icon: "add", to: "new-appointment" },
     service: { label: "Crear servicio", icon: "services", to: "catalogs" },
     availability: { label: "Editar disponibilidad", icon: "hours", to: "availability" },
     block: { label: "Bloquear tiempo", icon: "block", to: "block" },

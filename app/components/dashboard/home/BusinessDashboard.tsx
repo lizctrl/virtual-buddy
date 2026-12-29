@@ -24,17 +24,17 @@ const cache = new Map<string, DashboardSettings>();
 const compactSizes = { "--home-space": "0.875rem", "--home-gap": "0.75rem", "--home-value": "1.375rem", "--home-icon": "2.25rem" } as CSSProperties;
 
 /** Inicio de un negocio. Montar con key={business.id}: nada de un negocio se ve en otro. */
-export default function BusinessDashboard({ business, businesses, user, onSelect, onAction, onBusinessChange, onDraftStateChange, onAccentChange }: {
+export default function BusinessDashboard({ business, businesses, user, onSelect, onAction, onBusinessChange, onDraftStateChange, onAccentChange, refresh }: {
     business: OwnedBusiness; businesses: OwnedBusiness[]; user: { id: number; name?: string | null };
     onSelect: (id: number) => void; onAction: (destination: OwnerDestination) => void; onBusinessChange: (fields: Partial<OwnedBusiness>) => void;
-    onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void; onAccentChange?: (accent: string) => void;
+    onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void; onAccentChange?: (accent: string) => void; /** Cambia cuando se agendó una cita. */ refresh?: number;
 }) {
     const cacheKey = `${user.id}:${business.id}`;
     const [period] = useState(() => {
         const { from, until } = statisticsPeriods()[1];
         return { from, to: dayKey(new Date(+parseDay(until)! + 86_400_000)) };
     });
-    const overview = useOverview(business.id, period);
+    const overview = useOverview(business.id, period, refresh);
     const [saved, setSaved] = useState<DashboardSettings | null>(() => cache.get(cacheKey) ?? null);
     const [loadError, setLoadError] = useState("");
     const [attempt, setAttempt] = useState(0);

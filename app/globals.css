@@ -250,6 +250,7 @@ select:not([multiple]) { appearance: none; padding-right: 2.5rem; background-ima
 /* La página le hace espacio, para ver y tocar todas las tarjetas mientras se edita: al lado o, si no cabe, abajo. */
 @media (min-width: 80rem) { body:has(.dashboard-drawer) .app-shell:has(#main-content) { padding-right: 23rem; } }
 @media (max-width: 79.99rem) { body:has(.dashboard-drawer) #main-content { padding-bottom: calc(max(62dvh, 22rem) + 1.5rem); } }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes drawer-in { from { transform: translateX(1.5rem); opacity: 0; } }
 @keyframes sheet-in { from { transform: translateY(2rem); opacity: 0; } }
 /* Las respuestas de Ayuda se abren con suavidad donde el navegador lo permite; en los demás, al instante. */

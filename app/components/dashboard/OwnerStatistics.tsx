@@ -4,11 +4,14 @@ import { useState, type ReactNode } from "react";
 import { PageToolbar } from "@/app/components/layout/PageLayout";
 import Input from "@/app/components/ui/Input";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import AppIcon from "@/app/components/ui/AppIcon";
+import { bookingSources } from "@/app/lib/appointment-client";
 import { dayKey, formatAppointment, parseDay } from "@/app/lib/calendar";
 import { ownerMetricWindows } from "@/app/lib/owner-metric-windows";
 import type { OwnerOverview, RevenueEstimate } from "@/app/lib/owner-overview-types";
 import { displayMoney } from "@/app/lib/service-pricing";
 import { toneFor } from "./agenda-events";
+import { sourceIcons } from "./BookingOrigin";
 import { CancellationNote, InsightCards, TopServices, type InsightsState } from "./OwnerInsights";
 import PanelSection from "./PanelSection";
 import { panelFilter } from "./panel-styles";
@@ -71,6 +74,9 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
                         {data.automation.unknown > 0 && <span className="mt-1 block text-xs">Sin contar <span>{data.automation.unknown}</span> {data.automation.unknown === 1 ? "antigua" : "antiguas"}</span>}
                     </>}>{data.automation.autonomous}</Figure>
                 </dl>
+                {data.sources.some(item => item.source) && <><h3 id="statistics-sources" className="mt-5 border-t border-line pt-4 font-semibold text-ink">Por dónde llegaron</h3>
+                    <ul aria-labelledby="statistics-sources" className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-2">{data.sources.map(({ source, count }) => <li key={source ?? "unknown"} className="flex min-h-9 items-center gap-2 text-sm text-neutral-700">
+                        {source ? <AppIcon name={sourceIcons[source]} className="size-4 shrink-0 text-muted" /> : <span aria-hidden="true" className="size-4 shrink-0" />}<span className="min-w-0 flex-1">{source ? bookingSources[source] : "Sin origen indicado"}</span><span className="font-semibold text-ink tabular-nums">{count}</span></li>)}</ul></>}
                 <TopServices insights={insights} />
                 <h3 className="mt-5 border-t border-line pt-4 font-semibold text-ink">Últimas reservas recibidas</h3>
                 {data.activity.length ? <ul className="mt-1 divide-y divide-line">{data.activity.map(item => {
@@ -112,6 +118,7 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
                 <p><strong className="font-semibold text-ink">Clientes que no han vuelto:</strong> personas con alguna cita confirmada, sin otra desde hace más de 60 días y sin ninguna próxima. No incluye clientes bloqueados. Virtual Buddy no sabe si la persona asistió.</p>
                 <p><strong className="font-semibold text-ink">Servicios que más dejan:</strong> suma del precio guardado en las citas confirmadas del período, incluidas las futuras. No descuenta tus gastos.</p>
                 <p><strong className="font-semibold text-ink">El período que eliges:</strong> las citas y los clientes se cuentan por la fecha de la cita, incluidas las canceladas. Las reservas de tus clientes y las últimas recibidas, por el día en que se hicieron. Las reservas antiguas no indican quién las hizo.</p>
+                <p><strong className="font-semibold text-ink">Por dónde llegaron:</strong> cada cita del período cuenta una sola vez, incluidas las canceladas. Las que agendas tú usan el origen que elegiste.</p>
                 <h3 className="pt-2 font-semibold text-ink">Lo que todavía no medimos</h3>
                 <dl className="space-y-2">{now.unavailable.map(metric => <div key={metric.label}><dt className="inline font-medium text-ink">{metric.label}: </dt><dd className="inline">{metric.reason}</dd></div>)}</dl>
             </div></details>}

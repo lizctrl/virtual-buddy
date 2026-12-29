@@ -1,6 +1,7 @@
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
 import { calendarDate, calendarTimeZone, defaultDuration } from "@/app/lib/calendar";
 
+import { personName } from "@/app/lib/appointment-client";
 import { displayMoney } from "@/app/lib/service-pricing";
 import type { AvailabilityEntry, BookingSlot, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
 
@@ -25,8 +26,11 @@ export interface Appointment {
     flexibleSlotId?: number | null;
     session?: AppointmentSession | null;
     group?: { slotId: number; capacity: number | null; participants: Appointment[]; blocked: boolean };
-    userId: number;
-    user?: { name: string; last_name: string; email?: string; phone?: string };
+    userId: number | null;
+    user?: { name: string; last_name: string; email?: string; phone?: string } | null;
+    /** Sin cuenta en Virtual Buddy. */ externalClientId?: number | null;
+    externalClient?: { name: string; email?: string | null; phone?: string | null } | null;
+    /** Solo en la agenda del negocio. */ origin?: string; bookingSource?: string | null; internalNote?: string | null; createdBy?: { name: string; last_name: string } | null;
     serviceId: number;
     service?: { name: string; catalog?: { business: { id: number; name: string; whatsapp?: string | null } } };
     status: string;
@@ -45,6 +49,9 @@ export interface Block {
     endsAt: string;
     /** Private to the business. */ reason?: string | null;
 }
+
+/** Un cliente externo no recibe nada de Virtual Buddy. */
+export const noNotices = "Este cliente no recibe avisos de Virtual Buddy: cuéntale tú del cambio.";
 
 export const dayLength = 86_400_000;
 export const compactTime = new Intl.DateTimeFormat("es-CR", {
@@ -85,8 +92,7 @@ export function appointmentHours(appointment: Appointment) {
 }
 
 export function clientName(appointment: Appointment) {
-    const user = appointment.user;
-    return (user && `${user.name} ${user.last_name}`.trim()) || `Cliente #${appointment.userId}`;
+    return personName(appointment) || `Cliente #${appointment.userId}`;
 }
 
 export function serviceName(appointment: Appointment) {

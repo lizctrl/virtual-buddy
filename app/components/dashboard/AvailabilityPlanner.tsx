@@ -7,6 +7,7 @@ import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/Month
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
+import type { CreateAt } from "@/app/components/calendar/CreateLayer";
 import AppointmentCalendar from "./AppointmentCalendar";
 import { isManaged, type AvailabilityEntry, type ScheduleMode, type Venue } from "@/app/lib/flexible-schedule";
 import { compactTime, dayLength, type Block } from "./agenda-events";
@@ -50,8 +51,9 @@ function time(value: string | Date) {
     return compactTime.format(new Date(value));
 }
 
-export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateChange: notifyDraftStateChange, onEditingChange, initialAction }: {
+export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateChange: notifyDraftStateChange, onEditingChange, initialAction, onCreate, refresh = 0 }: {
     businessId: number; ownerId: number; /** Abre directo un editor, desde una acción rápida de Inicio. */ initialAction?: "block" | "group"; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
+    /** Empieza una cita desde el calendario. */ onCreate?: CreateAt; /** Cambia cuando se agendó una cita. */ refresh?: number;
     /** Avisa si se está cambiando algo o solo mirando. */ onEditingChange?: (editing: boolean) => void;
 }) {
     const today = calendarDate(new Date());
@@ -450,7 +452,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             {blockRequest && <BlockDialog businessId={businessId} request={blockRequest} onClose={() => setBlockRequest(null)} onDone={blockRemoved} />}
             {/* La misma Agenda, para que se vea y funcione igual en los dos lugares. */}
             {!editing && <AppointmentCalendar mode="business" bare initialView="day" initialDay={selected} ownerId={ownerId} businessId={businessId}
-                refresh={agendaRefresh} onDayChange={showDay} onChange={() => setReload(value => value + 1)} />}
+                refresh={agendaRefresh + refresh} onCreate={onCreate} onDayChange={showDay} onChange={() => setReload(value => value + 1)} />}
             {blocking && <BlockEditor businessId={businessId} ownerId={ownerId} today={today} day={selected} headingRef={calendarHeading}
                 onShowDay={showDay} onDraftStateChange={onDraftStateChange} onClose={() => requestEditorChange(stopBlocking)} onChange={changed} />}
             </div>

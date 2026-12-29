@@ -1,6 +1,7 @@
 "use client";
 
 import TimeGrid from "@/app/components/calendar/TimeGrid";
+import type { CreateAt } from "@/app/components/calendar/CreateLayer";
 import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
 import AppIcon, { type AppIconName } from "@/app/components/ui/AppIcon";
 import AlertIcon from "@/app/components/ui/AlertIcon";
@@ -8,6 +9,8 @@ import RowCircle from "@/app/components/ui/RowCircle";
 import { ClientPhone } from "@/app/components/ui/WhatsappLink";
 import { formatWhatsapp, whatsappDigits } from "@/app/lib/whatsapp";
 import Link from "next/link";
+import { bookingSources, sourceOf } from "@/app/lib/appointment-client";
+import { ClientKind, sourceIcons } from "./BookingOrigin";
 import ClientBlock, { BlockedChip, quietButton, useClientBlocks } from "./ClientBlock";
 import RescheduleAppointment from "./RescheduleAppointment";
 import { alertButton, alertSecondary } from "./panel-styles";
@@ -17,7 +20,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { calendarDate, calendarInstant, calendarTimeZone, formatAppointment } from "@/app/lib/calendar";
 import type { BookingSlot, Hours } from "@/app/lib/flexible-schedule";
 import { spokenHours } from "./schedule-block-form";
-import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, eventTone, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
+import { agreedPrice, clockTime, timeUntil, groupCapacity, isGroupSession, appointmentEnd, appointmentHours, businessName, clientName, dayLength, serviceName, eventTone, noNotices, toneFor, type Appointment, type StatusUpdate, type UpdateStatus, type Block } from "./agenda-events";
 
 interface Props {
     day: string;
@@ -33,10 +36,21 @@ interface Props {
     filtered?: boolean;
     updateStatus?: UpdateStatus;
     calendar: ReactNode;
+    onCreate?: CreateAt;
+    /** Abre el detalle de esta cita cuando ya está en pantalla. */ openId?: number;
 }
 
-export default function AgendaDay({ day, title, appointments, blocks, hours = [], loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar }: Props) {
+export default function AgendaDay({ day, title, appointments, blocks, hours = [], loading, loadError, actionError, saving, personal, filtered, updateStatus, calendar, onCreate, openId }: Props) {
     const [detail, setDetail] = useState<{ id: number; anchor: DOMRect; trigger: HTMLElement } | null>(null);
+    const opened = useRef<number | null>(null);
+    const openEvent = openId && appointments.find(row => row.id === openId || row.group?.participants.some(person => person.id === openId))?.id;
+    useEffect(() => {
+        if (!openEvent || opened.current === openEvent) return;
+        const button = document.querySelector<HTMLElement>(`[data-appointment="${openEvent}"] button`);
+        opened.current = openEvent;
+        button?.scrollIntoView?.({ block: "center" });
+        button?.click();
+    }, [openEvent]);
     const activeAppointment = appointments.find(appointment => appointment.id === detail?.id);
     const midnight = +calendarInstant(day, "00:00");
     const wholeDay = blocks.some(block => +new Date(block.startsAt) <= midnight && +new Date(block.endsAt) >= midnight + dayLength);
@@ -52,7 +66,7 @@ export default function AgendaDay({ day, title, appointments, blocks, hours = []
                 {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
                 {loading && <p role="status" className="px-4 py-3 text-sm text-muted">Cargando agenda…</p>}
                 {!loading && !loadError && !wholeDay && !appointments.length && <p className="border-b border-line px-4 py-3 text-sm text-muted">{filtered ? "No hay citas que coincidan con los filtros para este día." : "No hay citas para este día."}{hours.length > 0 && ` Atiendes ${hours.map(hour => spokenHours(hour.start, hour.end)).join(" y ")}.`}</p>}
-                <TimeGrid day={day} appointments={appointments} blocks={blocks} hours={hours} personal={personal} showDetail={showDetail} />
+                <TimeGrid day={day} appointments={appointments} blocks={blocks} hours={hours} personal={personal} showDetail={showDetail} onCreate={onCreate} />
             </section>
 
             {/* On a phone the date at the top already opens the month. */}
@@ -88,9 +102,18 @@ function DetailRow({ icon, name, label, title, children }: { icon: AppIconName; 
     </div>;
 }
 
+const sourceText = (row: Appointment) => { const source = sourceOf(row); return source && bookingSources[source]; };
+/** Por dónde llegó y quién la creó. Las citas antiguas no lo guardaban: entonces no se muestra nada. */
+function BookingOrigin({ row }: { row: Appointment }) {
+    const source = sourceOf(row), byOwner = row.origin === "OWNER_MANUAL";
+    if (!source && !byOwner) return null;
+    const author = row.createdBy ? `${row.createdBy.name} ${row.createdBy.last_name}`.trim() : "tu negocio";
+    return <DetailRow icon={source ? sourceIcons[source] : "edit"} label="Origen" title={source ? bookingSources[source] : "Sin origen indicado"}>{byOwner ? `Agendada por ${author}` : "Reservada por el cliente"}</DetailRow>;
+}
+
 /** One way to reach the client: the phone when WhatsApp can open it, otherwise the email. */
 function Contact({ row }: { row: Appointment }) {
-    const { phone, email } = row.user ?? {};
+    const { phone, email } = row.user ?? row.externalClient ?? {};
     if (phone && (whatsappDigits(phone) || !email)) return <ClientPhone phone={phone} name={clientName(row)} className={contactLink} />;
     return email ? <a href={`mailto:${email}`} className={contactLink}><AppIcon name="email" className="size-4 shrink-0" />{email}</a> : null;
 }
@@ -148,17 +171,17 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     async function confirmCancellation() {
         if (!cancelling || !updateStatus || submitting.current || saving !== null) return;
         const text = reason.trim();
-        if (!personal && !text) {
+        if (!personal && !text && !cancelling.externalClientId) {
             setReasonError("Escribe el motivo para que el cliente sepa qué pasó.");
             reasonField.current?.focus();
             return;
         }
         submitting.current = true;
         try {
-            const success = personal ? await updateStatus(cancelling, "cancelled") : await updateStatus(cancelling, "cancelled", { reason: text });
+            const success = personal ? await updateStatus(cancelling, "cancelled") : await updateStatus(cancelling, "cancelled", text ? { reason: text } : {});
             if (success) {
                 setNotice((personal ? `Cancelaste tu cita de ${serviceName(cancelling)}.` : `Cancelaste la cita de ${clientName(cancelling)}.`)
-                    + cancellationEmailNotice(success, personal));
+                    + (cancelling.externalClientId ? ` ${noNotices}` : cancellationEmailNotice(success, personal)));
                 setCancelling(null);
                 requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>("h4")?.focus());
             }
@@ -191,13 +214,16 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
     const businessId = personal ? undefined : (appointment.group?.participants[0] ?? appointment).service?.catalog?.business.id;
     const clientBlocked = useClientBlocks(businessId);
     const [blockChange, setBlockChange] = useState<{ userId: number; blocked: boolean } | null>(null);
-    const nowBlocked = blockChange && blockChange.userId === appointment.userId ? blockChange.blocked : clientBlocked(appointment.userId);
+    const nowBlocked = blockChange && blockChange.userId === appointment.userId ? blockChange.blocked : appointment.userId !== null && clientBlocked(appointment.userId);
     const blockButton = (row: Appointment, actions?: ReactNode) => {
         // The shared line stays mounted while the list loads, so its buttons keep the focus.
-        const initiallyBlocked = clientBlocked(row.userId);
+        const { userId } = row;
+        // Un cliente externo no reserva por su cuenta: no hay nada que bloquear.
+        if (userId === null) return actions && <div className="mt-5 flex border-t border-line pt-2">{actions}</div>;
+        const initiallyBlocked = clientBlocked(userId);
         return businessId !== undefined && (actions !== undefined || initiallyBlocked !== undefined)
-            && <ClientBlock key={row.userId} businessId={businessId} userId={row.userId} name={clientName(row)} disabled={busy} initiallyBlocked={initiallyBlocked}
-                actions={actions} onChange={blocked => setBlockChange({ userId: row.userId, blocked })} />;
+            && <ClientBlock key={userId} businessId={businessId} userId={userId} name={clientName(row)} disabled={busy} initiallyBlocked={initiallyBlocked}
+                actions={actions} onChange={blocked => setBlockChange({ userId, blocked })} />;
     };
     const actions = (personal || updateStatus && (upcoming || appointment.status === "pending")) && <>
             {personal && <Link href={`/services/${appointment.serviceId}`} className={`${quietButton} inline-flex items-center justify-center text-brand-800 hover:bg-brand-50`}>Ver servicio</Link>}
@@ -259,9 +285,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     </DetailRow>
                     {personal ? <DetailRow icon="business" name={appointment.service?.catalog && businessName(appointment)} label="Negocio" title={businessName(appointment)}>
                         {appointment.service?.catalog?.business.whatsapp && <ClientPhone phone={formatWhatsapp(appointment.service.catalog.business.whatsapp)} name={businessName(appointment)} className={contactLink} />}
-                    </DetailRow> : !appointment.group && <DetailRow icon="profile" name={appointment.user && clientName(appointment)} label="Cliente"
+                    </DetailRow> : !appointment.group && <DetailRow icon="profile" name={appointment.user || appointment.externalClient ? clientName(appointment) : undefined} label="Cliente"
                         title={<><span className="min-w-0 break-words">{clientName(appointment)}</span>{nowBlocked && <BlockedChip />}</>}>
-                        {(appointment.user?.phone || appointment.user?.email) && <Contact row={appointment} />}
+                        {appointment.origin && <span className="block"><ClientKind external={!!appointment.externalClientId} /></span>}
+                        <Contact row={appointment} />
                     </DetailRow>}
                     {!appointment.group && (price || !personal) && <DetailRow icon="income" label="Precio" title={price || "Sin precio guardado"} />}
                     {appointment.venue && <DetailRow icon="location" label="Lugar" title={appointment.venue.name}>
@@ -273,6 +300,10 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     {(personal || !appointment.group) && appointment.description && <DetailRow icon="note" label={personal ? "Tu nota" : "Nota del cliente"} title={personal ? "Tu nota" : "Nota"}>
                         <p className="break-words whitespace-pre-wrap">{appointment.description}</p>
                     </DetailRow>}
+                    {!personal && !appointment.group && <BookingOrigin row={appointment} />}
+                    {!personal && !appointment.group && appointment.internalNote && <DetailRow icon="lock" label="Nota interna" title="Nota interna">
+                        <p className="break-words whitespace-pre-wrap">{appointment.internalNote}</p><p className="text-xs text-muted">Solo la ve tu negocio.</p>
+                    </DetailRow>}
                 </dl>
                 {capacity && <SessionCapacity appointment={appointment} />}
                 {!personal && appointment.group && <section aria-label="Participantes" className="mt-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-950">
@@ -283,6 +314,8 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             <p className="break-words font-semibold">{clientName(row)}</p>
                             <p className="text-xs">{toneFor(row.status).label}{agreedPrice(row) && ` · ${agreedPrice(row)}`}</p>
                             <Contact row={row} />
+                            {row.origin && <p className="text-xs text-muted">{[row.externalClientId ? "Cliente externo" : "Usuario de Virtual Buddy", sourceText(row)].filter(Boolean).join(" · ")}</p>}
+                            {row.internalNote && <p className="mt-1 text-xs break-words whitespace-pre-wrap"><span className="font-semibold">Nota interna:</span> {row.internalNote}</p>}
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
                                 <button type="button" disabled={busy} onClick={event => requestCancellation(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar cita de ${clientName(row)}`}</button>
@@ -314,12 +347,12 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                         ? "Se liberará únicamente el cupo de esta persona. Las demás reservas siguen igual."
                         : "La hora quedará libre y no podrás deshacerlo."}</p>
                     {!personal && <div className="text-left">
-                        <label htmlFor={`${cancellationId}-reason`} className="block text-base font-semibold text-ink">Motivo de la cancelación</label>
-                        <textarea ref={reasonField} id={`${cancellationId}-reason`} rows={2} maxLength={500} required value={reason} disabled={saving !== null}
+                        <label htmlFor={`${cancellationId}-reason`} className="block text-base font-semibold text-ink">Motivo de la cancelación{cancelling.externalClientId && " (opcional)"}</label>
+                        <textarea ref={reasonField} id={`${cancellationId}-reason`} rows={2} maxLength={500} required={!cancelling.externalClientId} value={reason} disabled={saving !== null}
                             aria-invalid={reasonError ? true : undefined} aria-describedby={`${cancellationId}-help`}
                             onChange={event => { setReason(event.target.value); setReasonError(""); }} placeholder="Ej. Tuvimos una emergencia"
                             className="mt-1 w-full rounded-control border border-field bg-white p-3 text-base" />
-                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`mt-1 text-sm ${reasonError ? "font-semibold text-danger-800" : "text-neutral-600"}`}>{reasonError || "El cliente verá este motivo en su aviso."}</p>
+                        <p id={`${cancellationId}-help`} role={reasonError ? "alert" : undefined} className={`mt-1 text-sm ${reasonError ? "font-semibold text-danger-800" : "text-neutral-600"}`}>{reasonError || (cancelling.externalClientId ? noNotices : "El cliente verá este motivo en su aviso.")}</p>
                     </div>}
                     <div className="flex flex-wrap gap-3 pt-1">
                         <button ref={keepButton} type="button" disabled={saving !== null} onClick={keepReservation}
@@ -343,6 +376,7 @@ function cancellationEmailNotice(result: StatusUpdate, personal: boolean) {
 }
 
 export function rescheduleNotice(appointment: Appointment, slot: BookingSlot, result: StatusUpdate) {
+    if (appointment.externalClientId) return `La cita de ${clientName(appointment)} pasó a ${formatAppointment(slot.startsAt)} ${noNotices}`;
     return `La cita de ${clientName(appointment)} pasó a ${formatAppointment(slot.startsAt)} El cliente verá el aviso en Virtual Buddy.${cancellationEmailNotice(result, false)}`;
 }
 

@@ -5,6 +5,8 @@ import { useEffect, useRef } from "react";
 import { calendarInstant, formatAppointment } from "@/app/lib/calendar";
 import type { Hours } from "@/app/lib/flexible-schedule";
 import { isGroupSession, appointmentEnd, appointmentHours, clockTime, hourLabels, eventRelatedName, serviceName, eventTone, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { SourceIcon } from "@/app/components/dashboard/BookingOrigin";
+import CreateLayer, { type CreateAt } from "./CreateLayer";
 import CurrentTimeLine from "./CurrentTimeLine";
 import { timelineLayout } from "./timeline-layout";
 
@@ -12,8 +14,8 @@ const minutesPerDay = 1440;
 const hourHeight = 84;
 const minuteHeight = hourHeight / 60;
 
-export default function TimeGrid({ day, appointments, blocks, hours = [], personal, showDetail, scrollable = true, showHours = true }: {
-    day: string; appointments: Appointment[]; blocks: Block[]; /** Horas en que atiende el negocio: el fondo del día. */ hours?: Hours[]; personal: boolean; scrollable?: boolean; showHours?: boolean;
+export default function TimeGrid({ day, appointments, blocks, hours = [], personal, showDetail, scrollable = true, showHours = true, onCreate }: {
+    day: string; appointments: Appointment[]; blocks: Block[]; /** Horas en que atiende el negocio: el fondo del día. */ hours?: Hours[]; personal: boolean; scrollable?: boolean; showHours?: boolean; /** Empieza una cita en una hora vacía. Solo en el negocio. */ onCreate?: CreateAt;
     showDetail: (appointment: Appointment, anchor: HTMLElement, trigger?: HTMLElement) => void;
 }) {
     const scroll = useRef<HTMLDivElement>(null);
@@ -51,6 +53,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                         <div className={`pointer-events-none absolute inset-y-0 right-1 border-l border-line ${showHours ? "left-14 sm:left-18" : "left-0"}`}>
                             {open.map(([start, end]) => <div key={start} aria-hidden="true" className="absolute right-0 left-0 rounded-md bg-brand-50"
                                 style={{ top: start * minuteHeight, height: (end - start) * minuteHeight }} />)}
+                            {onCreate && <CreateLayer day={day} minuteHeight={minuteHeight} blocks={blocks} onCreate={onCreate} />}
                             {timedBlocks.map(block => {
                                 const start = Math.max(0, minute(block.startsAt));
                                 const end = Math.min(minutesPerDay, minute(block.endsAt));
@@ -66,7 +69,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                                 // En la semana cada cita es angosta: el botón la cubre entera y el nombre usa todo el ancho.
                                 const clientFirst = !personal && !appointment.group && !isGroupSession(appointment);
                                 return (
-                                    <article key={appointment.id}
+                                    <article key={appointment.id} data-appointment={appointment.id}
                                         onClick={event => {
                                             const card = event.currentTarget;
                                             showDetail(appointment, card, card.querySelector("button") ?? card);
@@ -76,7 +79,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                                             height: Math.max(2, (end - start) * minuteHeight),
                                             left: `calc(${lane / lanes * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}>
                                         <div className="max-h-full min-w-0 flex-1 overflow-hidden">
-                                            <p className="truncate text-sm leading-tight font-semibold">{clientFirst ? relatedName(appointment) : serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</p>
+                                            <p className="flex min-w-0 items-center gap-1 text-sm leading-tight font-semibold"><span className="truncate">{clientFirst ? relatedName(appointment) : serviceName(appointment)}{isGroupSession(appointment) && " · Sesión grupal"}</span>{clientFirst && <SourceIcon row={appointment} className="size-3" />}</p>
                                             <p className="truncate text-xs leading-tight tabular-nums">{!appointment.group && appointment.status !== "confirmed" && <strong>{tone.label} · </strong>}{appointmentHours(appointment)} · {clientFirst ? serviceName(appointment) : relatedName(appointment)}</p>
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
