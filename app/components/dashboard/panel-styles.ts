@@ -8,3 +8,6 @@ export const panelFilter = "flex min-h-11 max-w-full items-center gap-2 rounded-
 const alertBase = "min-h-12 flex-1 rounded-control px-4 py-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 export const alertButton = `${alertBase} basis-36 text-white`;
 export const alertSecondary = `${alertBase} basis-24 border border-field bg-white text-ink hover:bg-neutral-50 focus-visible:outline-brand-700`;
+
+/** Rayado suave de un día cerrado en los calendarios. */
+export const closedDay = "bg-neutral-50 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(16_40_45/0.05)_6px_7px)]";

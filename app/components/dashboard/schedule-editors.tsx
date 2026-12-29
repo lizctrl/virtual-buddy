@@ -8,9 +8,10 @@ import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, daysOfWeek, field, firstHours, HoursFields, IconField, inlineField, ServicePicker, VenuePicker } from "./schedule-controls";
 import ConfirmDialog from "./ConfirmDialog";
 import { groupSessionPreview } from "./group-session-form";
-import { describeWeek, weeklyHoursError } from "./weekly-schedule-form";
+import { addRange, describeWeek, intervalError, weeklyHoursError } from "./weekly-schedule-form";
+import WeekInspector from "./WeekInspector";
 import { datedRangeSelection, datedSchedulePreview, periodPresets, rangeWeekdays, shortRange } from "./dated-schedule-form";
-import WeeklyHoursGrid, { weeklyColumns } from "./WeeklyHoursGrid";
+import WeeklyHoursGrid, { mergeHours, weeklyColumns, type WeekSelection } from "./WeeklyHoursGrid";
 import { dayRangeText, spokenHours, spokenTime } from "./schedule-block-form";
 
 const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -53,30 +54,6 @@ export function weeklyDays(rows: WeeklyRow[]) {
     return result;
 }
 
-/** La semana calculada, para leer de un vistazo lo que se marca en el calendario. */
-function WeekOverview({ week, services, venue }: { week: ReturnType<typeof describeWeek>; services: string; venue?: string }) {
-    const icon = "mt-0.5 size-4 shrink-0 text-brand-700";
-    return <aside aria-labelledby="week-overview" className="min-w-0 rounded-2xl border border-line bg-white p-4 text-sm text-ink xl:sticky xl:top-4">
-        <h3 id="week-overview" className="text-base font-semibold">Resumen semanal</h3>
-        <dl className="mt-3 grid grid-cols-2 gap-3 border-b border-line pb-3">
-            {[["Horas por semana", week.hours], ["Días abiertos", `${week.openDays} de 7`]].map(([name, value]) => <div key={name} className="flex min-w-0 flex-col-reverse justify-end">
-                <dt className="text-xs text-neutral-600">{name}</dt><dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd></div>)}
-        </dl>
-        <ul aria-label="Horario de cada día" className="my-2 divide-y divide-line/60">
-            {week.days.map(day => <li key={day.key} className="flex items-baseline justify-between gap-3 py-1.5">
-                <span className={day.hours ? "font-medium" : "text-neutral-500"}>{day.label}</span>
-                {day.hours ? <span className="min-w-0 text-right text-[13px] tabular-nums"><span className="whitespace-nowrap">{day.hours}</span>
-                    {day.breaks.map(pause => <span key={pause} className="block text-xs text-neutral-600">Pausa <span className="whitespace-nowrap">{pause}</span></span>)}</span>
-                    : <span className="rounded-full bg-neutral-100 px-2 text-xs leading-5 font-medium text-neutral-600">Cerrado</span>}
-            </li>)}
-        </ul>
-        <ul aria-label="Servicio y lugar del horario" className="space-y-2 border-t border-line pt-3 break-words">
-            <li className="flex items-start gap-2"><AppIcon name="services" className={icon} /><span className="min-w-0">{services}</span></li>
-            <li className="flex items-start gap-2"><AppIcon name="location" className={icon} /><span className="min-w-0">{venue ?? "Sin lugar definido"}</span></li>
-        </ul>
-    </aside>;
-}
-
 export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, onRemove, rows, replaces = false, onDraftStateChange }: EditorProps & { rows: WeeklyRow[]; /** El horario guardado se eliminó. */ onRemove: () => void; /** Al guardar sustituye los horarios por servicio anteriores. */ replaces?: boolean; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void }) {
     const initial = weeklyDays(rows);
     const editing = rows.length > 0 || replaces;
@@ -84,17 +61,26 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         : Object.fromEntries(daysOfWeek.slice(0, 5).map(([day]) => [day, firstHours])));
     const [venueId, setVenueId] = useState(rows[0]?.venueId ?? 0);
     const [serviceIds, setServiceIds] = useState([...new Set(rows.map(row => row.service.id))]);
-    const [presetConfirmation, setPresetConfirmation] = useState(false);
+    // Lo elegido en el calendario decide qué muestra el inspector. En pantallas angostas además se despliega.
+    const [selection, setSelection] = useState<WeekSelection | null>(null);
+    const [pending, setPending] = useState<{ time: Hours; error: string } | null>(null);
+    const [inspecting, setInspecting] = useState(false);
+    const [gridVersion, setGridVersion] = useState(0);
+    const closedHours = useRef<Record<string, Hours[]>>({});
     const [removing, setRemoving] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const missingId = useId(), basicsId = useId();
+    const missingId = useId(), basicsId = useId(), hintId = useId();
     // Servicio y lugar son opcionales, igual que en «Agregar fechas»: sin elegirlos vale para todos y sin lugar.
     const inactiveVenue = venueId !== 0 && !venues.some(venue => venue.id === venueId && venue.state);
     const [basicsOpen, setBasicsOpen] = useState(inactiveVenue);
     // Todo lo que se lee de la semana sale de aquí.
     const week = describeWeek(days);
+    const draft = Object.fromEntries(daysOfWeek.map(([day]) => [day, mergeHours(days[day] ?? [])]));
+    const ranges = selection ? draft[selection.day] : [];
+    const selected = ranges.find(range => range.start === selection?.start);
     const missing = !week.openDays ? "marca al menos una hora"
+        : pending ? "corrige las horas del intervalo"
         : !services.length ? "agrega un servicio en la sección Servicios"
         : inactiveVenue ? "cambia el lugar, porque está inactivo" : "";
     const errorRef = useRef<HTMLParagraphElement>(null);
@@ -102,6 +88,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
     // Comparamos con el estado inicial para avisar antes de perder cambios sin guardar.
     const weeklyDraft = JSON.stringify({ days: daysOfWeek.map(([day]) => days[day] ?? []), venueId, serviceIds });
     const [initialWeeklyDraft] = useState(weeklyDraft);
+    const [start] = useState({ days, venueId, serviceIds });
     const weeklyDirty = weeklyDraft !== initialWeeklyDraft;
     useEffect(() => { onDraftStateChange?.({ dirty: weeklyDirty, busy }); }, [weeklyDirty, busy, onDraftStateChange]);
     useEffect(() => {
@@ -120,10 +107,33 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         requestAnimationFrame(() => errorRef.current?.focus());
     }
 
-    // El atajo solo prepara el borrador. El lugar y los servicios se conservan; publicar requiere Guardar.
-    function applyWeekPreset() {
-        setDays(Object.fromEntries(daysOfWeek.slice(0, 5).map(([day]) => [day, [{ start: "08:00", end: "17:00" }]])));
-        setPresetConfirmation(false);
+    // Todo esto prepara el borrador; publicar requiere Guardar.
+    function change(changes: Record<string, Hours[]>, next: WeekSelection | null = selection) {
+        setDays(current => ({ ...current, ...changes }));
+        select(next);
+    }
+    function select(next: WeekSelection | null, picked = false) {
+        setSelection(next);
+        setPending(null);
+        if (picked) setInspecting(true);
+    }
+    /** Corrige el intervalo elegido. Mientras no sea válido, se queda en el inspector y no se puede guardar. */
+    function changeTime(time: Hours) {
+        const others = ranges.filter(range => range.start !== selected!.start);
+        const problem = intervalError(time, others);
+        if (problem) { setPending({ time, error: problem }); return; }
+        const next = addRange(others, time);
+        change({ [selection!.day]: next }, { day: selection!.day, start: next.find(range => range.start <= time.start && range.end! >= time.end!)!.start });
+    }
+    function toggleDay(day: string) {
+        if (days[day]?.length) closedHours.current[day] = days[day];
+        change({ [day]: days[day]?.length ? [] : closedHours.current[day] ?? daysOfWeek.map(([key]) => days[key] ?? []).find(hours => hours.length) ?? firstHours }, { day });
+    }
+    /** Cambia la semana entera y vuelve a abrir el calendario en su primera hora. */
+    function replaceWeek(next: Record<string, Hours[]>) {
+        setDays(next);
+        select(null);
+        setGridVersion(version => version + 1);
     }
 
     async function save(event: FormEvent) {
@@ -150,8 +160,6 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         <form method="post" onSubmit={save} className={inPanel} aria-label="Configurar horario habitual" aria-busy={busy}>
             <fieldset disabled={busy} className="min-w-0 space-y-3 [&_button]:scroll-mb-32">
                 <legend className="mb-2 text-xl font-bold tracking-tight">{editing ? "Editar horario habitual" : "Horario habitual"}</legend>
-                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
-                <div className="min-w-0 space-y-4">
                 <p className="text-sm text-neutral-600">{editing && "Estás cambiando el horario que ya tienes. "}Se repite todas las semanas, en todos los meses, hasta que lo cambies. Para fechas distintas usa «Agregar fechas»; para vacaciones, «Bloquear tiempo».{replaces && " Al guardar, reemplaza el horario actual de esos servicios."}</p>
                 <section aria-labelledby={`${basicsId}-title`} className="rounded-2xl bg-brand-50 px-3 py-1.5 ring-1 ring-line/60 sm:px-4">
                     <div className="flex min-h-11 flex-wrap items-center gap-x-4">
@@ -165,27 +173,19 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                         </div>}
                     </div>
                 </section>
-                {presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="flex flex-wrap items-center gap-3 rounded-2xl bg-warning-50 p-3">
-                    <p className="min-w-0 flex-1 basis-64 text-sm text-warning-950">¿Cambiar las horas marcadas por lunes a viernes, 8:00 am a 5:00 pm? Nada se publica hasta que guardes.</p>
-                    <div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button><button type="button" className={panelPrimary} onClick={applyWeekPreset}>Cambiar horas</button></div>
-                </div>}
-                <div>
-                <WeeklyHoursGrid heading={<h3 className="text-lg font-semibold tracking-tight">Tu semana</h3>} columns={weeklyColumns(days)} maxRanges={2} disabled={busy} onChange={changes => setDays(current => ({ ...current, ...changes }))}
-                    actions={<><button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-danger-700 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-10" disabled={!editing && !week.openDays}
-                        onClick={() => { setPresetConfirmation(false); if (editing) setRemoving(true); else setDays({}); }}>{editing && <AppIcon name="remove" className="size-4 shrink-0" />}{editing ? "Eliminar horario" : "Limpiar horas"}</button><button type="button" aria-label="Usar lunes a viernes, 8:00 am a 5:00 pm" title="Lunes a viernes, 8:00 am a 5:00 pm" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-10" onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}><AppIcon name="calendar" className="size-4 shrink-0 text-brand-700" />Usar lunes a viernes</button></>} />
-                </div>
-                </div>
-                <WeekOverview week={week} venue={venue?.name}
-                    services={servicesText} />
+                <div className="pt-2"><h3 className="text-lg font-semibold tracking-tight">Tu semana</h3>
+                    <p id={hintId} className="text-sm text-neutral-600">Arrastra o toca para marcar horas. Toca un bloque o un día para editarlo.<span className="sr-only"> Arrastrar sobre un bloque borra esas horas. Con teclado, las flechas mueven el foco, Espacio marca o elige, Suprimir borra el intervalo y Mayúsculas con flechas extiende.</span></p></div>
+                <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+                    <WeeklyHoursGrid key={gridVersion} describedBy={hintId} columns={weeklyColumns(draft)} maxRanges={2} disabled={busy} selection={selection} onSelect={select} onChange={changes => setDays(current => ({ ...current, ...changes }))} />
+                    <WeekInspector week={week} days={draft} duration={serviceDuration} selection={selection} time={selected ? pending?.time ?? selected : null} timeError={pending?.error ?? ""}
+                        dirty={weeklyDirty || Boolean(pending)} saved={editing} open={inspecting} onOpen={setInspecting} onSelect={select} onChange={change} onTime={changeTime} onToggleDay={toggleDay}
+                        onTemplate={replaceWeek} onReset={() => { replaceWeek(start.days); setVenueId(start.venueId); setServiceIds(start.serviceIds); }} onRemove={() => setRemoving(true)} />
                 </div>
                 <div className={saveBar}>
                     {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        {/* Alto fijo: no cambia con las horas ni al aparecer el aviso. */}
-                        <div className="flex min-h-10 min-w-0 flex-1 basis-60 flex-col justify-center text-sm">
-                            <p className="font-semibold text-neutral-900">{week.openDays} {week.openDays === 1 ? "día" : "días"} · {week.hours} por semana</p>
-                            <p id={missingId} role="status" className={`text-xs ${missing ? "text-warning-800" : "text-neutral-600"}`}>{missing ? `Para guardar, ${missing}.` : weeklyDirty && <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-warning-400" />Cambios sin guardar</span>}</p>
-                        </div>
+                        {/* Alto fijo: solo el estado de los cambios. */}
+                        <p id={missingId} role="status" className={`flex min-h-5 min-w-0 flex-1 basis-60 items-center gap-2 text-sm ${missing ? "text-warning-800" : "text-neutral-600"}`}>{missing ? `Para guardar, ${missing}.` : weeklyDirty ? <><span aria-hidden="true" className="size-2 rounded-full bg-warning-400" />Cambios sin guardar</> : editing ? "Sin cambios" : "Horario sin guardar"}</p>
                         <div className="flex gap-2 max-sm:w-full">
                             <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
                             <button className={`${panelPrimary} max-sm:flex-1`} disabled={Boolean(missing)} aria-describedby={missing ? missingId : undefined}>{!busy && <AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />}{busy ? "Guardando…" : "Guardar horario"}</button>

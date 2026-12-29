@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describeWeek } from "@/app/components/dashboard/weekly-schedule-form";
+import { dayNames, describeWeek, withBreak } from "@/app/components/dashboard/weekly-schedule-form";
 import { createElement, useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -125,7 +125,8 @@ describe("painting hours on the calendar", () => {
 describe("weekly form integration with the existing API", () => {
     it("prepares Monday to Friday 08–17 without publishing until save", async () => {
         const draft = vi.fn(); render(createElement(WeeklyEditor, { ...props, rows: [], onDraftStateChange: draft }));
-        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 8:00 am a 5:00 pm" }));
+        await userEvent.click(screen.getByRole("button", { name: "Usar plantilla" }));
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes a viernes8:00/ }));
         expect(apiPut).not.toHaveBeenCalled();
         await waitFor(() => expect(draft).toHaveBeenLastCalledWith({ dirty: true, busy: false }));
         const before = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(before); expect(before.defaultPrevented).toBe(true);
@@ -145,16 +146,18 @@ describe("weekly form integration with the existing API", () => {
     });
     it("closes and reopens a day from its name, keeping its hours", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [] }));
-        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 12:00/ }));
-        const monday = screen.getByRole("button", { name: "Lunes" });
-        await userEvent.click(monday);
-        expect(monday.getAttribute("aria-pressed")).toBe("false");
-        await userEvent.click(monday);
-        await userEvent.click(screen.getByRole("button", { name: "Domingo" }));
+        const day = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}, (abierto|cerrado)$`) });
+        await userEvent.click(day("Lunes"));
+        await userEvent.click(screen.getByRole("button", { name: "Agregar descanso" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cerrar este día" }));
+        expect(screen.getByRole("button", { name: "Lunes, cerrado" })).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Abrir este día" }));
+        await userEvent.click(day("Domingo"));
+        await userEvent.click(screen.getByRole("button", { name: "Abrir este día" }));
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledOnce());
         const payload = vi.mocked(apiPut).mock.calls[0][1] as { days: { weekDay: string; hours: Hours[] }[] };
-        const lunch = [{ start: "09:00", end: "12:00" }, { start: "12:30", end: "17:00" }];
+        const lunch = [{ start: "09:00", end: "12:00" }, { start: "13:00", end: "17:00" }];
         expect(payload.days.find(day => day.weekDay === "Monday")?.hours).toEqual(lunch);
         expect(payload.days.find(day => day.weekDay === "Sunday")?.hours).toEqual(lunch);
     });
@@ -169,24 +172,82 @@ describe("weekly form integration with the existing API", () => {
         expect(describeWeek({})).toMatchObject({ hours: "0 h", openDays: 0 });
         expect(describeWeek({ Monday: day("09:00-09:30") }).hours).toBe("30 min");
     });
-    it("shows the hours in the summary and only totals in the save bar", async () => {
+    it("shows the week, a day or an interval, following the calendar", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [], replaces: true }));
         const words = (element: Element) => element.textContent!.replaceAll("\u00a0", " ");
-        const summary = screen.getByRole("complementary", { name: "Resumen semanal" });
+        const inspector = () => screen.getByRole("complementary");
+        const inside = () => within(inspector());
         const bar = screen.getByRole("button", { name: "Guardar horario" }).closest(".sticky")!;
-        expect(words(summary)).toContain("40 h");
-        expect(words(summary)).toContain("5 de 7");
-        expect(words(summary)).toContain("DomingoCerrado");
-        expect(words(bar)).toBe("5 días · 40 h por semanaCancelarGuardar horario");
-        const cell = screen.getByRole("button", { name: /^Lunes, 12:00/ });
-        await userEvent.click(cell);
-        expect(words(summary)).toContain("Lunes9:00 am – 5:00 pmPausa 12:00 pm – 12:30 pm");
-        expect(words(bar)).toBe("5 días · 39 h 30 min por semanaCambios sin guardarCancelarGuardar horario");
-        await userEvent.click(cell);
-        expect(words(bar)).not.toContain("Cambios sin guardar");
+        expect(words(inspector())).toContain("40 h");
+        expect(words(inspector())).toContain("5 de 7");
+        expect(words(inspector())).toContain("Lunes a viernes9:00 am – 5:00 pm");
+        expect(inside().getByRole("img", { name: "Cerrado: sábado y domingo" })).toBeTruthy();
+        expect(words(bar)).toBe("Sin cambiosCancelarGuardar horario");
+
+        // Tocar un bloque lo elige; no lo borra.
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes, 12:00/ }));
+        expect(inspector().getAttribute("aria-labelledby")).toBeTruthy();
+        expect(words(inspector())).toContain("Duración8 h");
+        expect(words(bar)).toContain("Sin cambios");
+        await userEvent.selectOptions(inside().getByRole("combobox", { name: "Final: hora" }), "12");
+        expect(words(inspector())).toContain("Duración3 h");
+        expect(words(bar)).toBe("Cambios sin guardarCancelarGuardar horario");
+        // Una hora imposible se queda en el inspector y no se puede guardar.
+        await userEvent.selectOptions(inside().getByRole("combobox", { name: "Final: hora" }), "08");
+        expect(inside().getByRole("alert").textContent).toBe("El final debe ser después del inicio.");
+        expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.selectOptions(inside().getByRole("combobox", { name: "Final: hora" }), "12");
+        expect(inside().queryByRole("alert")).toBeNull();
+        // Duplicar suma el intervalo a otro día.
+        await userEvent.click(inside().getByRole("button", { name: "Duplicar intervalo" }));
+        await userEvent.click(inside().getByRole("button", { name: "Sábado" }));
+        await userEvent.click(inside().getByRole("button", { name: "Duplicar" }));
+        // El día: copiar sus horas a otro.
+        await userEvent.click(screen.getByRole("button", { name: "Martes, abierto" }));
+        await userEvent.click(inside().getByRole("button", { name: "Copiar a otros días" }));
+        await userEvent.click(inside().getByRole("button", { name: "Domingo" }));
+        await userEvent.click(inside().getByRole("button", { name: "Copiar" }));
+        await userEvent.click(inside().getAllByRole("button", { name: "Toda la semana" })[0]);
+        expect(words(inside().getByRole("list", { name: "Horarios de la semana" }))).toBe("Lunes y sábado9:00 am – 12:00 pmMartes a viernes y domingo9:00 am – 5:00 pm");
+        expect(words(inspector())).toContain("7 de 7");
+        await userEvent.click(inside().getByRole("button", { name: "Restablecer cambios" }));
+        expect(words(inspector())).toContain("40 h");
+        expect(words(bar)).toContain("Sin cambios");
         const form = words(screen.getByRole("form", { name: "Configurar horario habitual" }));
         expect(form).toContain("reemplaza el horario actual");
         expect(form).toContain("Se repite todas las semanas, en todos los meses");
+        expect(apiPut).not.toHaveBeenCalled();
+    });
+    it("erases by dragging or with the keyboard, and refuses a second break", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [] }));
+        const cell = (name: RegExp) => screen.getByRole("button", { name });
+        const drag = (from: RegExp, to: RegExp) => { fireEvent.pointerDown(cell(from), { button: 0, pointerType: "mouse" }); fireEvent.pointerEnter(cell(to)); fireEvent.pointerUp(window); };
+        drag(/^Lunes, 12:00/, /^Lunes, 12:30/);
+        expect(screen.getByRole("list", { name: "Horario del lunes" }).textContent!.replaceAll("\u00a0", " ")).toContain("Descanso 12:00 pm – 1:00 pm");
+        drag(/^Lunes, 15:00/, /^Lunes, 15:30/);
+        expect(screen.getByText(/Cada día admite un solo descanso/)).toBeTruthy();
+        cell(/^Lunes, 14:00/).focus();
+        await userEvent.keyboard("{Delete}");
+        expect(cell(/^Lunes, 14:00/).getAttribute("aria-pressed")).toBe("false");
+        expect(cell(/^Lunes, 10:00/).getAttribute("aria-pressed")).toBe("true");
+    });
+    it("opens around the configured hours and shows the rest on demand", async () => {
+        render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "13:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
+        const first = () => screen.getAllByRole("rowheader")[0].textContent!.replaceAll("\u00a0", " ");
+        expect(first()).toBe("12:00 pm");
+        await userEvent.click(screen.getByRole("button", { name: /^Ver antes de las/ }));
+        expect(first()).toBe("12:00 am");
+        await userEvent.click(screen.getByRole("button", { name: /^Ver después de las/ }));
+        expect(screen.getAllByRole("button", { name: /^Lunes, \d/ })).toHaveLength(48);
+    });
+    it("places a break at noon or halfway, only when both sides fit a booking", () => {
+        const day = (range: string) => [{ start: range.slice(0, 5), end: range.slice(6) }];
+        const text = (hours: Hours[] | null) => hours?.map(hour => `${hour.start}-${hour.end}`).join(" ");
+        expect(text(withBreak(day("09:00-17:00"), 30))).toBe("09:00-12:00 13:00-17:00");
+        expect(text(withBreak(day("14:00-20:00"), 30))).toBe("14:00-16:30 17:30-20:00");
+        expect(withBreak(day("09:00-10:00"), 30)).toBeNull();
+        expect(withBreak([...day("09:00-12:00"), ...day("13:00-17:00")], 30)).toBeNull();
+        expect(dayNames(["Friday", "Monday", "Wednesday"])).toBe("Lunes, miércoles y viernes");
     });
     it("removes the saved schedule only after confirming, and stays open if it fails", async () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }];
@@ -209,7 +270,7 @@ describe("weekly form integration with the existing API", () => {
     it("only clears the draft when there is no saved schedule", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [] }));
         await userEvent.click(screen.getByRole("button", { name: "Limpiar horas" }));
-        expect(screen.getAllByText("Cerrado")).toHaveLength(7);
+        expect(screen.getByRole("complementary").textContent).toContain("0 de 7");
         expect((screen.getByRole("button", { name: "Limpiar horas" }) as HTMLButtonElement).disabled).toBe(true);
         expect(apiDelete).not.toHaveBeenCalled();
     });
@@ -217,7 +278,8 @@ describe("weekly form integration with the existing API", () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "09:00", endTime: "17:00", service: { id: 2, name: "Servicio QA" } }] }));
         expect(screen.queryByLabelText(/Desde|Hasta/)).toBeNull();
         expect(screen.queryByText("Personalizar horario por día")).toBeNull();
-        await userEvent.click(screen.getByRole("button", { name: "Lunes" }));
+        screen.getByRole("button", { name: /^Lunes, 10:00/ }).focus();
+        await userEvent.keyboard("{Delete}");
         expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(true);
         expect(screen.getByText("Para guardar, marca al menos una hora.")).toBeTruthy();
     });
@@ -227,11 +289,12 @@ describe("weekly form integration with the existing API", () => {
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, { venueId: 4, serviceIds: null, days: [{ weekDay: "Monday", hours: [{ start: "08:30", end: "17:15" }] }] }));
     });
-    it("requires a decision before a preset replaces existing minute-based hours", async () => {
+    it("can undo a template that replaced minute-based hours", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }] }));
-        await userEvent.click(screen.getByRole("button", { name: "Usar lunes a viernes, 8:00 am a 5:00 pm" }));
-        expect(screen.getByRole("group", { name: "Reemplazar horario del borrador" })).toBeTruthy();
-        await userEvent.click(screen.getByRole("button", { name: "Conservar mis horas" }));
+        await userEvent.click(screen.getByRole("button", { name: "Usar plantilla" }));
+        await userEvent.click(screen.getByRole("button", { name: /^Lunes a sábado/ }));
+        expect(screen.getByText("Cambios sin guardar")).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Restablecer cambios" }));
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, expect.objectContaining({ days: [{ weekDay: "Monday", hours: [{ start: "08:30", end: "17:15" }] }] })));
     });
@@ -308,7 +371,7 @@ describe("hours created before the shared schedule", () => {
         await userEvent.keyboard("{Escape}");
         expect(screen.queryByRole("checkbox")).toBeNull();
         expect(document.activeElement).toBe(picker);
-        expect(screen.getByRole("button", { name: "Viernes" }).getAttribute("aria-pressed")).toBe("true");
+        expect(screen.getByRole("button", { name: "Viernes, abierto" })).toBeTruthy();
         // Elegir uno solo y un lugar sigue siendo posible.
         await userEvent.click(picker);
         await userEvent.click(option("Servicio 3"));

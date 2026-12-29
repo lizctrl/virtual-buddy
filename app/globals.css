@@ -158,6 +158,20 @@
 @keyframes zoom-out { from { transform: scale(1.03); opacity: 0; } }
 .zoom-in { animation: zoom-in .18s ease-out; }
 .zoom-out { animation: zoom-out .18s ease-out; }
+/* El inspector del horario queda sobre la barra de guardar; en pantallas anchas acompaña al calendario si cabe completo. */
+.week-inspector { bottom: 6rem; }
+@media (min-width: 40rem) { .week-inspector { bottom: 4.25rem; } }
+@media (min-width: 48rem) { .week-inspector { bottom: 2.75rem; } }
+@media (min-width: 64rem) { .week-inspector { bottom: 2.25rem; } }
+@media (min-width: 80rem) { .week-inspector { bottom: auto; top: 0; } }
+@media (min-width: 80rem) and (max-height: 700px) { .week-inspector { position: static; } }
+
+.week-notice { bottom: 10rem; }
+@media (min-width: 40rem) { .week-notice { bottom: 8.25rem; } }
+@media (min-width: 48rem) { .week-notice { bottom: 6.5rem; } }
+@media (min-width: 64rem) { .week-notice { bottom: 6rem; } }
+@media (min-width: 80rem) { .week-notice { bottom: 3rem; } }
+
 /* La barra espera a que termine un doble clic: si cubre el día tocado, el segundo clic lo atraviesa. */
 @keyframes late-bar { 0%, 80% { opacity: 0; pointer-events: none; } }
 .late-bar { animation: late-bar .4s; animation-duration: .4s !important; }

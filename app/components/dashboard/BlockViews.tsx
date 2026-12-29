@@ -1,5 +1,6 @@
 "use client";
 
+import { closedDay as closed } from "./panel-styles";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
 import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
@@ -18,7 +19,6 @@ export type DayInfo = { open: Range[]; bookings: Booking[] };
 const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const shortWeekday = new Intl.DateTimeFormat("es-CR", { weekday: "short", timeZone: "UTC" });
-const closed = "bg-neutral-50 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(16_40_45/0.05)_6px_7px)]";
 const pendingLook = "bg-warning-100 text-warning-900 ring-2 ring-inset ring-warning-400";
 const blockedLook = "bg-blocked-100 text-blocked-900";
 const focusRing = "focus-visible:z-20 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700";
