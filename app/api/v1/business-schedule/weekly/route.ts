@@ -57,4 +57,22 @@ async function handlePUT(request: Request) {
     });
 }
 
+/**
+ * Removes the whole weekly schedule. Hours from before the shared schedule go too: otherwise
+ * they would apply again. Added dates, blocks and appointments are not touched.
+ */
+async function handleDELETE(request: Request) {
+    const access = await scheduleAccess(request);
+    if (access.response) return access.response;
+    return changeSchedule(access, async tx => {
+        const removed = await tx.workingHours.updateMany({
+            where: { state: true, service: { catalog: { businessId: access.businessId } } },
+            data: { state: false }
+        });
+        return removed.count ? Response.json(ApiResponse.success("Horario habitual eliminado.", null))
+            : scheduleError("No hay un horario habitual guardado.", 404);
+    });
+}
+
 export const PUT = apiEndpoint(handlePUT, "business-schedule/weekly", "PUT");
+export const DELETE = apiEndpoint(handleDELETE, "business-schedule/weekly", "DELETE");

@@ -499,8 +499,23 @@ describe("unified business schedule", () => {
         expect(await prisma.workingHours.count({ where: { state: true, managed: true, venueId: null, service: { catalogId: catalog.id } } })).toBe(0);
         expect((await starts(short.id))[0]).toMatchObject({ venue: { name: "Limón" } });
 
+        const remove = () => weeklySchedule.DELETE(req(`/weekly?businessId=${fresh.id}`, "DELETE"));
+        const others = () => prisma.workingHours.count({ where: { state: true, service: { catalog: { businessId: { not: fresh.id } } } } });
         signIn(ownerA);
         expect((await put({ venueId: null, serviceIds: null, days: week("08:00", "12:00") })).status).toBe(404);
+        expect((await remove()).status).toBe(404);
+        expect(await starts(short.id)).not.toEqual([]);
+
+        // Eliminarlo deja al negocio sin horario: las horas antiguas no vuelven a regir.
+        signIn(ownerB);
+        const appointment = await prisma.appointment.create({ data: { userId: client.id, serviceId: short.id, dueDate: new Date(at("08:00")), endsAt: new Date(at("08:30")), status: "confirmed" } });
+        const kept = await others();
+        expect((await remove()).status).toBe(200);
+        expect(await options(short.id)).toEqual([]);
+        expect((await prisma.workingHours.findUniqueOrThrow({ where: { id: legacy.id } })).state).toBe(false);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status).toBe("confirmed");
+        expect(await others()).toBe(kept);
+        expect((await remove()).status).toBe(404);
     });
 
     it("opens dates without a defined service or venue for every service, and removes them together", async () => {

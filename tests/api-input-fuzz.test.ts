@@ -163,6 +163,7 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/business-schedule/venues": return { query: scope, body: { id: fx.venueId, name: "Fuzz", state: true } };
         case "PUT /v1/business-schedule/weekly": return { query: scope, body: {
             venueId: fx.venueId, serviceIds: [fx.serviceId], days: [{ weekDay: "Monday", hours: [{ start: "09:00", end: "12:00" }] }] } };
+        case "DELETE /v1/business-schedule/weekly": return { query: scope, body: undefined };
         case "GET /v1/schedule-block": return { query: scope, body: undefined };
         case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00`, reason: "Fuzz" } };
         case "DELETE /v1/schedule-block": return { query: `${scope}&id=${fx.blockId}`, body: undefined };
@@ -278,7 +279,7 @@ describe("API input validation", () => {
         const leaks: string[] = [];
         const scheduleCases = cases.filter(c => /^\/v1\/(business-schedule|schedule-block)/.test(c.route));
         // Update deliberately when a schedule handler is added or removed; 0 would make this pass untested.
-        expect(scheduleCases).toHaveLength(10);
+        expect(scheduleCases).toHaveLength(11);
         // These touch only their own business, so with the intruder's own businessId a 2xx is legitimate.
         const ownOnly = new Set(["GET /v1/business-schedule", "GET /v1/schedule-block",
             "POST /v1/business-schedule/venues", "POST /v1/schedule-block"]);
