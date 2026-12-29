@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { apiDelete, apiGet } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay, weekDays } from "@/app/lib/calendar";
 import AppointmentCalendar from "./AppointmentCalendar";
-import type { AvailabilityEntry, ScheduleMode, Venue } from "@/app/lib/flexible-schedule";
+import { isManaged, type AvailabilityEntry, type ScheduleMode, type Venue } from "@/app/lib/flexible-schedule";
 import { compactTime, dayLength, type Block } from "./agenda-events";
 import LegacyHours from "./LegacyHours";
 import BlockDialog, { type BlockRequest } from "./BlockDialog";
@@ -163,10 +163,10 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         return () => { active = false; };
     }, [endpoint, from, to, scheduleKey]);
 
-    const managed = data?.weekly.filter(row => row.venueId !== null) ?? [];
+    const managed = data?.weekly.filter(isManaged) ?? [];
     const managedServices = new Set(managed.map(row => row.service.id));
-    const weekly = data?.weekly.filter(row => row.venueId === null ? !managedServices.has(row.service.id) :
-        venues.some(venue => venue.id === row.venueId && venue.state)) ?? [];
+    const weekly = data?.weekly.filter(row => !isManaged(row) ? !managedServices.has(row.service.id) :
+        row.venueId === null || venues.some(venue => venue.id === row.venueId && venue.state)) ?? [];
     // El calendario parte del horario que ya rige cuando todos los servicios comparten el mismo.
     const shared = (() => {
         const rows = (data?.weekly ?? []).filter(row => services?.some(service => service.id === row.service.id))
@@ -481,7 +481,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             {notice && <p role="status" className="mx-4 mt-4 flex items-center gap-2 rounded-2xl bg-success-100 px-4 sm:mx-5 py-2.5 text-sm font-semibold text-success-900"><AppIcon name="success" className="size-4 shrink-0 stroke-[2.5]" />{notice}</p>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado.")} /> :
+                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onSave={() => saved("Horario habitual guardado. Se repite todas las semanas, en todos los meses.")} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
@@ -527,11 +527,11 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                     {view.replaces && <p className="mt-1 text-sm text-brand-800">El horario habitual se reemplazó para este día.</p>}
                     {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-neutral-600">Sin horarios configurados para este día.</p>}
                     <ul className="mt-2 space-y-2">
-                        {view.recurring.map(row => row.venueId === null
+                        {view.recurring.map(row => !isManaged(row)
                             ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={spokenHours(row.startTime, row.endTime)}
                                 scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={legacyRemoved} />
                             : <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
-                                <strong>{row.service.name}</strong> · {spokenHours(row.startTime, row.endTime)} · {venues.find(venue => venue.id === row.venueId)?.name}
+                                <strong>{row.service.name}</strong> · {spokenHours(row.startTime, row.endTime)}{row.venueId !== null && ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}
                                 <span className="block text-xs text-neutral-600">Horario habitual</span>
                             </li>)}
                         {openings.map(({ row, rows }) => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} hours={`${spokenHours(row.startTime, row.endTime)}${row.venueId === null ? "" : ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}`}

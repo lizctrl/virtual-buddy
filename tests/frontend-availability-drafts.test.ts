@@ -114,7 +114,7 @@ describe("VB-40 dated availability draft protection", () => {
     it("keeps a reviewed draft intact when another editor is requested", async () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const review = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const review = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
         expect(review.isConnected).toBe(true);
@@ -126,7 +126,7 @@ describe("VB-40 dated availability draft protection", () => {
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         let finish!: (value: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        await userEvent.dblClick(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.dblClick(screen.getByRole("button", { name: "Publicar" }));
         await userEvent.click(screen.getByRole("button", { name: "Configurar horario" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(screen.getByRole("button", { name: "Publicando…" })).toBeTruthy();
@@ -143,12 +143,12 @@ describe("VB-40 dated availability draft protection", () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, status, code: null, data: null, message: "No se pudo publicar QA" });
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
         expect((await screen.findByRole("alert")).textContent).toContain("No se pudo publicar QA");
         await userEvent.click(screen.getByRole("button", { name: "Crear evento grupal" }));
         expect(screen.getByRole("alertdialog", { name: dialogName })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("2 fechas");
+        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ }).textContent).toContain("2 fechas");
         expect(unload()).toBe(true);
         expect(apiPost).toHaveBeenCalledTimes(1);
     });
@@ -164,7 +164,7 @@ it("VB-40 restores the Add dates opener after a slow successful publication refr
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
     vi.mocked(apiPost).mockResolvedValueOnce(ok(null));
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
     const opener = screen.getByRole("button", { name: "Agregar fechas" });
     expect((opener as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { frames.splice(0).forEach(callback => callback(0)); });

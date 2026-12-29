@@ -6,6 +6,7 @@ import type { AvailabilityEntry, Hours, ScheduleMode, Venue } from "@/app/lib/fl
 import type { Service } from "./business-catalogs";
 import { panelPrimary, panelSecondary } from "./panel-styles";
 import { action, daysOfWeek, field, firstHours, HoursFields, IconField, inlineField, ServicePicker, VenuePicker } from "./schedule-controls";
+import ConfirmDialog from "./ConfirmDialog";
 import { groupSessionPreview } from "./group-session-form";
 import { weeklyHoursError, weekSummary } from "./weekly-schedule-form";
 import { datedRangeSelection, datedSchedulePreview, periodPresets, rangeWeekdays, shortRange } from "./dated-schedule-form";
@@ -35,7 +36,7 @@ const saveBar = "sticky bottom-0 z-20 md:-bottom-6 lg:-bottom-8 -mx-4 -mb-4 spac
 const weekdayChoice = "h-11 max-w-14 min-w-9 flex-1 rounded-full xl:size-10 xl:flex-none border border-line bg-white text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
 
 export type WeeklyRow = {
-    id: number; venueId: number | null; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
+    id: number; venueId: number | null; managed?: boolean; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
 };
 type EditorProps = {
     endpoint: string; venueEndpoint: string; services: Service[]; venues: Venue[];
@@ -70,7 +71,7 @@ function WeekOverview({ week, services, venue }: { week: string; services: strin
                 </li>;
             }) : <li className={row}><AppIcon name="hours" className={icon} />Horas por marcar</li>}
             <li className={row}><AppIcon name="services" className={icon} /><span className="min-w-0">{services}</span></li>
-            <li className={row}><AppIcon name="location" className={icon} /><span className="min-w-0">{venue ?? "Lugar por definir"}</span></li>
+            <li className={row}><AppIcon name="location" className={icon} /><span className="min-w-0">{venue ?? "Sin lugar definido"}</span></li>
         </ul>
         <p className="mt-4 rounded-xl bg-brand-100 p-3 text-neutral-800"><strong className="block font-semibold text-brand-900">¿Un mes o unos días distintos?</strong>Usa «Agregar fechas». Para vacaciones o días cerrados, «Bloquear tiempo».</p>
     </aside>;
@@ -78,20 +79,21 @@ function WeekOverview({ week, services, venue }: { week: string; services: strin
 
 export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose, rows, replaces = false, onDraftStateChange }: EditorProps & { rows: WeeklyRow[]; /** Al guardar sustituye los horarios por servicio anteriores. */ replaces?: boolean; onDraftStateChange?: (state: { dirty: boolean; busy: boolean }) => void }) {
     const initial = weeklyDays(rows);
-    // La primera vez el horario vale para todos; elegir servicios solo tiene sentido al cambiar uno que ya existe.
     const editing = rows.length > 0 || replaces;
     const [days, setDays] = useState<Record<string, Hours[]>>(Object.keys(initial).length ? initial
         : Object.fromEntries(daysOfWeek.slice(0, 5).map(([day]) => [day, firstHours])));
-    const [venueId, setVenueId] = useState(rows[0]?.venueId ?? venues.find(venue => venue.state)?.id ?? 0);
-    const [serviceIds, setServiceIds] = useState(rows.length ? [...new Set(rows.map(row => row.service.id))] : !editing || services.length === 1 ? services.map(service => service.id) : []);
+    const [venueId, setVenueId] = useState(rows[0]?.venueId ?? 0);
+    const [serviceIds, setServiceIds] = useState([...new Set(rows.map(row => row.service.id))]);
     const [presetConfirmation, setPresetConfirmation] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const missingId = useId();
+    const missingId = useId(), basicsId = useId();
+    // Servicio y lugar son opcionales, igual que en «Agregar fechas»: sin elegirlos vale para todos y sin lugar.
+    const inactiveVenue = venueId !== 0 && !venues.some(venue => venue.id === venueId && venue.state);
+    const [basicsOpen, setBasicsOpen] = useState(inactiveVenue);
     const missing = !daysOfWeek.some(([day]) => days[day]?.length) ? "marca al menos una hora en el calendario"
         : !services.length ? "agrega un servicio en la sección Servicios"
-        : !serviceIds.length ? "elige al menos un servicio"
-        : !venues.some(venue => venue.id === venueId && venue.state) ? venues.some(venue => venue.state) ? "elige un lugar de atención" : "agrega un lugar de atención" : "";
+        : inactiveVenue ? "cambia el lugar, porque está inactivo" : "";
     const errorRef = useRef<HTMLParagraphElement>(null);
     const submitting = useRef(false);
     // Comparamos con el estado inicial para avisar antes de perder cambios sin guardar.
@@ -106,7 +108,9 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         return () => window.removeEventListener("beforeunload", warn);
     }, [weeklyDirty, busy]);
     const selectedServices = services.filter(service => serviceIds.includes(service.id));
-    const serviceDuration = Math.max(0, ...selectedServices.map(service => service.durationMinutes));
+    const everyService = !selectedServices.length || selectedServices.length === services.length;
+    const serviceDuration = everyService ? Math.min(...services.map(service => service.durationMinutes)) : Math.max(...selectedServices.map(service => service.durationMinutes));
+    const servicesText = everyService ? "Todos tus servicios" : selectedServices.map(service => service.name).join(", ");
     const weekText = weekSummary(days);
     const venue = venues.find(item => item.id === venueId && item.state);
     function reportError(message: string) {
@@ -124,17 +128,14 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
         event.preventDefault();
         if (submitting.current) return;
         setError("");
-        if (!serviceIds.length || selectedServices.length !== serviceIds.length || !venues.some(venue => venue.id === venueId && venue.state)) {
-            reportError("Selecciona al menos un servicio y un lugar activo de este negocio.");
-            return;
-        }
+        if (missing) { reportError(`Para guardar, ${missing}.`); return; }
         const schedule = daysOfWeek.filter(([day]) => days[day]?.length).map(([weekDay]) => ({ weekDay, hours: days[weekDay] }));
         const validation = weeklyHoursError(schedule, serviceDuration);
         if (validation) { reportError(validation); return; }
         submitting.current = true;
         setBusy(true);
         try {
-            const result = await apiPut(endpoint, { venueId, serviceIds, days: schedule });
+            const result = await apiPut(endpoint, { venueId: venueId || null, serviceIds: everyService ? null : selectedServices.map(service => service.id), days: schedule });
             if (result.ok) onSave();
             else reportError(result.message);
         } finally {
@@ -150,28 +151,36 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                 <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
                 <div className="min-w-0 space-y-4">
                 <p className="text-sm text-neutral-600">{editing && "Estás cambiando el horario que ya tienes. "}Se repite todas las semanas, en todos los meses, hasta que lo cambies.</p>
-                <div className={`grid gap-x-5 gap-y-4 ${editing ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "lg:max-w-xl"}`}>
-                    {editing && <ServicePicker services={services} value={serviceIds} onChange={setServiceIds} />}
-                    <VenuePicker endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
-                </div>
+                <section aria-labelledby={`${basicsId}-title`} className="rounded-2xl bg-brand-50 px-3 py-1.5 ring-1 ring-line/60 sm:px-4">
+                    <div className="flex min-h-11 flex-wrap items-center gap-x-4">
+                        <h3 id={`${basicsId}-title`} className="font-semibold max-sm:min-w-0 max-sm:flex-1">Servicio y lugar<span className="text-sm font-normal text-neutral-600 max-sm:sr-only"> (opcional)</span></h3>
+                        {!basicsOpen && <p id={basicsId} className="min-w-0 flex-1 text-sm break-words text-neutral-700 max-sm:order-last max-sm:basis-full max-sm:pb-1.5">{servicesText}{venue ? ` · ${venue.name}` : ", sin lugar definido"}</p>}
+                        <button type="button" className={`${action} ml-auto min-h-11 lg:min-h-10`} aria-expanded={basicsOpen} aria-label={basicsOpen ? "Cerrar servicio y lugar" : "Cambiar servicio y lugar"} aria-describedby={basicsOpen ? undefined : basicsId} onClick={() => setBasicsOpen(!basicsOpen)}>
+                            {!basicsOpen && <AppIcon name="edit" className="size-4 shrink-0" />}{basicsOpen ? "Listo" : "Cambiar"}</button>
+                        {basicsOpen && <div className="grid min-w-0 basis-full gap-x-5 gap-y-3 pt-1 pb-2.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                            <ServicePicker services={services} value={serviceIds} onChange={setServiceIds} />
+                            <VenuePicker optional endpoint={venueEndpoint} venues={venues} value={venueId} onChange={setVenueId} onAdd={onAddVenue} />
+                        </div>}
+                    </div>
+                </section>
                 {presetConfirmation && <div role="group" aria-label="Reemplazar horario del borrador" className="flex flex-wrap items-center gap-3 rounded-2xl bg-warning-50 p-3">
                     <p className="min-w-0 flex-1 basis-64 text-sm text-warning-950">¿Cambiar las horas marcadas por lunes a viernes, 8:00 am a 5:00 pm? Nada se publica hasta que guardes.</p>
                     <div className="flex flex-wrap gap-2"><button type="button" className={panelSecondary} onClick={() => setPresetConfirmation(false)}>Conservar mis horas</button><button type="button" className={panelPrimary} onClick={applyWeekPreset}>Cambiar horas</button></div>
                 </div>}
-                <div className="border-t border-line pt-4">
+                <div>
                 <WeeklyHoursGrid heading={<h3 className="text-lg font-semibold tracking-tight">Tu semana</h3>} columns={weeklyColumns(days)} maxRanges={2} disabled={busy} onChange={changes => setDays(current => ({ ...current, ...changes }))}
                     actions={<button type="button" aria-label="Usar lunes a viernes, 8:00 am a 5:00 pm" title="Lunes a viernes, 8:00 am a 5:00 pm" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-10" onClick={() => { if (weeklyDirty || rows.length) setPresetConfirmation(true); else applyWeekPreset(); }}><AppIcon name="calendar" className="size-4 shrink-0 text-brand-700" />Usar lunes a viernes</button>} />
                 </div>
                 </div>
                 <WeekOverview week={weekText} venue={venue?.name}
-                    services={!selectedServices.length ? "Servicios por elegir" : services.length > 1 && selectedServices.length === services.length ? "Todos tus servicios" : selectedServices.map(service => service.name).join(", ")} />
+                    services={servicesText} />
                 </div>
                 <div className={saveBar}>
                     {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div className="min-w-0 flex-1 basis-60 text-sm break-words">
                             {weekText && <p className="font-semibold text-neutral-900">{weekText}</p>}
-                            <p id={missingId} role="status" className={missing ? "text-warning-800" : "text-neutral-600"}>{missing ? `Para guardar, ${missing}.` : `${!editing && services.length > 1 ? "Para todos tus servicios" : `${selectedServices.length} ${selectedServices.length === 1 ? "servicio" : "servicios"}`} · ${venue?.name}`}{replaces && <span className="text-neutral-600">{missing ? " " : ". "}Al guardar, reemplaza el horario actual de esos servicios.</span>}</p>
+                            <p id={missingId} role="status" className={missing ? "text-warning-800" : "text-neutral-600"}>{missing ? `Para guardar, ${missing}.` : `Para ${everyService ? "todos tus servicios" : `${selectedServices.length} ${selectedServices.length === 1 ? "servicio" : "servicios"}`}${venue ? ` · ${venue.name}` : ""}`}{replaces && <span className="text-neutral-600">{missing ? " " : ". "}Al guardar, reemplaza el horario actual de esos servicios.</span>}</p>
                         </div>
                         <div className="flex gap-2 max-sm:w-full">
                             <button type="button" className={panelSecondary} onClick={onClose}>Cancelar</button>
@@ -182,6 +191,12 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
             </fieldset>
         </form>
     );
+}
+
+function ReviewDates({ dates }: { dates: string[] }) {
+    return <ul aria-label="Fechas" className="flex flex-wrap justify-center gap-1.5 text-sm">
+        {dates.map(day => <li key={day} className="rounded-full border border-line bg-white px-2.5 py-1">{selectedDate.format(parseDay(day)!)}</li>)}
+    </ul>;
 }
 
 export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVenue, onSave, onClose,
@@ -211,7 +226,6 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         payload: { id?: number; serviceId: number | null; venueId: number | null; dates: string[]; mode: ScheduleMode; hours: Hours[]; durationMinutes: number; capacity: number; replacesWeekly: boolean };
         serviceName: string; venueName: string; /** Sin servicio, cada uno corta sus turnos. */ turns: number | null;
     } | null>(null);
-    const reviewTitle = useRef<HTMLHeadingElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
     const reviewId = useId();
     // En pantallas angostas los días y las horas son dos pasos; en las anchas se ven juntos.
@@ -361,7 +375,6 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     }
 
     async function publish(payload: NonNullable<typeof review>["payload"]) {
-        if (submitting.current) return;
         submitting.current = true;
         onDraftStateChange?.({ dirty, busy: true });
         setBusy(true);
@@ -370,7 +383,9 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         try {
             const result = await (edit ? apiPut : apiPost)(endpoint, payload);
             if (result.ok) { saved = true; onSave(); }
-            else reportDatedError(result.message);
+            // Con la revisión abierta, el motivo se muestra en esa ventana.
+            else if (!review) reportDatedError(result.message);
+            return result;
         } finally {
             submitting.current = false;
             onDraftStateChange?.({ dirty: !saved && dirty, busy: false });
@@ -407,7 +422,6 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
         if (groupError) { reportDatedError(groupError); return; }
         if (dates.length > 1 || (!group && replace)) {
             setReview({ payload, serviceName: service?.name ?? "Todos tus servicios", venueName: venue?.name ?? "Sin lugar definido", turns: preview && service ? preview.turns : null });
-            requestAnimationFrame(() => reviewTitle.current?.focus());
             return;
         }
         await publish(payload);
@@ -416,9 +430,8 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
     const errorMessage = <p id={errorId} ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error}</p>;
     const hoursHeading = <h3 id={`${reviewId}-hours`} ref={hoursTitle} tabIndex={-1} className={stepTitle}><StepNumber active={active === 3}>3</StepNumber>{group ? "Elige la hora y los cupos" : "Marca las horas"}</h3>;
     return (
-        <form ref={form} onSubmit={save} className={`${inPanel} scroll-mt-4`} aria-label="Configurar horario personalizado" aria-busy={busy}
-            onKeyDown={event => { if (review && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); returnToDraft(); } }}>
-            <fieldset hidden={!!review} disabled={busy || !!review} className="min-w-0 space-y-4 [&_button]:scroll-mb-32 [&_input]:scroll-mb-32">
+        <form ref={form} onSubmit={save} className={`${inPanel} scroll-mt-4`} aria-label="Configurar horario personalizado" aria-busy={busy}>
+            <fieldset disabled={busy} className="min-w-0 space-y-4 [&_button]:scroll-mb-32 [&_input]:scroll-mb-32">
                 {/* Al crear, la pestaña ya dice el título. */}
                 <legend className={edit || entry ? "mb-3 text-xl font-bold tracking-tight" : "sr-only"}>{edit ? "Editar disponibilidad" : entry ? "Duplicar disponibilidad" : group ? "Nuevo evento grupal" : "Agregar fechas"}</legend>
                 {group && !services.length && <p role="status" className="text-sm text-neutral-600">Crea un servicio en Catálogos y servicios antes de publicar una sesión grupal.</p>}
@@ -515,7 +528,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     </section>
                 </div>
                 <div className={saveBar}>
-                    {error && !review && errorMessage}
+                    {error && errorMessage}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                         <div id={summaryId} role="status" className="min-w-0 flex-1 basis-60 text-sm break-words">
                             <p className="font-semibold text-neutral-900">{headline}{dates.length > 0 && hoursText && <span className={step === "days" ? "max-lg:hidden" : ""}> · {hoursText}</span>}</p>
@@ -531,25 +544,23 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     </div>
                 </div>
             </fieldset>
-            {review && <section aria-labelledby={reviewId} className="min-w-0 space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm break-words text-brand-950 sm:p-4">
-                <h3 id={reviewId} ref={reviewTitle} tabIndex={-1} className="font-bold focus-visible:outline-2 focus-visible:outline-brand-600">Revisa antes de publicar</h3>
-                <p className="font-semibold">{review.serviceName} · {review.venueName}</p>
-                <p>{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"}{review.turns !== null && ` · ${review.turns} turnos previstos`} · Hora de Costa Rica</p>
-                <p>{review.payload.mode === "GROUP" ? `Cada día, de ${hoursText}, con ${review.payload.capacity} ${review.payload.capacity === 1 ? "cupo" : "cupos"}` : <>{review.payload.mode === "EXACT" ? "Horas de inicio" : "Horario de atención"}: {review.payload.hours.map(hour => spokenHours(hour.start, hour.end)).join(" · ")}</>}</p>
-                <details>
-                    <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver todas las fechas que se publicarán</summary>
-                    <ul className="grid gap-1 sm:grid-cols-2">{review.payload.dates.map(day => <li key={day}>{selectedDate.format(parseDay(day)!)}</li>)}</ul>
-                </details>
-                <p className={review.payload.replacesWeekly ? "font-semibold text-warning-950" : ""}>{review.payload.replacesWeekly
-                    ? "Reemplazará el horario habitual de todo el negocio únicamente en estas fechas. Las reservas y otros horarios personalizados se conservan."
-                    : review.payload.mode === "GROUP" ? "Será un evento aparte por día: cada uno llena sus propios cupos." : "Agregará estos horarios sin reemplazar el horario habitual."}</p>
-                <p>Vista previa, sin publicar todavía. El servidor comprobará permisos, conflictos y reservas al confirmar; {review.payload.mode === "GROUP" ? "si un día no se puede, no se guarda ninguno." : review.turns === null ? "cada servicio usará su propia duración." : "los turnos previstos no garantizan cupos libres."}</p>
-                <div className="flex flex-wrap gap-2">
-                    <button type="button" className={panelSecondary} disabled={busy} onClick={returnToDraft}>Volver a editar</button>
-                    <button type="button" className={panelPrimary} disabled={busy} onClick={() => publish(review.payload)}>{busy ? "Publicando…" : "Confirmar publicación"}</button>
+            {review && <ConfirmDialog role="dialog" look="info" cancel="Volver a editar"
+                title={edit ? "¿Guardar los cambios?" : group ? "¿Publicar estos eventos?" : review.payload.dates.length === 1 ? "¿Publicar esta fecha?" : "¿Publicar estas fechas?"}
+                action={edit ? "Guardar cambios" : "Publicar"} busyAction={edit ? "Guardando…" : "Publicando…"}
+                request={() => publish(review.payload)} onClose={returnToDraft} onDone={() => {}}>
+                <div className="space-y-2 rounded-lg bg-neutral-50 p-3 break-words">
+                    <p className="font-semibold">{review.payload.mode === "GROUP" ? `Cada día, de ${hoursText}, con ${review.payload.capacity} ${review.payload.capacity === 1 ? "cupo" : "cupos"}` : review.payload.hours.map(hour => spokenHours(hour.start, hour.end)).join(" · ")}</p>
+                    <p className="text-sm text-neutral-700">{review.serviceName} · {review.venueName}</p>
+                    <p className="text-sm text-neutral-700">{review.payload.dates.length} {review.payload.dates.length === 1 ? "fecha" : "fechas"}{review.turns !== null && ` · ${review.turns} turnos previstos`}</p>
+                    {review.payload.dates.length <= 8 ? <ReviewDates dates={review.payload.dates} /> : <details>
+                        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-brand-800">Ver todas las fechas</summary>
+                        <ReviewDates dates={review.payload.dates} />
+                    </details>}
                 </div>
-            </section>}
-            {error && review && errorMessage}
+                <p className={`text-sm ${review.payload.replacesWeekly ? "rounded-lg bg-warning-50 p-3 font-semibold text-warning-950" : "text-neutral-600"}`}>{review.payload.replacesWeekly
+                    ? "Reemplazará el horario habitual de todo el negocio solo en estas fechas. Tus reservas y otros horarios personalizados se conservan."
+                    : review.payload.mode === "GROUP" ? "Será un evento aparte por día, cada uno con sus propios cupos. Si un día no se puede, no se guarda ninguno." : hasWeekly ? "Se suma a tu horario habitual, sin reemplazarlo." : "Tus clientes podrán reservar en estas horas."}</p>
+            </ConfirmDialog>}
         </form>
     );
 }

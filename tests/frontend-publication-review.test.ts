@@ -31,9 +31,13 @@ async function review() {
     await userEvent.click(screen.getByRole("button", { name: "Días sueltos" }));
     await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-    return screen.getByRole("region", { name: "Revisa antes de publicar" });
+    return screen.getByRole("dialog", { name: /^¿Publicar est/ });
 }
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => {
+    vi.clearAllMocks();
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+});
 afterEach(cleanup);
 
 describe("VB-40 dated publication review", () => {
@@ -46,8 +50,6 @@ describe("VB-40 dated publication review", () => {
         expect(panel.textContent).toContain("2 fechas · 32 turnos previstos");
         expect(panel.textContent!.replaceAll("\u00a0", " ")).toContain("9:00 am – 5:00 pm");
         expect(panel.textContent).toContain("sin reemplazar");
-        await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("heading")));
-        await userEvent.click(within(panel).getByText("Ver todas las fechas que se publicarán"));
         expect(within(panel).getAllByRole("listitem").map(e => e.textContent)).toEqual(["4 ene 2099", "6 ene 2099"]);
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario personalizado" }));
         expect(apiPost).not.toHaveBeenCalled();
@@ -55,8 +57,8 @@ describe("VB-40 dated publication review", () => {
     it("returns to the unchanged draft on Escape, without closing or publishing", async () => {
         setup();
         const panel = await review();
-        fireEvent.keyDown(panel, { key: "Escape" });
-        expect(screen.queryByRole("region", { name: "Revisa antes de publicar" })).toBeNull();
+        fireEvent(panel, new Event("cancel", { cancelable: true }));
+        expect(screen.queryByRole("dialog", { name: /^¿Publicar est/ })).toBeNull();
         expect(screen.getByRole("button", { name: "2 fechas elegidas" })).toBeTruthy();
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Guardar disponibilidad" })));
         expect(apiPost).not.toHaveBeenCalled();
@@ -67,14 +69,14 @@ describe("VB-40 dated publication review", () => {
         const panel = await review();
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        await userEvent.dblClick(within(panel).getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.dblClick(within(panel).getByRole("button", { name: "Publicar" }));
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(apiPost).toHaveBeenCalledWith("/api/v1/business-schedule?businessId=7", expect.objectContaining({
             serviceId: 2, venueId: 4, dates: [...dates].sort(), mode: "INTERVALS",
             hours: [{ start: "09:00", end: "17:00" }], replacesWeekly: false
         }));
         expect((within(panel).getByRole("button", { name: "Volver a editar" }) as HTMLButtonElement).disabled).toBe(true);
-        fireEvent.keyDown(panel, { key: "Escape" });
+        fireEvent(panel, new Event("cancel", { cancelable: true }));
         expect(panel.isConnected).toBe(true);
         await act(async () => finish(ok));
         expect(onSave).toHaveBeenCalledTimes(1);
@@ -83,7 +85,7 @@ describe("VB-40 dated publication review", () => {
         setup();
         vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, data: null, code: null, status, message: "No se pudo publicar." });
         const panel = await review();
-        await userEvent.click(within(panel).getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(within(panel).getByRole("button", { name: "Publicar" }));
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toBe("No se pudo publicar.");
         await waitFor(() => expect(document.activeElement).toBe(alert));
@@ -92,10 +94,10 @@ describe("VB-40 dated publication review", () => {
         expect(screen.queryByRole("alert")).toBeNull();
         await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const revised = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const revised = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         expect(revised.textContent).toContain("Reemplazará el horario habitual de todo el negocio");
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
-        await userEvent.click(within(revised).getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(within(revised).getByRole("button", { name: "Publicar" }));
         expect(apiPost).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ replacesWeekly: true, dates: [...dates].sort() }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
@@ -105,7 +107,7 @@ describe("VB-40 dated publication review", () => {
         await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
         await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("1 fecha · 16 turnos previstos");
+        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ }).textContent).toContain("1 fecha · 16 turnos previstos");
         expect(apiPost).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: "Volver a editar" }));
         await userEvent.click(screen.getByRole("checkbox", { name: /Usar solo estas horas/ }));
@@ -118,7 +120,7 @@ describe("VB-40 dated publication review", () => {
         await userEvent.click(screen.getByRole("button", { name: "Elegir fechas QA" }));
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
         await userEvent.click(screen.getByRole("button", { name: "Guardar evento" }));
-        expect(screen.queryByRole("region", { name: "Revisa antes de publicar" })).toBeNull();
+        expect(screen.queryByRole("dialog", { name: /^¿Publicar est/ })).toBeNull();
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: "GROUP", capacity: 15, durationMinutes: 30 }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
@@ -128,12 +130,12 @@ describe("VB-40 dated publication review", () => {
         expect(screen.getByRole("status").textContent).toContain("30 min · 15 cupos por día");
         await userEvent.click(screen.getByRole("button", { name: "Guardar eventos" }));
         expect(apiPost).not.toHaveBeenCalled();
-        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const panel = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         expect(panel.textContent).toContain("2 fechas");
         expect(panel.textContent).toContain("con 15 cupos");
         expect(panel.textContent).toContain("un evento aparte por día");
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
-        await userEvent.click(within(panel).getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(within(panel).getByRole("button", { name: "Publicar" }));
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: "GROUP", dates: ["2099-01-04", "2099-01-06"], hours: [{ start: "15:00" }], capacity: 15 }));
         expect(onSave).toHaveBeenCalledTimes(1);
     });
@@ -149,14 +151,14 @@ describe("VB-40 dated publication review", () => {
         expect(screen.getByRole("status").textContent).toContain("3 días: del domingo 4 al martes 6 de enero");
         await userEvent.click(day("2099-01-05"));
         await userEvent.click(day("Guardar disponibilidad"));
-        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const panel = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         expect(panel.textContent).toContain("2 fechas · 32 turnos previstos");
         expect(panel.textContent).not.toContain("5 ene 2099");
         await userEvent.click(within(panel).getByRole("button", { name: "Volver a editar" }));
         expect(day("2099-01-05").getAttribute("aria-pressed")).toBe("false");
         await userEvent.click(day("Guardar disponibilidad"));
         vi.mocked(apiPost).mockResolvedValueOnce(ok);
-        await userEvent.click(day("Confirmar publicación"));
+        await userEvent.click(day("Publicar"));
         expect(apiPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ dates: ["2099-01-04", "2099-01-06"] }));
     });
     it("changes only the end, starts over from the beginning and picks loose days", async () => {
@@ -211,7 +213,7 @@ describe("VB-40 dated publication review", () => {
         expect(onSave).toHaveBeenCalledTimes(1);
         await userEvent.click(screen.getByRole("button", { name: "2099-01-06" }));
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const panel = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const panel = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         expect(panel.textContent).toContain("Todos tus servicios · Sin lugar definido");
         expect(panel.textContent).not.toContain("turnos previstos");
     });

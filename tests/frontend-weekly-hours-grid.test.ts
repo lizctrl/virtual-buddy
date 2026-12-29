@@ -9,6 +9,7 @@ import { WeeklyEditor, type WeeklyRow } from "@/app/components/dashboard/schedul
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
 import { apiDelete, apiGet, apiPut } from "@/app/lib/api/client";
 import type { Hours } from "@/app/lib/flexible-schedule";
+import { openBasics } from "./dated-days";
 
 // La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
 vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
@@ -125,7 +126,7 @@ describe("weekly form integration with the existing API", () => {
         const before = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(before); expect(before.defaultPrevented).toBe(true);
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
         await waitFor(() => expect(save).toHaveBeenCalledOnce());
-        expect(apiPut).toHaveBeenCalledWith(endpoint, { venueId: 4, serviceIds: [2], days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map(weekDay => ({ weekDay, hours: [{ start: "08:00", end: "17:00" }] })) });
+        expect(apiPut).toHaveBeenCalledWith(endpoint, { venueId: null, serviceIds: null, days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map(weekDay => ({ weekDay, hours: [{ start: "08:00", end: "17:00" }] })) });
     });
     it("adds a Saturday cell without losing the other selected weekday ranges", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [] }));
@@ -176,7 +177,7 @@ describe("weekly form integration with the existing API", () => {
         const rows: WeeklyRow[] = [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }];
         render(createElement(WeeklyEditor, { ...props, rows }));
         fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
-        await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, { venueId: 4, serviceIds: [2], days: [{ weekDay: "Monday", hours: [{ start: "08:30", end: "17:15" }] }] }));
+        await waitFor(() => expect(apiPut).toHaveBeenCalledWith(endpoint, { venueId: 4, serviceIds: null, days: [{ weekDay: "Monday", hours: [{ start: "08:30", end: "17:15" }] }] }));
     });
     it("requires a decision before a preset replaces existing minute-based hours", async () => {
         render(createElement(WeeklyEditor, { ...props, rows: [{ id: 1, venueId: 4, weekDay: "Monday", startTime: "08:30", endTime: "17:15", service: { id: 2, name: "Servicio QA" } }] }));
@@ -228,11 +229,11 @@ describe("hours created before the shared schedule", () => {
     }
     it("starts the calendar from the current hours when every service shares them", async () => {
         mockSchedule([row(1, 2, "10:00"), row(2, 3, "10:00")]);
-        expect(await openEditor()).toEqual({ venueId: 4, serviceIds: [2, 3], days: [{ weekDay: "Monday", hours: [{ start: "10:00", end: "18:00" }] }] });
+        expect(await openEditor()).toEqual({ venueId: null, serviceIds: null, days: [{ weekDay: "Monday", hours: [{ start: "10:00", end: "18:00" }] }] });
     });
     it("applies the first schedule to every service without asking for them", async () => {
         mockSchedule([]);
-        expect(await openEditor()).toMatchObject({ venueId: 4, serviceIds: [2, 3] });
+        expect(await openEditor()).toMatchObject({ venueId: null, serviceIds: null });
         expect(screen.queryByText(/Estás cambiando el horario que ya tienes/)).toBeNull();
         expect(screen.queryByText("Servicios con este horario")).toBeNull();
     });
@@ -242,7 +243,9 @@ describe("hours created before the shared schedule", () => {
         await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
         await userEvent.click(open);
         expect(screen.getByText(/Estás cambiando el horario que ya tienes/)).toBeTruthy();
-        const picker = screen.getByRole("button", { name: "Servicios con este horario Elige los servicios" });
+        expect(screen.queryByText("Servicios con este horario")).toBeNull();
+        await openBasics();
+        const picker = screen.getByRole("button", { name: "Servicios con este horario Sin servicio definido" });
         expect(screen.queryByRole("checkbox")).toBeNull();
         await userEvent.click(picker);
         const option = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
@@ -255,6 +258,24 @@ describe("hours created before the shared schedule", () => {
         expect(screen.queryByRole("checkbox")).toBeNull();
         expect(document.activeElement).toBe(picker);
         expect(screen.getByRole("button", { name: "Viernes" }).getAttribute("aria-pressed")).toBe("true");
+        // Elegir uno solo y un lugar sigue siendo posible.
+        await userEvent.click(picker);
+        await userEvent.click(option("Servicio 3"));
+        await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lugar de atención" }), "4");
+        await userEvent.click(screen.getByRole("button", { name: "Cerrar servicio y lugar" }));
+        expect(screen.getByText("Servicio 2 · Sede QA")).toBeTruthy();
+        fireEvent.submit(screen.getByRole("form", { name: "Configurar horario habitual" }));
+        await waitFor(() => expect(apiPut).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ venueId: 4, serviceIds: [2] })));
+    });
+    it("edits a shared schedule saved without a venue instead of treating it as old hours", async () => {
+        const managed = [2, 3].map(id => ({ ...row(id, id, "10:00"), managed: true }));
+        mockSchedule(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].flatMap(weekDay => managed.map(item => ({ ...item, weekDay, id: item.id + weekDay.length * 10 }))));
+        const open = await screen.findByRole("button", { name: "Editar horario" });
+        expect(await screen.findAllByText("Horario habitual")).toHaveLength(2);
+        expect(screen.queryByRole("button", { name: /^Quitar / })).toBeNull();
+        await userEvent.click(open);
+        expect(screen.getByText("Todos tus servicios, sin lugar definido")).toBeTruthy();
+        expect((screen.getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement).disabled).toBe(false);
     });
     it("removes an old opening from its day only after confirming", async () => {
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());

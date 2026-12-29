@@ -91,11 +91,12 @@ describe("VB-23 availability refresh after saving a venue", () => {
         const pending = deferred();
         const original = vi.mocked(apiGet).getMockImplementation()!;
         vi.mocked(apiGet).mockImplementation(url => url.startsWith("/api/v1/business-schedule?") ? pending.promise : url.startsWith("/api/v1/catalog?") ? new Promise(() => {}) : original(url));
+        await openBasics();
         await addVenue(form);
         expect(screen.queryByText(/agrega un servicio/)).toBeNull();
         await userEvent.dblClick(within(form).getByRole("button", { name: "Guardar horario" }));
         await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1));
-        expect(apiPut).toHaveBeenCalledWith("/api/v1/business-schedule/weekly?businessId=7", expect.objectContaining({ venueId: 5, serviceIds: [2] }));
+        expect(apiPut).toHaveBeenCalledWith("/api/v1/business-schedule/weekly?businessId=7", expect.objectContaining({ venueId: 5, serviceIds: null }));
         expect(catalogCalls()).toHaveLength(1);
         await act(async () => pending.resolve(ok({ ...schedule, venues: [venue, newVenue] })));
     });

@@ -164,7 +164,7 @@ export function ServicePicker({ services, value, onChange }: { services: { id: n
     const button = useRef<HTMLButtonElement>(null);
     const chosen = services.filter(service => value.includes(service.id));
     const all = services.length > 0 && chosen.length === services.length;
-    const text = !chosen.length ? "Elige los servicios" : all && chosen.length > 1 ? `Todos los servicios (${chosen.length})` : chosen.map(service => service.name).join(", ");
+    const text = !chosen.length ? "Sin servicio definido" : all && chosen.length > 1 ? `Todos los servicios (${chosen.length})` : chosen.map(service => service.name).join(", ");
     const option = "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-600";
     return <div className="relative min-w-0" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
         onKeyDown={event => { if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); button.current?.focus(); } }}>

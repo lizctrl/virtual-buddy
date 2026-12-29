@@ -107,10 +107,10 @@ describe("VB-40 business switch with an availability draft", () => {
     it("preserves the reviewed payload when a business switch is declined", async () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const review = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const review = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(screen.getByRole("region", { name: "Revisa antes de publicar" })).toBe(review);
+        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ })).toBe(review);
         expect(review.textContent).toContain("2 fechas · 32 turnos previstos");
         expectNoWrites();
     });
@@ -119,7 +119,7 @@ describe("VB-40 business switch with an availability draft", () => {
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         const alert = screen.getByRole("alert");
         expect(alert.textContent).toContain("Espera a que termine la publicación");
@@ -139,7 +139,7 @@ describe("VB-40 business switch with an availability draft", () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         vi.mocked(apiPost).mockResolvedValueOnce({ ok: false, data: null, code: null, status: 409, message: "Conflicto QA" });
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
         await screen.findByRole("alert");
         await userEvent.selectOptions(screen.getByRole("combobox", { name: "Seleccionar negocio" }), "8");
         expect(screen.getByRole("alertdialog")).toBeTruthy();
@@ -198,12 +198,12 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
     it("keeps the publication review after Escape and ignores selecting the current section", async () => {
         await setup();
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
-        const review = screen.getByRole("region", { name: "Revisa antes de publicar" });
+        const review = screen.getByRole("dialog", { name: /^¿Publicar est/ });
         await userEvent.click(screen.getByRole("button", { name: "Disponibilidad" }));
         expect(screen.queryByRole("alertdialog")).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
-        expect(screen.getByRole("region", { name: "Revisa antes de publicar" })).toBe(review);
+        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ })).toBe(review);
         expect(review.textContent).toContain("2 fechas · 32 turnos previstos");
         expectNoWrites();
     });
@@ -223,7 +223,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.getByRole("button", { name: "Disponibilidad" }).getAttribute("aria-pressed")).toBe("true");
         expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -237,7 +237,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         expect(screen.getByRole("alertdialog")).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
-        expect(screen.getByRole("region", { name: "Revisa antes de publicar" }).textContent).toContain("2 fechas · 32 turnos previstos");
+        expect(screen.getByRole("dialog", { name: /^¿Publicar est/ }).textContent).toContain("2 fechas · 32 turnos previstos");
         await userEvent.click(screen.getByRole("button", { name: "Volver a editar" }));
         expect([4, 5, 6].map(chosen)).toEqual([true, false, true]);
         expect(apiPost).toHaveBeenCalledTimes(1);
@@ -248,7 +248,7 @@ describe("VB-40 availability drafts when leaving the dashboard section", () => {
         await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+        await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
         await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
         await act(async () => finish(ok(null)));
         await screen.findByText("Disponibilidad guardada.");
@@ -268,7 +268,7 @@ it("VB-40 returns focus to the publication warning when the same section is clic
     await userEvent.click(screen.getByRole("button", { name: "Guardar disponibilidad" }));
     let finish!: (result: ApiResult<unknown>) => void;
     vi.mocked(apiPost).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    await userEvent.click(screen.getByRole("button", { name: "Confirmar publicación" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publicar" }));
     const agenda = screen.getByRole("button", { name: "Agenda" });
     for (let attempt = 0; attempt < 2; attempt++) {
         await userEvent.click(agenda);
