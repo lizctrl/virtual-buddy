@@ -1,6 +1,6 @@
 #version 300 es
 precision highp float; precision highp int;
-uniform sampler2D prev; uniform vec2 res; uniform int frame; uniform int maskMode, empty, plant; uniform float lens;
+uniform sampler2D prev; uniform vec2 res; uniform int frame; uniform int maskMode, empty;
 uniform vec3 camP, camT; uniform float fov; uniform vec2 page; uniform vec3 sunDir, sunCol, skyCol; uniform float seed0;
 out vec4 o;
 uint st; float rnd(){ st=st*747796405u+2891336453u; uint w=((st>>((st>>28u)+4u))^st)*277803737u; return float((w>>22u)^w)/4294967295.0; }
@@ -14,29 +14,12 @@ const float FZ=.9;
 float mat;
 void hit(inout float d,float e,float m){ if(e<d){d=e;mat=m;} }
 vec3 toPanel(vec3 p){ p-=vec3(0,0.03,FZ); float c=cos(A),s=sin(A); return vec3(p.x, p.y*c-p.z*s, p.y*s+p.z*c); }
-// Hoja: silueta de dos arcos, curvada a lo largo y con el nervio hundido
-float leaf(vec3 p,float len,float w){
-  float y=p.y/len; p.z+=.55*w*y*y*2.2; p.z-=abs(p.x)*.28;
-  float half_=w*pow(max(sin(3.1416*pow(clamp(y,0.,1.),.72)),0.),.85); vec2 q=vec2(abs(p.x)-half_, max(-p.y,p.y-len));
-  float sil=length(max(q,0.))+min(max(q.x,q.y),0.); vec2 e=vec2(sil,abs(p.z)-.014); return (length(max(e,0.))+min(max(e.x,e.y),0.))*.55; }
-mat3 turn(float a,float b){ float c=cos(a),s=sin(a),x=cos(b),z=sin(b); return mat3(c,-s*x,s*z,s,c*x,-c*z,0,z,x); }
-// Rama desde «o»: tallo curvo y hojas alternas
-float branch(vec3 p,vec3 o,float lean,float k,int n){
-  p=(p-o)/k; float bound=length(p-vec3(lean*1.6,2.1,0))-3.1; if(bound>.6) return bound*k;
-  float d=1e9; float x=lean*p.y*p.y*.32; if(p.y>0.) d=max(length(vec2(p.x-x,p.z))-.035,p.y-float(n)*.46-.2)*.6;
-  for(int i=0;i<n;i++){ float f=float(i),y=.5+f*.46,sd=mod(f,2.)<.5?-1.:1.; vec3 q=p-vec3(lean*y*y*.32,y,0);
-    d=min(d,leaf(turn(sd*(.95-.07*f)+lean*.35,.35*sin(f*2.1)+.25)*q,1.25-.06*f,.34-.012*f)); }
-  return d*k; }
 float map(vec3 p){
   float d=1e9; mat=0.;
   hit(d,p.y,1.);              // mesa
   hit(d,p.z+4.2,2.);          // pared
   if(empty==1) return d;       // pared y mesa solas
   vec3 q=toPanel(p); float H=page.y+.34;
-  if(plant==1){ // una planta detrás, a la izquierda, y otra delante, fuera de foco
-    hit(d,branch(p,vec3(-3.0,1.35,-1.6),-.12,1.05,9),6.); hit(d,branch(p,vec3(-2.7,1.1,-2.0),.34,1.0,9),6.); hit(d,branch(p,vec3(-3.4,.6,-1.3),-.42,.9,8),6.); hit(d,branch(p,vec3(-3.2,-.2,-1.4),-.2,.85,8),6.);
-    hit(d,branch(p,vec3(-5.2,-.55,7.2),.10,.62,7),6.); hit(d,branch(p,vec3(-5.2,-.95,6.8),.60,.56,7),6.);
-  }
   // pantalla: canto de aluminio y frente de vidrio (3), pata trasera (5)
   vec2 e=abs(q.xy-vec2(0,H*.5))-vec2(page.x*.5+.17,H*.5)+.2; float sil=length(max(e,0.))+min(max(e.x,e.y),0.)-.2;
   vec2 w=vec2(sil,abs(q.z-.045)-.055)+.018; hit(d,length(max(w,0.))+min(max(w.x,w.y),0.)-.018,3.);
@@ -59,7 +42,7 @@ void main(){
   vec2 uv=(gl_FragCoord.xy+vec2(rnd(),rnd())-.5-.5*res)/res.y;
   vec3 f=normalize(camT-camP), r=normalize(cross(f,vec3(0,1,0))), u=cross(r,f);
   vec3 rd=normalize(f+ (uv.x*r+uv.y*u)*2.*tan(fov*.5)); vec3 ro=camP;
-  if(maskMode==0){ float fd=dot(vec3(0,2.2,FZ)-camP,f); vec3 fp=ro+rd*(fd/dot(rd,f)); float a=6.283*rnd(),q=lens*sqrt(rnd()); ro+=(cos(a)*r+sin(a)*u)*q; rd=normalize(fp-ro); }
+  if(maskMode==0){ float fd=dot(vec3(0,2.2,FZ)-camP,f); vec3 fp=ro+rd*(fd/dot(rd,f)); float a=6.283*rnd(),q=.055*sqrt(rnd()); ro+=(cos(a)*r+sin(a)*u)*q; rd=normalize(fp-ro); }
   vec3 th=vec3(1),L=vec3(0); float msk=0.;
   for(int b=0;b<5;b++){
     float t; if(!march(ro,rd,t)){ L+=th*sky(rd); break; }
@@ -69,7 +52,6 @@ void main(){
     else if(m==2.){ float k=fbm(p*vec3(.7,.9,1)); al=vec3(.43,.60,.585)*(.88+.20*k); n=normalize(n+.13*(vec3(vn(p*4.),vn(p*4.+5.),.5)-.5)+.05*(vec3(vn(p*19.),vn(p*19.+5.),.5)-.5)); }
     else if(m==3.){ vec3 q=toPanel(p); float H=page.y+.34; vec2 e=abs(q.xy-vec2(0,H*.5))-vec2(page.x*.5+.17,H*.5)+.2; float sil=length(max(e,0.))+min(max(e.x,e.y),0.)-.2;
       if(q.z>.09&&sil<-.03){ al=vec3(.006,.009,.010); gloss=1.; } else { al=vec3(.50,.53,.54); metal=true; } }
-    else if(m==6.){ al=vec3(.075,.19,.095)*(.7+.6*vn(p*3.)); gloss=.25; }
     else if(m==5.){ al=vec3(.45,.48,.49); metal=true; }
     vec3 po=p+n*.004;
     if(metal){ rd=normalize(reflect(rd,n)+.16*(vec3(rnd(),rnd(),rnd())-.5)); th*=al; ro=po; 

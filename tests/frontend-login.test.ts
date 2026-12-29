@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LoginForm from "@/app/components/auth/LoginForm";
 import { apiGet, apiPost } from "@/app/lib/api/client";
-import { authNavigation } from "@/app/lib/auth-navigation";
+import { authNavigation, rememberLoginEmail } from "@/app/lib/auth-navigation";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -36,6 +36,16 @@ describe("where login leads", () => {
     it.each([["has no business", owns(0)], ["cannot be checked", failed]])("opens Explorar when the account %s", async (_, reply) => {
         vi.mocked(apiGet).mockResolvedValue(reply);
         expect(await enter()).toBe("/explore");
+    });
+    it("does not wait forever for the business lookup", async () => {
+        vi.mocked(apiGet).mockReturnValue(new Promise(() => {}));
+        const navigation = authNavigation(undefined, undefined);
+        rememberLoginEmail("ana@example.test");
+        render(createElement(LoginForm, { navigation, open: true }));
+        expect(screen.getByLabelText<HTMLInputElement>("Correo electrónico").value).toBe("ana@example.test");
+        await userEvent.type(screen.getByLabelText("Contraseña"), "password123{Enter}");
+        await waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith("/explore"), { timeout: 3500 });
+        expect(apiPost).toHaveBeenCalledWith("/api/v1/auth/login", { email: "ana@example.test", password: "password123" });
     });
     it.each([["/services/9301", undefined, "/services/9301"], [undefined, "business", "/dashboard"], [undefined, "booking", "/explore"]])("keeps the chosen destination (%s, %s)", async (next, intent, destination) => {
         expect(await enter(next, intent)).toBe(destination);

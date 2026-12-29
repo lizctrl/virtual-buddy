@@ -1,5 +1,8 @@
 import type { ApiResponseCode } from "./responses";
 
+/** Shared by the register route and the form, which returns to the email when it reads this. */
+export const emailTaken = "Ya existe una cuenta con ese correo.";
+
 /** Reviewed public Spanish messages. Unknown server text is never rendered verbatim.
  * Keep backend messages unchanged: this is presentation in the shared API client.
  */
@@ -90,7 +93,7 @@ const publicMessages = new Set([
     "Tamaño de solicitud inválido.",
     "Usa una dirección de imagen que empiece con https:// o http://.",
     "Ya existe un registro con esos datos.",
-    "Ya existe una cuenta con ese correo.",
+    emailTaken,
 ]);
 
 const legacy: Record<string, string> = {

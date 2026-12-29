@@ -6,8 +6,8 @@ export default function BookingReturnNotice({ service, registration = false }: {
     return (
         <section aria-label="Servicio seleccionado" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
             <p>{registration
-                ? "Crearás tu cuenta y volverás al servicio que elegiste. Podrás crear un negocio después."
-                : "Al ingresar volverás al servicio que elegiste para completar tu reserva."}</p>
+                ? "Después de crear tu cuenta volverás al servicio para elegir la hora de nuevo."
+                : "Al ingresar volverás al servicio para elegir la hora de nuevo."}</p>
             <p className="mt-1 text-xs">Los cupos se comprueban al reservar.</p>
             <Link href={service} className="mt-2 inline-flex min-h-11 items-center rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-brand-600">
                 Volver al servicio elegido

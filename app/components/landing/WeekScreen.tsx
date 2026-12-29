@@ -16,9 +16,9 @@ const services = { Corte: ["petroleo", 1], Barba: ["azul", 1], Color: ["ciruela"
 export const days = ["Lun", "Mar", "Mié", "Jue", "Vie"];
 const OPEN = 8, HOURS = 10, LUNCH = 12;
 
-/** La agenda digital, a la medida de la pantalla de las imágenes. `entering`: las citas entran una tras otra al aparecer. */
-export default function WeekScreen({ rows, checked, entering = false, children }: { rows: number; checked: boolean; entering?: boolean; children?: ReactNode }) {
-    return <div className={`${styles.screen} ${entering ? styles.entering : ""}`}>
+/** La agenda digital, a la medida de la pantalla de las imágenes. */
+export default function WeekScreen({ rows, checked, children }: { rows: number; checked: boolean; children?: ReactNode }) {
+    return <div className={styles.screen}>
         <div className={styles.side}><b>vb</b>{(["calendar", "reservations", "clients", "statistics"] as const).map((icon, index) => <span key={icon} data-on={index === 0 ? "" : undefined}><AppIcon name={icon} className="size-8" /></span>)}</div>
         <div className={styles.app}>
             <div className={styles.head}><strong>Marzo</strong><span className={styles.range}>11 – 15</span><span className={styles.tabs}><i>Día</i><i data-on="">Semana</i><i>Mes</i></span></div>

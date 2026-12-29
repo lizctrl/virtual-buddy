@@ -1,207 +1,166 @@
 "use client";
 
-import {
-    ChangeEvent,
-    FormEvent,
-    useEffect, useRef, useState
-} from "react";
-
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
-
 import LegalAcceptanceFields, { legalPayload } from "@/app/components/legal/LegalAcceptanceFields";
-import { authNavigation, type AccountIntent } from "@/app/lib/auth-navigation";
+import { authNavigation, rememberLoginEmail, type AccountIntent } from "@/app/lib/auth-navigation";
+import { emailTaken } from "@/app/lib/api/error-messages";
 
-interface RegisterForm {
-    name: string;
-    last_name: string;
-    email: string;
-    phone: string;
-    password: string;
-    confirmPassword: string;
-}
+const empty = { name: "", last_name: "", email: "", phone: "", password: "" };
+type Step = 1 | 2;
+type Problem = { message: string; field?: "email" | "password" };
 
-const initialForm: RegisterForm = {
-    name: "",
-    last_name: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: ""
-};
-
-export default function RegisterForm({ navigation }: { navigation: ReturnType<typeof authNavigation> }) {
-    const [intent, setIntent] = useState<AccountIntent>(navigation.intent);
-    const currentNavigation = authNavigation(navigation.service, intent);
-    const submitting = useRef(false);
-    const router = useRouter();
-
-    const [form, setForm] =
-        useState<RegisterForm>(initialForm);
-
+/** Dos pasos cortos: acceso y datos. `open`: la persona llegó sin decir a qué viene; solo entonces se le pregunta.
+ *  Los campos no son controlados: se leen del formulario, así no se pierde lo escrito o autocompletado antes de que cargue la página. */
+export default function RegisterForm({ navigation, open = false }: { navigation: ReturnType<typeof authNavigation>; open?: boolean }) {
+    const [step, setStep] = useState<Step>(1);
+    // The first field takes focus only after moving between steps, never on load.
+    const [moved, setMoved] = useState(false);
+    // Briefly deaf to the pointer after moving: a double click must never reach the consent box.
+    const [settling, setSettling] = useState(false);
+    const [form, setForm] = useState(empty);
+    const [intent, setIntent] = useState<AccountIntent | null>(open ? null : navigation.intent);
     const [accepted, setAccepted] = useState(false);
-
-    const [error, setError] =
-        useState<string | null>(null);
-
-    const [loading, setLoading] =
-        useState(false);
+    const [error, setError] = useState<Problem | null>(null);
+    const [loading, setLoading] = useState(false);
+    const submitting = useRef(false);
+    const formRef = useRef<HTMLFormElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
-    useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
+    const router = useRouter();
+    const target = authNavigation(navigation.service, intent);
+    useEffect(() => { if (error) errorRef.current?.focus(); }, [error, step]);
+    useEffect(() => {
+        if (!settling) return;
+        const timer = setTimeout(() => setSettling(false), 500);
+        return () => clearTimeout(timer);
+    }, [settling]);
 
-    function handleChange(
-        event: ChangeEvent<HTMLInputElement>
-    ) {
-        const { name, value } = event.target;
-
-        setForm(previous => ({
-            ...previous,
-            [name]: value
-        }));
+    function written() {
+        const data = new FormData(formRef.current!);
+        const values = { ...form };
+        for (const key of Object.keys(empty) as (keyof typeof empty)[]) if (data.has(key)) values[key] = String(data.get(key));
+        return { values, chosen: (data.get("intent") as AccountIntent | null) ?? intent };
     }
 
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ) {
-        event.preventDefault();
+    function show(next: Step) {
+        const { values, chosen } = written();
+        setForm(values);
+        setIntent(chosen);
+        setMoved(true);
+        setSettling(true);
+        setStep(next);
+    }
 
+    // The second step is a history entry, so the browser's Back returns to the first one. One lasting listener: Next
+    // re-renders while popstate is being delivered, and a listener replaced at that moment never hears it.
+    const onHistory = useEffectEvent((event: PopStateEvent) => {
+        const next: Step = event.state?.registerStep === 2 ? 2 : 1;
+        // After a reload the entry may say 2 with nothing written yet.
+        if (next === step || (next === 2 && !written().values.password)) return;
+        setError(previous => previous?.field ? previous : null);
+        show(next);
+    });
+    useEffect(() => {
+        const listener = (event: PopStateEvent) => onHistory(event);
+        window.addEventListener("popstate", listener);
+        return () => window.removeEventListener("popstate", listener);
+    }, []);
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
         if (submitting.current) return;
         setError(null);
+        const { values } = written();
 
-        if (form.password !== form.confirmPassword) {
-            setError("Las contraseñas no coinciden.");
+        if (step === 1) {
+            // Password managers can fill a value that skips the browser's own length check.
+            if (values.password.length < 8 || values.password.length > 100) {
+                setError({ message: "Usa una contraseña de entre 8 y 100 caracteres.", field: "password" });
+                return;
+            }
+            show(2);
+            if (window.history.state?.registerStep !== 2) window.history.pushState({ registerStep: 2 }, "");
             return;
         }
 
         submitting.current = true;
         setLoading(true);
-
         try {
-            const result = await apiPost("/api/v1/auth/register", {
-                name: form.name,
-                last_name: form.last_name,
-                email: form.email,
-                phone: form.phone,
-                password: form.password,
-                ...legalPayload(accepted)
-            });
-
+            const result = await apiPost("/api/v1/auth/register", { ...values, ...legalPayload(accepted) });
             if (!result.ok) {
-                setError(
-                    result.message || "No se pudo crear la cuenta."
-                );
-
+                const taken = result.message === emailTaken;
+                setError({ message: result.message || "No se pudo crear la cuenta.", field: taken ? "email" : undefined });
+                if (taken && window.history.state?.registerStep === 2) window.history.back();
                 return;
             }
-
-            router.push(currentNavigation.destination);
+            router.push(target.destination);
             router.refresh();
-
         } catch {
-            setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+            setError({ message: "No se pudo conectar con el servidor. Inténtalo de nuevo." });
         } finally {
             submitting.current = false;
             setLoading(false);
         }
     }
 
-    const mismatch = error === "Las contraseñas no coinciden.";
+    const invalid = (field: Problem["field"]) => error?.field === field ? { "aria-invalid": true, "aria-describedby": "register-error" } : {};
+    const loginHref = open ? "/login" : `/login?${target.query}`;
     return (
         <form
+            ref={formRef}
             // POST so a submit before hydration never puts the password in the URL.
             method="post"
             onSubmit={handleSubmit}
-            className="flex flex-col gap-3"
+            onChange={() => error && setError(null)}
+            className={`flex flex-col gap-4 ${settling ? "pointer-events-none" : ""}`}
             aria-busy={loading}
         >
-            <BookingReturnNotice service={navigation.service} registration />
-            {!navigation.service &&
-                <fieldset disabled={loading} className="min-w-0">
-                    <legend className="sr-only">¿Qué quieres hacer primero?</legend>
+            <p id="register-step" className="text-sm text-neutral-700">Paso {step} de 2</p>
+            {step === 1 && <BookingReturnNotice service={navigation.service} registration />}
+            <fieldset disabled={loading} className="contents">
+            {step === 1 ? <>
+                {open && <fieldset className="min-w-0">
+                    <legend className="mb-2 text-sm font-semibold text-brand-deep">¿Qué quieres hacer primero?</legend>
                     <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
                         {([["business", "Crear mi negocio"], ["booking", "Reservar una cita"]] as const).map(([value, label]) =>
-                            <label key={value} className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-white has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
-                                <input type="radio" name="intent" value={value} checked={intent === value} onChange={() => setIntent(value)} className="sr-only" />{label}
+                            <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-white has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
+                                <input type="radio" name="intent" value={value} defaultChecked={intent === value} required className="sr-only" />{label}
                             </label>)}
                     </div>
                 </fieldset>}
-            <fieldset disabled={loading} className="contents">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Input
-                    id="name"
-                    name="name"
-                    icon="profile" label="Nombre" autoComplete="given-name" maxLength={100}
-                    value={form.name}
-                    onChange={handleChange}
-                    required
-                />
+                <Input key="email" id="email" name="email" type="email" label="Correo electrónico" autoComplete="email" maxLength={254}
+                    placeholder="nombre@correo.com" autoFocus={moved} defaultValue={form.email} required {...invalid("email")} />
+                <Input key="password" id="password" name="password" type="password" label="Contraseña (mínimo 8)" placeholder="8 caracteres o más" autoComplete="new-password" minLength={8} maxLength={100}
+                    defaultValue={form.password} required {...invalid("password")} />
+            </> : <>
+                <Input key="name" id="name" name="name" label="Nombre" autoComplete="given-name" maxLength={100}
+                    autoFocus aria-describedby="register-step" defaultValue={form.name} required />
+                <Input key="last_name" id="last_name" name="last_name" label="Apellidos" autoComplete="family-name" maxLength={100}
+                    defaultValue={form.last_name} required />
+                <Input key="phone" id="phone" name="phone" type="tel" label="Teléfono" autoComplete="tel" maxLength={50}
+                    defaultValue={form.phone} required />
+                <LegalAcceptanceFields value={accepted} onChange={setAccepted} />
+            </>}
 
-                <Input
-                    id="last_name"
-                    name="last_name"
-                    icon="profile" label="Apellidos" autoComplete="family-name" maxLength={100}
-                    value={form.last_name}
-                    onChange={handleChange}
-                    required
-                />
-            </div>
+            {error && <div id="register-error" role="alert" tabIndex={-1} ref={errorRef} className="rounded-md bg-danger-50 p-3 text-sm text-danger-600">
+                {error.message}
+                {error.field === "email" && <>{" "}<Link href={loginHref} onClick={() => rememberLoginEmail(form.email)} className="inline-block py-1 font-bold underline">Iniciar sesión con este correo</Link></>}
+            </div>}
 
-            <div className="grid gap-3 lg:[@media(max-height:45rem)]:grid-cols-2">
-            <Input id="email" name="email" type="email" icon="email" label="Correo electrónico" autoComplete="email" maxLength={254}
-                placeholder="nombre@correo.com" value={form.email} onChange={handleChange} required />
-            <Input id="phone" name="phone" type="tel" icon="phone" label="Teléfono" autoComplete="tel" maxLength={50}
-                value={form.phone} onChange={handleChange} required />
-            </div>
-            <Input id="password" name="password" type="password" icon="lock" label="Contraseña (mínimo 8)" autoComplete="new-password" minLength={8} maxLength={100}
-                value={form.password} onChange={handleChange} required />
-            <Input id="confirmPassword" name="confirmPassword" type="password" icon="lock" label="Confirmar contraseña" autoComplete="new-password" minLength={8} maxLength={100}
-                aria-invalid={mismatch || undefined} aria-describedby={mismatch ? "register-error" : undefined}
-                value={form.confirmPassword} onChange={handleChange} required />
-
-            <LegalAcceptanceFields value={accepted} onChange={setAccepted} />
-
-            {error && (
-                <div
-                    id="register-error" role="alert" tabIndex={-1} ref={errorRef}
-                    className="
-                        rounded-md
-                        bg-danger-50
-                        p-3
-                        text-sm
-                        text-danger-600
-                    "
-                >
-                    {error}
-                </div>
-            )}
-
-            <Button
-                type="submit"
-                disabled={loading}
-                className="min-h-12 bg-brand-deep text-base! hover:bg-brand-950!"
-            >
-                {loading
-                    ? "Creando cuenta…"
-                    : "Crear cuenta"
-                }
+            <Button type="submit" disabled={loading} className="mt-1 min-h-12 bg-brand-deep text-base! hover:bg-brand-950!">
+                {step === 1 ? "Continuar" : loading ? "Creando cuenta…" : "Crear cuenta"}
             </Button>
-
             </fieldset>
-            <p className="text-center text-sm">
-                ¿Ya tienes cuenta?{" "}
-
-                <Link
-                    href={`/login?${currentNavigation.query}`}
-                    className="inline-flex min-h-11 items-center font-bold text-brand-800 underline"
-                >
-                    Iniciar sesión
-                </Link>
-            </p>
+            <div className="flex min-h-11 items-center justify-center text-center text-sm">
+                {step === 1
+                    ? <p>¿Ya tienes cuenta?{" "}<Link href={loginHref} className="inline-flex min-h-11 items-center font-bold text-brand-800 underline">Iniciar sesión</Link></p>
+                    : <button type="button" disabled={loading} onClick={() => window.history.back()} className="min-h-11 px-3 font-bold text-brand-800 underline focus-visible:outline-2 focus-visible:outline-brand-700">Volver</button>}
+            </div>
         </form>
     );
 }

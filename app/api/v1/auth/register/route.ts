@@ -1,5 +1,6 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { Prisma } from "@prisma/client";
+import { emailTaken } from "@/app/lib/api/error-messages";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { legalAcceptanceError, legalAcceptancesInput, registrationInput } from "@/app/lib/api/auth-input";
 import { generateToken, hashPassword } from "@/app/lib/auth";
@@ -44,7 +45,7 @@ async function handlePOST(request: NextRequest) {
 }
 
 function duplicateEmail() {
-    return NextResponse.json(ApiResponse.invalidParameter("Ya existe una cuenta con ese correo."), { status: 400 });
+    return NextResponse.json(ApiResponse.invalidParameter(emailTaken), { status: 400 });
 }
 
 export const POST = apiEndpoint(handlePOST, "auth/register", "POST");

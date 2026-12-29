@@ -4,7 +4,6 @@ Las imágenes de `public/portada/` son propias: las calcula `scene.glsl` (luz si
 
 - `ancho-1…4` y `alto-1…4`: la misma pantalla con cuatro luces, de la mañana a la tarde, para pantallas anchas y altas.
 - `…-3-vacia` y `…-4-vacia`: la pared y la mesa solas, fondo de la demostración y del cierre (`node render.mjs ancho 3 1200 160 vacia`).
-- `cuenta-1` y `cuenta-3`: la tableta con una planta, para Crear cuenta e Iniciar sesión (`node render.mjs cuenta 1 1600 420`, `cwebp -q 76`).
 - `ancho-frente` y `alto-frente`: máscara de lo que queda delante de la pared, para poner el número gigante detrás de la pantalla.
 
 Para repetirlas (requiere `playwright-core`, Chrome en `CH` y `cwebp`; no son dependencias del proyecto), desde esta carpeta:

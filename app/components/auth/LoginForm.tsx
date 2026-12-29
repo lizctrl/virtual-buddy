@@ -9,12 +9,10 @@ import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 
-import { authNavigation } from "@/app/lib/auth-navigation";
+import { authNavigation, takeLoginEmail } from "@/app/lib/auth-navigation";
 
-interface LoginForm {
-    email: string;
-    password: string;
-}
+/** The business lookup may never answer; a signed-in person must not wait for it. */
+const LOOKUP_MS = 2500;
 
 /** `open`: the person came without saying what for, so an account that has a business goes to its panel. */
 export default function LoginForm({ navigation, open = false }: { navigation: ReturnType<typeof authNavigation>; open?: boolean }) {
@@ -22,26 +20,17 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
     const submitting = useRef(false);
     const router = useRouter();
 
-    const [form, setForm] = useState<LoginForm>({
-        email: "",
-        password: ""
-    });
-
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const errorRef = useRef<HTMLDivElement>(null);
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
-    function handleChange(
-        event: React.ChangeEvent<HTMLInputElement>
-    ) {
-        const { name, value } = event.target;
-
-        setForm(previous => ({
-            ...previous,
-            [name]: value
-        }));
-    }
+    const formRef = useRef<HTMLFormElement>(null);
+    useEffect(() => {
+        const email = takeLoginEmail();
+        const field = formRef.current?.elements.namedItem("email");
+        if (email && field instanceof HTMLInputElement) field.value = email;
+    }, []);
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>
@@ -49,12 +38,14 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
         event.preventDefault();
 
         if (submitting.current) return;
+        // Read from the form: text written or autofilled before the page finished loading counts too.
+        const data = new FormData(event.currentTarget);
         submitting.current = true;
         setError(null);
         setLoading(true);
 
         try {
-            const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", form);
+            const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", { email: String(data.get("email") ?? ""), password: String(data.get("password") ?? "") });
 
             if (!result.ok) {
                 setError(
@@ -64,8 +55,11 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 return;
             }
 
-            // If this lookup fails, the usual destination still works.
-            const owned = open ? await apiGet<{ businesses: unknown[] }>(`/api/v1/business?ownerId=${result.data.user.id}&state=true&limit=1`).catch(() => null) : null;
+            // If this lookup fails or is slow, the usual destination still works.
+            const owned = open ? await Promise.race([
+                apiGet<{ businesses: unknown[] }>(`/api/v1/business?ownerId=${result.data.user.id}&state=true&limit=1`).catch(() => null),
+                new Promise<null>(resolve => setTimeout(() => resolve(null), LOOKUP_MS))
+            ]) : null;
             router.push(owned?.ok && owned.data.businesses.length ? "/dashboard" : destination);
             router.refresh();
 
@@ -79,6 +73,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
 
     return (
         <form
+            ref={formRef}
             // POST so a submit before hydration never puts the password in the URL.
             method="post"
             onSubmit={handleSubmit}
@@ -91,11 +86,9 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="email"
                 name="email"
                 type="email"
-                icon="email" label="Correo electrónico"
+                label="Correo electrónico"
                 autoComplete="email" maxLength={254}
                 placeholder="nombre@correo.com"
-                value={form.email}
-                onChange={handleChange}
                 required
             />
 
@@ -103,15 +96,11 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="password"
                 name="password"
                 type="password"
-                icon="lock" label="Contraseña"
+                label="Contraseña"
                 autoComplete="current-password" maxLength={100}
                 placeholder="Escribe tu contraseña"
-                value={form.password}
-                onChange={handleChange}
                 required
             />
-
-            <p className="-mt-2 text-right text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={`/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
 
             {error && (
                 <div
@@ -131,20 +120,21 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
             <Button
                 type="submit"
                 disabled={loading}
-                className="min-h-12 bg-brand-deep text-base! hover:bg-brand-950!"
+                className="mt-1 min-h-12 bg-brand-deep text-base! hover:bg-brand-950!"
             >
                 {loading
                     ? "Iniciando sesión…"
                     : "Iniciar sesión"
                 }
             </Button>
+            <p className="-mt-1 text-center text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={`/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
 
             </fieldset>
-            <p className="text-center text-sm">
+            <p className="-mt-3 text-center text-sm">
                 ¿Todavía no tienes cuenta?{" "}
 
                 <Link
-                    href={`/register?${navigation.query}`}
+                    href={open ? "/register" : `/register?${navigation.query}`}
                     className="inline-flex min-h-11 items-center font-bold text-brand-800 underline"
                 >
                     Crear cuenta
