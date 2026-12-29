@@ -9,7 +9,7 @@ import BookingQr from "./BookingQr";
 const subscribeOrigin = () => () => {};
 const shareControl = `${panelSecondary} min-h-11`;
 
-export default function PublicShare({ kind, id, name }: PublicShareTarget) {
+export default function PublicShare({ kind, id, name, compact = false }: PublicShareTarget & { /** En celular queda solo el icono, para no quitarle espacio al nombre. */ compact?: boolean }) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState("");
     const [manual, setManual] = useState("");
@@ -66,7 +66,7 @@ export default function PublicShare({ kind, id, name }: PublicShareTarget) {
                 disclosure.querySelector("summary")?.focus();
             }
         }}>
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden"><AppIcon name="share" className="size-4" /> Compartir</summary>
+            <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-control border border-line bg-white px-3 font-medium text-ink transition-colors duration-150 hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-10 [&::-webkit-details-marker]:hidden"><AppIcon name="share" className="size-[1.125rem] shrink-0" /><span className={compact ? "max-sm:sr-only" : undefined}>Compartir</span></summary>
             {/* Flota: abrirlo no mueve el botón ni el resto de la página. */}
             <div className="absolute top-full right-0 z-20 mt-1 scroll-my-4 w-80 max-w-[calc(100vw-4rem)] space-y-3 rounded-card border border-line bg-white p-3 shadow-popover">
         <div className="flex flex-wrap gap-2">

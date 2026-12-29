@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SidebarSlotsContext } from "./SidebarSlots";
@@ -74,14 +75,17 @@ export function PageFooter({ status, notice, children, sticky = false, className
     </div>;
 }
 
-/** Último tramo de la ruta en la barra superior. Fuera del shell no se muestra. */
-export function PageCrumb({ children }: { children: ReactNode }) {
+/** Último tramo de la ruta en la barra superior; `parent` es la página de la que depende. Fuera del shell no se muestra. */
+export function PageCrumb({ children, parent }: { children: ReactNode; parent?: { label: string; href: string } }) {
     const { crumb } = useContext(SidebarSlotsContext);
-    return crumb && createPortal(<CrumbItem current>{children}</CrumbItem>, crumb);
+    return crumb && createPortal(<>
+        {parent && <CrumbItem><Link href={parent.href} className="rounded hover:text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">{parent.label}</Link></CrumbItem>}
+        <CrumbItem current>{children}</CrumbItem>
+    </>, crumb);
 }
 
 export function CrumbItem({ children, first = false, current = false }: { children: ReactNode; first?: boolean; current?: boolean }) {
-    return <span className="flex min-w-0 items-center gap-1.5">
+    return <span className={`flex items-center gap-1.5 ${first ? "shrink-0" : "min-w-0"}`}>
         {!first && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />}
         <span aria-current={current ? "page" : undefined} className={`truncate ${current ? "font-semibold text-ink" : "text-muted"}`}>{children}</span>
     </span>;

@@ -166,3 +166,10 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - Se carga con `import()`, solo donde se usa. Los nombres de personas, negocios o servicios van en `text` o como elementos, nunca en `title` o `html` en texto.
 - Los diálogos existentes (`ConfirmDialog`, bloqueos, detalle de cita) siguen con `<dialog>`; no se migraron.
 - Reserva (`calendar/booking-swal.ts`): «Confirmar cita» pregunta por la nota; «Sí» la pide, «No» reserva sin nota; cancelar, Escape o el fondo no reservan. Mientras se envía no se puede cerrar. 401 y 409 cierran el diálogo y se resuelven en la página; los demás errores se muestran dentro y conservan la nota. El resultado usa el estado que devolvió el servidor y solo menciona el correo si el proveedor lo aceptó o falló.
+
+### Encabezado de la reserva (2026-12-29)
+
+- `calendar/BookingHeader.tsx`: tarjeta blanca con dos partes. Arriba, el negocio (iniciales de 64 px, 48 en celular; nombre 28/600, 22 en celular), «Ver negocio» y «Compartir». Abajo, «Servicio seleccionado», nombre 22/600, duración, precio solo si existe y «Cambiar servicio», que vuelve a los servicios del mismo negocio. Sin foto, banner ni degradado.
+- Títulos: negocio `h1`, servicio y «Elige tu fecha y hora» `h2`, fecha del calendario `h3`.
+- La ruta es Explorar › negocio › servicio (`PageCrumb` con `parent`). No añadir otro «Volver» en la página.
+- «Compartir» es un botón secundario con borde en toda la app; `compact` deja solo el icono en celular.

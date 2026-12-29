@@ -13,7 +13,7 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "22" }), useRouter: () => ({ push }) }));
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 const slot = { id: 11, startsAt: "2099-01-05T15:00:00.000Z", endsAt: "2099-01-05T15:30:00.000Z", durationMinutes: 30, mode: "EXACT", capacity: 1, remaining: 1, venue: { id: 4, name: "Sala QA", address: null, information: null } };
-const options = { service: { id: 22, name: "Servicio QA", business: "Negocio QA", durationMinutes: 30 }, slots: [slot] };
+const options = { service: { id: 22, name: "Servicio QA", business: "Negocio QA", businessId: 7, coverColor: "violeta", durationMinutes: 30 }, slots: [slot] };
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
 const fail = (status: number) => ({ ok: false as const, status, data: null, code: null, message: `Fallo QA ${status}` });
 function deferred() {
@@ -47,6 +47,22 @@ async function openNote() {
 const booked = (extra = {}) => ok({ appointment: { id: 88, dueDate: slot.startsAt, endsAt: slot.endsAt, status: "confirmed", venue: slot.venue, ...extra }, email: "failed" });
 
 describe("VB-94 client booking and recovery", () => {
+    it("leads with the business, then the service, and offers its way back to the same catalog", async () => {
+        const { container } = render(createElement(ServiceDetailPage));
+        expect(await screen.findByRole("heading", { level: 1, name: "Negocio QA" })).toBeTruthy();
+        expect(screen.getAllByRole("heading", { level: 2 }).map(item => item.textContent)).toEqual(["Servicio QA", "Elige tu fecha y hora"]);
+        expect(screen.getByText("30 minutos")).toBeTruthy();
+        expect(container.querySelector("header [style]")?.textContent).toBe("NQ");
+        expect(screen.getByRole("link", { name: "Ver negocio" }).getAttribute("href")).toBe("/businesses/7");
+        expect(screen.getByRole("link", { name: "Cambiar servicio" }).getAttribute("href")).toBe("/businesses/7#business-services");
+        // No price is configured, so none is shown.
+        expect(container.querySelector("header")!.textContent).not.toMatch(/₡|por persona|gratis/i);
+        cleanup();
+        vi.mocked(apiGet).mockResolvedValueOnce(ok({ ...options, service: { ...options.service, priceAmount: "7000", currency: "CRC" } }));
+        const priced = render(createElement(ServiceDetailPage));
+        await screen.findByRole("heading", { name: "Servicio QA" });
+        expect(priced.container.querySelector("header")!.textContent).toMatch(/₡7\s?000 por persona/);
+    });
     it("asks for the note only after confirming and sends one request while pending", async () => {
         const pending = deferred();
         vi.mocked(apiPost).mockImplementationOnce(() => pending.promise);
@@ -75,6 +91,8 @@ describe("VB-94 client booking and recovery", () => {
         const heading = await screen.findByRole("heading", { name: "Cita confirmada" });
         await waitFor(() => expect(document.activeElement).toBe(heading));
         expect(screen.getByText(/El correo de confirmación no pudo enviarse/)).toBeTruthy();
+        expect(screen.getByText("Servicio reservado")).toBeTruthy();
+        expect(screen.queryByRole("link", { name: "Cambiar servicio" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Confirmar cita" })).toBeNull();
         expect(apiPost).toHaveBeenCalledTimes(1);
     });

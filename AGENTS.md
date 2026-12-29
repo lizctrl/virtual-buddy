@@ -756,3 +756,8 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - `title` y `html` de SweetAlert2 interpretan HTML: usar solo textos fijos ahí. En jsdom no usar `titleText` (depende de `innerText`).
 - La protección del doble clic va en `willOpen` y el teclado escucha en la ventana; con `didOpen` y la opción por defecto, un segundo clic rápido cerraba el diálogo o anulaba Escape.
 - La nota se conserva al cancelar, ante un error y al actualizar horarios, pero no al salir a iniciar sesión.
+
+### Encabezado de reserva — 2026-12-29
+
+- BookingHeader muestra negocio y servicio. `listBookingStarts` añade `businessId` y `coverColor` a `data.service` (aditivo, sin datos privados); pendiente de revisión de backend. El logotipo no existe en el esquema: se usan iniciales y color.
+- «Cambiar servicio» enlaza a `/businesses/{id}#business-services`; el perfil lleva el foco a esa sección cuando termina de cargar.

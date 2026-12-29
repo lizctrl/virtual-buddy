@@ -63,7 +63,7 @@ Los endpoints de escritura verifican también el destino de una asociación, no 
 
 ## Reserva y calendario
 
-`GET /service/{id}/slots` devuelve `data.service`, `data.starts` (compatibilidad) y `data.slots`. Tipo de cada slot:
+`GET /service/{id}/slots` devuelve `data.service`, `data.starts` (compatibilidad) y `data.slots`. `data.service` incluye `businessId` y `coverColor` del negocio, ambos ya públicos en el directorio, para identificarlo en la reserva. Tipo de cada slot:
 
 ```ts
 {

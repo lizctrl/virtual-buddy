@@ -41,6 +41,11 @@ function BusinessDetail({ id }: { id: string }) {
             if (!active) return;
             if (result.ok) {
                 setBusiness(result.data.business);
+                // «Cambiar servicio» llega aquí con el ancla: los servicios existen hasta que termina la carga.
+                if (window.location.hash === "#business-services" && !focusAfterRetry.current) requestAnimationFrame(() => {
+                    const services = active && document.getElementById("business-services");
+                    if (services) { services.focus({ preventScroll: true }); services.scrollIntoView({ block: "start" }); }
+                });
                 if (focusAfterRetry.current) {
                     focusAfterRetry.current = false;
                     requestAnimationFrame(() => { if (active) title.current?.focus(); });
@@ -98,7 +103,7 @@ function BusinessDetail({ id }: { id: string }) {
                 ? <p role="status" className="rounded-card border border-line bg-white p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>
                 : <section aria-labelledby="business-services" className="min-w-0 space-y-4">
                     <div>
-                        <h2 id="business-services" className="text-lg font-semibold text-ink">{business.acceptsBookings ? "Elige tu servicio" : "Servicios"}</h2>
+                        <h2 id="business-services" tabIndex={-1} className="scroll-mt-20 rounded-sm text-lg font-semibold text-ink outline-none md:scroll-mt-4">{business.acceptsBookings ? "Elige tu servicio" : "Servicios"}</h2>
                         <p className="mt-1 text-sm text-muted">{business.acceptsBookings ? "Selecciona un servicio para consultar sus horarios disponibles." : "Este emprendimiento todavía no ofrece reservas en línea."}</p>
                     </div>
                     <PageToolbar label="Buscar y filtrar servicios"
