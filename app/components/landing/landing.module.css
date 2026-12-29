@@ -1,0 +1,77 @@
+/* Movimiento de la portada. El estado sin animar es siempre el final: con movimiento
+   reducido, al imprimir o en un navegador sin estas funciones, todo se ve completo. */
+/* La pared y la mesa de la portada, sin la pantalla: de día, y al atardecer para el cierre. */
+.room { background: #dbe5e0 url("/portada/ancho-3-vacia.webp") center bottom / cover; }
+.dusk { background: #ddd2ab url("/portada/ancho-4-vacia.webp") center bottom / cover; }
+@media (max-aspect-ratio: 1/1) {
+  .room { background-image: url("/portada/alto-3-vacia.webp"); }
+  .dusk { background-image: url("/portada/alto-4-vacia.webp"); }
+}
+.device { border: 2px solid #7d8a8c; background: #15191a; box-shadow: 0 2px 0 #5d696b, 0 30px 45px -12px rgb(16 50 52 / 45%); }
+.pick { transition: background-color 250ms, border-color 250ms, color 250ms, scale 150ms; }
+.pick:active { scale: .94; }
+/* Un solo margen para la cabecera, la portada y todas las secciones. */
+.edge { padding-inline: max(6vw, 50vw - 48rem); }
+@media (max-aspect-ratio: 1/1) { .edge { padding-inline: max(1rem, 4vw); } }
+.button { transition: translate 200ms ease-out, scale 120ms, box-shadow 200ms ease-out, background-color 200ms; }
+.button:active { scale: .98; }
+.card, .card > :last-child { transition: translate 300ms ease-out, box-shadow 300ms ease-out; }
+@media (hover: hover) {
+  .button:hover { translate: 0 -2px; box-shadow: 0 12px 28px rgb(16 50 52 / 28%); }
+  .card:hover { translate: 0 -4px; box-shadow: 0 18px 40px rgb(19 71 76 / 12%); }
+  .card:hover > :last-child { translate: 0 -3px; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Respuestas de la demostración (LiveDemo) y de la portada de prueba: una vez por cambio. */
+  .swap { animation: rise 450ms ease-out backwards; }
+  .pulse { animation: pulse 700ms ease-out backwards; }
+  .drop { animation: wipe-down 600ms cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: 300ms; }
+  .toast { animation: rise 450ms cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: 500ms; }
+  .wash { animation: wash 650ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  @media (min-width: 64rem) { .drop { animation-name: wipe; } }
+
+  /* Al bajar. Avanza con el desplazamiento, así que nada se mueve solo. Ojo: dentro de un «overflow-hidden»
+     no corren, porque esa caja pasa a ser la que se desplaza; usa «overflow-clip». */
+  @supports (animation-timeline: view()) {
+    .title, .reveal, .pop, .fill, .uncover, .sunset, .fromClient, .fromOwner { animation-fill-mode: backwards; animation-timing-function: ease-out; animation-timeline: view(); animation-range: entry calc(var(--i, 0) * 7%) entry calc(70% + var(--i, 0) * 4%); }
+    .title { animation-name: title; animation-range: entry 0% cover 18%; }
+    .reveal { animation-name: rise-far; }
+    .pop { animation-name: pop; }
+    .fill { animation-name: fill; animation-range: entry calc(var(--i, 0) * 14%) cover calc(16% + var(--i, 0) * 3%); }
+    .uncover { animation-name: wipe; animation-range: entry calc(20% + var(--i, 0) * 25%) cover calc(20% + var(--i, 0) * 5%); }
+    /* El cierre pasa de día a atardecer. */
+    .sunset { animation-name: fade; animation-timing-function: linear; animation-range: entry 30% entry 100%; }
+    /* El teléfono y la tableta se juntan sobre la mesa. */
+    .fromClient, .fromOwner { animation-name: dock; animation-range: entry 0% entry 90%; }
+    .fromClient { --from: 0 3rem; }
+    .fromOwner { --from: 0 -4rem; }
+    @media (min-width: 64rem) { .fromClient { --from: -5rem 0; } .fromOwner { --from: 9rem 0; } }
+    /* La comparación: con la app termina al entrar; el chat sigue y sigue. */
+    .thread { view-timeline: --thread; }
+    .fromLeft, .fromRight, .booked, .confirmed { animation: from-left ease-out backwards; animation-timeline: --thread; animation-range: cover calc(14% + var(--i, 0) * 6%) cover calc(21% + var(--i, 0) * 6%); }
+    .fromRight, .booked { animation-name: from-right; }
+    .booked { animation-range: cover calc(12% + var(--i, 0) * 4%) cover calc(18% + var(--i, 0) * 4%); }
+    .confirmed { animation-name: wipe-up; animation-range: cover 24% cover 32%; }
+    /* Los tres pasos: la línea avanza y enciende cada círculo. */
+    .steps { view-timeline: --steps; }
+    .line, .lineDown, .arrive { animation: wipe linear backwards; animation-timeline: --steps; animation-range: cover 14% cover 44%; }
+    .lineDown { animation-name: wipe-down; }
+    .arrive { animation-name: arrive; animation-range: cover calc(10% + var(--i, 0) * 15%) cover calc(16% + var(--i, 0) * 15%); }
+  }
+}
+@keyframes title { from { translate: 0 2.5rem; clip-path: inset(0 0 85% 0); } to { clip-path: inset(-10% -5% -15% 0); } }
+@keyframes rise { from { opacity: 0; translate: 0 1.5rem; } }
+@keyframes rise-far { from { opacity: 0; translate: 0 3.5rem; scale: .96; } }
+@keyframes pop { from { opacity: 0; translate: 0 .75rem; scale: .94; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes dock { from { translate: var(--from); } }
+@keyframes wipe { from { clip-path: inset(-2px 100% -2px 0); } to { clip-path: inset(-2px 0 -2px 0); } }
+@keyframes wipe-down { from { clip-path: inset(0 -2px 100% -2px); } to { clip-path: inset(0 -2px 0 -2px); } }
+@keyframes wipe-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wash { from { clip-path: circle(0 at 12% 45%); } to { clip-path: circle(150% at 12% 45%); } }
+@keyframes fill { from { background-color: #fff; color: transparent; scale: .8; } }
+@keyframes arrive { from { background-color: #fff; color: #0f766e; scale: .88; } }
+@keyframes from-left { from { opacity: 0; translate: -2rem 0; } }
+@keyframes from-right { from { opacity: 0; translate: 2rem 0; } }
+@keyframes pulse { from { scale: .6; opacity: 0; box-shadow: 0 0 0 0 rgb(24 122 100 / 55%); } to { box-shadow: 0 0 0 1.25rem rgb(24 122 100 / 0%); } }
