@@ -26,7 +26,7 @@ export default function HelpQuestions({ articles, terms = [], showCategory = fal
                 {article.note && <p className="text-muted"><Marked text={article.note} terms={terms} /></p>}
                 {article.route && <Link href={article.route.href} className={`${panelSecondary} max-w-full`}>{article.route.label}</Link>}
                 {article.related && <p className="flex flex-wrap items-center gap-x-3 text-[0.8125rem]"><span className="text-muted">{t("También te puede servir:")}</span>
-                    {article.related.map(id => <button key={id} type="button" onClick={() => onOpen(id)} className="min-h-11 rounded text-left font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-7">{findHelp(id)!.title}</button>)}</p>}
+                    {article.related.map(id => <button key={id} type="button" onClick={() => onOpen(id)} className="min-h-11 rounded text-left font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-7">{findHelp(id)!.title}</button>)}</p>}
             </div>
         </details>)}
     </div>;

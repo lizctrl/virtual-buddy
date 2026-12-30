@@ -340,7 +340,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={day < today}
                             onClick={() => onSelect(day)}
-                            className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 lg:min-h-10 ${selection.includes(day) ? "bg-success-200 hover:bg-success-300" : "bg-surface hover:bg-brand-50"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
+                            className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 lg:pointer-fine:min-h-10 ${selection.includes(day) ? "bg-success-200 hover:bg-success-300" : "bg-surface hover:bg-brand-50"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
                             {selection.includes(day) && <span className="absolute top-1 right-1 text-success-700"><AppIcon name="success" className="size-3 stroke-[3]" /></span>}
                             <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "text-brand-800 ring-1 ring-brand-700 ring-inset" : ""}`}>{date.getUTCDate()}</span>
                             {/* Al elegir fechas, lo que ya hay son puntos, como en el celular. */}
@@ -415,7 +415,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             </div>
             {/* Lo configurado para el día elegido en el calendario: aquí se edita o se quita. */}
             {!editing && !loadError && <details id="schedule-day-detail" className={card} aria-busy={!data}>
-                <summary className="cursor-pointer font-semibold">{t("Horarios configurados del")} <span>{dateName.format(selectedDay).replace(",", "")}</span></summary>
+                <summary className="-my-2.5 cursor-pointer py-2.5 font-semibold">{t("Horarios configurados del")} <span>{dateName.format(selectedDay).replace(",", "")}</span></summary>
                 <div className="mt-3">
                     <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="sr-only">{dateName.format(selectedDay)}</h3>
                     {!data && <p className="text-sm text-neutral-600">{t("Cargando…")}</p>}
@@ -471,7 +471,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                 </div>
             </details>}
             <div hidden={!data || !services || Boolean(loadError)} ><details className={card}>
-                <summary className="cursor-pointer font-semibold">{t("Lugares de atención")}</summary>
+                <summary className="-my-2.5 cursor-pointer py-2.5 font-semibold">{t("Lugares de atención")}</summary>
                 <ul className="mt-3 space-y-2">
                     {venues.map(venue => <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 p-3 text-sm">
                         <div className="min-w-0 max-w-full break-words"><strong>{venue.name}</strong> · {venue.state ? t("Activo") : t("Inactivo")}

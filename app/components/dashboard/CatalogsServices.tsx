@@ -328,11 +328,11 @@ export default function CatalogsServices({ businessId }: { businessId: number })
                                                 </form>
                                             ) : (
                                                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                                                    <Link href={`/services/${service.id}`} aria-label={t("Ver página de reserva de {name}", { name: service.name })} className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-brand-700 hover:underline focus-visible:outline-2 lg:min-h-10">{t("Ver página")} <AppIcon name="open" className="size-4 shrink-0" />
+                                                    <Link href={`/services/${service.id}`} aria-label={t("Ver página de reserva de {name}", { name: service.name })} className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-brand-700 hover:underline focus-visible:outline-2 lg:pointer-fine:min-h-10">{t("Ver página")} <AppIcon name="open" className="size-4 shrink-0" />
                                                     </Link>
                                                     <div className="flex gap-2">
                                                         <button type="button" className={secondary} aria-label={t("Editar {name}", { name: service.name })} disabled={saving} onClick={() => navigate(service.id)}><AppIcon name="edit" className="size-4 shrink-0" />{t("Editar")}</button>
-                                                        <button type="button" title={t("Eliminar")} className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-surface text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:min-h-10 lg:w-10" aria-label={t("Eliminar {name}", { name: service.name })} disabled={saving}
+                                                        <button type="button" title={t("Eliminar")} className="grid min-h-11 w-11 place-items-center rounded-control border border-line bg-surface text-danger-700 hover:border-danger-200 hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-danger-700 disabled:opacity-50 lg:pointer-fine:min-h-10 lg:pointer-fine:w-10" aria-label={t("Eliminar {name}", { name: service.name })} disabled={saving}
                                                             onClick={() => void removeService(service)}><AppIcon name="remove" className="size-4" /></button>
                                                     </div>
                                                 </div>

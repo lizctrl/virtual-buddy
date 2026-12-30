@@ -80,7 +80,7 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
                     <span aria-hidden="true" className={`size-1.5 rounded-full ${open ? "bg-success" : "bg-pending-500"}`} />{open ? t("Negocio activo") : t("Reservas en pausa")}</span>}
             </div>
         </div>
-        {onEdit && <button type="button" onClick={onEdit} className="absolute top-3 right-3 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:min-h-10">
+        {onEdit && <button type="button" onClick={onEdit} className="absolute top-3 right-3 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:pointer-fine:min-h-10">
             <AppIcon name="edit" className="size-4 shrink-0" /><span className="sr-only @3xl:not-sr-only">{t("Editar banner")}</span></button>}
     </section>;
 }

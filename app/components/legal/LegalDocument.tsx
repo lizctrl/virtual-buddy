@@ -30,7 +30,7 @@ function Block({ block, title }: { block: LegalBlock; title: string }) {
 
 function Index({ document, className = "" }: { document: LegalDocumentKey; className?: string }) {
     return <ol className={className}>{legalTexts[document].sections.map((section, index) => <li key={section.title}>
-        <a href={`#${document}-${index + 1}`} className={`flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm leading-snug font-medium text-neutral-700 hover:bg-brand-50 hover:text-brand-strong lg:min-h-9 ${focusRing}`}>{section.title}</a>
+        <a href={`#${document}-${index + 1}`} className={`flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm leading-snug font-medium text-neutral-700 hover:bg-brand-50 hover:text-brand-strong lg:pointer-fine:min-h-9 ${focusRing}`}>{section.title}</a>
     </li>)}</ol>;
 }
 

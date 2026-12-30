@@ -6,7 +6,7 @@ import { t } from "@/app/lib/i18n";
 import { useDismiss } from "./use-dismiss";
 
 export interface MenuAction { label: string; run?: () => void; href?: string; /** Solo donde no cabe el botón de la fila. */ narrow?: boolean }
-const item = "flex min-h-11 w-full items-center rounded-control px-3 text-left text-sm text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand lg:min-h-9";
+const item = "flex min-h-11 w-full items-center rounded-control px-3 text-left text-sm text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand lg:pointer-fine:min-h-9";
 
 export default function ActionsMenu({ label, actions, bordered = false }: { label: string; actions: MenuAction[]; bordered?: boolean }) {
     const { open, setOpen, root, trigger, onKeyDown } = useDismiss();

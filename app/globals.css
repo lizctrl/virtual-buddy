@@ -349,10 +349,12 @@
 .app-brand-mark { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 12px; background: var(--app-brand); color: var(--app-on-brand); font-size: 18px; letter-spacing: -2px; font-weight: 800;  }
 .app-navigation a[aria-current="page"] { box-shadow: inset 3px 0 var(--app-brand); }
 .app-main { scrollbar-gutter: stable; }
-/* Medidas del panel. En pantallas táctiles los controles conservan 44 px; las páginas públicas no cambian. */
+/* Medidas del panel. En pantallas táctiles, también un iPad ancho, los controles conservan 44 px (`lg:pointer-fine:` en las clases); las páginas públicas no cambian. */
 /* Títulos y cifras en 600: una sola fuerza para todo el panel. */
 .app-shell { --app-radius-card: .75rem; --app-radius-control: .5rem; --font-weight-bold: 600; }
-@media (min-width: 64rem) { .app-shell { --app-control: 2.5rem; } }
+@media (min-width: 64rem) and (pointer: fine) { .app-shell { --app-control: 2.5rem; } }
+/* Safari acerca la pantalla al tocar un campo con letra menor de 16 px. */
+@media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: max(1rem, 16px) !important; } }
 .page-title { font-size: 1.5rem; line-height: 1.2; font-weight: 600; color: var(--app-ink); overflow-wrap: anywhere; }
 @media (min-width: 40rem) { .page-title { font-size: 1.75rem; } }
 /* Un encabezado cuyo hueco de acciones sigue vacío no reserva espacio. */

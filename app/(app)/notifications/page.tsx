@@ -171,12 +171,12 @@ export default function NotificationsPage() {
                     className={`${panelFilter} border-line`}><ListChecks aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">{selecting ? t("Listo") : t("Seleccionar")}</span></button>
             </>} />}
 
-        {view === "archived" && <p className="flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">{t("Estás viendo las archivadas. Sus citas no cambiaron.")}<button type="button" onClick={filter(() => setView("inbox"))} className="min-h-11 rounded font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">{t("Volver a la bandeja")}</button></p>}
+        {view === "archived" && <p className="flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">{t("Estás viendo las archivadas. Sus citas no cambiaron.")}<button type="button" onClick={filter(() => setView("inbox"))} className="min-h-11 rounded font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-8">{t("Volver a la bandeja")}</button></p>}
 
         <div className="flex min-w-0 items-start gap-5">
             <div className="@container min-w-0 flex-1 space-y-5">
                 {selecting && list.length > 0 && <div role="group" aria-label={t("Notificaciones seleccionadas")} className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3 sm:px-4 ${selected.length ? "sticky top-0 z-20 border border-brand bg-surface py-2 shadow-card" : ""}`}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink lg:min-h-9"><input type="checkbox" checked={allChosen} ref={input => { if (input) input.indeterminate = selected.length > 0 && !allChosen; }}
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink lg:pointer-fine:min-h-9"><input type="checkbox" checked={allChosen} ref={input => { if (input) input.indeterminate = selected.length > 0 && !allChosen; }}
                         onChange={() => setChosen(allChosen ? new Set() : new Set(list.map(row => row.id)))} className="size-[1.125rem] cursor-pointer" />{list.length === 1 ? t("Seleccionar la que ves") : t("Seleccionar las {count} que ves", { count: list.length })}</label>
                     {selected.length > 0 && <><p role="status" className="text-sm font-semibold text-ink">{selected.length} {selected.length === 1 ? t("seleccionada") : t("seleccionadas")}</p>
                         <div className="gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-auto sm:flex sm:flex-wrap">

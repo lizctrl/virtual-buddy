@@ -147,7 +147,7 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd, inline =
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? ` ${t("(inactivo)")}` : ""}</option>)}
                 </select></IconField>
             </label>
-            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>{t("+ Agregar lugar")}</button>
+            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 lg:pointer-fine:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>{t("+ Agregar lugar")}</button>
             {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());

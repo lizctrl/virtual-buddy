@@ -13,8 +13,8 @@ import ImagePositioner from "./ImagePositioner";
 import { t } from "@/app/lib/i18n";
 import { Group, swatch, textButton } from "./customizer-parts";
 
-const imageButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:min-h-8";
-const removeButton = `${imageButton} px-0 min-w-11 text-danger-700 lg:min-w-8`;
+const imageButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:pointer-fine:min-h-8";
+const removeButton = `${imageButton} px-0 min-w-11 text-danger-700 lg:pointer-fine:min-w-8`;
 
 /** Zona donde también se puede soltar un archivo. Las acciones van donde cada imagen las necesita. */
 function ImageDrop({ kind, action, disabled, onFile, children }: { kind: ImageKind; action: string; disabled: boolean; onFile: (file: File) => void; children: (pick: ReactNode) => ReactNode }) {

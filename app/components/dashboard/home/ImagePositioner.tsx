@@ -27,7 +27,7 @@ export default function ImagePositioner({ src, ratio, position, onChange, label,
         });
     }
     const slider = (name: string, field: keyof ImagePosition, from: number, to: number) => <label className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 text-sm text-neutral-700">{name}
-        <input type="range" min={from} max={to} value={position[field]} aria-label={t("{name} de {label}", { name, label })} aria-valuetext={`${position[field]} %`} onChange={event => onChange({ ...position, [field]: Number(event.target.value) })} className="min-h-11 w-full min-w-0 lg:min-h-8" /></label>;
+        <input type="range" min={from} max={to} value={position[field]} aria-label={t("{name} de {label}", { name, label })} aria-valuetext={`${position[field]} %`} onChange={event => onChange({ ...position, [field]: Number(event.target.value) })} className="min-h-11 w-full min-w-0 lg:pointer-fine:min-h-8" /></label>;
     return <div>
         <div className={`relative ${width}`}><div ref={frame} style={{ aspectRatio: ratio, touchAction: "none" }} className={`relative overflow-hidden rounded-control border border-line bg-white select-none ${start ? "cursor-grabbing" : "cursor-grab"}`}
             onPointerDown={event => { if (event.button) return; event.currentTarget.setPointerCapture?.(event.pointerId); setStart({ x: event.clientX, y: event.clientY, position }); }}
@@ -37,8 +37,8 @@ export default function ImagePositioner({ src, ratio, position, onChange, label,
                 onLoad={event => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
         </div></div>
         <div className="mt-2">{slider(t("Acercar"), "zoom", 100, 300)}</div>
-        <details className="group/ajuste text-sm"><summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden rounded-control text-xs font-medium text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">{t("Ajuste preciso")}<ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open/ajuste:rotate-90" /></summary>
+        <details className="group/ajuste text-sm"><summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden rounded-control text-xs font-medium text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-8">{t("Ajuste preciso")}<ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open/ajuste:rotate-90" /></summary>
             {slider(t("Horizontal"), "x", 0, 100)}{slider(t("Vertical"), "y", 0, 100)}
-            <button type="button" className="min-h-11 rounded-control text-sm font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-9" onClick={() => onChange(centered)}>{t("Centrar")}</button></details>
+            <button type="button" className="min-h-11 rounded-control text-sm font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-9" onClick={() => onChange(centered)}>{t("Centrar")}</button></details>
     </div>;
 }

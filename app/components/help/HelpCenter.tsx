@@ -147,10 +147,10 @@ export default function HelpCenter() {
                             </button></li>)}</ul>
                     </section>
                     <section aria-labelledby="help-questions-title">
-                        <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4 lg:min-h-8">
+                        <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4 lg:pointer-fine:min-h-8">
                             <h2 id="help-questions-title" tabIndex={-1} className={heading}>{title}</h2>
-                            {chosen ? <button type="button" onClick={() => show("")} className="min-h-11 rounded text-sm font-semibold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">{t("Volver a las frecuentes")}</button>
-                                : listed.length < helpArticles.length && <button type="button" onClick={() => { setAudience("all"); show("all"); }} className="inline-flex min-h-11 items-center gap-1 rounded text-sm font-semibold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">{t("Ver todas las preguntas")}<AppIcon name="forward" className="size-4" /></button>}
+                            {chosen ? <button type="button" onClick={() => show("")} className="min-h-11 rounded text-sm font-semibold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-8">{t("Volver a las frecuentes")}</button>
+                                : listed.length < helpArticles.length && <button type="button" onClick={() => { setAudience("all"); show("all"); }} className="inline-flex min-h-11 items-center gap-1 rounded text-sm font-semibold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-8">{t("Ver todas las preguntas")}<AppIcon name="forward" className="size-4" /></button>}
                         </div>
                         <HelpQuestions key={`${chosen}:${audience}`} articles={listed} showCategory={chosen === "all"} onOpen={openArticle} />
                     </section>

@@ -11,7 +11,7 @@ import { useNotificationCenter } from "./NotificationCenter";
 import { t } from "@/app/lib/i18n";
 import { useDismiss } from "./use-dismiss";
 
-const textAction = "inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:min-h-9";
+const textAction = "inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:pointer-fine:min-h-9";
 
 /** Los avisos recientes, con el mismo estado que la página completa. */
 export default function NotificationBell() {

@@ -34,7 +34,7 @@ export function paintHours(hours: Hours[], from: number, to: number, on: boolean
 export const mergeHours = (hours: Hours[]) => hours.length ? paintHours(hours, minute(hours[0].start), minute(hours[0].end), true) : [];
 const covers = (hours: Hours[], from: number, to: number) => hours.some(row => minute(row.start) <= from && minute(row.end) >= to);
 
-const moreHours = "min-h-11 w-full px-3 text-left text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-9";
+const moreHours = "min-h-11 w-full px-3 text-left text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:pointer-fine:min-h-9";
 
 /** El calendario de horas. Con `onChange` se edita: arrastrar marca un bloque; un toque, una sola celda. */
 export default function WeeklyHoursGrid({ columns, onChange, disabled = false, label = t("Horario semanal por horas"), maxRanges, heading, actions, shown, soft, selection, onSelect, describedBy }: {
@@ -135,7 +135,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                 <span className="sr-only"> {t("Con teclado, las flechas mueven el foco, Espacio marca o borra, y Mayúsculas con flechas extiende.")}</span>
             </> : <>{t("Esta vista no indica cupos libres.")}</>}</p></div>
             <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${single ? "shrink-0" : ""}`}>{actions}{!editable && <button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)}
-                    className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? t("Ver horas de atención") : t("Ver las 24 horas")}</button>}</div>
+                    className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:pointer-fine:min-h-10">{fullDay ? t("Ver horas de atención") : t("Ver las 24 horas")}</button>}</div>
         </div>}
         {!onSelect && notice}
         <div className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-surface ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
@@ -147,9 +147,9 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     <th scope="col" className="sticky left-0 z-[2] w-16 bg-surface p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">{t("Hora")}</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled} aria-label={`${column.label}, ${column.hours.length ? t("abierto") : t("cerrado")}`} aria-pressed={selection?.day === column.key} onClick={() => { setMessage(""); onSelect({ day: column.key }, true); }}
-                            className={`min-h-11 w-full rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-brand aria-pressed:text-on-brand max-sm:px-0 max-sm:text-xs lg:min-h-9 ${column.hours.length ? "bg-success-100 text-success-900 hover:bg-success-200" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}>{column.short ?? column.label}</button>
+                            className={`min-h-11 w-full rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-brand aria-pressed:text-on-brand max-sm:px-0 max-sm:text-xs lg:pointer-fine:min-h-9 ${column.hours.length ? "bg-success-100 text-success-900 hover:bg-success-200" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}>{column.short ?? column.label}</button>
                             : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? t("Cerrar este día") : t("Abrir este día")} onClick={() => toggleDay(column)}
-                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
+                            className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:pointer-fine:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
                     </th>)}
                 </tr></thead>
@@ -207,7 +207,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             {!editable ? <span title={cellLabel} aria-label={cellLabel} className="relative block min-h-9"><span className="sr-only">{state}</span></span>
                                 : <button type="button" data-row={row} data-col={col} aria-label={cellLabel} aria-pressed={full} disabled={disabled}
                                     tabIndex={focused.row === row && focused.col === col ? 0 : -1} onFocus={() => setActive({ row, col })}
-                                    className="relative block min-h-11 w-full hover:bg-brand-600/15 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 lg:min-h-7"
+                                    className="relative block min-h-11 w-full hover:bg-brand-600/15 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 lg:pointer-fine:min-h-7"
                                     onPointerDown={event => {
                                         if (event.pointerType === "touch" || event.button !== 0) return;
                                         setDrag({ start: { row, col }, end: { row, col }, on: !full });

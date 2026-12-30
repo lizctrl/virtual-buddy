@@ -9,7 +9,7 @@ import { widgetRegistry } from "./widgets";
 
 export interface GridEditing { onMove: (id: string, target: string | number) => void; onSize: (id: WidgetId, size: WidgetSize) => void; onHide: (id: WidgetId) => void }
 
-const menuItem = "flex min-h-11 w-full items-center rounded-control px-2.5 text-left text-sm text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:opacity-40 lg:min-h-9";
+const menuItem = "flex min-h-11 w-full items-center rounded-control px-2.5 text-left text-sm text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:opacity-40 lg:pointer-fine:min-h-9";
 const control = "relative grid h-7 w-8 place-items-center text-neutral-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand pointer-coarse:h-11 pointer-coarse:w-11";
 
 function WidgetMenu({ widget, first, last, editing, open, setOpen }: { widget: WidgetSetting; first: boolean; last: boolean; editing: GridEditing; open: boolean; setOpen: (open: boolean) => void }) {

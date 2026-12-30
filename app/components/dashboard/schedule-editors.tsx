@@ -25,7 +25,7 @@ function StepNumber({ children, active }: { children: string; active: boolean })
 }
 const stepTitle = "shrink-0 rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 
-export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-on-brand lg:min-h-10 xl:flex-none";
+export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-on-brand lg:pointer-fine:min-h-10 xl:flex-none";
 /** Cada paso tiene su tono; el que se está usando lleva borde grueso y su número relleno. */
 const panel = (tone: string, active: boolean, space = "p-3 sm:p-4 xl:p-5") => `relative min-w-0 rounded-xl max-sm:-mx-2 ${space} ${tone} ${active ? "ring-2 ring-brand" : "ring-1 ring-line/60"}`;
 const pressed = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
@@ -177,7 +177,7 @@ export function WeeklyEditor({ endpoint, venueEndpoint, services, venues, onAddV
                     <div className="flex min-h-11 flex-wrap items-center gap-x-4">
                         <h3 id={`${basicsId}-title`} className="font-semibold max-sm:min-w-0 max-sm:flex-1">{t("Servicio y lugar")}<span className="text-sm font-normal text-neutral-600 max-sm:sr-only"> {t("(opcional)")}</span></h3>
                         {!basicsOpen && <p id={basicsId} className="min-w-0 flex-1 text-sm break-words text-neutral-700 max-sm:order-last max-sm:basis-full max-sm:pb-1.5">{servicesText}{venue ? ` · ${venue.name}` : t(", sin lugar definido")}</p>}
-                        <button type="button" className={`${action} ml-auto min-h-11 lg:min-h-10`} aria-expanded={basicsOpen} aria-label={basicsOpen ? t("Cerrar servicio y lugar") : t("Cambiar servicio y lugar")} aria-describedby={basicsOpen ? undefined : basicsId} onClick={() => setBasicsOpen(!basicsOpen)}>
+                        <button type="button" className={`${action} ml-auto min-h-11 lg:pointer-fine:min-h-10`} aria-expanded={basicsOpen} aria-label={basicsOpen ? t("Cerrar servicio y lugar") : t("Cambiar servicio y lugar")} aria-describedby={basicsOpen ? undefined : basicsId} onClick={() => setBasicsOpen(!basicsOpen)}>
                             {!basicsOpen && <AppIcon name="edit" className="size-4 shrink-0" />}{basicsOpen ? t("Listo") : t("Cambiar")}</button>
                         {basicsOpen && <div className="grid min-w-0 basis-full gap-x-5 gap-y-3 pt-1 pb-2.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                             <ServicePicker services={services} value={serviceIds} onChange={setServiceIds} />
@@ -439,7 +439,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <h3 id={`${reviewId}-basics`} className={`${stepTitle} max-sm:min-w-0 max-sm:flex-1`}><StepNumber active={active === 1}>1</StepNumber>{open ? t("Servicio y lugar") : t("Elige servicio y lugar")}{open && <span className="max-sm:sr-only text-sm font-normal tracking-normal text-neutral-600"> {t("(opcional)")}</span>}</h3>
                     {/* Casi nadie lo cambia: queda en una línea y las listas se abren solo si hacen falta. */}
                     {open && <>{!basicsOpen && <p id={basicsId} className="min-w-0 flex-1 text-sm break-words text-neutral-700 max-sm:order-last max-sm:basis-full max-sm:pb-1.5 max-sm:pl-9">{service ? service.name : t("Todos tus servicios")}{venue ? ` · ${venue.name}` : t(", sin lugar definido")}</p>}
-                        <button type="button" className={`${action} ml-auto min-h-11 lg:min-h-10`} aria-expanded={basicsOpen} aria-label={basicsOpen ? t("Cerrar servicio y lugar") : t("Cambiar servicio y lugar")} aria-describedby={basicsOpen ? undefined : basicsId} onClick={() => setBasicsOpen(!basicsOpen)}>
+                        <button type="button" className={`${action} ml-auto min-h-11 lg:pointer-fine:min-h-10`} aria-expanded={basicsOpen} aria-label={basicsOpen ? t("Cerrar servicio y lugar") : t("Cambiar servicio y lugar")} aria-describedby={basicsOpen ? undefined : basicsId} onClick={() => setBasicsOpen(!basicsOpen)}>
                             {!basicsOpen && <AppIcon name="edit" className="size-4 shrink-0" />}{basicsOpen ? t("Listo") : t("Cambiar")}</button></>}
                     {(!open || basicsOpen) && <div className={`grid min-w-0 basis-full gap-x-6 gap-y-2 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${open ? "pt-1 pb-2" : "max-xl:pt-1 max-xl:pb-2 xl:flex-1 xl:basis-0"}`}>
                     <label className={inlineField}><span className="max-sm:w-16">{t("Servicio")}</span>
@@ -460,7 +460,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                     <section aria-labelledby={`${reviewId}-days`} {...stepProps(2)} className={`${panel("bg-warning-50/60", active === 2)} ${step === "hours" ? "max-lg:hidden" : ""}`}>
                         <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 lg:min-h-12">
                             <h3 id={`${reviewId}-days`} ref={daysTitle} tabIndex={-1} className={`${stepTitle} mr-auto`}><StepNumber active={active === 2}>2</StepNumber>{single ? t("Elige la fecha") : t("Elige los días")}</h3>
-                            {!single && chosenDays && <button type="button" className="min-h-11 shrink-0 lg:min-h-7 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700" onClick={clearDates}>{t("Empezar de nuevo")}</button>}
+                            {!single && chosenDays && <button type="button" className="min-h-11 shrink-0 lg:pointer-fine:min-h-7 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700" onClick={clearDates}>{t("Empezar de nuevo")}</button>}
                             <p className="w-full text-sm text-neutral-600">{daysHelp}</p>
                         </div>
                         <div className={single ? "" : "grid gap-3 xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-4"}>

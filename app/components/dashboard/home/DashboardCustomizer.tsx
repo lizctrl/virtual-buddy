@@ -131,7 +131,7 @@ export default function DashboardCustomizer({ business, settings, identity, tab,
                 <button type="button" aria-label={t("Cerrar sin guardar")} disabled={busy} onClick={onCancel} className="-mt-2 -mr-3 grid size-11 shrink-0 place-items-center rounded-control text-muted hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><X aria-hidden="true" className="size-[1.125rem]" /></button></div>
             <p id={`${id}-text`} className="text-sm text-muted max-xl:sr-only">{t("Elige qué quieres ver y cómo quieres verlo.")}</p>
             <div role="tablist" aria-label={t("Qué personalizar")} onKeyDown={tabKeys} className="mt-1 flex rounded-control bg-neutral-100 p-0.5 xl:mt-3">{tabs.map(({ key, label, icon }) => <button key={key} id={`${id}-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`${id}-panel`} tabIndex={tab === key ? 0 : -1} onClick={() => onTab(key)}
-                className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-1 text-[0.8125rem] font-medium text-neutral-700 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-brand-strong aria-selected:shadow-card lg:min-h-8"><AppIcon name={icon} className="size-4 shrink-0 max-[22rem]:hidden" />{label}</button>)}</div>
+                className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-1 text-[0.8125rem] font-medium text-neutral-700 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand aria-selected:bg-surface aria-selected:font-semibold aria-selected:text-brand-strong aria-selected:shadow-card lg:pointer-fine:min-h-8"><AppIcon name={icon} className="size-4 shrink-0 max-[22rem]:hidden" />{label}</button>)}</div>
         </header>
         <div key={tab} id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">{panels[tab]}</div>
         <footer className="shrink-0 space-y-2 border-t border-line px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -154,8 +154,8 @@ function CustomColor({ value, disabled, onChange }: { value: string; disabled: b
     const invalid = !isHex(text.startsWith("#") ? text : `#${text}`);
     return <div><label htmlFor={id} className="sr-only">{t("Código del color propio")}</label>
         <div className="flex items-center gap-2">
-            <input type="color" aria-label={t("Elegir color propio")} disabled={disabled} value={isHex(value) ? value : "#087d83"} onChange={event => change(event.target.value)} className="h-11 w-14 shrink-0 cursor-pointer rounded-control border border-line bg-surface p-1 lg:h-10" />
+            <input type="color" aria-label={t("Elegir color propio")} disabled={disabled} value={isHex(value) ? value : "#087d83"} onChange={event => change(event.target.value)} className="h-11 w-14 shrink-0 cursor-pointer rounded-control border border-line bg-surface p-1 lg:pointer-fine:h-10" />
             <input id={id} type="text" disabled={disabled} value={text} maxLength={7} spellCheck={false} autoComplete="off" aria-invalid={invalid} aria-describedby={invalid ? `${id}-help` : undefined} onChange={event => change(event.target.value.trim())}
-                className="min-h-11 w-32 min-w-0 border border-field bg-surface px-3 text-sm text-ink uppercase tabular-nums focus-visible:outline-2 focus-visible:outline-brand lg:min-h-10" /></div>
+                className="min-h-11 w-32 min-w-0 border border-field bg-surface px-3 text-sm text-ink uppercase tabular-nums focus-visible:outline-2 focus-visible:outline-brand lg:pointer-fine:min-h-10" /></div>
         {invalid && <p id={`${id}-help`} className="mt-1 text-xs text-muted">{t("Escribe seis letras o números, por ejemplo #2563AE.")}</p>}</div>;
 }
