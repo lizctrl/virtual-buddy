@@ -5,10 +5,17 @@ function normalize(value: string) {
     return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-CR");
 }
 
+const words = (search: string) => normalize(search).trim().split(/\s+/).filter(Boolean);
+
 function matches(query: string[], ...fields: string[]) {
     if (!query.length) return true;
     const text = normalize(fields.join(" "));
     return query.every(word => text.includes(word));
+}
+
+/** Todas las palabras de la búsqueda están en alguno de los textos, sin importar tildes ni mayúsculas. */
+export function matchesSearch(search: string, ...fields: string[]) {
+    return matches(words(search), ...fields);
 }
 
 export async function loadDirectory() {
@@ -24,7 +31,7 @@ export async function loadDirectory() {
 }
 
 export function filterDirectory(businesses: PublicBusiness[], search: string, provinceCode = 0, cantonCode = 0) {
-    const query = normalize(search).trim().split(/\s+/).filter(Boolean);
+    const query = words(search);
     const local = businesses.filter(business =>
         (!provinceCode || business.location?.provinceCode === provinceCode) &&
         (!cantonCode || business.location?.cantonCode === cantonCode)

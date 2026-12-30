@@ -1,6 +1,7 @@
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { getCurrentUser } from "@/app/lib/auth";
+import { knownClient } from "@/app/lib/business-clients";
 import { prisma } from "@/app/lib/db";
 
 async function handleGET(_request: Request, context: RouteContext<"/api/v1/business/[businessId]/clients">) {
@@ -13,15 +14,8 @@ async function handleGET(_request: Request, context: RouteContext<"/api/v1/busin
     const business = await prisma.business.findFirst({ where: { id, ownerId: owner.id, state: true }, select: { id: true } });
     if (!business) return Response.json(ApiResponse.notFound("Negocio no encontrado."), { status: 404 });
 
-    const clients = await prisma.user.findMany({
-        where: {
-            state: true,
-            id: { not: owner.id },
-            OR: [
-                { appointments: { some: { state: true, service: { catalog: { businessId: id } } } } },
-                { moderations: { some: { state: true, businessId: id } } }
-            ]
-        },
+    const [clients, external] = await Promise.all([prisma.user.findMany({
+        where: { ...knownClient(id), id: { not: owner.id } },
         orderBy: [{ name: "asc" }, { last_name: "asc" }, { id: "asc" }],
         select: {
             id: true, name: true, last_name: true, email: true,
@@ -32,9 +26,11 @@ async function handleGET(_request: Request, context: RouteContext<"/api/v1/busin
                 select: { reason: true }
             }
         }
-    });
+    }), prisma.externalClient.findMany({
+        where: { businessId: id, state: true }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, phone: true, email: true }
+    })]);
     return Response.json(ApiResponse.success("Clientes del negocio.", {
-        clients: clients.map(({ moderations, ...client }) => ({ ...client, block: moderations[0] ?? null }))
+        clients: clients.map(({ moderations, ...client }) => ({ ...client, block: moderations[0] ?? null })), external
     }));
 }
 

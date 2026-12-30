@@ -1,4 +1,3 @@
-import BookingSlotList from "@/app/components/calendar/BookingSlotList";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -35,8 +34,8 @@ describe("shared calendar presentation", () => {
             expect(labels[1]).toEqual(labels[0]);
             expect(new Set(labels[0]).size).toBe(2);
             expect(labels[0][0]).toContain("16 dic 2026");
-            expect(labels[0][0]).toContain("09:00 – 09:01");
-            expect(labels[0][1]).toContain("09:01 – 09:02");
+            expect(labels[0][0]).toContain("9:00 a. m. – 9:01 a. m.");
+            expect(labels[0][1]).toContain("9:01 a. m. – 9:02 a. m.");
         } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     });
     it("keeps an overnight appointment's date, timeline position and detail time across timezones (VB-42)", () => {
@@ -58,7 +57,7 @@ describe("shared calendar presentation", () => {
             expect(snapshots[1]).toEqual(snapshots[0]);
             expect(snapshots[2]).toEqual(snapshots[0]);
             expect(snapshots[0].day).toBe("2027-01-03");
-            expect(snapshots[0].hours).toBe("23:30 – 00:00");
+            expect(snapshots[0].hours).toBe("11:30 p. m. – 12:00 a. m.");
             expect(snapshots[0].detailDate).toContain("3 ene 2027");
             const placement = snapshots[0].timeline.match(/<article[^>]*top:([\d.]+)px;height:([\d.]+)px/);
             expect(Number(placement?.[1])).toBeCloseTo(1974);
@@ -94,10 +93,10 @@ describe("shared calendar presentation", () => {
     });
     it("labels full group sessions and prevents their selection", () => {
         const slot: BookingSlot = { id: 1, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 12, remaining: 0, venue: null };
-        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], value: "", disabled: false, onChange() {} }));
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: "", disabled: false, onChange() {}, onConfirm() {} }));
         expect(html).toContain("Completa");
         expect(html).toMatch(/<input[^>]*disabled=""/);
-        expect(html).not.toContain("✓ Horario seleccionado");
+        expect(html).not.toContain("lucide-check");
     });
     it("uses one duration-sized event for a group rather than one per participant", () => {
         const entry: AvailabilityEntry = { id: 1, date: "2026-12-15", mode: "GROUP", replacesWeekly: false, durationMinutes: 90, capacity: 12,
@@ -123,23 +122,31 @@ describe("booking calendar and shared timeline lanes", () => {
     const slot: BookingSlot = { id: 7, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 4, remaining: 2, venue: null };
     it("uses Costa Rica's slot date for month markers without inventing unavailable reasons", () => {
         const lateSlot = { ...slot, startsAt: "2026-12-16T05:00:00Z", endsAt: "2026-12-16T06:00:00Z" };
-        const html = renderToStaticMarkup(createElement(BookingCalendar, { slots: [lateSlot], day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {} }));
-        expect(html).toMatch(/data-calendar-day="2026-12-15"[^>]*1 horario disponible/);
-        expect(html).toMatch(/data-calendar-day="2026-12-16"[^>]*sin horarios publicados/);
+        const html = renderToStaticMarkup(createElement(BookingCalendar, { slots: [lateSlot], day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {}, onConfirm() {} }));
+        expect(html).toMatch(/data-calendar-day="2026-12-15"[^>]*con horarios disponibles/);
+        expect(html).toMatch(/data-calendar-day="2026-12-16"[^>]*sin horarios disponibles/);
         expect(html).not.toContain("Horario bloqueado");
-        expect(html).toContain("Vista de disponibilidad");
+        expect(html).toMatch(/11:00[^<]*p/);
+        expect(html).toMatch(/>11 p\. m\.</);
     });
-    it("keeps full sessions disabled in the timeline and exposes capacity in its accessible text", () => {
-        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [{ ...slot, remaining: 0 }], value: "", disabled: false, onChange() {}, timeline: true, day: "2026-12-15" }));
-        expect(html).toMatch(/<input[^>]*disabled=""/);
-        expect(html).toContain("Completa");
-        expect(html).toContain("height:126px");
-    });
-    it("shows the real server count on a group block without creating participant events", () => {
-        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], value: slot.startsAt, disabled: false, onChange() {}, timeline: true, day: "2026-12-15" }));
+    it("shows the real server count once and keeps the choice disabled while submitting", () => {
+        const html = renderToStaticMarkup(createElement(TimeSlotPicker, { slots: [slot], label: "Horas", value: slot.startsAt, disabled: true, onChange() {}, onConfirm() {} }));
         expect(html.match(/type="radio"/g)).toHaveLength(1);
-        expect(html).toContain("2 de 4 cupos disponibles");
-        expect(html).toContain("✓ Horario seleccionado");
+        expect(html).toContain(">2 de 4 cupos<");
+        expect(html).toContain("lucide-check");
+        expect(html).toContain('<fieldset disabled=""');
+    });
+    it("tells hours apart by length and place only when they differ within the day", () => {
+        const place = (id: number) => ({ id, name: `Sala ${id}`, address: null, information: null });
+        const next = { ...slot, id: 8, startsAt: "2026-12-15T20:00:00Z", endsAt: "2026-12-15T21:30:00Z", venue: place(1) };
+        const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(BookingCalendar, { slots, day: "2026-12-15", value: "", disabled: false, onDayChange() {}, onChange() {}, onConfirm() {} }));
+        const same = render([{ ...slot, venue: place(1) }, next]);
+        expect(same.match(/Sala 1/g)).toHaveLength(1);
+        expect(same).not.toContain("90 min");
+        const mixed = render([{ ...slot, venue: place(2) }, { ...next, durationMinutes: 60 }]);
+        for (const text of [">Sala 1<", ">Sala 2<", ">90 min<", ">60 min<"]) expect(mixed).toContain(text);
+        expect(render([])).toContain("Este día no tiene horarios");
+        expect(render([])).toContain("No hay horarios en este mes");
     });
     it("puts touching ranges in one lane while separating true overlaps", () => {
         const rows = [{ start: 60, end: 120, id: 1 }, { start: 120, end: 180, id: 2 }, { start: 90, end: 150, id: 3 }];
@@ -175,10 +182,10 @@ describe("VB-62 shared appointment list", () => {
     const row = { id: 21, userId: 1, serviceId: 2, status: "cancelled", dueDate: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T15:30:00Z",
         service: { name: "Corte clásico", catalog: { business: { id: 4, name: "Salón Aurora" } } },
         description: "Nota privada", user: { name: "Privado", last_name: "Secreto", email: "secreto@example.test" } };
-    const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, actionError: null };
+    const base = { days: [new Date("2026-12-15T00:00:00Z")], byDay: new Map([["2026-12-15", [row]]]), personal: true, saving: null, };
     it("shows public service, business, time and cancellation without private notes or contacts", () => {
         const html = renderToStaticMarkup(createElement(AppointmentList, base));
-        for (const text of ["Corte clásico", "Salón Aurora", "09:00", "Cancelada", "Ver detalles"]) expect(html).toContain(text);
+        for (const text of ["Corte clásico", "Salón Aurora", "9:00 a. m.", "Cancelada", "Ver detalles"]) expect(html).toContain(text);
         for (const text of ["Nota privada", "Privado", "Secreto", "secreto@example.test"]) expect(html).not.toContain(text);
     });
     it("does not list adjacent fetched dates outside the requested display period", () => {
@@ -203,35 +210,24 @@ describe("VB-62 shared appointment list", () => {
         const html = renderToStaticMarkup(createElement(AppointmentList, { ...base, personal: false, byDay: new Map(), blocksForDay: () => [
             { id: 1, startsAt: "2026-12-14T06:00:00Z", endsAt: "2026-12-16T06:00:00Z" }
         ] }));
-        expect(html).toContain("Horario bloqueado · 00:00–24:00");
+        expect(html).toContain("Horario bloqueado · Todo el día");
         expect(html).not.toContain("No hay citas");
     });
 });
 
-
-describe("VB-62 public booking list", () => {
-    const first: BookingSlot = { id: 1, startsAt: "2026-12-15T15:00:00Z", endsAt: "2026-12-15T16:30:00Z", durationMinutes: 90, mode: "GROUP", capacity: 12, remaining: 3, venue: { id: 1, name: "Sala QA", address: "Dirección pública", information: "Información pública" } };
-    const second: BookingSlot = { ...first, id: 2, startsAt: "2026-12-16T15:00:00Z", endsAt: "2026-12-16T16:30:00Z", remaining: 0 };
-    const render = (extra = {}) => renderToStaticMarkup(createElement(BookingSlotList, {
-        byDay: new Map([["2026-12-16", [second]], ["2026-12-15", [first]], ["2027-01-01", [{ ...first, id: 3 }]]]), monthKey: "2026-12", value: first.startsAt, onChange() {}, disabled: false, ...extra
-    }));
-    it("keeps published dates, capacity, location and selection without creating an extra booking form", () => {
-        const html = render();
-        for (const text of ["3 de 12 cupos disponibles", "Sala QA", "Dirección pública", "Información pública", "90 min", "Horario seleccionado"]) expect(html).toContain(text);
-        expect(html).toContain('type="radio"');
-        expect(html).not.toContain("<form");
-        expect(html.indexOf("martes, 15")).toBeLessThan(html.indexOf("miércoles, 16"));
-        expect(html).not.toContain("enero de 2027");
+describe("booking hours as an agenda day", () => {
+    const at = (startsAt: string, durationMinutes: number, id: number): BookingSlot => ({ id, startsAt, durationMinutes, mode: "EXACT", capacity: 1, remaining: 1, venue: null,
+        endsAt: new Date(Date.parse(startsAt) + durationMinutes * 60_000).toISOString() });
+    const render = (slots: BookingSlot[]) => renderToStaticMarkup(createElement(TimeSlotPicker, { slots, label: "Horas", value: "", disabled: false, onChange() {}, onConfirm() {} }));
+    it("lists every start once, in order, under the hours that have openings", () => {
+        const html = render([at("2026-12-15T15:00:00Z", 45, 1), at("2026-12-15T15:45:00Z", 45, 2), at("2026-12-15T21:30:00Z", 45, 3)]);
+        expect([...html.matchAll(/font-semibold">([\d:]+)</g)].map(match => match[1])).toEqual(["9:00", "9:45", "3:30"]);
+        expect(html.match(/>9 a\. m\.</g)).toHaveLength(1);
+        expect(html).toMatch(/>9 a\. m\.</);
+        expect(html).toMatch(/>3 p\. m\.</);
+        expect(html).not.toMatch(/>12 p\. m\.</);
     });
-    it("leaves a full session disabled and does not enable choices while the parent is submitting", () => {
-        expect(render()).toMatch(/<input(?=[^>]*value="2026-12-16T15:00:00Z")(?=[^>]*disabled="")[^>]*>/);
-        expect(render({ disabled: true })).toContain('<fieldset disabled=""');
-        expect(render()).toContain("Completa");
-    });
-    it("distinguishes an empty published month and explains selection is not confirmation", () => {
-        const html = render({ monthKey: "2027-02" });
-        expect(html).toContain("No hay horarios publicados en este mes");
-        expect(html).toContain("Elegir un horario no confirma la reserva");
-        expect(html).not.toContain('type="radio"');
+    it("keeps the full Costa Rica range in the accessible name", () => {
+        expect(render([at("2026-12-15T17:30:00Z", 60, 1)])).toMatch(/aria-label="11:30\s+a\.\s+m\.\s+a\s+12:30\s+p\.\s+m\."/);
     });
 });

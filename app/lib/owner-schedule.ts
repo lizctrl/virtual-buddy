@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere, requireCommercialBusiness } from "./commerce";
 import { Prisma } from "@prisma/client";
 import { ApiResponse } from "./api/responses";
 import { getCurrentUser } from "./auth";
@@ -16,7 +17,7 @@ export async function scheduleAccess(request: Request) {
     if (!user) return { response: Response.json(ApiResponse.unauthenticated("Inicia sesión."), { status: 401 }) };
     const businessId = Number(new URL(request.url).searchParams.get("businessId"));
     if (!validId(businessId)) return { response: scheduleError("Negocio inválido.", 400) };
-    const where = { id: businessId, ownerId: user.id, state: true };
+    const where = { id: businessId, ...ownerAuthorizationWhere(user.id) };
     const business = await prisma.business.findFirst({ where, select: { id: true } });
     if (!business) return { response: scheduleError("Negocio no encontrado.", 404) };
     return { businessId, ownerId: user.id, where };
@@ -28,6 +29,7 @@ export async function changeSchedule(
 ) {
     return prisma.$transaction(async tx => {
         await lockCalendar(tx, access.businessId);
+        await requireCommercialBusiness(access.ownerId, access.businessId, tx);
         if (!await tx.business.findFirst({ where: access.where, select: { id: true } })) {
             return scheduleError("Negocio no encontrado.", 404);
         }

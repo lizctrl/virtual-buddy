@@ -1,46 +1,21 @@
 import type { Metadata } from "next";
 import { authNavigation } from "@/app/lib/auth-navigation";
+import LoginShell from "@/app/components/auth/LoginShell";
+import { t } from "@/app/lib/i18n";
+import { loadLocale } from "@/app/lib/i18n/server";
 import LoginForm from "@/app/components/auth/LoginForm";
 
-export const metadata: Metadata = { title: "Iniciar sesión", alternates: { canonical: "/login" } };
+export async function generateMetadata(): Promise<Metadata> {
+    await loadLocale();
+    return { title: t("Iniciar sesión"), alternates: { canonical: "/login" } };
+}
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-    const { next, intent } = await searchParams;
+    await loadLocale();
+    const { next, intent, session } = await searchParams;
     const navigation = authNavigation(next, intent);
-    return (
-        <main
-            className="
-                min-h-screen
-                flex
-                items-center
-                justify-center
-                bg-[#f5f4fb]
-                text-slate-900
-                p-4
-            "
-        >
-            <div
-                className="
-                    w-full
-                    max-w-md
-                    rounded-xl
-                    bg-white
-                    p-5 sm:p-8
-                    border border-indigo-100 shadow-sm
-                "
-            >
-                <div className="mb-6">
-                    <h1 className="text-2xl font-bold">
-                        Te damos la bienvenida
-                    </h1>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                        Inicia sesión para reservar o gestionar tus negocios.
-                    </p>
-                </div>
-
-                <LoginForm navigation={navigation} />
-            </div>
-        </main>
-    );
+    return <LoginShell title={t("¡Hola de nuevo!")} intro={t("Inicia sesión para continuar.")}>
+        {session === "ended" && <p role="status" className="mb-4 rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-900">{t("Tu sesión terminó por seguridad. Vuelve a entrar para continuar.")}</p>}
+        <LoginForm navigation={navigation} open={intent !== "business" && intent !== "booking" && !navigation.service} />
+    </LoginShell>;
 }

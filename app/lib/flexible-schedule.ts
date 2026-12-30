@@ -2,6 +2,9 @@ import { calendarInstant, dayKey, maxDuration, parseDay } from "./calendar";
 
 export type ScheduleMode = "INTERVALS" | "EXACT" | "GROUP";
 export type Hours = { start: string; end?: string };
+/** The business weekly schedule, as opposed to old hours of a single service. */
+export const isManaged = (row: { managed?: boolean; venueId: number | null }) => Boolean(row.managed) || row.venueId !== null;
+
 export const venueSummary = { id: true, name: true, address: true, information: true };
 export type VenueSummary = { id: number; name: string; address: string | null; information: string | null };
 export type Venue = VenueSummary & { state: boolean };
@@ -33,16 +36,18 @@ export function validId(value: unknown): value is number {
     return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
 }
 
-const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const closingClock = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
+export const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export const closingClock = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 
 export function scheduleInput(value: unknown): {
-    serviceId: number; venueId: number; dates: string[]; mode: ScheduleMode; hours: Hours[];
+    /** Null: without a defined service (all of them) or venue. Only for INTERVALS. */
+    serviceId: number | null; venueId: number | null; dates: string[]; mode: ScheduleMode; hours: Hours[];
     replacesWeekly: boolean; durationMinutes: number | null; capacity: number;
 } | null {
     if (!value || typeof value !== "object") return null;
     const { serviceId, venueId, dates, mode, hours, durationMinutes, capacity, replacesWeekly } = value as Record<string, unknown>;
-    if (!validId(serviceId) || !validId(venueId) ||
+    if ((serviceId !== null && !validId(serviceId)) || (venueId !== null && !validId(venueId)) ||
+        (mode !== "INTERVALS" && (serviceId === null || venueId === null)) ||
         (mode !== "INTERVALS" && mode !== "EXACT" && mode !== "GROUP") ||
         !Array.isArray(dates) || !dates.length || dates.length > 62 ||
         !Array.isArray(hours) || !hours.length || hours.length > 1440) return null;
@@ -59,7 +64,8 @@ export function scheduleInput(value: unknown): {
             windows.push({ start: hour.start });
         }
     }
-    if (mode === "GROUP" && (uniqueDates.length !== 1 || windows.length !== 1 ||
+    // One event per date, each with its own seats.
+    if (mode === "GROUP" && (windows.length !== 1 ||
         !validId(durationMinutes) || durationMinutes > maxDuration || !validId(capacity))) return null;
     return {
         serviceId, venueId, dates: uniqueDates, mode, hours: windows, replacesWeekly: replacesWeekly === true,

@@ -1,5 +1,7 @@
 import type { ApiResponseCode } from "./responses";
 import { apiErrorMessage } from "./error-messages";
+import { t } from "@/app/lib/i18n";
+import { announceUnauthenticated } from "@/app/lib/session-ended";
 
 /** Mirrors the `pagination` block every list route returns. */
 export interface Pagination {
@@ -71,7 +73,7 @@ async function request<T>(
         return {
             ok: false,
             data: null,
-            message: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+            message: t("No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."),
             code: null,
             status: 0
         };
@@ -80,6 +82,8 @@ async function request<T>(
     const payload = await res.json().catch(() => null);
 
     if (!res.ok) {
+        // Auth routes answer 401 for wrong credentials and for the shell's own check.
+        if (res.status === 401 && !url.startsWith("/api/v1/auth/")) announceUnauthenticated();
         return {
             ok: false,
             data: null,
@@ -120,6 +124,11 @@ export function apiPut<T>(
     body?: unknown
 ): Promise<ApiResult<T>> {
     return request<T>(url, jsonInit("PUT", body));
+}
+
+/** El navegador declara el tipo del archivo; el servidor vuelve a comprobarlo. */
+export function apiUpload<T>(url: string, file: Blob): Promise<ApiResult<T>> {
+    return request<T>(url, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
 }
 
 export function apiPatch<T>(

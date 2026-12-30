@@ -4,43 +4,37 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
+import { LockKeyhole, Mail } from "lucide-react";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
-import { apiPost } from "@/app/lib/api/client";
+import { apiGet, apiPost } from "@/app/lib/api/client";
 
-import { authNavigation } from "@/app/lib/auth-navigation";
+import { t } from "@/app/lib/i18n";
+import { authNavigation, takeLoginEmail } from "@/app/lib/auth-navigation";
 
-interface LoginForm {
-    email: string;
-    password: string;
-}
+/** The business lookup may never answer; a signed-in person must not wait for it. */
+const LOOKUP_MS = 2500;
 
-export default function LoginForm({ navigation }: { navigation: ReturnType<typeof authNavigation> }) {
+/** `open`: the person came without saying what for, so an account that has a business goes to its panel. */
+export default function LoginForm({ navigation, open = false }: { navigation: ReturnType<typeof authNavigation>; open?: boolean }) {
     const destination = navigation.destination;
     const submitting = useRef(false);
     const router = useRouter();
-
-    const [form, setForm] = useState<LoginForm>({
-        email: "",
-        password: ""
-    });
 
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const errorRef = useRef<HTMLDivElement>(null);
     useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
 
-    function handleChange(
-        event: React.ChangeEvent<HTMLInputElement>
-    ) {
-        const { name, value } = event.target;
-
-        setForm(previous => ({
-            ...previous,
-            [name]: value
-        }));
-    }
+    const formRef = useRef<HTMLFormElement>(null);
+    useEffect(preloadAlerts, []);
+    useEffect(() => {
+        const email = takeLoginEmail();
+        const field = formRef.current?.elements.namedItem("email");
+        if (email && field instanceof HTMLInputElement) field.value = email;
+    }, []);
 
     async function handleSubmit(
         event: FormEvent<HTMLFormElement>
@@ -48,26 +42,34 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
         event.preventDefault();
 
         if (submitting.current) return;
+        // Read from the form: text written or autofilled before the page finished loading counts too.
+        const data = new FormData(event.currentTarget);
         submitting.current = true;
         setError(null);
         setLoading(true);
 
         try {
-            const result = await apiPost("/api/v1/auth/login", form);
+            const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", { email: String(data.get("email") ?? ""), password: String(data.get("password") ?? "") });
 
             if (!result.ok) {
+                if (await showServiceFailure(t("No pudimos iniciar tu sesión"), result)) return;
                 setError(
-                    result.message || "No se pudo iniciar sesión."
+                    result.message || t("No se pudo iniciar sesión.")
                 );
 
                 return;
             }
 
-            router.push(destination);
+            // If this lookup fails or is slow, the usual destination still works.
+            const owned = open ? await Promise.race([
+                apiGet<{ businesses: unknown[] }>(`/api/v1/business?ownerId=${result.data.user.id}&state=true&limit=1`).catch(() => null),
+                new Promise<null>(resolve => setTimeout(() => resolve(null), LOOKUP_MS))
+            ]) : null;
+            router.push(owned?.ok && owned.data.businesses.length ? "/dashboard" : destination);
             router.refresh();
 
         } catch {
-            setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+            setError(t("No se pudo conectar con el servidor. Inténtalo de nuevo."));
         } finally {
             submitting.current = false;
             setLoading(false);
@@ -76,6 +78,7 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
 
     return (
         <form
+            ref={formRef}
             // POST so a submit before hydration never puts the password in the URL.
             method="post"
             onSubmit={handleSubmit}
@@ -88,11 +91,9 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 id="email"
                 name="email"
                 type="email"
-                label="Correo electrónico"
+                label={t("Correo electrónico")} icon={<Mail className="size-5" strokeWidth={1.75} />}
                 autoComplete="email" maxLength={254}
-                placeholder="nombre@correo.com"
-                value={form.email}
-                onChange={handleChange}
+                placeholder={t("nombre@correo.com")}
                 required
             />
 
@@ -100,51 +101,35 @@ export default function LoginForm({ navigation }: { navigation: ReturnType<typeo
                 id="password"
                 name="password"
                 type="password"
-                label="Contraseña"
+                label={t("Contraseña")} icon={<LockKeyhole className="size-5" strokeWidth={1.75} />}
                 autoComplete="current-password" maxLength={100}
-                placeholder="Escribe tu contraseña"
-                value={form.password}
-                onChange={handleChange}
                 required
             />
+
+            <p className="-my-2 text-right"><Link className="inline-flex min-h-11 items-center rounded text-base font-medium text-brand underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-brand" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>{t("¿Olvidaste tu contraseña?")}</Link></p>
 
             {error && (
                 <div
                     role="alert" tabIndex={-1} ref={errorRef}
                     className="
                         rounded-md
-                        bg-red-50
+                        bg-danger-50
                         p-3
                         text-sm
-                        text-red-600
+                        text-danger-600
                     "
                 >
                     {error}
                 </div>
             )}
 
-            <Button
-                type="submit"
-                disabled={loading}
-            >
-                {loading
-                    ? "Iniciando sesión…"
-                    : "Iniciar sesión"
-                }
+            <Button type="submit" disabled={loading} className="min-h-12 rounded-xl! text-base! focus-visible:outline-brand!">
+                {loading ? t("Iniciando sesión…") : t("Iniciar sesión")}
             </Button>
-
             </fieldset>
-            {!navigation.service && <p className="text-center text-sm"><Link className="font-semibold text-indigo-800 underline" href={`/login?intent=${navigation.intent === "business" ? "booking" : "business"}`}>{navigation.intent === "business" ? "Quiero reservar una cita" : "Quiero entrar a gestionar mi negocio"}</Link></p>}
-            {navigation.intent === "business" && <p className="text-center text-xs text-slate-600">Al ingresar irás al panel de tus negocios.</p>}
-            <p className="text-center text-sm">
-                ¿Todavía no tienes cuenta?{" "}
-
-                <Link
-                    href={`/register?${navigation.query}`}
-                    className="font-medium text-blue-600"
-                >
-                    Crear cuenta
-                </Link>
+            <p className="-mb-2 flex flex-wrap items-center justify-center gap-x-3 text-base">{t("¿No tienes cuenta?")}
+                <Link href={open ? "/register" : `/register?${navigation.query}`}
+                    className="inline-flex min-h-11 items-center rounded font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">{t("Crear cuenta")}</Link>
             </p>
         </form>
     );

@@ -1,3 +1,4 @@
+import { ownerAuthorizationWhere } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/catalog? page=1&limit=10&name=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&service=true&business=true&businessId=
 
@@ -99,7 +100,7 @@ async function handleGET(req: NextRequest) {
 
     // Dynamic WHERE
     // Owner-only listing; public catalogs come from /api/v1/directory.
-    const where: Prisma.CatalogWhereInput = { business: { ownerId: currentUser.id, state: true } };
+    const where: Prisma.CatalogWhereInput = { business: ownerAuthorizationWhere(currentUser.id) };
 
     if (name) {
         where.name = {

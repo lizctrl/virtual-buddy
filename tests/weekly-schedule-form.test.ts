@@ -21,8 +21,12 @@ describe("weekly hours preview", () => {
         expect(JSON.stringify(input)).toBe(snapshot);
         expect(weeklyHoursError(day([{ start: "09:00", end: "10:00" }, { start: "10:00", end: "11:00" }]), 60)).toBe("");
     });
-    it("rejects malformed hours and midnight24 matching the weekly API contract", () => {
-        for (const end of [undefined, "24:00", "25:00", "no-hour"]) expect(weeklyHoursError(day([{ start: "09:00", end }]), 30)).not.toBe("");
+    it("rejects malformed hours", () => {
+        for (const end of [undefined, "24:15", "25:00", "no-hour"]) expect(weeklyHoursError(day([{ start: "09:00", end }]), 30)).not.toBe("");
+    });
+    it("lets a business open the whole day, from midnight to midnight", () => {
+        expect(weeklyHoursError(day([{ start: "00:00", end: "24:00" }]), 30)).toBe("");
+        expect(weeklyHoursError(day([{ start: "24:00", end: "24:00" }]), 30)).not.toBe("");
     });
     it("checks every selected day, including personalized hours", () => {
         expect(weeklyHoursError([...day([{ start: "09:00", end: "10:00" }]), { weekDay: "Tuesday", hours: [{ start: "09:00", end: "09:20" }] }], 30)).not.toBe("");

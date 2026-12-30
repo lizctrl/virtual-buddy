@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 
 /** Keep keyboard focus in the native dialog, including browser boundary cases. */
-export function trapDialogFocus(event: KeyboardEvent<HTMLDialogElement>) {
+export function trapDialogFocus(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
     const panel = event.currentTarget;
     const controls = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')]

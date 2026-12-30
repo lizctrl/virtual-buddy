@@ -3,6 +3,7 @@
 import { ReactNode, useState } from "react";
 
 import Checkbox from "../ui/Checkbox";
+import { t } from "@/app/lib/i18n";
 import Pagination from "./Pagination";
 
 type Alignment = "left" | "center" | "right";
@@ -92,7 +93,7 @@ export default function Datatable<T>({
     rowKey,
     loading = false,
     error = null,
-    emptyMessage = "No hay registros para mostrar.",
+    emptyMessage = t("No hay registros para mostrar."),
     sortBy,
     sortOrder = "asc",
     onSortChange,
@@ -200,21 +201,21 @@ export default function Datatable<T>({
                 overflow-hidden
                 rounded-xl
                 border
-                border-gray-200
-                bg-white
+                border-neutral-200
+                bg-surface
             "
         >
             <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
-                    <thead className="bg-gray-50">
-                        <tr className="border-b border-gray-200">
+                    <thead className="bg-neutral-50">
+                        <tr className="border-b border-neutral-200">
                             {selectable && (
                                 <th
                                     scope="col"
                                     className="w-10 px-4 py-3"
                                 >
                                     <Checkbox
-                                        aria-label="Seleccionar todas las filas"
+                                        aria-label={t("Seleccionar todas las filas")}
                                         checked={allSelected}
                                         indeterminate={someSelected}
                                         onChange={toggleAll}
@@ -244,7 +245,7 @@ export default function Datatable<T>({
                                             font-semibold
                                             uppercase
                                             tracking-wide
-                                            text-gray-500
+                                            text-neutral-500
                                             ${alignments[column.align ?? "left"]}
                                             ${column.headerClassName ?? ""}
                                         `}
@@ -259,10 +260,10 @@ export default function Datatable<T>({
                                                     inline-flex
                                                     items-center
                                                     gap-1
-                                                    hover:text-gray-700
+                                                    hover:text-neutral-700
                                                     ${
                                                         isSorted
-                                                            ? "text-blue-600"
+                                                            ? "text-brand-600"
                                                             : ""
                                                     }
                                                 `}
@@ -272,8 +273,8 @@ export default function Datatable<T>({
                                                     aria-hidden="true"
                                                     className={
                                                         isSorted
-                                                            ? "text-blue-600"
-                                                            : "text-gray-300"
+                                                            ? "text-brand-600"
+                                                            : "text-neutral-300"
                                                     }
                                                 >
                                                     {isSorted
@@ -294,14 +295,12 @@ export default function Datatable<T>({
                                 <th
                                     scope="col"
                                     className="sr-only"
-                                >
-                                    Acciones
-                                </th>
+                                >{t("Acciones")}</th>
                             )}
                         </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-gray-200">
+                    <tbody className="divide-y divide-neutral-200">
                         {loading &&
                             placeholderRows.map(index => (
                                 <tr key={`placeholder-${index}`}>
@@ -313,7 +312,7 @@ export default function Datatable<T>({
                                                     w-4
                                                     animate-pulse
                                                     rounded
-                                                    bg-gray-200
+                                                    bg-neutral-200
                                                 "
                                             />
                                         </td>
@@ -331,7 +330,7 @@ export default function Datatable<T>({
                                                     max-w-32
                                                     animate-pulse
                                                     rounded
-                                                    bg-gray-200
+                                                    bg-neutral-200
                                                 "
                                             />
                                         </td>
@@ -352,7 +351,7 @@ export default function Datatable<T>({
                                         py-6
                                         text-center
                                         text-sm
-                                        text-red-600
+                                        text-danger-600
                                     "
                                 >
                                     {error}
@@ -369,7 +368,7 @@ export default function Datatable<T>({
                                         py-6
                                         text-center
                                         text-sm
-                                        text-gray-500
+                                        text-neutral-500
                                     "
                                 >
                                     {emptyMessage}
@@ -404,12 +403,12 @@ export default function Datatable<T>({
                                         className={`
                                             ${
                                                 onRowClick
-                                                    ? "cursor-pointer hover:bg-gray-50"
+                                                    ? "cursor-pointer hover:bg-neutral-50"
                                                     : ""
                                             }
                                             ${
                                                 isSelected
-                                                    ? "bg-blue-50"
+                                                    ? "bg-brand-50"
                                                     : ""
                                             }
                                         `}
@@ -422,7 +421,7 @@ export default function Datatable<T>({
                                                 }
                                             >
                                                 <Checkbox
-                                                    aria-label={`Seleccionar fila ${key}`}
+                                                    aria-label={t("Seleccionar fila {key}", { key })}
                                                     checked={isSelected}
                                                     onChange={() =>
                                                         toggleRow(key)
@@ -437,7 +436,7 @@ export default function Datatable<T>({
                                                 className={`
                                                     px-4
                                                     py-3
-                                                    text-gray-700
+                                                    text-neutral-700
                                                     ${alignments[
                                                         column.align ?? "left"
                                                     ]}
@@ -466,7 +465,7 @@ export default function Datatable<T>({
             </div>
 
             {onPageChange && totalPages > 1 && (
-                <div className="border-t border-gray-200 px-4">
+                <div className="border-t border-neutral-200 px-4">
                     <Pagination
                         page={page}
                         totalPages={totalPages}

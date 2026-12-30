@@ -1,109 +1,117 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import AppIcon from "@/app/components/ui/AppIcon";
+import { calendarDate, dayKey, parseDay } from "@/app/lib/calendar";
+import { useUrlPlace } from "@/app/lib/url-place";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
-import CalendarToolbar, { calendarControl } from "./CalendarToolbar";
+import { calendarControl } from "./CalendarToolbar";
+import BookingMonth from "./BookingMonth";
+import BookingWeek from "./BookingWeek";
 import DatePicker from "./DatePicker";
-import MonthGrid from "./MonthGrid";
 import TimeSlotPicker from "./TimeSlotPicker";
-import BookingSlotList from "./BookingSlotList";
-import WeekViewport from "./WeekViewport";
+import { dateFormat, t } from "@/app/lib/i18n";
+import ViewSwitcher, { type CalendarViewKey } from "./ViewSwitcher";
 
-type View = "month" | "week" | "day" | "list";
-const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const periodDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const shortDay = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", timeZone: "UTC" });
-const time = new Intl.DateTimeFormat("es-CR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Costa_Rica" });
+const dayLabel = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const weekLabel = dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const monthLabel = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const weekdayLetter = dateFormat({ weekday: "narrow", timeZone: "UTC" });
 
-/** Booking views project only public API slots; they never reconstruct availability. */
-export default function BookingCalendar({ slots, day, value, onDayChange, onChange, disabled }: {
+type BookingView = Exclude<CalendarViewKey, "list">;
+const viewPlaces: Record<BookingView, string> = { day: "dia", week: "semana", month: "mes" };
+
+/** Lunes a domingo de la semana de `day`. */
+function weekOf(day: string) {
+    const date = parseDay(day)!, monday = +date - (date.getUTCDay() + 6) % 7 * 86_400_000;
+    return Array.from({ length: 7 }, (_, index) => new Date(monday + index * 86_400_000));
+}
+
+/** Día, Semana y Mes, con la misma forma que la Agenda. Solo proyecta los horarios públicos de la API; no deduce
+ *  disponibilidad. Devuelve celdas para la cuadrícula de quien lo usa: en computadora el mes pequeño va a la derecha. */
+export default function BookingCalendar({ slots, day, value, onDayChange, onChange, onConfirm, disabled }: {
     slots: BookingSlot[]; day: string; value: string; onDayChange: (day: string) => void;
-    onChange: (slot: BookingSlot) => void; disabled: boolean;
+    onChange: (slot: BookingSlot) => void; onConfirm: () => void; disabled: boolean;
 }) {
-    const [view, setView] = useState<View>("month");
-    const heading = useRef<HTMLHeadingElement>(null);
-    const monthRef = useRef<HTMLDivElement>(null);
-    const today = calendarDate(new Date());
-    const date = parseDay(day) ?? parseDay(today)!;
-    const month = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+    const hours = useRef<HTMLElement>(null);
+    const toolbar = useRef<HTMLDivElement>(null);
+    const [view, setView] = useUrlPlace<BookingView>("vista", viewPlaces, "day");
+    const [chosen, setChosen] = useState(0);
+    // Al elegir un día, el foco pasa a su título; si ya trae una hora elegida, pasa a esa hora.
+    useEffect(() => {
+        if (!chosen) return;
+        const hour = hours.current?.querySelector<HTMLElement>("input:checked");
+        if (hour) { hour.focus({ preventScroll: true }); hour.scrollIntoView({ block: "nearest" }); return; }
+        toolbar.current?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+        toolbar.current?.scrollIntoView({ block: "nearest" });
+    }, [chosen]);
+
     const byDay = new Map<string, BookingSlot[]>();
     for (const slot of [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
         const key = calendarDate(new Date(slot.startsAt));
         byDay.set(key, [...(byDay.get(key) ?? []), slot]);
     }
+    const days = [...byDay.keys()];
+    const week = weekOf(day), weekKeys = week.map(dayKey);
     const times = byDay.get(day) ?? [];
-    const weekStart = new Date(+date - ((date.getUTCDay() + 6) % 7) * 86_400_000);
-    const week = Array.from({ length: 7 }, (_, i) => new Date(+weekStart + i * 86_400_000));
-    const weekKey = dayKey(weekStart);
+    const shown = view === "week" ? weekKeys.flatMap(key => byDay.get(key) ?? []) : times;
+    const venue = view !== "month" && shown.length && shown.every(slot => slot.venue?.id === shown[0].venue?.id) ? shown[0].venue : null;
+    const label = dayLabel.format(parseDay(day)!);
+    const title = view === "day" ? label : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(parseDay(day)!);
+    const unit = view === "day" ? t("Día") : view === "week" ? t("Semana") : t("Mes");
+    // Las flechas van al período anterior o siguiente que tenga horarios y lo abren en su primer día.
+    const periodOf = (key: string) => view === "day" ? key : view === "week" ? dayKey(weekOf(key)[0]) : key.slice(0, 7);
+    const current = periodOf(day);
+    const next = days.find(key => periodOf(key) > current);
+    const before = days.findLast(key => periodOf(key) < current);
+    const previous = before && days.find(key => periodOf(key) === periodOf(before));
 
-    function chooseDate(next: string) {
-        onDayChange(next);
+    function openDay(selected: string) {
+        if (selected !== day) onDayChange(selected);
+        if (view === "month" || view === "week") setView("day");
+        setChosen(count => count + 1);
+    }
+
+    /** En Semana no cabe confirmar: la hora queda elegida y se abre en su día. */
+    function openHour(slot: BookingSlot) {
+        onChange(slot);
         setView("day");
-        requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+        setChosen(count => count + 1);
     }
-    function returnToMonth() {
-        setView("month");
-        requestAnimationFrame(() => monthRef.current?.querySelector<HTMLButtonElement>(`button[data-calendar-day="${day}"]`)?.focus({ preventScroll: true }));
-    }
-    function move(offset: number) {
-        const next = view === "month" || view === "list" ? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)) : new Date(+date + offset * (view === "week" ? 7 : 1) * 86_400_000);
-        onDayChange(dayKey(next));
-    }
-    const title = view === "month" || view === "list" ? monthLabel.format(month) : view === "day" ? dayLabel.format(date) : `${periodDate.format(week[0])} – ${periodDate.format(week[6])}`;
 
-    return <section aria-label="Calendario de reserva" className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <fieldset disabled={disabled} className="relative min-w-0">
-            <legend className="sr-only">Elige fecha y horario</legend>
-            <div className="border-b border-slate-200 px-3 pb-2 sm:px-5">
-                <CalendarToolbar label={title} unit={view === "month" || view === "list" ? "Mes" : view === "week" ? "Semana" : "Día"} onMove={move} onToday={() => onDayChange(today)}>
-                    <div aria-label="Vista de disponibilidad" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
-                            className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors aria-pressed:bg-white aria-pressed:text-indigo-800 aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600"
-                            onClick={() => setView(key)}>{label}</button>)}
-                    </div>
-                </CalendarToolbar>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-xs text-slate-600">
-                    <p>{view === "list" ? "Selecciona uno de los horarios publicados." : "Selecciona un día y después uno de sus horarios."}</p>
-                    <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full bg-indigo-500" /> Horarios disponibles · Costa Rica</span>
-                </div>
+    return <>
+        <div ref={toolbar} className="flex min-w-0 scroll-mt-20 flex-wrap items-center justify-between gap-x-3 gap-y-3 lg:col-span-2">
+            <h3 id="booking-hours-title" tabIndex={-1} aria-live="polite" className="min-w-0 flex-1 text-base font-semibold tracking-tight text-ink first-letter:uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 sm:text-xl">{title}</h3>
+            <div className="order-last w-full sm:order-none sm:w-auto"><ViewSwitcher label={t("Vista del calendario")} value={view} onChange={next => setView(next as BookingView)} list={false} /></div>
+            <div className="flex shrink-0 justify-end gap-1 sm:flex-1">
+                <button type="button" className={calendarControl} aria-label={t("{unit} anterior con horarios", { unit })} disabled={disabled || !previous} onClick={() => previous && onDayChange(previous)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
+                <button type="button" className={calendarControl} aria-label={t("{unit} siguiente con horarios", { unit })} disabled={disabled || !next} onClick={() => next && onDayChange(next)}><ChevronRight aria-hidden="true" className="size-4" /></button>
             </div>
-            {view === "list" ? <BookingSlotList byDay={byDay} monthKey={dayKey(month).slice(0, 7)} value={value} onChange={onChange} disabled={disabled} /> : view === "month" ? <div ref={monthRef}>
-                <MonthGrid label="Fechas de reserva" className="gap-px border-t border-slate-100 bg-slate-100">
-                    {monthDays(month).map(date => {
-                        const key = dayKey(date), available = byDay.get(key) ?? [];
-                        return <button key={key} data-calendar-day={key} type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} aria-current={key === today ? "date" : undefined}
-                            aria-label={`${dayLabel.format(date)}, ${available.length ? `${available.length} ${available.length === 1 ? "horario disponible" : "horarios disponibles"}` : "sin horarios publicados"}`}
-                            className={`group flex min-h-20 min-w-0 flex-col items-start gap-2 bg-white p-1.5 text-left transition-colors hover:bg-indigo-50/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:min-h-20 sm:p-2.5 ${key === day ? "bg-indigo-50/70 ring-1 ring-inset ring-indigo-300" : ""} ${key.slice(0, 7) !== dayKey(month).slice(0, 7) ? "text-slate-400" : "text-slate-700"}`}>
-                            <span className={`ml-auto flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${key === today ? "bg-indigo-700 text-white" : key === day ? "bg-indigo-100 text-indigo-900" : ""}`}>{date.getUTCDate()}</span>
-                            {available.length > 0 && <span className="w-full min-w-0">
-                                <span className="flex flex-wrap items-center gap-1 text-[10px] font-semibold text-indigo-800"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" /><span className="min-w-0 break-words">{available.length}<span className="hidden sm:inline"> {available.length === 1 ? "horario" : "horarios"}</span></span></span>
-                                <span className="mt-1 hidden text-[10px] break-words text-slate-500 sm:block">Desde {time.format(new Date(available[0].startsAt))}</span>
-                            </span>}
-                        </button>;
-                    })}
-                </MonthGrid>
-            </div> : view === "day" ? <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-3 sm:px-5">
-                    <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold first-letter:uppercase text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600">{dayLabel.format(date)} · {times.length} {times.length === 1 ? "horario" : "horarios"}</h2>
-                    <button type="button" className={`${calendarControl} text-xs`} onClick={returnToMonth}>← Ver mes completo</button>
-                </div>
-                {times.length ? <TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} day={day} timeline label="Selecciona un bloque horario" /> :
-                    <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-slate-600"><p>No hay horarios publicados para este día.</p><button type="button" className={calendarControl} onClick={returnToMonth}>Elegir otro día</button></div>}
-                <details className="border-t border-slate-100 p-3"><summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-indigo-800 focus-visible:outline-2">Ver horarios y cupos como lista</summary><TimeSlotPicker slots={times} value={value} onChange={onChange} disabled={disabled} /></details>
-            </> : <>
-                <WeekViewport label="Disponibilidad semanal desplazable" selected={day} start={weekKey}>
-                        {week.map(date => { const key = dayKey(date); return <div key={key} className="min-w-0 border-r border-slate-100 last:border-r-0">
-                            <button data-week-day={key} type="button" onClick={() => chooseDate(key)} aria-pressed={key === day} className="sticky top-0 z-10 h-14 w-full border-b border-slate-200 bg-white p-2 text-xs font-semibold first-letter:uppercase text-slate-600 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{shortDay.format(date)}<span className="block text-[10px] font-normal">{byDay.get(key)?.length ?? 0} {byDay.get(key)?.length === 1 ? "horario" : "horarios"}</span></button>
-                            <TimeSlotPicker slots={byDay.get(key) ?? []} value={value} onChange={onChange} disabled={disabled} timeline day={key} scrollable={false} showHours={false} label={`Horarios de ${dayLabel.format(date)}`} />
-                        </div>; })}
-                </WeekViewport>
-                <p className="px-4 py-3 text-xs text-slate-500">Desplaza la semana o abre un día para ver sus horarios y cupos como lista.</p>
-            </>}
-            <details className="border-t border-slate-100 px-4 py-2 text-xs text-slate-600"><summary className="min-h-11 cursor-pointer py-3 focus-visible:outline-2 focus-visible:outline-indigo-600">Ir a una fecha concreta</summary>
-                <DatePicker value={day} onChange={chooseDate} label="Fecha de reserva" disabled={disabled} />
-            </details>
-        </fieldset>
-    </section>;
+        </div>
+        {view !== "month" && <div className="-mt-2 hidden min-w-0 lg:col-start-2 lg:row-start-2 lg:block">
+            <DatePicker bare label={t("Día de tu cita")} value={day} availableDays={days} disabled={disabled}
+                onChange={selected => { if (selected !== day) onDayChange(selected); setChosen(count => count + 1); }} />
+        </div>}
+        <section ref={hours} aria-labelledby="booking-hours-title" className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-2">
+            {/* En celular, la semana del día elegido hace de calendario pequeño. */}
+            {view === "day" && <div role="group" aria-label={t("Días de la semana")} className="mb-3 grid grid-cols-7 lg:hidden">
+                {week.map((date, index) => {
+                    const key = weekKeys[index], available = byDay.has(key);
+                    return <button key={key} type="button" disabled={disabled || !available} aria-pressed={key === day}
+                        aria-label={`${dayLabel.format(date)}, ${available ? t("con horarios") : t("sin horarios")}`} onClick={() => key !== day && onDayChange(key)}
+                        className="group/day flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-neutral-500 focus-visible:outline-2 focus-visible:outline-brand-700 enabled:text-ink">
+                        <span aria-hidden="true" className="text-xs font-medium text-neutral-600">{weekdayLetter.format(date)}</span>
+                        <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-base ${key === day ? "bg-brand-700 font-semibold text-on-brand" : available ? "font-semibold group-hover/day:bg-brand-100" : ""}`}>{date.getUTCDate()}</span>
+                        <span aria-hidden="true" className={`size-1 rounded-full ${available ? "bg-brand" : ""}`} />
+                    </button>;
+                })}
+            </div>}
+            {venue && <p className="mb-3 flex min-w-0 gap-1.5 text-sm text-neutral-700 [overflow-wrap:anywhere]"><AppIcon name="location" className="mt-0.5 size-4 shrink-0 text-brand" /><span>{venue.name}{venue.address && ` · ${venue.address}`}{venue.information && <span className="block">{venue.information}</span>}</span></p>}
+            {view === "month" ? <BookingMonth byDay={byDay} day={day} onOpenDay={openDay} disabled={disabled} />
+                : !shown.length ? <p className="text-sm text-neutral-600">{t("Este día no tiene horarios. Elige otro en el calendario.")}</p>
+                : view === "week" ? <BookingWeek key={weekKeys[0]} week={week} byDay={byDay} day={day} value={value} onChange={openHour} onOpenDay={openDay} disabled={disabled} label={t("Horarios de la semana, {title}", { title })} />
+                : <TimeSlotPicker key={day} slots={times} value={value} onChange={onChange} onConfirm={onConfirm} disabled={disabled} label={t("Horarios del {label}", { label })} />}
+        </section>
+    </>;
 }

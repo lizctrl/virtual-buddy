@@ -2,11 +2,15 @@ import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/app/types/types";
 import { prisma } from "@/app/lib/db";
+import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 import { toTimeOfDay } from "@/app/lib/api/times";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { generateToken, getCurrentUser, hashPassword } from "@/app/lib/auth";
 import * as appointments from "@/app/api/v1/appointment/route";
 import * as appointmentById from "@/app/api/v1/appointment/[appointmentId]/route";
 import * as login from "@/app/api/v1/auth/login/route";
+import { acceptedLegal } from "./helpers/legal";
+import * as legal from "@/app/api/v1/auth/legal/route";
+import * as me from "@/app/api/v1/auth/me/route";
 import * as register from "@/app/api/v1/auth/register/route";
 import * as businesses from "@/app/api/v1/business/route";
 import * as businessById from "@/app/api/v1/business/[businessId]/route";
@@ -14,6 +18,7 @@ import * as notifications from "@/app/api/v1/notification/route";
 import * as notificationById from "@/app/api/v1/notification/[notificationId]/route";
 import * as catalogs from "@/app/api/v1/catalog/route";
 import * as catalogById from "@/app/api/v1/catalog/[catalogId]/route";
+import * as directory from "@/app/api/v1/directory/route";
 import * as inventories from "@/app/api/v1/inventory/route";
 import * as inventoryById from "@/app/api/v1/inventory/[inventoryId]/route";
 import * as items from "@/app/api/v1/item/route";
@@ -58,6 +63,8 @@ beforeAll(async () => {
     [ownerA, ownerB, client] = await Promise.all([user("a@test"), user("b@test"), user("client@test")]);
     bizA = (await prisma.business.create({ data: { name: "A", description: "", ownerId: ownerA.id } })).id;
     bizB = (await prisma.business.create({ data: { name: "B", description: "", ownerId: ownerB.id } })).id;
+    await authorizeFixtureBusiness(ownerA.id, bizA);
+    await authorizeFixtureBusiness(ownerB.id, bizB);
     catalogB = (await prisma.catalog.create({ data: { name: "Cat B", businessId: bizB } })).id;
     serviceB = (await prisma.service.create({ data: { name: "Uñas", catalogId: catalogB, durationMinutes: 30 } })).id;
     await prisma.workingHours.createMany({
@@ -93,7 +100,85 @@ describe("owner A cannot touch business B", () => {
     it("business and service", async () => {
         expect((await call(businessById.PATCH, req("/b", "PATCH", { cantonCode: null }), ctx("businessId", bizB))).status).toBe(404);
         expect((await call(serviceById.PUT, req("/s", "PUT", { durationMinutes: 60 }), ctx("serviceId", serviceB))).status).toBe(404);
-        expect((await prisma.service.findUnique({ where: { id: serviceB } }))?.durationMinutes).toBe(30);
+        expect((await call(serviceById.DELETE, req("/s", "DELETE"), ctx("serviceId", serviceB))).status).toBe(404);
+        expect(await prisma.service.findUnique({ where: { id: serviceB } })).toMatchObject({ durationMinutes: 30, state: true, name: "Uñas" });
+    });
+
+    it("renames and deletes only its own service, never one with upcoming appointments", async () => {
+        const catalogA = await prisma.catalog.create({ data: { name: "Temporal", businessId: bizA } });
+        const own = await prisma.service.create({ data: { name: "Antes", catalogId: catalogA.id, durationMinutes: 30 } });
+        const put = (body: unknown) => call(serviceById.PUT, req("/s", "PUT", body), ctx("serviceId", own.id));
+        const remove = () => call(serviceById.DELETE, req("/s", "DELETE"), ctx("serviceId", own.id));
+        const stored = () => prisma.service.findUniqueOrThrow({ where: { id: own.id } });
+        expect((await put({ name: "  Después ", durationMinutes: 45 })).status).toBe(200);
+        expect(await stored()).toMatchObject({ name: "Después", durationMinutes: 45 });
+        expect((await put({ durationMinutes: 30 })).status).toBe(200);
+        expect((await stored()).name).toBe("Después");
+        for (const name of ["   ", "x".repeat(101), 5, null]) expect((await put({ name, durationMinutes: 30 })).status).toBe(400);
+        const book = (status: string, days: number) => prisma.appointment.create({ data: {
+            userId: client.id, serviceId: own.id, status, dueDate: new Date(Date.now() + days * 864e5)
+        } });
+        const past = await book("confirmed", -5);
+        const next = await book("pending", 5);
+        const refused = await remove();
+        expect(refused.status).toBe(409);
+        expect((await refused.json()).message).toContain("citas próximas");
+        expect((await stored()).state).toBe(true);
+        await prisma.appointment.update({ where: { id: next.id }, data: { status: "cancelled" } });
+        signIn(null);
+        expect((await remove()).status).toBe(401);
+        signIn(ownerA);
+        const replies = await Promise.all([remove(), remove()]);
+        expect(replies.map(reply => reply.status).sort()).toEqual([200, 404]);
+        expect((await stored()).state).toBe(false);
+        expect(await prisma.appointment.findUnique({ where: { id: past.id } })).toMatchObject({ state: true, status: "confirmed" });
+        await prisma.appointment.deleteMany({ where: { serviceId: own.id } });
+        await prisma.service.delete({ where: { id: own.id } });
+        await prisma.catalog.delete({ where: { id: catalogA.id } });
+    });
+
+    it("business contact: only its owner edits it and only the public detail shows it", async () => {
+        const patch = (id: number, body: unknown) => call(businessById.PATCH, req("/b", "PATCH", body), ctx("businessId", id));
+        const before = await prisma.business.findUniqueOrThrow({ where: { id: bizA } });
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: 101, pilotAccess: true } });
+        expect((await patch(bizB, { whatsapp: "8888 7777" })).status).toBe(404);
+        expect((await prisma.business.findUnique({ where: { id: bizB } }))?.whatsapp).toBeNull();
+        for (const whatsapp of ["123", "", " ", 88887777, "javascript:alert(1)"]) {
+            const response = await patch(bizA, { whatsapp });
+            // An empty text removes the number, like null; everything else is rejected.
+            expect(response.status, String(whatsapp)).toBe(typeof whatsapp === "string" && !whatsapp.trim() ? 200 : 400);
+        }
+        expect((await patch(bizA, {})).status).toBe(400);
+        expect((await patch(bizA, { whatsapp: "8888 7777" })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 101 });
+        expect((await patch(bizA, { cantonCode: 102 })).status).toBe(200);
+        expect(await prisma.business.findUnique({ where: { id: bizA } })).toMatchObject({ whatsapp: "50688887777", cantonCode: 102 });
+        const detail = await (await call(businessById.GET, req("/b"), ctx("businessId", bizA))).json();
+        expect(detail.data.business.whatsapp).toBe("50688887777");
+        const list = await (await call(directory.GET, req("/directory"))).text();
+        expect(list).not.toContain("50688887777");
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: null } });
+    });
+
+    it("business cover: only its owner edits it, only listed options, and it is public", async () => {
+        const patch = (id: number, body: unknown) => call(businessById.PATCH, req("/b", "PATCH", body), ctx("businessId", id));
+        const read = (id: number) => prisma.business.findUniqueOrThrow({ where: { id } });
+        const before = await read(bizA);
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: 101, pilotAccess: true, whatsapp: "50688887777" } });
+        expect((await patch(bizB, { coverColor: "azul" })).status).toBe(404);
+        expect((await read(bizB)).coverColor).toBeNull();
+        for (const body of [{ coverColor: "#fff" }, { coverColor: "toString" }, { coverArt: 3 }, { coverArt: "" }, { tagline: ["x"] }, { tagline: "x".repeat(81) }, { tagline: "a\u0000b" }, { coverColor: "azul", cantonCode: 999999 }])
+            expect((await patch(bizA, body)).status, JSON.stringify(body)).toBe(400);
+        expect(await read(bizA)).toMatchObject({ coverColor: null, coverArt: null, tagline: null });
+        expect((await patch(bizA, { coverColor: "ciruela", coverArt: "spa", tagline: "  Tu   pausa " })).status).toBe(200);
+        expect(await read(bizA)).toMatchObject({ coverColor: "ciruela", coverArt: "spa", tagline: "Tu pausa", cantonCode: 101, whatsapp: "50688887777" });
+        expect((await patch(bizA, { tagline: " " })).status).toBe(200);
+        expect(await read(bizA)).toMatchObject({ coverColor: "ciruela", tagline: null });
+        const detail = await (await call(businessById.GET, req("/b"), ctx("businessId", bizA))).json();
+        expect(detail.data.business).toMatchObject({ coverColor: "ciruela", coverArt: "spa", tagline: null });
+        signIn(null);
+        expect((await patch(bizA, { coverColor: "azul" })).status).toBe(401);
+        await prisma.business.update({ where: { id: bizA }, data: { cantonCode: before.cantonCode, pilotAccess: before.pilotAccess, whatsapp: before.whatsapp, coverColor: null, coverArt: null } });
     });
 
     it("appointment", async () => {
@@ -149,13 +234,16 @@ describe("account data", () => {
         signIn(ownerA);
         const create = (name: string, description: string) =>
             call(businesses.POST, req("/business", "POST", { name, description })).then(r => r.status);
+        expect(await create("ok", "ok")).toBe(403);
+        const grant = await grantFixtureSuperAdmin(ownerA.id);
         expect(await create("x".repeat(101), "ok")).toBe(400);
         expect(await create("ok", "x".repeat(1001))).toBe(400);
         expect(await create("x".repeat(100), "x".repeat(1000))).toBe(200);
+        await prisma.platformRoleGrant.update({ where: { id: grant.id }, data: { state: false, revokedAt: new Date() } });
     });
 
     it("register returns neither the password hash nor the token, and rejects a recased duplicate", async () => {
-        const body = { name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "8888-1111", password: "password123" };
         const created = await call(register.POST, req("/register", "POST", { ...body, email: "new@test" }));
         expect(created.status).toBe(201);
         const json = await created.json();
@@ -166,6 +254,52 @@ describe("account data", () => {
         expect((await call(login.POST, req("/login", "POST", { email: " NEW@Test ", password: body.password }))).status).toBe(200);
     });
 
+    it("register requires both current legal versions and stores them with the account", async () => {
+        const body = { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email: "legal@test" };
+        for (const broken of [{ privacyVersion: undefined }, { termsVersion: null }, { termsVersion: true }, { privacyVersion: "anterior" }]) {
+            const rejected = await call(register.POST, req("/register", "POST", { ...body, ...broken }));
+            expect(rejected.status).toBe(400);
+            expect((await rejected.json()).message).toContain("Acepta la política");
+        }
+        expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
+
+        const before = Date.now();
+        expect((await call(register.POST, req("/register", "POST", body))).status).toBe(201);
+        const { legalAcceptances } = await prisma.user.findUniqueOrThrow({ where: { email: body.email }, select: { legalAcceptances: { orderBy: { document: "asc" } } } });
+        expect(legalAcceptances.map(row => [row.document, row.version, row.state])).toEqual([
+            ["privacy", acceptedLegal.privacyVersion, true], ["terms", acceptedLegal.termsVersion, true]
+        ]);
+        for (const row of legalAcceptances) expect(Math.abs(row.acceptedAt.getTime() - before)).toBeLessThan(10_000);
+    });
+
+    it("an earlier account accepts the current legal versions once, for itself only", async () => {
+        const token = await generateToken(client.id);
+        const timed = await (await call(me.GET, new NextRequest("http://test/me", { headers: { cookie: `token=${token}` } }))).json();
+        expect(timed.sessionSeconds).toBeGreaterThan(3590);
+        expect(timed.sessionSeconds).toBeLessThanOrEqual(3600);
+        const pending = async () => (await (await call(me.GET, req("/me"))).json()).legalPending;
+        const accept = (body: unknown) => call(legal.POST, req("/legal", "POST", body));
+        const rows = (userId: number) => prisma.legalAcceptance.findMany({ where: { userId }, orderBy: { id: "asc" } });
+        await prisma.legalAcceptance.create({ data: { userId: client.id, document: "privacy", version: "anterior" } });
+        signIn(client);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        expect((await accept({ ...acceptedLegal, termsVersion: null })).status).toBe(400);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+
+        // A body userId is ignored: the session decides whose acceptance it is.
+        expect((await Promise.all([1, 2].map(() => accept({ ...acceptedLegal, userId: ownerA.id })))).map(r => r.status)).toEqual([200, 200]);
+        const saved = await rows(client.id);
+        expect(saved.map(row => row.version).sort()).toEqual(["anterior", acceptedLegal.privacyVersion, acceptedLegal.termsVersion].sort());
+        expect(await rows(ownerA.id)).toEqual([]);
+        expect((await accept(acceptedLegal)).status).toBe(200);
+        expect(await rows(client.id)).toEqual(saved);
+        expect(await pending()).toEqual([]);
+        signIn(ownerA);
+        expect(await pending()).toEqual(["privacy", "terms"]);
+        signIn(null);
+        expect((await accept(acceptedLegal)).status).toBe(401);
+    });
+
     it("emails are stored lowercase, login ignores case and treats % and _ literally", async () => {
         const password = await hashPassword("password123");
         const make = (email: string) => prisma.user.create({ data: { name: "L", last_name: "L", phone: "1", email, password, state: true } });
@@ -174,7 +308,7 @@ describe("account data", () => {
         await make("a_b@test.com");
         const signInAs = (email: string) => call(login.POST, req("/login", "POST", { email, password: "password123" })).then(r => r.status);
         const signUp = (email: string) => call(register.POST, req("/register", "POST",
-            { name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
+            { ...acceptedLegal, name: "N", last_name: "L", phone: "1", password: "password123", email })).then(r => r.status);
 
         expect(await signInAs("OLD@TEST.COM")).toBe(200);
         expect(await signUp("Old@test.com")).toBe(400);
@@ -183,6 +317,7 @@ describe("account data", () => {
         expect(await signUp("a%@test.com")).toBe(201);
     });
 
+    // PATCH only stores the caller's own read and archive marks (tests/notification-api.test.ts).
     it("notifications cannot be written through the API", () => {
         expect(["POST", "PUT", "DELETE"].filter(m => m in notifications || m in notificationById)).toEqual([]);
     });
@@ -275,6 +410,161 @@ describe("unified business schedule", () => {
         expect((await schedule.GET(req(range()))).status).toBe(404);
     });
 
+    it("keeps the reason of a block private to its business", async () => {
+        const url = `/schedule-block?businessId=${bizB}`;
+        const range = { startsAt: `${day(25)}T12:00`, endsAt: `${day(25)}T13:00` };
+        for (const reason of ["x".repeat(101), 7]) expect((await blocks.POST(req(url, "POST", { ...range, reason }))).status).toBe(400);
+        const first = await blocks.POST(req(url, "POST", range));
+        expect((await first.json()).data.block.reason).toBeNull();
+        // Repetir el mismo bloqueo no lo duplica; solo completa el motivo.
+        const second = await (await blocks.POST(req(url, "POST", { ...range, reason: " Cita médica " }))).json();
+        expect(second.data.block.reason).toBe("Cita médica");
+        const saved = (await (await blocks.GET(req(`${url}&from=${day(25)}&to=${day(26)}`))).json()).data.blocks as { id: number }[];
+        expect(saved).toHaveLength(1);
+        expect(JSON.stringify(await (await slots.GET(req("/slots"), ctx("serviceId", serviceB))).json())).not.toContain("Cita médica");
+        signIn(ownerA);
+        expect((await blocks.GET(req(`${url}&from=${day(25)}&to=${day(26)}`))).status).toBe(404);
+        signIn(ownerB);
+        expect((await blocks.DELETE(req(`${url}&id=${saved[0].id}`, "DELETE"))).status).toBe(200);
+    });
+
+    it("saves a selection of blocks together, without duplicates or silent conflicts", async () => {
+        const business = await prisma.business.create({ data: { name: "Bloqueos", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, business.id);
+        const catalog = await prisma.catalog.create({ data: { name: "Bloqueos", businessId: business.id } });
+        const service = await prisma.service.create({ data: { name: "Cita", catalogId: catalog.id, durationMinutes: 30 } });
+        const url = `/schedule-block?businessId=${business.id}`;
+        const period = (from: string, to: string) => ({ startsAt: from, endsAt: to });
+        const post = (body: object) => blocks.POST(req(url, "POST", body));
+        const stored = () => prisma.scheduleBlock.findMany({ where: { businessId: business.id, state: true }, orderBy: { startsAt: "asc" } });
+        await post(period(`${day(30)}T12:00`, `${day(30)}T14:00`));
+        const appointment = await prisma.appointment.create({ data: { userId: client.id, serviceId: service.id, dueDate: calendarInstant(day(31), "10:00"), endsAt: calendarInstant(day(31), "10:30"), status: "confirmed" } });
+        const selection = { reason: "Vacaciones", blocks: [period(`${day(30)}T00:00`, `${day(31)}T00:00`), period(`${day(30)}T20:00`, `${day(32)}T00:00`), period(`${day(40)}T09:00`, `${day(40)}T10:00`)] };
+
+        for (const bad of [{ blocks: [] }, { blocks: "x" }, { blocks: [null] }, { blocks: [period(`${day(-3)}T00:00`, `${day(-2)}T00:00`)] },
+            { blocks: Array(401).fill(selection.blocks[0]) }, { ...selection, keepReservations: 1 }]) expect((await post(bad)).status).toBe(400);
+        const review = await post({ ...selection, dryRun: true });
+        expect((await review.json()).data).toMatchObject({ blocks: [], reservations: 1, firstReservations: [calendarInstant(day(31), "10:00").toISOString()] });
+        expect((await post(selection)).status).toBe(409);
+        expect(await stored()).toHaveLength(1);
+
+        const saved = await post({ ...selection, keepReservations: true });
+        expect(saved.status).toBe(201);
+        const created = (await saved.json()).data.blocks as { id: number }[];
+        // El día 30 queda antes y después del bloqueo que ya existía; lo demás se une.
+        expect((await stored()).map(row => [row.startsAt, row.endsAt, row.reason])).toEqual([
+            [calendarInstant(day(30), "00:00"), calendarInstant(day(30), "12:00"), "Vacaciones"], [calendarInstant(day(30), "12:00"), calendarInstant(day(30), "14:00"), null],
+            [calendarInstant(day(30), "14:00"), calendarInstant(day(32), "00:00"), "Vacaciones"], [calendarInstant(day(40), "09:00"), calendarInstant(day(40), "10:00"), "Vacaciones"]
+        ]);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status).toBe("confirmed");
+        const again = await post({ ...selection, keepReservations: true });
+        expect((await again.json()).data.blocks).toEqual([]);
+
+        const undo = `${url}&ids=${created.map(block => block.id).join(",")}`;
+        expect((await blocks.DELETE(req(`${url}&ids=${created[0].id},x`, "DELETE"))).status).toBe(400);
+        signIn(ownerA);
+        expect((await post(selection)).status).toBe(404);
+        expect((await blocks.DELETE(req(`/schedule-block?businessId=${bizA}&ids=${created.map(block => block.id).join(",")}`, "DELETE"))).status).toBe(404);
+        signIn(ownerB);
+        expect((await blocks.DELETE(req(undo, "DELETE"))).status).toBe(200);
+        expect(await stored()).toHaveLength(1);
+    });
+
+    it("saves the weekly schedule without a service or venue for every service", async () => {
+        const fresh = await prisma.business.create({ data: { name: "Horario abierto", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, fresh.id);
+        const catalog = await prisma.catalog.create({ data: { name: "Abierto", businessId: fresh.id } });
+        const [short, long] = await Promise.all([30, 240].map(durationMinutes => prisma.service.create({ data: { name: `Servicio de ${durationMinutes}`, catalogId: catalog.id, durationMinutes } })));
+        const venue = await prisma.venue.create({ data: { name: "Limón", businessId: fresh.id } });
+        // Horas antiguas de un servicio: se conservan guardadas, pero el horario habitual manda.
+        const legacy = await prisma.workingHours.create({ data: { serviceId: short.id, weekDay: "Monday", startTime: new Date("1970-01-01T01:00:00Z"), endTime: new Date("1970-01-01T02:00:00Z") } });
+        const week = (start: string, end: string) => weekDays.map(weekDay => ({ weekDay, hours: [{ start, end }] }));
+        const put = (body: object) => weeklySchedule.PUT(req(`/weekly?businessId=${fresh.id}`, "PUT", body));
+        const starts = async (id: number) => (await options(id)).filter(slot => calendarDate(new Date(slot.startsAt)) === day(22));
+        const at = (hour: string) => calendarInstant(day(22), hour).toISOString();
+
+        for (const bad of [{ serviceIds: null, days: week("20:00", "22:00") }, { venueId: null, days: week("20:00", "22:00") },
+            { venueId: null, serviceIds: [], days: week("20:00", "22:00") }, { venueId: null, serviceIds: null, days: week("20:00", "20:10") }]) expect((await put(bad)).status).toBe(400);
+        // Al servicio largo no le alcanzan dos horas; no impide guardar y no ofrece turnos.
+        expect((await put({ venueId: null, serviceIds: null, days: week("20:00", "22:00") })).status).toBe(200);
+        expect((await starts(short.id)).map(slot => slot.startsAt)).toEqual(["20:00", "20:30", "21:00", "21:30"].map(at));
+        expect((await starts(short.id))[0]).toMatchObject({ id: null, venue: null });
+        expect(await starts(long.id)).toEqual([]);
+        expect((await prisma.workingHours.findUniqueOrThrow({ where: { id: legacy.id } })).state).toBe(true);
+
+        // Volver a guardar reemplaza todo, también para los servicios que ya no se eligen, con o sin lugar.
+        expect((await put({ venueId: null, serviceIds: [long.id], days: week("08:00", "12:00") })).status).toBe(200);
+        expect((await starts(long.id)).map(slot => slot.startsAt)).toEqual([at("08:00")]);
+        expect(await prisma.workingHours.count({ where: { state: true, managed: true, serviceId: short.id } })).toBe(0);
+        expect((await put({ venueId: venue.id, serviceIds: null, days: week("08:00", "12:00") })).status).toBe(200);
+        expect(await prisma.workingHours.count({ where: { state: true, managed: true, venueId: null, service: { catalogId: catalog.id } } })).toBe(0);
+        expect((await starts(short.id))[0]).toMatchObject({ venue: { name: "Limón" } });
+
+        const remove = () => weeklySchedule.DELETE(req(`/weekly?businessId=${fresh.id}`, "DELETE"));
+        const others = () => prisma.workingHours.count({ where: { state: true, service: { catalog: { businessId: { not: fresh.id } } } } });
+        signIn(ownerA);
+        expect((await put({ venueId: null, serviceIds: null, days: week("08:00", "12:00") })).status).toBe(404);
+        expect((await remove()).status).toBe(404);
+        expect(await starts(short.id)).not.toEqual([]);
+
+        // Eliminarlo deja al negocio sin horario: las horas antiguas no vuelven a regir.
+        signIn(ownerB);
+        const appointment = await prisma.appointment.create({ data: { userId: client.id, serviceId: short.id, dueDate: new Date(at("08:00")), endsAt: new Date(at("08:30")), status: "confirmed" } });
+        const kept = await others();
+        expect((await remove()).status).toBe(200);
+        expect(await options(short.id)).toEqual([]);
+        expect((await prisma.workingHours.findUniqueOrThrow({ where: { id: legacy.id } })).state).toBe(false);
+        expect((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status).toBe("confirmed");
+        expect(await others()).toBe(kept);
+        expect((await remove()).status).toBe(404);
+    });
+
+    it("opens dates without a defined service or venue for every service, and removes them together", async () => {
+        const date = day(20), nextDate = day(21);
+        const body = { serviceId: null, venueId: null, dates: [date, nextDate], mode: "INTERVALS", hours: [{ start: "19:00", end: "24:00" }], replacesWeekly: true };
+        const starts = async (service: number, on = date) => (await options(service)).filter(slot => calendarDate(new Date(slot.startsAt)) === on);
+        const before = (await starts(serviceB)).length;
+        for (const bad of [{ ...body, serviceId: undefined }, { ...body, venueId: undefined }, { ...body, mode: "EXACT" },
+            { ...body, hours: [{ start: "19:00", end: "19:10" }] }, { ...body, hours: [{ start: "19:00", end: "21:00" }, { start: "20:00", end: "22:00" }] },
+            { ...body, dates: [day(-1)] }]) expect((await schedule.POST(req(range(), "POST", bad))).status).toBe(400);
+        expect((await schedule.PUT(req(range(), "PUT", { ...body, id: 1, dates: [date] }))).status).toBe(400);
+        expect((await schedule.POST(req(range(), "POST", { ...body, serviceId: 999_999 }))).status).toBe(404);
+        signIn(ownerA);
+        expect((await schedule.POST(req(range(), "POST", body))).status).toBe(404);
+        signIn(ownerB);
+        // Repeating the same hours does not duplicate them.
+        for (let i = 0; i < 2; i++) expect((await schedule.POST(req(range(), "POST", body))).status).toBe(201);
+        const services = await prisma.service.count({ where: { state: true, catalog: { businessId: bizB, state: true } } });
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(date)! } })).toBe(services);
+        expect((await starts(serviceB)).map(slot => slot.venue)).toEqual(Array(10).fill(null));
+        expect((await starts(secondService)).map(slot => slot.durationMinutes)).toEqual(Array(5).fill(60));
+        // One client takes the hour for every service.
+        const [slot] = await starts(secondService);
+        signIn(client);
+        const booked = await call(appointments.POST, req("/a", "POST", { serviceId: secondService, dueDate: slot.startsAt, venueId: null }));
+        expect(booked.status).toBe(201);
+        expect((await starts(serviceB)).length).toBe(8);
+        signIn(ownerB);
+        const { dated } = (await (await schedule.GET(req(range()))).json()).data;
+        const opening = dated.find((row: { date: string }) => row.date === date);
+        expect(opening).toMatchObject({ venueId: null, replacesWeekly: true, endTime: "24:00" });
+        const remove = (id: number) => schedule.DELETE(req(`/schedule?businessId=${bizB}&openingId=${id}`, "DELETE"));
+        signIn(ownerA);
+        expect((await schedule.DELETE(req(`/schedule?businessId=${bizA}&openingId=${opening.id}`, "DELETE"))).status).toBe(404);
+        signIn(ownerB);
+        expect((await remove(0)).status).toBe(400);
+        expect((await remove(opening.id)).status).toBe(200);
+        expect((await remove(opening.id)).status).toBe(404);
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(date)! } })).toBe(0);
+        expect(await prisma.availability.count({ where: { state: true, date: parseDay(nextDate)! } })).toBe(services);
+        expect((await starts(serviceB)).length).toBe(before);
+        // Only the venue defined: it travels with every slot.
+        expect((await schedule.POST(req(range(), "POST", { ...body, venueId: other, dates: [date], replacesWeekly: false }))).status).toBe(201);
+        expect((await starts(secondService)).find(item => item.startsAt === calendarInstant(date, "20:00").toISOString())?.venue?.id).toBe(other);
+        await prisma.appointment.updateMany({ where: { serviceId: secondService, dueDate: new Date(slot.startsAt) }, data: { state: false } });
+        await prisma.availability.updateMany({ where: { service: { catalog: { businessId: bizB } } }, data: { state: false } });
+    });
+
     it("reserves a shared event atomically, protects reservations, and releases cancelled seats", async () => {
         const date = day(10);
         const dueDate = calendarInstant(date, "15:00").toISOString();
@@ -341,6 +631,7 @@ describe("unified business schedule", () => {
 
         signIn(ownerB);
         const another = await prisma.business.create({ data: { name: "Mismo profesional", description: "", ownerId: ownerB.id } });
+        await authorizeFixtureBusiness(ownerB.id, another.id);
         const catalog = await prisma.catalog.create({ data: { name: "Otros", businessId: another.id } });
         const service = await prisma.service.create({ data: { name: "Otra consulta", catalogId: catalog.id, durationMinutes: 30 } });
         const venue = await prisma.venue.create({ data: { name: "Puntarenas", businessId: another.id } });
@@ -350,6 +641,20 @@ describe("unified business schedule", () => {
         }));
         expect(weekly.status).toBe(200);
         expect((await options(service.id)).some(slot => slot.startsAt === at)).toBe(false);
+        // Un día completo publica turnos desde la medianoche hasta la medianoche siguiente.
+        const wholeDay = await weeklySchedule.PUT(req(`/weekly?businessId=${another.id}`, "PUT", {
+            venueId: venue.id, serviceIds: [service.id], days: weekDays.map(weekDay => ({ weekDay, hours: [{ start: "00:00", end: "24:00" }] }))
+        }));
+        expect(wholeDay.status).toBe(200);
+        const open = (await options(service.id)).map(slot => slot.startsAt);
+        expect(open).toContain(calendarInstant(day(20), "00:00").toISOString());
+        expect(open).toContain(calendarInstant(day(20), "23:30").toISOString());
+        const stored = await (await schedule.GET(req(`/schedule?businessId=${another.id}&from=${day(20)}&to=${day(21)}`))).json();
+        expect(stored.data.weekly[0]).toMatchObject({ startTime: "00:00", endTime: "24:00" });
+        await weeklySchedule.PUT(req(`/weekly?businessId=${another.id}`, "PUT", {
+            venueId: venue.id, serviceIds: [service.id],
+            days: [{ weekDay: weekDays[parseDay(date)!.getUTCDay()], hours: [{ start: "09:00", end: "12:00" }] }]
+        }));
         const conflict = await schedule.POST(req(`/schedule?businessId=${another.id}`, "POST", {
             serviceId: service.id, venueId: venue.id, dates: [date], mode: "EXACT", hours: [{ start: "09:00" }]
         }));

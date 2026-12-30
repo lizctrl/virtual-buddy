@@ -1,10 +1,12 @@
+import type { BusinessBannerFields, BusinessCoverFields } from "./business-cover";
 import { apiGet, type ApiResult, type Pagination } from "./api/client";
 
-export interface OwnedBusiness {
+export interface OwnedBusiness extends BusinessCoverFields, BusinessBannerFields {
     id: number;
     name: string;
     description: string;
     cantonCode: number | null;
+    whatsapp?: string | null;
     ownerId: number | null;
     state: boolean;
 }

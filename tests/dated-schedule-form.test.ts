@@ -5,9 +5,8 @@ import TimePicker from "@/app/components/calendar/TimePicker";
 import { HoursFields } from "@/app/components/dashboard/schedule-controls";
 import { generateSlots, scheduleInput } from "@/app/lib/flexible-schedule";
 import { weeklyHoursError } from "@/app/components/dashboard/weekly-schedule-form";
-import { datedRangeSelection as range, datedSchedulePreview as preview } from "@/app/components/dashboard/dated-schedule-form";
+import { datedRangeSelection as range, datedSchedulePreview as preview, periodPresets as presets, shortRange } from "@/app/components/dashboard/dated-schedule-form";
 import { DatedEditor } from "@/app/components/dashboard/schedule-editors";
-import DateRangePicker from "@/app/components/calendar/DateRangePicker";
 const now = new Date("2026-12-03T18:00:00Z");
 const dates = ["2026-12-07", "2026-12-08"];
 describe("dated individual availability preview", () => {
@@ -49,35 +48,6 @@ describe("dated individual availability preview", () => {
 });
 
 describe("VB-40 continuous date selection", () => {
-    it("omits individual exceptions after weekday filtering and sends only included dates to the current API", () => {
-        const weekdays = [1, 2, 3, 4, 5];
-        const excluded = ["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"];
-        const selection = range("2026-12-07", "2026-12-09", now, weekdays, excluded);
-        expect(selection).toEqual({ error: "", dates: ["2026-12-07", "2026-12-09"] });
-        const hours = [{ start: "09:00", end: "10:00" }];
-        expect(preview(selection.dates, "INTERVALS", hours, 30, now).turns).toBe(4);
-        expect(scheduleInput({ serviceId: 1, venueId: 1, dates: selection.dates, mode: "INTERVALS", hours })?.dates).toEqual(selection.dates);
-        expect(excluded).toEqual(["2026-12-08", "2026-12-08", "2026-12-12", "2027-01-01"]);
-        expect(weekdays).toEqual([1, 2, 3, 4, 5]);
-    });
-    it("rejects excluding every date, including a one-day range", () => {
-        for (const end of ["2026-12-07", "2026-12-08"]) {
-            const selection = range("2026-12-07", end, now, [1, 2], ["2026-12-07", "2026-12-08"]);
-            expect(selection.dates).toEqual([]);
-            expect(selection.error).toContain("Conserva al menos una fecha");
-        }
-    });
-    it("does not let exclusions bypass span, date or weekday validation", () => {
-        expect(range("2026-12-07", "2027-02-07", now, [1], ["2026-12-07"]).error).toContain("62 días");
-        expect(range("2026-12-02", "2026-12-08", now, [1, 2], ["2026-12-02"]).error).toContain("hoy");
-        expect(range("2026-12-07", "2026-12-09", now, [], ["2026-12-08"]).error).toContain("día de la semana");
-    });
-    it("retains an exception when dates reenter the range and restores all dates when cleared", () => {
-        const excluded = ["2026-12-08"];
-        expect(range("2026-12-09", "2026-12-10", now, [1, 2, 3, 4, 5], excluded).dates).toEqual(["2026-12-09", "2026-12-10"]);
-        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], excluded).dates).not.toContain("2026-12-08");
-        expect(range("2026-12-07", "2026-12-09", now, [1, 2, 3, 4, 5], []).dates).toHaveLength(3);
-    });
     it("publishes only selected weekdays in a bounded range, without altering the API contract", () => {
         const weekdays = [1, 2, 3, 4, 5];
         const selection = range("2026-12-11", "2026-12-15", now, weekdays);
@@ -149,38 +119,50 @@ describe("VB-40 continuous date selection", () => {
             expect(range("2026-12-03", "2026-12-03", new Date("2026-12-04T04:00:00Z")).dates).toEqual(["2026-12-03"]);
         } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
     });
-    it("offers a range only for creating individual dated availability, never group or editing", () => {
+    it("offers periods only for creating dated availability, individual or group, never editing", () => {
         const props = { endpoint: "/qa", venueEndpoint: "/qa/venues", services: [], venues: [], onAddVenue() {}, onSave() {}, onClose() {}, hasWeekly: false, calendar() { return null; } };
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "INTERVALS" }))).toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "EXACT" }))).toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: true, initialMode: "INTERVALS" }))).not.toContain("Rango de fechas");
-        expect(renderToStaticMarkup(createElement(DatedEditor, { ...props, edit: false, initialMode: "GROUP" }))).not.toContain("Rango de fechas");
+        const html = (edit: boolean, initialMode: "INTERVALS" | "GROUP") => renderToStaticMarkup(createElement(DatedEditor, { ...props, edit, initialMode }));
+        expect(html(false, "INTERVALS")).toContain("Próximos 15 días");
+        expect(html(true, "INTERVALS")).not.toContain("Próximos 15 días");
+        expect(html(false, "GROUP")).toContain("Próximos 15 días");
+        expect(html(true, "GROUP")).not.toContain("Próximos 15 días");
     });
-    it("reuses the range picker without changing the existing block field names", () => {
-        const props = { start: "2026-12-07", end: "2026-12-09", onChange() {}, disabled: false };
-        const block = renderToStaticMarkup(createElement(DateRangePicker, props));
-        expect(block).toContain('name="blockStart"'); expect(block).toContain('name="blockEnd"');
-        const dated = renderToStaticMarkup(createElement(DateRangePicker, { ...props, namePrefix: "availability" }));
-        expect(dated).toContain('name="availabilityStart"'); expect(dated).toContain('name="availabilityEnd"');
+    it("shows the exact dates of each period", () => {
+        expect(shortRange("2026-12-28", "2026-12-28")).toBe("lun 28 dic");
+        expect(shortRange("2027-01-01", "2027-01-31")).toBe("1 – 31 ene");
+        expect(shortRange("2026-12-28", "2027-01-03")).toBe("28 dic – 3 ene");
+    });
+    it("builds one-tap periods across the year, starting tomorrow when today is over", () => {
+        const labels = (today: string, skip: boolean) => presets(today, skip).map(row => row.periods.map(item => item.label));
+        const find = (today: string, skip: boolean, label: string) => presets(today, skip).flatMap(row => row.periods).find(item => item.label === label);
+        // Miércoles 30 de diciembre de 2026.
+        expect(presets("2026-12-30", false)).toEqual([
+            { unit: "Día", periods: [{ label: "Hoy", start: "2026-12-30", end: "2026-12-30" }, { label: "Mañana", start: "2026-12-31", end: "2026-12-31" }] },
+            { unit: "Semana", periods: [{ label: "Esta semana", start: "2026-12-30", end: "2027-01-03" }] },
+            { unit: "Otro", periods: [{ label: "Próximos 15 días", start: "2026-12-30", end: "2027-01-13" }] },
+            { unit: "Mes", periods: [{ label: "Resto del mes", start: "2026-12-30", end: "2026-12-31" }, { label: "Mes siguiente", start: "2027-01-01", end: "2027-01-31" }] }
+        ]);
+        expect(find("2026-12-30", true, "Esta semana")).toMatchObject({ start: "2026-12-31", end: "2027-01-03" });
+        // Domingo: esta semana ya termina, no se ofrece.
+        expect(labels("2026-12-27", false).slice(0, 2)).toEqual([["Hoy", "Mañana"], []]);
+        expect(labels("2026-12-30", true)).toEqual([["Mañana"], ["Esta semana"], ["Próximos 15 días"], ["Mes siguiente"]]);
+        expect(find("2028-01-31", false, "Mes siguiente")).toMatchObject({ end: "2028-02-29" });
+        for (const preset of presets("2026-07-01", false).flatMap(row => row.periods)) expect(range(preset.start, preset.end, new Date("2026-07-01T18:00:00Z")).error).toBe("");
     });
 });
 
 describe("dated midnight closing", () => {
     it("keeps an existing midnight closing in a form-compatible input with accessible help", () => {
         const html = renderToStaticMarkup(createElement(TimePicker, { value: "24:00", label: "Hasta", name: "end", allowEndOfDay: true, describedBy: "error", onChange() {} }));
-        expect(html).toMatch(/type="text"[^>]*readOnly=""[^>]*value="24:00"/);
-        expect(html).toContain('name="end"');
-        expect(html).toMatch(/aria-describedby="error [^"]+-end-of-day"/);
-        expect(html).toMatch(/aria-pressed="true"[^>]*>24:00 · Fin del día/);
-        expect((html.match(/disabled=""/g) ?? [])).toHaveLength(4);
+        expect(html).toMatch(/type="hidden"[^>]*name="end"[^>]*value="24:00"/);
+        expect(html).toMatch(/<option value="24" selected="">Medianoche \(fin del día\)/);
+        expect((html.match(/<option value="(?:[01]\d|2[0-3])"[^>]*>\d+ [ap]\. m\./g) ?? [])).toHaveLength(24);
+        expect(html).not.toContain("Hasta: minutos");
         expect(html).not.toContain("25:00");
     });
-    it("limits midnight to the opted-in end field, never the start or exact mode", () => {
+    it("never offers midnight as a start time", () => {
         const props = { hours: [{ start: "23:00", end: "24:00" }], label: "Horario", onChange() {} };
-        const optedIn = renderToStaticMarkup(createElement(HoursFields, { ...props, allowEndOfDay: true }));
-        expect((optedIn.match(/>24:00 · Fin del día</g) ?? [])).toHaveLength(1);
-        expect(renderToStaticMarkup(createElement(HoursFields, props))).not.toContain("Fin del día");
-        expect(renderToStaticMarkup(createElement(HoursFields, { ...props, exact: true, allowEndOfDay: true }))).not.toContain("Fin del día");
+        expect(renderToStaticMarkup(createElement(HoursFields, props))).not.toContain("Medianoche");
     });
     it("uses the existing contract and ends the last turn at Costa Rica midnight", () => {
         const input = scheduleInput({ serviceId: 1, venueId: 1, dates: [dates[0]], mode: "INTERVALS", hours: [{ start: "23:00", end: "24:00" }] });
@@ -190,10 +172,10 @@ describe("dated midnight closing", () => {
         expect(slots[0].startsAt.toISOString()).toBe("2026-12-08T05:00:00.000Z");
         expect(slots[1].endsAt.toISOString()).toBe("2026-12-08T06:00:00.000Z");
     });
-    it("rejects 24:15, midnight starts and weekly midnight ends", () => {
+    it("rejects 24:15 and midnight starts, and accepts weekly midnight ends", () => {
         const base = { serviceId: 1, venueId: 1, dates: [dates[0]], mode: "INTERVALS" };
         expect(scheduleInput({ ...base, hours: [{ start: "23:00", end: "24:15" }] })).toBeNull();
         expect(scheduleInput({ ...base, hours: [{ start: "24:00", end: "24:00" }] })).toBeNull();
-        expect(weeklyHoursError([{ weekDay: "MONDAY", hours: [{ start: "23:00", end: "24:00" }] }], 30)).not.toBe("");
+        expect(weeklyHoursError([{ weekDay: "MONDAY", hours: [{ start: "23:00", end: "24:00" }] }], 30)).toBe("");
     });
 });

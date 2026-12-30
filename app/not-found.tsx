@@ -1,0 +1,4 @@
+import { t } from "@/app/lib/i18n";
+import { loadLocale } from "@/app/lib/i18n/server";
+import Link from 'next/link';
+export default async function NotFound(){await loadLocale();return <section className="mx-auto max-w-xl space-y-4 rounded-card border border-line bg-surface p-6"><p className="text-sm font-semibold text-brand">{t("Página no disponible")}</p><h1 className="text-2xl font-semibold">{t("No encontramos esta página")}</h1><p className="text-muted">{t("Puede que el enlace haya cambiado o que esta página no esté disponible para tu cuenta.")}</p><Link href="/explore" className="inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-semibold text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{t("Ir a Explorar")}</Link></section>}

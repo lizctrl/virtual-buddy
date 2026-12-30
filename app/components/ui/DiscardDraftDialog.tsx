@@ -1,32 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
-import { trapDialogFocus } from "./dialog-keyboard";
-import { panelPrimary, panelSecondary } from "@/app/components/dashboard/panel-styles";
+import { useEffect, useEffectEvent } from "react";
+import { closeAlerts, confirmDiscard } from "./alerts";
 
-/** Render only while a discard decision is pending. The caller restores focus. */
-export default function DiscardDraftDialog({ label, question, description, onKeep, onDiscard }: {
-    label: string; question: string; description: string;
-    onKeep: () => void; onDiscard: () => void;
+/** Montar solo mientras se decide si perder un borrador. No dibuja nada: la pregunta es el Swal común. Sin poder preguntar, se conserva. */
+export default function DiscardDraftDialog({ question, description, onKeep, onDiscard }: {
+    question: string; description: string; onKeep: () => void; onDiscard: () => void;
 }) {
-    const dialog = useRef<HTMLDialogElement>(null);
-    const keep = useRef<HTMLButtonElement>(null);
-    const descriptionId = useId();
+    const answered = useEffectEvent((discard: boolean) => { if (discard) onDiscard(); else onKeep(); });
+    const ask = useEffectEvent(() => confirmDiscard({ title: question, text: description }).catch(() => false));
     useEffect(() => {
-        const panel = dialog.current;
-        panel?.showModal();
-        keep.current?.focus();
-        return () => panel?.close();
+        let active = true, open = true;
+        void ask().then(discard => { open = false; if (active) answered(discard); });
+        return () => { active = false; if (open) closeAlerts(); };
     }, []);
-
-    return <dialog ref={dialog} role="alertdialog" aria-label={label} aria-describedby={descriptionId}
-        className="fixed inset-3 m-auto h-fit max-h-[calc(100dvh-24px)] w-auto max-w-lg space-y-3 overflow-y-auto rounded-xl border border-amber-200 bg-amber-50 p-4 text-slate-900 shadow-xl backdrop:bg-slate-950/25"
-        onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); onKeep(); }}>
-        <p className="font-semibold text-slate-900">{question}</p>
-        <p id={descriptionId} className="text-sm text-slate-700">{description}</p>
-        <div className="flex flex-wrap gap-2">
-            <button ref={keep} type="button" className={panelSecondary} onClick={onKeep}>Seguir editando</button>
-            <button type="button" className={panelPrimary} onClick={onDiscard}>Descartar y salir</button>
-        </div>
-    </dialog>;
+    return null;
 }

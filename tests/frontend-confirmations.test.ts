@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import AvailabilityPlanner from "@/app/components/dashboard/AvailabilityPlanner";
@@ -9,9 +9,15 @@ import { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 import { apiDelete, apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
 import { calendarDate, calendarInstant } from "@/app/lib/calendar";
 import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
-import type { Appointment } from "@/app/components/dashboard/agenda-events";
-import DateRangePicker from "@/app/components/calendar/DateRangePicker";
+import type { Appointment, StatusResult } from "@/app/components/dashboard/agenda-events";
+import type { BookingEmailOutcome } from "@/app/lib/booking-email";
+import { accept, ask, escape, modal, press } from "./helpers/alerts";
 
+// La Agenda tiene sus propias pruebas; aquí solo importa que la pestaña Calendario la use.
+vi.mock("@/app/components/dashboard/AppointmentCalendar", async () => {
+    const { createElement } = await import("react");
+    return { default: ({ initialDay }: { initialDay: string }) => createElement("section", { "aria-label": "Agenda" }, initialDay) };
+});
 vi.mock("@/app/lib/api/client", () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }));
 const ok = <T,>(data: T) => ({ ok: true as const, data, message: "Correcto" });
 const fail = (status: number, message: string) => ({ ok: false as const, data: null, code: null, status, message });
@@ -42,13 +48,13 @@ beforeEach(() => {
         throw new Error(`Unexpected frontend request: ${url}`);
     });
 });
-afterEach(() => { cleanup(); document.body.innerHTML = ""; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 async function openRemoval() {
-    render(createElement(AvailabilityPlanner, { businessId: 7 }));
+    render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
     const button = await screen.findByRole("button", { name: "Eliminar" });
     await userEvent.click(button);
-    return { button, panel: screen.getByRole("region", { name: "¿Eliminar esta disponibilidad?" }) };
+    return { button, panel: await ask("¿Eliminar este evento grupal?") };
 }
 
 describe("PR 11 availability removal interaction", () => {
@@ -57,71 +63,51 @@ describe("PR 11 availability removal interaction", () => {
         expect(apiDelete).not.toHaveBeenCalled();
         expect(panel.textContent).toContain("Consulta QA");
         expect(panel.textContent).toContain("dejará de reemplazar");
-        await waitFor(() => expect(document.activeElement?.textContent).toBe("¿Eliminar esta disponibilidad?"));
-        await userEvent.keyboard("{Escape}");
-        expect(screen.queryByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBeNull();
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Cancelar"));
+        await escape();
         expect(apiDelete).not.toHaveBeenCalled();
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
     it.each(["confirmed", "pending"])("disables removal when a %s participant exists", async status => {
         entries = [{ ...entry, slots: [{ ...entry.slots[0], appointments: [{ status }] }] }];
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
         const button = await screen.findByRole("button", { name: "Eliminar" });
         expect((button as HTMLButtonElement).disabled).toBe(true);
         await userEvent.click(button);
         expect(apiDelete).not.toHaveBeenCalled();
     });
-    it.each([404, 409])("keeps a %s error and target, refreshes protection and permits a deliberate retry", async status => {
+    it.each([404, 409])("explains a %s error, refreshes protection and permits a deliberate retry", async status => {
         const message = status === 409 ? "Hay reservas activas." : "Disponibilidad no encontrada.";
         vi.mocked(apiDelete).mockResolvedValueOnce(fail(status, message));
-        const { panel } = await openRemoval();
-        await userEvent.click(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
-        const alert = await within(panel).findByRole("alert");
-        expect(alert.textContent).toBe(message);
-        await waitFor(() => expect(document.activeElement).toBe(alert));
+        const { button } = await openRemoval();
+        await press("Sí, eliminar");
+        expect(await accept("No pudimos eliminar el evento")).toContain(message);
         expect(apiDelete).toHaveBeenCalledWith("/api/v1/business-schedule?businessId=7&id=8");
-        expect(screen.getByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBe(panel);
         let finish!: (result: ApiResult<unknown>) => void;
         vi.mocked(apiDelete).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        entries = [];
-        await userEvent.dblClick(within(panel).getByRole("button", { name: "Eliminar disponibilidad" }));
+        await waitFor(() => expect((screen.getByRole("button", { name: "Eliminar" }) as HTMLButtonElement).disabled).toBe(false));
+        expect(button).toBeTruthy();
+        await userEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+        await ask("¿Eliminar este evento grupal?");
+        await userEvent.dblClick(within(modal()!).getByRole("button", { name: "Sí, eliminar" }));
         expect(apiDelete).toHaveBeenCalledTimes(2); // One failed attempt, one deliberate retry.
-        expect((within(panel).getByRole("button", { name: "Conservar disponibilidad" }) as HTMLButtonElement).disabled).toBe(true);
+        // Mientras elimina no se puede cerrar.
+        await userEvent.keyboard("{Escape}");
+        expect(modal()?.textContent).toContain("Eliminando…");
+        entries = [];
         await act(async () => finish(ok(null)));
-        await waitFor(() => expect(screen.queryByRole("region", { name: "¿Eliminar esta disponibilidad?" })).toBeNull());
-        expect(screen.getByText("Disponibilidad eliminada.")).toBeTruthy();
-    });
-    it("keeps a block draft mounted through a failed calendar refresh and retry", async () => {
-        const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
-        const create = await screen.findByRole("button", { name: "Nuevo bloqueo" });
-        await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
-        await userEvent.click(create);
-        const start = document.querySelector<HTMLInputElement>('input[name="blockStart"]')!;
-        fireEvent.change(start, { target: { value: "2099-01-15" } });
-        vi.mocked(apiGet).mockImplementation(async url => url.includes("/business-schedule?") ? fail(503, "No se pudo actualizar el calendario.") : successfulGet(url));
-        await userEvent.click(screen.getAllByRole("button", { name: "mes siguiente" })[0]);
-        const alert = await screen.findByRole("alert");
-        expect(screen.getAllByRole("alert")).toHaveLength(1);
-        expect(start.isConnected).toBe(true);
-        expect(start.value).toBe("2099-01-15");
-        expect(screen.queryByRole("form", { name: "Crear bloqueo" })).toBeNull();
-        vi.mocked(apiGet).mockImplementation(successfulGet);
-        await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
-        await screen.findByRole("form", { name: "Crear bloqueo" });
-        expect(document.querySelector('input[name="blockStart"]')).toBe(start);
-        expect(start.value).toBe("2099-01-15");
-        expect(apiPost).not.toHaveBeenCalled();
+        await accept("¡Evento grupal eliminado correctamente!");
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Eliminar" })).toBeNull());
     });
     it("shows one recoverable error and never invents an empty schedule on initial failure", async () => {
         const successfulGet = vi.mocked(apiGet).getMockImplementation()!;
         vi.mocked(apiGet).mockResolvedValue(fail(503, "Servicio temporalmente no disponible."));
-        render(createElement(AvailabilityPlanner, { businessId: 7 }));
+        render(createElement(AvailabilityPlanner, { businessId: 7, ownerId: 1 }));
         const alert = await screen.findByRole("alert");
         expect(screen.getAllByRole("alert")).toHaveLength(1);
         expect((screen.getByRole("button", { name: "Horario no disponible" }) as HTMLButtonElement).disabled).toBe(true);
         expect(screen.queryByRole("button", { name: "Configurar horario" })).toBeNull();
-        expect(screen.queryByText("No hay bloqueos vigentes.")).toBeNull();
+        expect((screen.getByRole("button", { name: "Bloquear tiempo" }) as HTMLButtonElement).disabled).toBe(true);
         entries = [];
         vi.mocked(apiGet).mockImplementation(successfulGet);
         await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
@@ -134,8 +120,10 @@ const appointment: Appointment = { id: 31, userId: 11, serviceId: 2, status: "co
     user: { name: "Ana", last_name: "QA" } };
 function detailProps(appointmentValue = appointment, personal = false) {
     const trigger = document.createElement("button"); document.body.appendChild(trigger);
-    return { appointment: appointmentValue, personal, trigger, anchor: new DOMRect(10, 10, 20, 20), close: vi.fn(), saving: null, actionError: "" };
+    return { appointment: appointmentValue, personal, trigger, anchor: new DOMRect(10, 10, 20, 20), close: vi.fn(), saving: null, };
 }
+type Saved = ApiResult<StatusResult>;
+const changed = (email?: BookingEmailOutcome): Saved => ok({ appointment: { status: "cancelled" }, email });
 describe("PR 11 reservation cancellation interaction", () => {
     it("keeps the reservation on Escape and restores focus to its cancellation trigger", async () => {
         const update = vi.fn();
@@ -143,41 +131,112 @@ describe("PR 11 reservation cancellation interaction", () => {
         const button = screen.getByRole("button", { name: "Cancelar cita" });
         await userEvent.click(button);
         expect(update).not.toHaveBeenCalled();
-        expect(document.activeElement?.textContent).toBe("Conservar reserva");
-        fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
-        expect(screen.queryByRole("region", { name: "¿Cancelar esta reserva?" })).toBeNull();
+        await ask("¿Cancelar esta cita?");
+        await escape();
+        expect(update).not.toHaveBeenCalled();
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
     it("cancels only the selected real participant and prevents a double submission", async () => {
         const second = { ...appointment, id: 32, userId: 12, user: { name: "Beto", last_name: "QA" } };
         const group = { ...appointment, id: -15, group: { slotId: 15, capacity: 2, blocked: false, participants: [appointment, second] } };
-        let finish!: (value: boolean) => void;
-        const update = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+        let finish!: (value: Saved) => void;
+        const update = vi.fn(() => new Promise<Saved>(resolve => { finish = resolve; }));
         render(createElement(AppointmentDetail, { ...detailProps(group), updateStatus: update }));
-        await userEvent.click(screen.getByRole("button", { name: "Cancelar reserva de Ana QA" }));
-        expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" }).textContent).toContain("únicamente el cupo");
-        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita de Ana QA" }));
+        expect((await ask("¿Cancelar esta cita?")).textContent).toContain("únicamente el cupo");
+        await userEvent.type(screen.getByRole("textbox", { name: "Motivo de la cancelación" }), "Emergencia");
+        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar cita" }));
         expect(update).toHaveBeenCalledTimes(1);
-        expect(update).toHaveBeenCalledWith(appointment, "cancelled");
-        await act(async () => finish(true));
-        await waitFor(() => expect(screen.queryByRole("region", { name: "¿Cancelar esta reserva?" })).toBeNull());
-        expect(screen.getByText("Reserva #31 de Ana QA cancelada.")).toBeTruthy();
+        expect(update).toHaveBeenCalledWith(appointment, "cancelled", { reason: "Emergencia" });
+        await act(async () => finish(changed()));
+        expect(await accept("¡Cita cancelada correctamente!")).toContain("Cancelaste la cita de Ana QA.");
         expect(screen.getByText("Beto QA")).toBeTruthy();
     });
-    it("retains a failed confirmation and focuses its error; personal mode exposes no cancellation", async () => {
-        const props = detailProps(); const update = vi.fn().mockResolvedValue(false);
-        const view = render(createElement(AppointmentDetail, { ...props, updateStatus: update }));
-        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
-        await userEvent.click(screen.getByRole("button", { name: "Sí, cancelar reserva" }));
-        view.rerender(createElement(AppointmentDetail, { ...props, updateStatus: update, actionError: "No se pudo cancelar. Reintenta." }));
-        const alert = screen.getByRole("alert");
-        await waitFor(() => expect(document.activeElement).toBe(alert));
-        expect(screen.getByRole("region", { name: "¿Cancelar esta reserva?" })).toBeTruthy();
-        view.unmount();
-        render(createElement(AppointmentDetail, { ...detailProps(appointment, true), updateStatus: update }));
-        expect(screen.queryByRole("button", { name: "Cancelar cita" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Sí, cancelar reserva" })).toBeNull();
+    it("moves a booking to a free slot with its reason and keeps the status", async () => {
+        const slot = { id: 9, startsAt: "2099-01-16T16:00:00.000Z", endsAt: "2099-01-16T16:30:00.000Z", durationMinutes: 30, venue: null, mode: "EXACT", remaining: 1, capacity: 1 };
+        vi.mocked(apiGet).mockResolvedValue(ok({ slots: [{ ...slot, id: null, startsAt: "2099-01-15T16:00:00.000Z", endsAt: "2099-01-15T16:30:00.000Z" }, slot] }));
+        const update = vi.fn().mockResolvedValue(changed("accepted"));
+        const pending = { ...appointment, status: "pending" };
+        render(createElement(AppointmentDetail, { ...detailProps(pending), updateStatus: update }));
+        expect(screen.queryByRole("button", { name: /^Confirmar/ })).toBeNull();
+        expect(screen.getByText("AQ").closest('[aria-hidden="true"]')).not.toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Reprogramar" }));
+        await userEvent.selectOptions(await screen.findByLabelText("Nuevo día"), "2099-01-16");
+        expect((screen.getByRole("button", { name: "Guardar nuevo horario" }) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByRole("button", { name: "Volver" }).compareDocumentPosition(screen.getByRole("button", { name: "Guardar nuevo horario" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        await userEvent.click(screen.getByRole("radio"));
+        await userEvent.type(screen.getByLabelText("Motivo (opcional)"), "Cerramos antes");
+        await userEvent.click(screen.getByRole("button", { name: "Guardar nuevo horario" }));
+        expect(update).toHaveBeenCalledExactlyOnceWith(pending, "pending", { slot, reason: "Cerramos antes" });
+        expect(await accept("¡Cita reprogramada correctamente!")).toMatch(/correo está en camino.*Ahora.*16/);
     });
+    it("blocks the client from the detail only with a reason", async () => {
+        const owned = { ...appointment, service: { name: "Consulta QA", catalog: { business: { id: 7, name: "QA" } } } };
+        vi.mocked(apiGet).mockResolvedValue(ok({ clients: [{ id: appointment.userId, block: null }] }));
+        vi.mocked(apiPost).mockResolvedValue(ok({ moderation: {} }));
+        render(createElement(AppointmentDetail, { ...detailProps(owned), updateStatus: vi.fn() }));
+        await userEvent.click(await screen.findByRole("button", { name: "Bloquear cliente: Ana QA" }));
+        await ask("¿Bloquear a este cliente?");
+        await userEvent.click(within(modal()!).getByRole("button", { name: "Bloquear cliente" }));
+        expect(modal()?.textContent).toContain("Escribe un motivo para bloquear al cliente.");
+        expect(apiPost).not.toHaveBeenCalled();
+        await userEvent.type(screen.getByRole("textbox", { name: "Motivo del bloqueo" }), "No llega");
+        await press("Bloquear cliente");
+        await accept("¡Cliente bloqueado correctamente!");
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith("/api/v1/moderation", { businessId: 7, userId: appointment.userId, status: "banned", reason: "No llega" });
+        expect(await screen.findByText("Bloqueado")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Desbloquear cliente: Ana QA" })).toBeTruthy();
+    });
+    it("never offers the client to move or block anything", () => {
+        render(createElement(AppointmentDetail, { ...detailProps(appointment, true), updateStatus: vi.fn() }));
+        expect(screen.queryByRole("button", { name: /Reprogramar|Bloquear/ })).toBeNull();
+    });
+    it("explains a failed cancellation and keeps the reason for the retry", async () => {
+        const props = detailProps(); const update = vi.fn().mockResolvedValue(fail(503, "No se pudo cancelar."));
+        render(createElement(AppointmentDetail, { ...props, updateStatus: update }));
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+        await ask("¿Cancelar esta cita?");
+        await userEvent.type(screen.getByRole("textbox", { name: "Motivo de la cancelación" }), "Emergencia");
+        await press("Sí, cancelar cita");
+        expect((await ask("No pudimos cancelar la cita")).textContent).toContain("No se pudo cancelar.");
+        await press("Reintentar");
+        await ask("¿Cancelar esta cita?");
+        expect((screen.getByRole("textbox", { name: "Motivo de la cancelación" }) as HTMLTextAreaElement).value).toBe("Emergencia");
+        expect(update).toHaveBeenCalledTimes(1);
+    });
+    it.each(["confirmed", "pending"])("lets the client cancel a future %s appointment once", async status => {
+        let finish!: (value: Saved) => void;
+        const update = vi.fn(() => new Promise<Saved>(resolve => { finish = resolve; }));
+        const own = { ...appointment, status };
+        render(createElement(AppointmentDetail, { ...detailProps(own, true), updateStatus: update }));
+        expect(screen.queryByRole("button", { name: /Confirmar|Rechazar/ })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+        expect((await ask("¿Cancelar tu cita?")).textContent).not.toContain("Ana QA");
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Conservar mi cita"));
+        await userEvent.dblClick(screen.getByRole("button", { name: "Sí, cancelar mi cita" }));
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledWith(own, "cancelled");
+        await act(async () => finish(changed()));
+        expect(await accept("¡Cita cancelada correctamente!")).toContain("Cancelaste tu cita de Consulta QA.");
+        await waitFor(() => expect(document.activeElement?.tagName).toBe("H4"));
+    });
+    it.each([[true, "accepted", "El aviso por correo está en camino para ti y para el negocio."], [true, "failed", "el negocio verá el aviso en Virtual Buddy."],
+        [false, "accepted", "para ti y para el cliente."], [false, "unconfigured", "Avísale al cliente por otro medio."]] as const)(
+        "reports a saved cancellation with its email outcome (personal=%s, %s)", async (personal, outcome, text) => {
+            render(createElement(AppointmentDetail, { ...detailProps(appointment, personal), updateStatus: vi.fn().mockResolvedValue(changed(outcome)) }));
+            await userEvent.click(screen.getByRole("button", { name: "Cancelar cita" }));
+            await ask(/^¿Cancelar/);
+            if (!personal) await userEvent.type(screen.getByRole("textbox", { name: "Motivo de la cancelación" }), "Emergencia");
+            await press(personal ? "Sí, cancelar mi cita" : "Sí, cancelar cita");
+            const message = await accept("¡Cita cancelada correctamente!");
+            expect(message).toMatch(/(Cancelaste tu cita|Cancelaste la cita de Ana QA)/);
+            expect(message).toContain(text);
+        });
+    it.each([["past", { dueDate: "2020-01-15T15:00:00Z", endsAt: "2020-01-15T15:30:00Z" }], ["cancelled", { status: "cancelled" }], ["rejected", { status: "rejected" }]])(
+        "does not offer the client to cancel a %s appointment", (_label, change) => {
+            render(createElement(AppointmentDetail, { ...detailProps({ ...appointment, ...change }, true), updateStatus: vi.fn() }));
+            expect(screen.queryByRole("button", { name: "Cancelar cita" })).toBeNull();
+        });
 });
 
 describe("PR 11 business draft discard interaction", () => {
@@ -185,7 +244,7 @@ describe("PR 11 business draft discard interaction", () => {
         const cancel = vi.fn(); render(createElement(BusinessOnboarding, { onCreated: vi.fn(), onCancel: cancel }));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
         expect(cancel).toHaveBeenCalledTimes(1);
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(modal()).toBeNull();
         expect(apiPost).not.toHaveBeenCalled();
     });
     it("keeps dirty input and focus on Continue/Escape, and discards only explicitly", async () => {
@@ -193,9 +252,9 @@ describe("PR 11 business draft discard interaction", () => {
         const name = screen.getByRole("textbox", { name: "Nombre del negocio" });
         await userEvent.type(name, "Borrador QA");
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-        let dialog = screen.getByRole("alertdialog", { name: "Descartar nuevo negocio" });
+        const dialog = await ask(/^¿Descartar/);
         expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
-        expect(document.activeElement?.textContent).toBe("Seguir editando");
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Seguir editando"));
         expect(cancel).not.toHaveBeenCalled();
         const dialogButtons = within(dialog).getAllByRole("button");
         // jsdom has no layout; only visibility for the two real controls is supplied.
@@ -204,27 +263,18 @@ describe("PR 11 business draft discard interaction", () => {
         expect(document.activeElement?.textContent).toBe("Descartar y salir");
         await userEvent.keyboard("{Tab}");
         expect(document.activeElement?.textContent).toBe("Seguir editando");
-        await userEvent.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+        await press("Seguir editando");
         expect((name as HTMLInputElement).value).toBe("Borrador QA");
         await waitFor(() => expect(document.activeElement?.textContent).toBe("Cancelar"));
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-        dialog = screen.getByRole("alertdialog");
-        fireEvent(dialog, new Event("cancel", { cancelable: true }));
-        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await ask(/^¿Descartar/);
+        await escape();
+        expect(modal()).toBeNull();
         expect((name as HTMLInputElement).value).toBe("Borrador QA");
         expect(cancel).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-        await userEvent.click(screen.getByRole("button", { name: "Descartar y salir" }));
+        await press("Descartar y salir");
         expect(cancel).toHaveBeenCalledTimes(1);
         expect(apiPost).not.toHaveBeenCalled();
-    });
-    it("shares one collapsed keyboard help between both date range calendars", () => {
-        const view = render(createElement(DateRangePicker, { start: day, end: day, disabled: false, onChange: vi.fn() }));
-        expect(screen.getAllByText("Ayuda de teclado del calendario")).toHaveLength(1);
-        const groups = view.container.querySelectorAll('[role="group"][aria-describedby]');
-        expect(groups.length).toBe(2);
-        const ids = [...groups].map(group => group.getAttribute("aria-describedby"));
-        expect(ids[0]).toBe(ids[1]);
-        expect(document.getElementById(ids[0]!)?.closest("details")?.open).toBe(false);
     });
 });

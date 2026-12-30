@@ -86,7 +86,7 @@ async function handlePUT(
 
     return prisma.$transaction(async tx => {
         await lockProfessionalCalendar(tx, currentUser.id);
-        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, service: ownedService(currentUser.id) } });
+        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, managed: false, service: ownedService(currentUser.id) } });
 
         if (!workingHours) {
             return NextResponse.json(
@@ -155,7 +155,7 @@ async function handleDELETE(
     }
     return prisma.$transaction(async tx => {
         await lockProfessionalCalendar(tx, currentUser.id);
-        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, service: ownedService(currentUser.id) } });
+        const workingHours = await tx.workingHours.findFirst({ where: { id, state: true, venueId: null, managed: false, service: ownedService(currentUser.id) } });
         if (!workingHours) {
             return NextResponse.json(
                 ApiResponse.notFound("Working hours not found"),
@@ -177,7 +177,7 @@ async function handleDELETE(
 async function getWorkingHours(workingHoursId: number, userId: number, service: boolean = false) {
     return prisma.workingHours.findUnique({
         where: {
-            id: workingHoursId, venueId: null, state: true, service: ownedService(userId)
+            id: workingHoursId, venueId: null, managed: false, state: true, service: ownedService(userId)
         },
         select: {
             id: true,

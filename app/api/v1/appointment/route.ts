@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/appoitment? page=1&limit=10&name=&description=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&service=true&business=true
 
@@ -7,9 +8,12 @@ import { parseDateRanges, parseRanges } from "@/app/lib/api/ranges";
 import { ApiResponse } from "@/app/lib/api/responses";
 import { parseSorting } from "@/app/lib/api/sorting";
 import { getCurrentUser } from "@/app/lib/auth";
-import { findReservableSlot, findBookingService, lockCalendar, visibleAppointments, withSessions } from "@/app/lib/booking";
+import { visibleAppointments, withSessions } from "@/app/lib/booking";
+import { personName } from "@/app/lib/appointment-client";
+import { isBanned } from "@/app/lib/business-clients";
+import { bookingRefused, createAppointment } from "@/app/lib/create-appointment";
 import { sendBookingConfirmation } from "@/app/lib/booking-email";
-import { formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
+import { maxAppointmentDescription } from "@/app/lib/calendar";
 import { validId, venueSummary } from "@/app/lib/flexible-schedule";
 import { prisma } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
@@ -181,10 +185,15 @@ async function handleGET(req: NextRequest) {
         };
     }
 
+    const externalClientId = searchParams.get("externalClientId");
+    if (externalClientId !== null) where.externalClientId = Number(externalClientId);
+
     const flexibleSlotId = searchParams.get("flexibleSlotId");
     if (flexibleSlotId !== null) where.flexibleSlotId = Number(flexibleSlotId);
 
     const ownerAgenda = ownerId === currentUser.id && businessId !== undefined;
+    /** Lo que solo el negocio puede leer. En Mis citas no aparece, ni siquiera en una cita propia en el negocio propio. */
+    const privateFields = ownerAgenda && !mine;
     const [rows, count] = await Promise.all([
         prisma.appointment.findMany({
             where,
@@ -200,12 +209,20 @@ async function handleGET(req: NextRequest) {
                 dueDate: true,
                 endsAt: true,
                 flexibleSlotId: true,
+                priceAmount: true,
+                currency: true,
                 description: ownerAgenda || mine,
+                externalClientId: true,
+                origin: privateFields,
+                bookingSource: privateFields,
+                internalNote: privateFields,
+                createdBy: privateFields ? { select: { name: true, last_name: true } } : false,
+                externalClient: { select: { name: true, email: ownerAgenda, phone: ownerAgenda } },
                 venue: { select: venueSummary },
                 state: true,
                 notifications: true,
                 service: business ? {
-                    include: { catalog: { select: { business: { select: { id: true, name: true } } } } }
+                    include: { catalog: { select: { business: { select: { id: true, name: true, whatsapp: true } } } } }
                 } : true,
                 user: { select: { name: true, last_name: true, email: ownerAgenda, phone: ownerAgenda } }
             },
@@ -215,7 +232,7 @@ async function handleGET(req: NextRequest) {
             where
         })
     ]);
-    const appointments = await withSessions(rows);
+    const appointments = await withSessions(ownerAgenda ? await hideUnsharedPhones(rows, businessId) : rows);
 
     const totalPages = Math.ceil(count / limit);
     return NextResponse.json(
@@ -249,6 +266,16 @@ async function handleGET(req: NextRequest) {
     );
 }
 
+/** Quien reservó alguna vez en el negocio le compartió su teléfono. Si solo el negocio le ha agendado, no. */
+async function hideUnsharedPhones<T extends { userId: number | null; user: { phone?: string } | null }>(rows: T[], businessId: number) {
+    const userIds = [...new Set(rows.flatMap(row => row.userId ?? []))];
+    if (!userIds.length) return rows;
+    const shared = new Set((await prisma.appointment.findMany({
+        where: { userId: { in: userIds }, state: true, origin: { not: "OWNER_MANUAL" }, service: { catalog: { businessId } } }, distinct: ["userId"], select: { userId: true }
+    })).map(row => row.userId));
+    return rows.map(row => row.user && !shared.has(row.userId) ? { ...row, user: { ...row.user, phone: "" } } : row);
+}
+
 async function handlePOST(req: NextRequest) {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
@@ -273,61 +300,20 @@ async function handlePOST(req: NextRequest) {
         return Response.json(ApiResponse.invalidParameter("Selecciona un horario futuro."), { status: 400 });
     }
 
-    const service = await findBookingService(prisma, serviceId);
-    if (!service || !service.catalog.business.owner) {
-        return Response.json(ApiResponse.notFound("Servicio no encontrado."), { status: 404 });
-    }
-    const { business } = service.catalog;
-
-    const result = await prisma.$transaction(async tx => {
-        await lockCalendar(tx, business.id);
-        const currentService = await findBookingService(tx, serviceId);
-        if (!currentService?.catalog.business.owner || currentService.catalog.business.id !== business.id) {
-            return { status: 404 } as const;
-        }
-        const ban = await tx.moderation.findFirst({
-            where: { userId: currentUser.id, businessId: business.id, status: "banned", state: true }
-        });
-        if (ban) return { status: 403 } as const;
-
-        const slot = await findReservableSlot(tx, {
-            businessId: business.id, serviceId, dueDate, durationMinutes: currentService.durationMinutes,
-            slotId, venueId, userId: currentUser.id
-        });
-        if (!slot) return { status: 409 } as const;
-        const duration = slot.durationMinutes;
-        const location = slot.venue ? ` · ${slot.venue.name}${slot.venue.address ? `, ${slot.venue.address}` : ""}` : "";
-
-        const details = `${currentUser.name} ${currentUser.last_name} · ${service.name} · ${business.name}${location}\n${formatAppointment(dueDate)} (hora de Costa Rica) · ${duration} min`;
-        const appointment = await tx.appointment.create({
-            data: {
-                userId: currentUser.id,
-                serviceId,
-                status: "confirmed",
-                dueDate,
-                endsAt: new Date(slot.endsAt),
-                flexibleSlotId: slot.id,
-                venueId: slot.venue?.id,
-                description: description?.trim() || null,
+    const result = await createAppointment({
+        serviceId, dueDate, slotId, venueId,
+        prepare: async (tx, { catalog: { business } }) => await isBanned(tx, business.id, currentUser.id)
+            ? { status: 403, message: "No puedes reservar en este negocio." }
+            : { client: { userId: currentUser.id, name: personName({ user: currentUser }) }, data: details => ({
+                origin: "CLIENT_SELF_SERVICE", bookingSource: "VIRTUAL_BUDDY", createdById: currentUser.id, description: description?.trim() || null,
                 notifications: { create: { title: "Cita confirmada", content: details } }
-            }
-        });
-        return { status: 201, appointment: { ...appointment, venue: slot.venue }, details, ownerEmail: currentService.catalog.business.owner.email } as const;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+            }) }
+    });
+    if (result.status !== 201) return bookingRefused(result);
 
-    if (result.status === 404) {
-        return Response.json(ApiResponse.notFound("Servicio no encontrado."), { status: 404 });
-    }
-    if (result.status === 403) {
-        return Response.json(ApiResponse.unauthorized("No puedes reservar en este negocio."), { status: 403 });
-    }
-    if (result.status === 409) {
-        return Response.json(ApiResponse.error("Ese horario ya no está disponible. Elige otro."), { status: 409 });
-    }
-
-    const { appointment, details, ownerEmail } = result;
+    const { appointment, describe, ownerEmail } = result;
     const email = await sendBookingConfirmation(
-        appointment.id, [currentUser.email, ownerEmail], `Tu cita está confirmada.\n\n${details}\nReserva #${appointment.id}`
+        appointment.id, [currentUser.email, ownerEmail], () => `${t("Tu cita está confirmada.")}\n\n${describe()}`
     );
     return Response.json(ApiResponse.success("Cita confirmada.", { appointment, email }), { status: 201 });
 }

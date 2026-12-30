@@ -144,26 +144,30 @@ async function main() {
     });
 
     // --- businesses ------------------------------------------------------
+    // Pilot access is what makes them public and bookable without a paid plan.
+    // It is also in `update` so a database seeded before it existed is repaired.
     const studio = await prisma.business.upsert({
         where: { id: ID.businessStudio },
-        update: {},
+        update: { pilotAccess: true },
         create: {
             id: ID.businessStudio,
             name: "Acme Studio",
             description: "Barbería y estética de prueba",
             ownerId: owner.id,
+            pilotAccess: true,
             state: true
         }
     });
 
     const barber = await prisma.business.upsert({
         where: { id: ID.businessBarber },
-        update: {},
+        update: { pilotAccess: true },
         create: {
             id: ID.businessBarber,
             name: "Barbería Don Juan",
             description: "Segundo negocio, para probar el selector",
             ownerId: owner.id,
+            pilotAccess: true,
             state: true
         }
     });

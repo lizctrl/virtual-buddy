@@ -1,4 +1,5 @@
 import { parseDay, weekDays } from "@/app/lib/calendar";
+import { imageError, imageKinds, isImageKind, megabytes } from "@/app/lib/business-image";
 
 export const maxJsonBytes = 65_536;
 
@@ -8,10 +9,10 @@ export class ApiInputError extends Error {
     }
 }
 
-const idFields = new Set(["id", "businessId", "ownerId", "userId", "catalogId", "serviceId", "inventoryId", "venueId", "slotId", "flexibleSlotId"]);
+const idFields = new Set(["id", "businessId", "ownerId", "userId", "catalogId", "serviceId", "inventoryId", "venueId", "slotId", "flexibleSlotId", "externalClientId"]);
 const textLimits: Record<string, number> = {
     name: 100, last_name: 100, email: 254, password: 100, phone: 50,
-    description: 1000, reason: 500, picture: 2048
+    description: 1000, reason: 500, internalNote: 1000, picture: 2048
 };
 const requiredFields: Record<string, string[]> = {
     "catalog:POST": ["name", "businessId"], "catalog/[catalogId]:PUT": ["name"],
@@ -43,7 +44,9 @@ export function validateWriteBody(body: unknown, resource: string, method: strin
         if (body[field] === undefined) invalid(field);
     }
     for (const [field, value] of Object.entries(body)) {
-        if (idFields.has(field) && !(field === "venueId" && value === null) && !positiveId(value)) invalid(field);
+        // Null means "not defined": any venue, and any service only when publishing dates.
+        const optional = field === "venueId" || (field === "serviceId" && resource === "business-schedule" && method === "POST");
+        if (idFields.has(field) && !(optional && value === null) && !positiveId(value)) invalid(field);
         if (field in textLimits && (typeof value !== "string" || value.length > textLimits[field])) invalid(field);
         if (field === "name" && typeof value === "string" && !value.trim()) invalid(field);
         if (["state", "replacesWeekly"].includes(field) && typeof value !== "boolean") invalid(field);
@@ -67,23 +70,20 @@ export function validateWriteBody(body: unknown, resource: string, method: strin
     const allowed = statuses[resource.split("/")[0]];
     if (body.status !== undefined && allowed && !allowed.includes(String(body.status))) invalid("status");
     if (body.dates !== undefined && (!Array.isArray(body.dates) || body.dates.length > 62 || !body.dates.every(parseDay))) invalid("dates");
-    if (body.serviceIds !== undefined && (!Array.isArray(body.serviceIds) || body.serviceIds.length > 100 || !body.serviceIds.every(positiveId))) invalid("serviceIds");
+    if (body.serviceIds !== undefined && !(body.serviceIds === null && resource === "business-schedule/weekly") && (!Array.isArray(body.serviceIds) || body.serviceIds.length > 100 || !body.serviceIds.every(positiveId))) invalid("serviceIds");
     if (body.days !== undefined && (!Array.isArray(body.days) || body.days.length > 7)) invalid("days");
     if (body.hours !== undefined && (!Array.isArray(body.hours) || body.hours.length > 1440)) invalid("hours");
     if (body.mode !== undefined && !["INTERVALS", "EXACT", "GROUP"].includes(String(body.mode))) invalid("mode");
     return body;
 }
 
-export async function readJsonObject(request: Request) {
+/** Lee una copia sin pasar del límite: el handler todavía puede leer el cuerpo original. */
+async function readLimited(request: Request, limit: number, tooLarge: string) {
     const size = Number(request.headers.get("content-length") ?? 0);
     if (!Number.isFinite(size) || size < 0) throw new ApiInputError("Tamaño de solicitud inválido.");
-    if (size > maxJsonBytes) throw new ApiInputError("El JSON admite hasta 64 KiB.", 413);
-    if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) {
-        // Existing direct handler tests omit Content-Type. Browser writes use JSON.
-        if (request.headers.has("content-type")) throw new ApiInputError("Usa Content-Type application/json.");
-    }
+    if (size > limit) throw new ApiInputError(tooLarge, 413);
     const reader = request.clone().body?.getReader();
-    if (!reader) throw new ApiInputError("Envía un objeto JSON.");
+    if (!reader) return null;
     const chunks: Uint8Array[] = [];
     let bytes = 0;
     try {
@@ -91,23 +91,42 @@ export async function readJsonObject(request: Request) {
             const { value, done } = await reader.read();
             if (done) break;
             bytes += value.length;
-            if (bytes > maxJsonBytes) {
+            if (bytes > limit) {
                 void reader.cancel().catch(() => undefined);
-                throw new ApiInputError("El JSON admite hasta 64 KiB.", 413);
+                throw new ApiInputError(tooLarge, 413);
             }
             chunks.push(value);
         }
-        const buffer = new Uint8Array(bytes);
-        let offset = 0;
-        for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+    } finally {
+        reader.releaseLock();
+    }
+    const buffer = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.length; }
+    return buffer;
+}
+
+export async function readUpload(request: Request) {
+    const kind = new URL(request.url).pathname.split("/").at(-1);
+    const limit = imageKinds[isImageKind(kind) ? kind : "logo"].stored;
+    const file = await readLimited(request, limit, `La imagen optimizada admite hasta ${megabytes(limit)}.`);
+    if (!file?.length) throw new ApiInputError(imageError);
+}
+
+export async function readJsonObject(request: Request) {
+    if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) {
+        // Existing direct handler tests omit Content-Type. Browser writes use JSON.
+        if (request.headers.has("content-type")) throw new ApiInputError("Usa Content-Type application/json.");
+    }
+    try {
+        const buffer = await readLimited(request, maxJsonBytes, "El JSON admite hasta 64 KiB.");
+        if (!buffer) throw new ApiInputError("Envía un objeto JSON.");
         const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer));
         if (!record(body)) throw new ApiInputError("Envía un objeto JSON válido.");
         return body;
     } catch (error) {
         if (error instanceof ApiInputError) throw error;
         throw new ApiInputError("Envía un objeto JSON válido.");
-    } finally {
-        reader.releaseLock();
     }
 }
 

@@ -1,3 +1,4 @@
+import { parseServicePrice } from "@/app/lib/service-pricing";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/service? page=1&limit=10&name=&description=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&catalog=true&availability=true&workingHours=true&appointments=true
 
@@ -110,7 +111,7 @@ async function handleGET(req: NextRequest) {
     const where: Prisma.ServiceWhereInput = {
         AND: [{
             state: true,
-            catalog: { state: true, business: publicBusinessWhere }
+            catalog: { state: true, business: publicBusinessWhere() }
         }, ...(internalSchedule && session ? [ownedService(session.id)] : [])]
     };
 
@@ -145,6 +146,7 @@ async function handleGET(req: NextRequest) {
                 state: true,
                 appointments: appointmentUser ? { where: { state: true, ...visibleAppointments(appointmentUser.id) } } : false,
                 durationMinutes: true,
+                priceAmount: true, currency: true,
                 availability: availability ? { where: { state: true } } : false,
                 workingHours: workingHours ? { where: { state: true } } : false,
                 catalog
@@ -209,6 +211,8 @@ async function handlePOST(req: NextRequest) {
             { status: 400 }
         );
     }
+    const pricing = parseServicePrice(data);
+    if (!pricing.ok) return NextResponse.json(ApiResponse.invalidParameter(pricing.message), { status: 400 });
     const durationMinutes = data.durationMinutes ?? defaultDuration;
     if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > maxDuration) {
         return NextResponse.json(ApiResponse.invalidParameter("Duración inválida."), { status: 400 });
@@ -225,6 +229,7 @@ async function handlePOST(req: NextRequest) {
             name: data.name,
             catalogId: data.catalogId,
             durationMinutes,
+            ...pricing.data,
         }
     })
     return NextResponse.json(

@@ -8,10 +8,10 @@ const get = vi.mocked(apiGet);
 const businesses: PublicBusiness[] = [
     { id: 1, name: "Salón Aurora", description: "Belleza y bienestar", acceptsBookings: true,
         location: { provinceCode: 1, province: "San José", cantonCode: 101, canton: "San José" },
-        catalogs: [{ id: 10, name: "Estética", services: [{ id: 100, name: "Corte clásico", durationMinutes: 30 }, { id: 101, name: "Masaje", durationMinutes: 60 }] }] },
+        catalogs: [{ id: 10, name: "Estética", services: [{ id: 100, name: "Corte clásico", durationMinutes: 30, priceAmount: null, currency: null }, { id: 101, name: "Masaje", durationMinutes: 60, priceAmount: null, currency: null }] }] },
     { id: 2, name: "Taller Aurora", description: "Atención presencial", acceptsBookings: true,
         location: { provinceCode: 1, province: "San José", cantonCode: 102, canton: "Escazú" },
-        catalogs: [{ id: 20, name: "Talleres", services: [{ id: 200, name: "Cerámica", durationMinutes: 90 }] }] },
+        catalogs: [{ id: 20, name: "Talleres", services: [{ id: 200, name: "Cerámica", durationMinutes: 90, priceAmount: null, currency: null }] }] },
     { id: 3, name: "Sin servicios", description: "Perfil público", acceptsBookings: false, location: null, catalogs: [] }
 ];
 beforeEach(() => get.mockReset());

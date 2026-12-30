@@ -1,52 +1,40 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, type Ref, type RefObject } from "react";
+import AppIcon from "@/app/components/ui/AppIcon";
+import { t } from "@/app/lib/i18n";
 import DatePicker from "./DatePicker";
-import { calendarControl } from "./CalendarToolbar";
-import { parseDay } from "@/app/lib/calendar";
 
-/** Local navigation only: choosing a draft date never writes or fetches data. */
-export default function CalendarDateNavigation({ selected, onSelect }: {
-    selected: string; onSelect: (day: string) => void;
-}) {
-    const [open, setOpen] = useState(false);
-    const trigger = useRef<HTMLButtonElement>(null);
-    const id = useId();
-    function close() {
-        setOpen(false);
-        requestAnimationFrame(() => trigger.current?.focus());
-    }
-    return <div className="mb-3 min-w-0">
-        <button ref={trigger} type="button" className={calendarControl} aria-expanded={open} aria-controls={id}
-            onClick={() => open ? close() : setOpen(true)}>Ir a fecha</button>
-        {open && <DateNavigationForm key={selected} id={id} selected={selected} onCancel={close} onSelect={day => {
-            setOpen(false);
-            onSelect(day);
-        }} />}
-    </div>;
+/** The period name opens the date picker. */
+export function CalendarDateTrigger({ label, icon = false, open, onToggle, ref }: { label: string; icon?: boolean; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
+    return <button ref={ref} type="button" aria-expanded={open} onClick={onToggle}
+        className={`${icon ? "" : "-mx-2"} inline-flex min-h-(--app-control) items-center gap-1.5 rounded-lg px-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700`}>
+        {icon && <AppIcon name="calendar" className="size-[18px] shrink-0 text-brand-700 max-sm:hidden" />}<span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">{t(", ir a otra fecha")}</span>
+        <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-brand-700 transition-transform ${open ? "rotate-180" : ""}`} />
+    </button>;
 }
 
-function DateNavigationForm({ id, selected, onSelect, onCancel }: {
-    id: string; selected: string; onSelect: (day: string) => void; onCancel: () => void;
+/** Local navigation only: floats over the calendar and picking a day goes there at once. */
+export default function CalendarDateNavigation({ selected, trigger, onSelect, onCancel }: {
+    selected: string; trigger: RefObject<HTMLButtonElement | null>; onSelect: (day: string) => void; onCancel: (restoreFocus: boolean) => void;
 }) {
-    const [draft, setDraft] = useState(selected);
-    const root = useRef<HTMLFormElement>(null);
+    const root = useRef<HTMLDivElement>(null);
+    const cancel = useEffectEvent(onCancel);
     useEffect(() => {
         root.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"][data-calendar-day]')?.focus();
-    }, []);
-    function submit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (parseDay(draft)) onSelect(draft);
-    }
-    return <form ref={root} id={id} aria-label="Elegir fecha del calendario" onSubmit={submit}
+        function outside(event: PointerEvent) {
+            const target = event.target as Node;
+            // The trigger closes it by itself.
+            if (!root.current?.contains(target) && !trigger.current?.contains(target)) cancel(false);
+        }
+        document.addEventListener("pointerdown", outside);
+        return () => document.removeEventListener("pointerdown", outside);
+    }, [trigger]);
+    return <div className="relative"><div ref={root} role="group" aria-label={t("Elegir fecha del calendario")}
         onKeyDown={event => {
-            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); }
-        }} className="mt-2 max-w-md space-y-3 rounded-xl border border-indigo-100 bg-white p-3 text-slate-900">
-        <p className="text-sm text-slate-600">Elige una fecha o escríbela manualmente. Se conservarán la vista y los filtros actuales.</p>
-        <DatePicker label="Fecha de destino" name="calendarDate" value={draft} onChange={setDraft} required />
-        <div className="flex flex-wrap gap-2">
-            <button className={`${calendarControl} border-indigo-200 text-indigo-800`} disabled={!parseDay(draft)}>Ver fecha</button>
-            <button type="button" className={calendarControl} onClick={onCancel}>Cancelar</button>
-        </div>
-    </form>;
+            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(true); }
+        }} className="absolute -top-2 left-0 z-30 w-80 max-w-full rounded-card border border-line bg-raised px-3 pb-3 shadow-popover">
+        <DatePicker bare label={t("Ir a otra fecha")} value={selected} onChange={onSelect} />
+    </div></div>;
 }

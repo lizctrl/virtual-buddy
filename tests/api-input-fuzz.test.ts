@@ -1,17 +1,22 @@
+import { feedTokenHash, newFeedToken } from "@/app/lib/calendar-feed";
+import { acceptedLegal } from "./helpers/legal";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/app/lib/db";
-import { getCurrentUser, hashPassword } from "@/app/lib/auth";
+import { getCurrentUser, hashPassword, passwordResetToken } from "@/app/lib/auth";
 import { toTimeOfDay } from "@/app/lib/api/times";
 import { calendarDate, calendarInstant, dayKey, parseDay } from "@/app/lib/calendar";
+import { defaultDashboard } from "@/app/lib/dashboard-layout";
 import type { User } from "@/app/types/types";
+import { authorizeFixtureBusiness, grantFixtureSuperAdmin } from "./helpers/commercial-fixtures";
 
 // TECH-003: bad input must get a controlled 4xx from the handler itself, never a 5xx or leaked Prisma text.
 // Each probe starts from a valid request built on real fixtures and breaks one value at a time, so it
 // passes the shared input boundary and reaches the route logic.
+vi.stubEnv("CRON_SECRET", "fuzz-cron-secret");
 vi.mock("@/app/lib/auth", async original => ({ ...await original<object>(), getCurrentUser: vi.fn() }));
 
 type Handler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
@@ -22,8 +27,15 @@ const missingId = "2147483647";
 // Anonymous callers may get a 2xx/4xx other than 401/403 here; every other handler must refuse them.
 const publicHandlers = new Set([
     "GET /health", "POST /v1/auth/login", "POST /v1/auth/register", "POST /v1/auth/logout",
+    "POST /v1/auth/forgot-password", "POST /v1/auth/reset-password",
     "GET /v1/directory", "GET /v1/business/[businessId]", "GET /v1/service",
-    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots"
+    "GET /v1/service/[serviceId]", "GET /v1/service/[serviceId]/slots",
+    // A public business shows its logo; the banner still needs its owner (tests/dashboard-api.test.ts).
+    "GET /v1/business/[businessId]/image/[kind]",
+    // The unguessable link is the credential: calendar apps cannot sign in.
+    "GET /v1/calendar-feed/[token]",
+    // The scheduler has no session: it sends CRON_SECRET (tests/whatsapp-reminders.test.ts).
+    "GET /v1/reminders/send"
 ]);
 
 const badIds = ["abc", "-1", "0", "1.5", "99999999999", missingId];
@@ -45,10 +57,13 @@ const cases = Object.entries(routes).flatMap(([file, module]) => {
 });
 
 let owner: User, client: User;
-const ids: Record<string, number> = {};
+const ids: Record<string, number | string> = {};
 let baseBody: Record<string, unknown>;
 const fx: Record<string, number> = {};
 const password = "password123";
+// Only its signature matters to the server.
+const png = new Uint8Array(40);
+png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // Costa Rica calendar day `offset` days from today, as YYYY-MM-DD.
 const day = (offset: number) => dayKey(new Date(+parseDay(calendarDate(new Date()))! + offset * 86_400_000));
 
@@ -63,6 +78,8 @@ async function freshFixtures() {
     }) as Promise<User>;
     [owner, client] = await Promise.all([person("owner"), person("client")]);
     const business = await prisma.business.create({ data: { name: "Fuzz", description: "Fuzz", ownerId: owner.id } });
+    await authorizeFixtureBusiness(owner.id, business.id);
+    await prisma.business.update({ where: { id: business.id }, data: { logoVersion: "fuzz", images: { create: { kind: "logo", mime: "image/png", data: png } } } });
     const catalog = await prisma.catalog.create({ data: { name: "Fuzz", businessId: business.id } });
     const service = await prisma.service.create({ data: { name: "Fuzz", catalogId: catalog.id, durationMinutes: 30 } });
     const inventory = await prisma.inventory.create({ data: { businessId: business.id } });
@@ -90,7 +107,10 @@ async function freshFixtures() {
         businessId: business.id, startsAt: calendarInstant(day(80), "09:00"), endsAt: calendarInstant(day(80), "10:00")
     } });
     Object.assign(fx, { businessId: business.id, serviceId: service.id, venueId: venue.id, flexibleId: flexible.id, blockId: block.id });
+    const token = newFeedToken();
+    await prisma.calendarFeed.create({ data: { userId: client.id, tokenHash: feedTokenHash(token) } });
     Object.assign(ids, {
+        token, kind: "logo",
         appointmentId: appointment.id, availabilityId: dated.id, businessId: business.id, catalogId: catalog.id,
         inventoryId: inventory.id, itemId: item.id, moderationId: moderation.id, notificationId: notification.id,
         profileId: profile.id, serviceId: service.id, userId: owner.id, workingHoursId: hours.id
@@ -102,13 +122,13 @@ async function freshFixtures() {
         venueId: venue.id, userId: client.id, id: venue.id, durationMinutes: 30, capacity: 2, cost: 1, quantity: 1,
         date: day(30), weekDay: "Monday", startTime: "09:00", endTime: "10:00", state: true,
         dueDate: new Date(Date.now() + 40 * 864e5).toISOString(), reason: "Fuzz",
-        picture: "https://example.test/p.png", cantonCode: null, replacesWeekly: false, mode: "INTERVALS",
+        picture: "https://example.test/p.png", cantonCode: null, whatsapp: "88887777", coverColor: "azul", coverArt: "spa", tagline: "Fuzz", replacesWeekly: false, mode: "INTERVALS",
         hours: [{ startTime: "09:00", endTime: "10:00" }], services: [service.id], startsAt: `${day(30)}T15:00:00Z`,
         endsAt: `${day(30)}T16:00:00Z`
     };
 }
 
-type Base = { query: string; body: Record<string, unknown> | undefined };
+type Base = { query: string; body: Record<string, unknown> | undefined; headers?: Record<string, string>; /** A binary body, sent as it is. */ file?: Uint8Array<ArrayBuffer> };
 type Change = { param?: [string, string]; query?: [string, string]; body?: unknown };
 
 async function freeSlot(dated: boolean) {
@@ -125,6 +145,27 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
     const scope = `?businessId=${fx.businessId}`;
     const body = (value: Record<string, unknown>) => ({ query: "", body: value });
     switch (c.key) {
+        case "GET /v1/commerce": return { query: "", body: undefined };
+        case "POST /v1/commerce": return body({ name: "Fuzz request", description: "Fuzz", cantonCode: null });
+        case "GET /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return { query: "", body: undefined };
+        case "POST /v1/admin/commerce":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ action: "plan", name: "Fuzz plan", amount: "100.00", currency: "CRC", intervalMonths: 1 });
+        case "PUT /v1/appearance": return body({ theme: "dark" });
+        case "PUT /v1/language": return body({ locale: "en" });
+        case "PUT /v1/reminders": return body({ active: false });
+        case "GET /v1/reminders/send": return { query: "", body: undefined, headers: { Authorization: "Bearer fuzz-cron-secret" } };
+        case "PATCH /v1/notification": return body({ ids: [ids.notificationId], read: true });
+        case "GET /v1/owner/insights":
+        case "GET /v1/owner/overview": return { query: scope, body: undefined };
+        case "GET /v1/owner/dashboard": return { query: scope, body: undefined };
+        case "PUT /v1/owner/dashboard": return { query: scope, body: { ...defaultDashboard() } };
+        case "PUT /v1/business/[businessId]/image/[kind]": return { query: "", body: undefined, file: png };
+        case "POST /v1/business":
+            await grantFixtureSuperAdmin(owner.id);
+            return body({ name: "Fuzz", description: "Fuzz", ownerId: owner.id });
         case "GET /v1/business-schedule": return { query: `${scope}&from=${day(0)}&to=${day(30)}`, body: undefined };
         case "POST /v1/business-schedule": return { query: scope, body: {
             serviceId: fx.serviceId, venueId: fx.venueId, dates: [day(50)], mode: "INTERVALS", hours: [{ start: "09:00", end: "10:00" }] } };
@@ -135,17 +176,29 @@ async function baseFor(c: (typeof cases)[number]): Promise<Base> {
         case "PUT /v1/business-schedule/venues": return { query: scope, body: { id: fx.venueId, name: "Fuzz", state: true } };
         case "PUT /v1/business-schedule/weekly": return { query: scope, body: {
             venueId: fx.venueId, serviceIds: [fx.serviceId], days: [{ weekDay: "Monday", hours: [{ start: "09:00", end: "12:00" }] }] } };
+        case "DELETE /v1/business-schedule/weekly": return { query: scope, body: undefined };
         case "GET /v1/schedule-block": return { query: scope, body: undefined };
-        case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00` } };
+        case "POST /v1/schedule-block": return { query: scope, body: { startsAt: `${day(70)}T09:00`, endsAt: `${day(70)}T10:00`, reason: "Fuzz" } };
         case "DELETE /v1/schedule-block": return { query: `${scope}&id=${fx.blockId}`, body: undefined };
+        case "DELETE /v1/service/[serviceId]":
+            // A service with upcoming appointments answers 409.
+            await prisma.appointment.updateMany({ where: { serviceId: fx.serviceId }, data: { status: "cancelled" } });
+            return { query: "", body: undefined };
         case "GET /v1/availability": return { query: `?serviceId=${fx.serviceId}`, body: undefined };
         case "POST /v1/appointment": return body({ serviceId: fx.serviceId, ...await freeSlot(true) });
+        case "POST /v1/business/[businessId]/appointments":
+            return body({ serviceId: fx.serviceId, ...await freeSlot(true), client: { type: "external", name: "Fuzz", phone: "88887777", email: "fuzz@example.test" }, source: "PHONE", internalNote: "Fuzz", notify: true });
+        case "POST /v1/business/[businessId]/client-lookup": return body({ email: "fuzz@example.test" });
         case "PUT /v1/appointment/[appointmentId]": return body(await freeSlot(false));
         case "POST /v1/moderation": return body({ businessId: fx.businessId, userId: client.id, status: "banned", reason: "Fuzz" });
         case "PUT /v1/moderation/[moderationId]": return body({ status: "banned", reason: "Fuzz" });
         case "POST /v1/profile": return body({ ...baseBody, userId: owner.id });
         case "POST /v1/auth/login": return body({ email: owner.email, password });
-        case "POST /v1/auth/register": return body({ name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
+        case "POST /v1/auth/forgot-password": return body({ email: owner.email });
+        case "POST /v1/auth/reset-password":
+            return body({ password: "password456", token: passwordResetToken(await prisma.user.findUniqueOrThrow({ where: { id: owner.id }, select: { id: true, password: true } })) });
+        case "POST /v1/auth/legal": return body({ ...acceptedLegal });
+        case "POST /v1/auth/register": return body({ ...acceptedLegal, name: "Fuzz", last_name: "Fuzz", phone: "1", password, email: `new-${randomUUID().slice(0, 8)}@test` });
         default: return { query: "", body: c.method === "GET" || c.method === "DELETE" ? undefined : baseBody };
     }
 }
@@ -159,7 +212,8 @@ async function probe(c: (typeof cases)[number], base: Base, change: Change = {})
     const url = "http://test" + c.route.replace(/\[(\w+)\]/g, (_, name) => encodeURIComponent(values[name])) + search;
     const body = c.method === "GET" ? undefined : "body" in change ? change.body : base.body;
     const request = new NextRequest(url, {
-        method: c.method,
+        method: c.method, headers: base.headers,
+        ...(base.file && { headers: { "Content-Type": "image/png" }, body: base.file }),
         ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) })
     });
     const before = vi.mocked(getCurrentUser).mock.calls.length;
@@ -242,7 +296,7 @@ describe("API input validation", () => {
         const leaks: string[] = [];
         const scheduleCases = cases.filter(c => /^\/v1\/(business-schedule|schedule-block)/.test(c.route));
         // Update deliberately when a schedule handler is added or removed; 0 would make this pass untested.
-        expect(scheduleCases).toHaveLength(10);
+        expect(scheduleCases).toHaveLength(11);
         // These touch only their own business, so with the intruder's own businessId a 2xx is legitimate.
         const ownOnly = new Set(["GET /v1/business-schedule", "GET /v1/schedule-block",
             "POST /v1/business-schedule/venues", "POST /v1/schedule-block"]);
@@ -254,6 +308,7 @@ describe("API input validation", () => {
                 select: { id: true, name: true, last_name: true, email: true, phone: true, state: true }
             }) as User;
             const other = await prisma.business.create({ data: { name: "Fuzz other", description: "Fuzz", ownerId: intruder.id } });
+            await authorizeFixtureBusiness(intruder.id, other.id);
             vi.mocked(getCurrentUser).mockResolvedValue(intruder);
             // The first owner's valid request, sent by an owner of another business.
             const foreign = await probe(c, base);

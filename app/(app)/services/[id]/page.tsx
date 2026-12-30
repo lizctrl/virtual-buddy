@@ -1,21 +1,40 @@
 "use client";
+import PageLayout, { PageCrumb } from "@/app/components/layout/PageLayout";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import BookingCalendar from "@/app/components/calendar/BookingCalendar";
 import BookingAvailabilityFeedback from "@/app/components/calendar/BookingAvailabilityFeedback";
 import AppIcon from "@/app/components/ui/AppIcon";
-import Button from "@/app/components/ui/Button";
-import PublicShare from "@/app/components/directory/PublicShare";
-import { apiGet, apiPost } from "@/app/lib/api/client";
-import { calendarDate, formatAppointment, maxAppointmentDescription } from "@/app/lib/calendar";
-import { calendarControl } from "@/app/components/calendar/CalendarToolbar";
+import AppointmentDownload from "@/app/components/calendar/AppointmentDownload";
+import BookingHeader, { type BookingService } from "@/app/components/calendar/BookingHeader";
+import { apiGet, apiPost, type ApiResult } from "@/app/lib/api/client";
+import { showError } from "@/app/components/ui/alerts";
+import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
+import PanelSection, { failedNotice } from "@/app/components/dashboard/PanelSection";
+import { panelPrimary } from "@/app/components/dashboard/panel-styles";
+import { slotTime } from "@/app/components/calendar/TimeSlotPicker";
+import { calendarDate, calendarTimeZone } from "@/app/lib/calendar";
+import { useUrlPlace } from "@/app/lib/url-place";
 
+import { dateFormat, t } from "@/app/lib/i18n";
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
+const slotDay = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
+/** "9:30 a. m. a 10:00 a. m." */
+const slotHours = (startsAt: string, endsAt: string) => t("{start} a {end}", { start: slotTime.format(new Date(startsAt)), end: slotTime.format(new Date(endsAt)) });
+
+interface BookingConfirmation {
+    appointment: { id: number; dueDate: string; endsAt: string | null; status: string; venue: VenueSummary | null };
+    email: "accepted" | "unconfigured" | "failed";
+}
+
+/** Los diálogos se descargan al elegir una hora, no con la página. */
+const loadDialogs = () => import("@/app/components/calendar/booking-swal");
+
 interface BookingOptions {
-    service: { id: number; name: string; business: string; durationMinutes: number };
+    service: BookingService;
     slots: BookingSlot[];
 }
 
@@ -29,37 +48,41 @@ function Booking({ id }: { id: string }) {
     const [options, setOptions] = useState<BookingOptions | null>(null);
     const [loading, setLoading] = useState(true);
     const [retry, setRetry] = useState(0);
-    const [selectedDay, setSelectedDay] = useState("");
+    const [selectedDay, setSelectedDay] = useUrlPlace<string>("dia", "day", "");
     const [selected, setSelected] = useState("");
-    const [description, setDescription] = useState("");
+    /** La nota sobrevive a cancelar, a un error y a actualizar los horarios. */
+    const note = useRef("");
+    const asking = useRef(false);
+    const router = useRouter();
     const [loadError, setLoadError] = useState<{ message: string; status: number } | null>(null);
     const [bookingError, setBookingError] = useState("");
     const [needsLogin, setNeedsLogin] = useState(false);
     const submittingRef = useRef(false);
     const refreshingRef = useRef(true);
     const errorRef = useRef<HTMLParagraphElement>(null);
-    const confirmationRef = useRef<HTMLHeadingElement>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const focusAfterRetry = useRef(false);
     const loadingRef = useRef<HTMLParagraphElement>(null);
     const [submitting, setSubmitting] = useState(false);
-    const [confirmation, setConfirmation] = useState<{
-        appointment: { id: number; dueDate: string; venue: VenueSummary | null };
-        email: "accepted" | "unconfigured" | "failed";
-    } | null>(null);
+    const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
 
     useEffect(() => { if (bookingError) errorRef.current?.focus(); }, [bookingError]);
-    useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
+    useEffect(() => {
+        if (selected) void loadDialogs().catch(() => {});
+    }, [selected]);
+    useEffect(() => () => { if (asking.current) void loadDialogs().then(dialogs => dialogs.closeBookingSwal()); }, []);
+    useEffect(() => {
+        if (!loading && options && focusAfterRetry.current) {
+            focusAfterRetry.current = false;
+            titleRef.current?.focus();
+        }
+    }, [loading, options]);
     useEffect(() => {
         let active = true;
         apiGet<BookingOptions>(endpoint).then(result => {
             if (!active) return;
             if (result.ok) {
                 setOptions(result.data);
-                if (focusAfterRetry.current) {
-                    focusAfterRetry.current = false;
-                    requestAnimationFrame(() => { if (active) titleRef.current?.focus(); });
-                }
             }
             else setLoadError({ message: result.message, status: result.status });
             refreshingRef.current = false;
@@ -76,12 +99,13 @@ function Booking({ id }: { id: string }) {
         byDay.set(day, times);
     }
     const days = [...byDay.keys()];
-    const day = selectedDay || days[0];
+    // Un día guardado en la dirección pudo quedar en el pasado.
+    const day = selectedDay >= days[0] ? selectedDay : days[0];
     const times = byDay.get(day) ?? [];
     const selectedSlot = times.find(slot => slot.startsAt === selected);
 
     function reloadSlots() {
-        if (submittingRef.current || refreshingRef.current || confirmation) return;
+        if (asking.current || submittingRef.current || refreshingRef.current || confirmation) return;
         refreshingRef.current = true;
         focusAfterRetry.current = true;
         setSelected("");
@@ -93,35 +117,26 @@ function Booking({ id }: { id: string }) {
         requestAnimationFrame(() => loadingRef.current?.focus());
     }
 
-    async function book(event: React.FormEvent) {
-        event.preventDefault();
-        const slot = times.find(item => item.startsAt === selected);
-        if (!slot || slot.remaining <= 0 || submittingRef.current || refreshingRef.current) return;
+    /** Único envío de la reserva. El servidor vuelve a validar el horario dentro de la transacción. */
+    async function book(slot: BookingSlot, description: string): Promise<ApiResult<BookingConfirmation>> {
         submittingRef.current = true;
         setSubmitting(true);
-        setBookingError("");
         setNeedsLogin(false);
         try {
-            const result = await apiPost<NonNullable<typeof confirmation>>("/api/v1/appointment", {
+            const result = await apiPost<BookingConfirmation>("/api/v1/appointment", {
                 serviceId: Number(id), dueDate: slot.startsAt, slotId: slot.id ?? undefined, venueId: slot.venue?.id ?? null, description
             });
-            if (result.ok) {
-                setConfirmation(result.data);
-            } else {
-                setBookingError(result.status === 401 ? "Inicia sesión para confirmar tu cita. El horario todavía no está reservado." : result.message);
-                setNeedsLogin(result.status === 401);
-                if (result.status === 409) {
-                    refreshingRef.current = true;
-                    setSelected("");
-                    setOptions(null);
-                    setLoading(true);
-                    const fresh = await apiGet<BookingOptions>(endpoint);
-                    if (fresh.ok) setOptions(fresh.data);
-                    else setLoadError({ message: fresh.message, status: fresh.status });
-                    refreshingRef.current = false;
-                    setLoading(false);
-                }
+            if (!result.ok && result.status === 409) {
+                refreshingRef.current = true;
+                setSelected("");
+                setOptions(null);
+                setLoading(true);
+                const fresh = await apiGet<BookingOptions>(endpoint);
+                if (fresh.ok) setOptions(fresh.data);
+                else setLoadError({ message: fresh.message, status: fresh.status });
+                setLoading(false);
             }
+            return result;
         } finally {
             submittingRef.current = false;
             refreshingRef.current = false;
@@ -129,85 +144,96 @@ function Booking({ id }: { id: string }) {
         }
     }
 
+    /** «Confirmar cita»: pregunta por la nota, reserva y muestra el resultado. */
+    async function confirm() {
+        const slot = times.find(item => item.startsAt === selected);
+        if (!slot || slot.remaining <= 0 || !options || asking.current || submittingRef.current || refreshingRef.current) return;
+        asking.current = true;
+        setBookingError("");
+        setNeedsLogin(false);
+        try {
+            const dialogs = await loadDialogs();
+            const result = await dialogs.confirmBooking({ draft: () => note.current, onDraft: value => { note.current = value; }, book: value => book(slot, value) });
+            if (!result) return;
+            if (!result.ok) {
+                if (result.status === 401) {
+                    setBookingError(t("Inicia sesión para confirmar tu cita. El horario todavía no está reservado."));
+                    setNeedsLogin(true);
+                } else await showError({ title: t("No pudimos agendar tu cita"), text: result.message, button: t("Elegir otro horario") });
+                return;
+            }
+            note.current = "";
+            setConfirmation(result.data);
+            const { appointment, email } = result.data;
+            const seeAppointments = await dialogs.showBooked({
+                status: appointment.status, email, service: options.service.name, business: options.service.business,
+                date: slotDay.format(new Date(appointment.dueDate)),
+                hours: appointment.endsAt ? slotHours(appointment.dueDate, appointment.endsAt) : slotTime.format(new Date(appointment.dueDate)),
+                place: appointment.venue?.name
+            });
+            if (seeAppointments) router.push("/my-appointments");
+            else document.getElementById("booking-confirmed")?.focus();
+        } catch {
+            setBookingError(t("No se pudo abrir la confirmación. Revisa tu conexión e inténtalo de nuevo."));
+        } finally {
+            asking.current = false;
+        }
+    }
+
     return (
-        <div lang="es" className="min-w-0 py-2 sm:py-4">
-            <div className="mx-auto max-w-7xl">
-                <Link href="/explore" className="text-sm font-medium text-blue-700 hover:underline">
-                    ← Explorar servicios
-                </Link>
-                <section className="mt-4 min-w-0 text-slate-900">
-                    {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
-                    {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
-                    {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-lg p-2 text-sm text-red-700 focus-visible:outline-2 focus-visible:outline-red-700">{bookingError}</p>}
-                    {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 underline">Inicia sesión para continuar</Link>}
-                    {options && (
-                        <>
-                            <div className="mb-6 flex flex-col items-start justify-between gap-4 xl:flex-row"><div className="w-full min-w-0 flex-1 break-words xl:w-auto"><p className="text-xs font-semibold tracking-wide text-indigo-700">{options.service.business}</p>
-                            <h1 ref={titleRef} tabIndex={-1} className="mt-1 text-3xl font-bold break-words text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-700">{options.service.name}</h1>
-                            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><AppIcon name="calendar" className="size-4" /> Duración habitual: {options.service.durationMinutes} min · Hora de Costa Rica</p></div>
-                            <div className="w-full min-w-0 space-y-2 xl:w-auto xl:max-w-sm">
-                                <PublicShare kind="service" id={options.service.id} name={options.service.name} />
-                                {!confirmation && <div className="max-w-sm space-y-1">
-                                    <button type="button" className={calendarControl} disabled={submitting} onClick={reloadSlots}>Actualizar horarios</button>
-                                    <p className="text-xs text-slate-600">Al actualizar, vuelve a elegir un horario. Tu nota se conserva en esta página.</p>
-                                </div>}
-                            </div></div>
-                            {confirmation ? (
-                                <div role="status" className="mt-6 min-w-0 rounded-xl bg-emerald-50 p-5 break-words text-emerald-950">
-                                    <h2 ref={confirmationRef} tabIndex={-1} className="text-lg font-bold focus-visible:outline-2 focus-visible:outline-emerald-700">Cita confirmada</h2>
-                                    <p className="mt-1">{formatAppointment(confirmation.appointment.dueDate)} · Reserva #{confirmation.appointment.id}</p>
-                                    {confirmation.appointment.venue && <p className="mt-1 text-sm font-medium">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
-                                    <p className="mt-2 text-sm">
-                                        {confirmation.email === "accepted"
-                                            ? "El servicio de correo aceptó las confirmaciones para el cliente y el negocio. Revisa tu bandeja de entrada."
-                                            : confirmation.email === "unconfigured"
-                                                ? "Tu reserva quedó guardada. El envío de correos todavía no está configurado. Puedes consultar tu confirmación en Mis citas."
-                                                : "Tu reserva quedó guardada. El correo de confirmación no pudo enviarse. Puedes consultar tu confirmación en Mis citas."}
-                                    </p>
-                                    <Link href="/my-appointments" className="mt-4 inline-block text-sm font-semibold underline">Ver mis citas</Link>
-                                </div>
-                            ) : days.length === 0 ? (
-                                <div className="mt-6 space-y-3">
-                                    <p role="status" className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
-                                        No hay horarios disponibles en los próximos 60 días. Puedes volver a explorar otros servicios.
-                                    </p>
-                                </div>
-                            ) : (
-                                <form onSubmit={book} aria-busy={submitting} className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
-                                    <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting}
-                                        onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
-                                        onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
-                                    <aside aria-label="Tu reserva" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs xl:sticky xl:top-4">
-                                    <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700"><AppIcon name="calendar" /></span><div><h2 className="text-sm font-semibold">Tu reserva</h2><p className="text-xs text-slate-500">Revisa los detalles antes de confirmar</p></div></div>
-                                    {!selectedSlot && <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><p className="font-medium text-slate-800">Encuentra tu próximo espacio</p><p>Elige un día en el calendario y selecciona un bloque horario.</p></div>}
-                                    {selectedSlot && <section aria-label="Resumen de reserva" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm break-words text-indigo-950">
-                                        <h3 className="mb-2 font-semibold">Resumen de tu reserva</h3>
-                                        <p>{options.service.name} · {options.service.business}</p>
-                                        <p>{formatAppointment(selected)} · Hora de Costa Rica</p>
-                                        <p>Finaliza: {formatAppointment(selectedSlot.endsAt)} · {selectedSlot.durationMinutes} min</p>
-                                        {selectedSlot.mode === "GROUP" && <p className="mt-2 font-semibold">Sesión grupal · {selectedSlot.remaining} de {selectedSlot.capacity} cupos disponibles</p>}
-                                        {selectedSlot.venue && <p className="mt-2">{selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}</p>}
-                                        {selectedSlot.venue?.information && <p>{selectedSlot.venue.information}</p>}
-                                        <p className="mt-1 text-xs">El servidor comprueba el cupo al confirmar. Elegir un horario no lo aparta.</p>
-                                    </section>}
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="booking-description" className="block text-sm font-semibold text-slate-900">Nota para el negocio <span className="font-normal text-slate-500">(opcional)</span></label>
-                                        <textarea id="booking-description" rows={2} maxLength={maxAppointmentDescription}
-                                            value={description} onChange={e => setDescription(e.target.value)} disabled={submitting}
-                                            placeholder="Agrega un detalle que debamos saber sobre tu cita"
-                                            className="w-full rounded-md border border-slate-500 p-3 text-sm text-slate-900" />
-                                    </div>
-                                    <Button type="submit" disabled={!selectedSlot || selectedSlot.remaining <= 0 || submitting} className="w-full py-3">
-                                        {submitting ? "Confirmando…" : "Confirmar cita"}
-                                    </Button>
-                                    <p className="text-center text-xs text-slate-500">La cita se confirma automáticamente si el horario sigue disponible.</p>
-                                    </aside>
-                                </form>
-                            )}
-                        </>
-                    )}
-                </section>
-            </div>
-        </div>
+        <PageLayout>
+            {options && <PageCrumb parent={{ label: options.service.business, href: `/businesses/${options.service.businessId}` }}>{options.service.name}</PageCrumb>}
+            {loading && <p ref={loadingRef} tabIndex={-1} role="status">{t("Cargando horarios…")}</p>}
+            {loadError && <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
+                <AppIcon name="back" className="size-4 shrink-0" /> {t("Explorar servicios")}</Link>}
+            {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
+            {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className={failedNotice}>{bookingError}</p>}
+            {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">{t("Inicia sesión para continuar")}</Link>}
+            {options && (
+                <>
+                    <BookingHeader service={options.service} booked={!!confirmation} titleRef={titleRef} />
+                    {confirmation ? (<>
+                        <div role="status" className="max-w-3xl">
+                            <PanelSection id="booking-confirmed" icon="success" tone="green" title={confirmation.appointment.status === "confirmed" ? t("Cita confirmada") : t("Cita pendiente de confirmación")} text={t("Reserva #{id}", { id: confirmation.appointment.id })}>
+                                <p className="text-lg font-semibold text-ink first-letter:uppercase">{slotDay.format(new Date(confirmation.appointment.dueDate))}</p>
+                                <p className="text-neutral-700">{confirmation.appointment.endsAt ? slotHours(confirmation.appointment.dueDate, confirmation.appointment.endsAt) : slotTime.format(new Date(confirmation.appointment.dueDate))}</p>
+                                {confirmation.appointment.venue && <p className="mt-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
+                                <p className="mt-3 border-t border-line pt-3 text-sm text-neutral-600">
+                                    {confirmation.email === "accepted"
+                                        ? t("Enviamos la confirmación por correo a ti y al negocio. Si no te llega, mira tu cita en Mis citas.")
+                                        : confirmation.email === "unconfigured"
+                                            ? t("Tu reserva quedó guardada. Por ahora no enviamos correos: consulta tu cita en Mis citas.")
+                                            : t("Tu reserva quedó guardada. El correo de confirmación no pudo enviarse. Puedes consultar tu confirmación en Mis citas.")}
+                                </p>
+                                <Link href="/my-appointments" className={`${panelPrimary} mt-4`}>{t("Ver mis citas")}</Link>
+                            </PanelSection>
+                        </div>
+                        <div className="max-w-3xl">
+                        <WhatsappReminders startsAt={confirmation.appointment.dueDate} />
+                        <AppointmentDownload event={{
+                            id: confirmation.appointment.id, serviceName: options.service.name, businessName: options.service.business,
+                            startsAt: confirmation.appointment.dueDate, endsAt: confirmation.appointment.endsAt, status: confirmation.appointment.status
+                        }} />
+                        </div>
+                    </>
+                    ) : days.length === 0 ? (
+                        <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">{t("No hay horarios disponibles en los próximos 60 días. Puedes elegir otro servicio de este negocio o volver más tarde.")}</p>
+                    ) : (<section aria-labelledby="booking-when" className="min-w-0">
+                        <h2 id="booking-when" className="mb-3 text-lg font-semibold text-ink">{t("Elige tu fecha y hora")}</h2>
+                        <div aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-surface p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
+                            <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting} onConfirm={() => void confirm()}
+                                onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
+                                onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
+                            {/* El lugar solo se repite aquí cuando no todos los horarios son en el mismo. */}
+                            {selectedSlot?.venue && options.slots.some(slot => slot.venue?.id !== selectedSlot.venue?.id) && <aside aria-label={t("Lugar de tu cita")} className="min-w-0 border-t border-line pt-3 text-sm text-neutral-700 [overflow-wrap:anywhere] lg:col-start-2 lg:row-start-3">
+                                {selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}{selectedSlot.venue.information && <span className="block">{selectedSlot.venue.information}</span>}
+                            </aside>}
+                        </div>
+                        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-neutral-600">{t("Hora de Costa Rica.")}<button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
+                                title={t("Al actualizar, vuelve a elegir un horario. Si escribiste una nota, se conserva en esta página.")}>{t("Actualizar horarios")}</button></p>
+                    </section>)}
+                </>
+            )}
+        </PageLayout>
     );
 }

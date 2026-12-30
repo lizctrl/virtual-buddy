@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  createdAt DateTime?
   id        Int     @id @default(autoincrement())
   name      String
   email     String  @unique
@@ -15,13 +16,89 @@ model User {
   state     Boolean
   phone     String
   password  String
+  /// light, dark or system. Null: never chosen.
+  theme     String? @db.VarChar(10)
+  /// es o en; vacío si nunca eligió.
+  locale    String? @db.VarChar(5)
 
   businesses   Business[]
   appointments Appointment[]
+  createdAppointments Appointment[] @relation("AppointmentCreator")
+  updatedAppointments Appointment[] @relation("AppointmentEditor")
   moderations  Moderation[]
   profiles     Profile[]
+  legalAcceptances LegalAcceptance[]
+  calendarFeed CalendarFeed?
+  whatsappConsents WhatsappConsent[]
+  dashboards DashboardPreference[]
+  notificationStates NotificationState[]
 
   @@map("users")
+}
+
+/// Evidence of the legal text version accepted at registration. Append-only.
+model LegalAcceptance {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  document   String
+  version    String
+  acceptedAt DateTime @default(now())
+  state      Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, document, version])
+  @@map("legal_acceptances")
+}
+
+/// Private calendar link of an account. Only the hash of the link is stored.
+model CalendarFeed {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+  state     Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("calendar_feeds")
+}
+
+/// Each time a person accepts WhatsApp reminders, for that number only. Turning them off closes the row.
+model WhatsappConsent {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  phone      String    @db.VarChar(15)
+  version    String
+  acceptedAt DateTime  @default(now())
+  revokedAt  DateTime?
+  state      Boolean   @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, state])
+  @@map("whatsapp_consents")
+}
+
+/// One reminder per appointment and time: moving the appointment allows a new one.
+model AppointmentReminder {
+  id            Int      @id @default(autoincrement())
+  appointmentId Int
+  dueDate       DateTime
+  /// SENDING, SENT, RETRY or FAILED. A row left in SENDING is never sent again.
+  status        String
+  attempts      Int      @default(1)
+  messageId     String?
+  errorCode     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  state         Boolean  @default(true)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@unique([appointmentId, dueDate])
+  @@index([createdAt])
+  @@map("appointment_reminders")
 }
 
 model Catalog {
@@ -38,6 +115,8 @@ model Catalog {
 }
 
 model Service {
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
   durationMinutes Int @default(30)
   id        Int    @id @default(autoincrement())
   name      String
@@ -55,7 +134,25 @@ model Service {
 }
 
 model Business {
+  pilotAccess Boolean @default(false)
+  createdAt DateTime?
+  authorizations OwnerAuthorization[]
+  subscriptions Subscription[]
   cantonCode  Int?
+  /// Optional public contact chosen by the owner: international digits without "+".
+  whatsapp    String? @db.VarChar(15)
+  /// Public cover: keys of app/lib/business-cover.ts and an optional short phrase.
+  coverColor  String? @db.VarChar(20)
+  coverArt    String? @db.VarChar(20)
+  tagline     String? @db.VarChar(80)
+  /// Content hash of the current logo (public) and dashboard banner (owner only). Null: no image.
+  logoVersion   String? @db.VarChar(16)
+  bannerVersion String? @db.VarChar(16)
+  /// Key of app/lib/business-banner.ts. Position in percent and zoom as 100 to 300.
+  bannerStyle String? @db.VarChar(20)
+  bannerX     Int?
+  bannerY     Int?
+  bannerZoom  Int?
   id          Int    @id @default(autoincrement())
   name        String
   description String
@@ -69,15 +166,81 @@ model Business {
   moderations Moderation[]
   scheduleBlocks ScheduleBlock[]
   venues Venue[]
+  images BusinessImage[]
+  externalClients ExternalClient[]
+  dashboards DashboardPreference[]
 
+  @@unique([id, ownerId])
   @@map("businesses")
 }
 
+/// Logo and dashboard banner, already optimized by the browser. Removing one empties its data.
+model BusinessImage {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  kind       String   @db.VarChar(10)
+  mime       String   @db.VarChar(20)
+  data       Bytes
+  updatedAt  DateTime @updatedAt
+  state      Boolean  @default(true)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, kind])
+  @@map("business_images")
+}
+
+/// How one person arranged the home page of one business. Never shared with other people.
+model DashboardPreference {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  businessId Int
+  settings   Json
+  updatedAt  DateTime @updatedAt
+  state      Boolean  @default(true)
+
+  user     User     @relation(fields: [userId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([userId, businessId])
+  @@map("dashboard_preferences")
+}
+
+/// A person without an account, registered by one business and visible only to it.
+model ExternalClient {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  name       String   @db.VarChar(100)
+  phone      String?  @db.VarChar(50)
+  email      String?  @db.VarChar(254)
+  createdAt  DateTime @default(now())
+  state      Boolean  @default(true)
+
+  business     Business      @relation(fields: [businessId], references: [id])
+  appointments Appointment[]
+
+  @@index([businessId])
+  @@map("external_clients")
+}
+
 model Appointment {
+  // Precio acordado al reservar; cambiar la tarifa del servicio no cambia el historial.
+  priceAmount Decimal? @db.Decimal(18, 4)
+  currency String? @db.VarChar(3)
+  /// Who created it: CLIENT_SELF_SERVICE, OWNER_MANUAL or LEGACY_UNKNOWN.
+  origin String @default("LEGACY_UNKNOWN")
+  /// How the request arrived: a key of app/lib/appointment-client.ts. Never a status.
+  bookingSource String? @db.VarChar(20)
+  createdById Int?
+  updatedById Int?
+  /// Private to the business. Never part of what the client can read.
+  internalNote String? @db.VarChar(1000)
   id        Int      @id @default(autoincrement())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  userId    Int
+  /// Exactly one of userId and externalClientId (CHECK appointments_one_client).
+  userId    Int?
+  externalClientId Int?
   serviceId Int
   status    String
   dueDate   DateTime
@@ -90,11 +253,16 @@ model Appointment {
   flexibleSlot FlexibleSlot? @relation(fields: [flexibleSlotId], references: [id], onDelete: Restrict)
 
   notifications Notification[]
+  reminders AppointmentReminder[]
 
-  user    User    @relation(fields: [userId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  externalClient ExternalClient? @relation(fields: [externalClientId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("AppointmentCreator", fields: [createdById], references: [id])
+  updatedBy User? @relation("AppointmentEditor", fields: [updatedById], references: [id])
   service Service @relation(fields: [serviceId], references: [id])
 
   @@index([flexibleSlotId])
+  @@index([externalClientId])
   @@map("appointments")
 }
 
@@ -108,6 +276,7 @@ model Venue {
 
   business Business @relation(fields: [businessId], references: [id])
   availability FlexibleAvailability[]
+  openings Availability[]
   workingHours WorkingHours[]
   appointments Appointment[]
 
@@ -165,8 +334,13 @@ model Availability {
   status    String
   serviceId Int
   state     Boolean @default(true)
+  /// Null: the owner did not choose a venue.
+  venueId   Int?
+  /// On that date the weekly hours of the whole business do not apply.
+  replacesWeekly Boolean @default(false)
 
   service Service @relation(fields: [serviceId], references: [id])
+  venue Venue? @relation(fields: [venueId], references: [id], onDelete: Restrict)
 
   @@map("availability")
 }
@@ -221,8 +395,27 @@ model Notification {
   appointmentId Int
 
   appointment Appointment @relation(fields: [appointmentId], references: [id])
+  states      NotificationState[]
 
+  @@index([appointmentId])
   @@map("notifications")
+}
+
+/// Read and archived marks belong to one person: client and owner share the notice, never its state. No row: unread.
+model NotificationState {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  notificationId Int
+  readAt         DateTime?
+  archivedAt     DateTime?
+  state          Boolean   @default(true)
+
+  user         User         @relation(fields: [userId], references: [id])
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationId])
+  @@index([notificationId])
+  @@map("notification_states")
 }
 
 model Profile {
@@ -246,6 +439,8 @@ model WorkingHours {
   endTime   DateTime
   serviceId Int
   state     Boolean @default(true)
+  /// Part of the business weekly schedule. Rows with a venue always are, marked or not.
+  managed   Boolean @default(false)
 
   service Service @relation(fields: [serviceId], references: [id])
 
@@ -258,6 +453,8 @@ model ScheduleBlock {
   startsAt   DateTime
   endsAt     DateTime
   state      Boolean  @default(true)
+  /// Private note for the owner. Never part of public availability.
+  reason     String?
 
   business Business @relation(fields: [businessId], references: [id])
 
@@ -274,4 +471,114 @@ model RequestRateLimit {
 
   @@index([expiresAt])
   @@map("request_rate_limits")
+}
+
+model PlatformRoleGrant {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  role      String
+  state     Boolean   @default(true)
+  grantedAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  @@index([userId, role, state])
+  @@map("platform_role_grants")
+}
+
+model OwnerAuthorization {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  businessId Int
+  grantedBy  Int
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  state      Boolean   @default(true)
+  business   Business  @relation(fields: [businessId, userId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, businessId])
+  @@map("owner_authorizations")
+}
+
+model OwnerActivationRequest {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String
+  cantonCode  Int?
+  status      String    @default("PENDING")
+  businessId  Int?      @unique
+  createdAt   DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  Int?
+  state       Boolean   @default(true)
+
+  @@index([userId, status])
+  @@map("owner_activation_requests")
+}
+
+model Plan {
+  id             Int            @id @default(autoincrement())
+  name           String
+  amount         Decimal        @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  state          Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  subscriptions  Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id             Int      @id @default(autoincrement())
+  businessId     Int      @unique
+  planId         Int
+  amount         Decimal  @db.Decimal(14, 2)
+  currency       String
+  intervalMonths Int
+  status         String   @default("ACTIVE")
+  periodStart    DateTime
+  periodEnd      DateTime
+  state          Boolean  @default(true)
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  plan           Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([status, periodEnd])
+  @@map("subscriptions")
+}
+
+model ManualPayment {
+  id             Int       @id @default(autoincrement())
+  requestId      Int?
+  businessId     Int?
+  amount         Decimal   @db.Decimal(14, 2)
+  currency       String
+  method         String
+  reference      String
+  status         String    @default("PENDING")
+  paidAt         DateTime
+  createdAt      DateTime  @default(now())
+  verifiedAt     DateTime?
+  verifiedBy     Int?
+  recordedBy     Int
+  appliedAt      DateTime?
+  idempotencyKey String    @unique
+  state          Boolean   @default(true)
+
+  @@unique([method, reference])
+  @@map("manual_payments")
+}
+
+model CommercialAudit {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  action     String
+  targetType String
+  targetId   Int
+  detail     Json
+  createdAt  DateTime @default(now())
+  state      Boolean  @default(true)
+
+  @@index([createdAt])
+  @@map("commercial_audit")
 }

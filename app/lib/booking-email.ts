@@ -1,37 +1,15 @@
-export async function sendBookingConfirmation(
-    id: number,
-    recipients: string[],
-    text: string
-): Promise<"accepted" | "unconfigured" | "failed"> {
-    const key = process.env.RESEND_API_KEY;
-    const from = process.env.BOOKING_EMAIL_FROM;
-    if (!key || !from) return "unconfigured";
+import { sendEmails, type EmailOutcome } from "./email";
+import { t } from "./i18n";
 
-    const messages = [...new Set(recipients)].map(email => ({
-        from,
-        to: [email],
-        subject: `Cita confirmada · Reserva #${id}`,
-        text
-    }));
+export type BookingEmailOutcome = EmailOutcome;
 
-    for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-            const result = await fetch("https://api.resend.com/emails/batch", {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${key}`,
-                    "Content-Type": "application/json",
-                    "Idempotency-Key": `booking-confirmation/${id}`
-                },
-                body: JSON.stringify(messages),
-                signal: AbortSignal.timeout(3500)
-            });
-            if (result.ok) return "accepted";
-            console.error("Booking email rejected", { id, status: result.status });
-            if (result.status < 500) break;
-        } catch {
-            console.error("Booking email request failed", { id });
-        }
-    }
-    return "failed";
-}
+const message = (id: number, subject: string, text: string) => ({ subject, text: `${text}\n${t("Reserva #{id}", { id })}` });
+
+/** Call these after the commit: their result never changes the booking. `write` uses `t`, once per recipient's language. */
+export const sendBookingConfirmation = (id: number, recipients: string[], write: () => string) =>
+    sendEmails(`booking-confirmation/${id}`, recipients, () => message(id, t("Cita confirmada · Reserva #{id}", { id }), write()));
+/** A cancelled booking never becomes active again, so one key per booking is enough. */
+export const sendBookingCancellation = (id: number, recipients: string[], write: () => string) =>
+    sendEmails(`booking-cancellation/${id}`, recipients, () => message(id, t("Cita cancelada · Reserva #{id}", { id }), write()));
+export const sendBookingReschedule = (id: number, noticeId: number, recipients: string[], write: () => string) =>
+    sendEmails(`booking-reschedule/${id}/${noticeId}`, recipients, () => message(id, t("Cita reprogramada · Reserva #{id}", { id }), write()));

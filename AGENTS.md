@@ -89,6 +89,10 @@ Gotcha: the project is CJS (no `"type": "module"` in package.json), so
 - `getCurrentUser()` reads the JWT from the `token` cookie (not an `Authorization` header)
 - Login sets an httpOnly cookie with `secure: process.env.NODE_ENV === "production"`
 
+- The session lasts 1 hour from login, not from the last activity. `AppLayout` leaves
+  for `/login` when `sessionSeconds` (from `/auth/me`) runs out, or when any `client.ts`
+  request gets a 401 (`app/lib/session-ended.ts`); it confirms with `/auth/me` first
+
 ## API Routes
 
 - All routes live under `app/api/v1/<resource>/route.ts` (versioned)
@@ -199,8 +203,12 @@ message is rejected at `git commit` time. Bypass deliberately with
   description and client contact details. Restart a running Next dev server
   after generating the Prisma client for a schema change.
 
-- Day view exposes a labeled return button. Returning to the month keeps
+- Day view has no return button: "Mes" in the view switcher goes back, keeps
   the selected date and restores focus to that day in the grid.
+- Agenda is the calendar (Día, Semana, Mes) and Reservas is only the list.
+  A date picked in Reservas opens in Agenda. Mis citas keeps the four views.
+- The business is switched from its card in the sidebar (`SidebarBusinessIdentity`);
+  more than eight businesses add the searchable `BusinessSelector` below it.
 
 - The Catalogs and Services panel uses the agenda's indigo and lavender
   palette. Keep the catalog filter and service list scoped to the selected
@@ -266,11 +274,33 @@ message is rejected at `git commit` time. Bypass deliberately with
   server scopes `mine` to the authenticated client even when an owner is
   signed in. Keep business blocks and owner controls in business mode.
 
+## Help center
+
+- `app/lib/help.ts` is the only source for the search, topics and questions.
+  Never write an answer elsewhere. Each answer describes what the app does today
+  and quotes its real button labels: change both together.
+- Empty topics never show. Routes must exist (tests/help.test.ts checks pages
+  and Panel sections). Keywords hold words people would type that the text lacks.
+- WhatsApp is the only support channel; its message is fixed and carries no
+  account data. Do not add email, tickets, hours or response times until real.
+- /help is public: it must read well without a session. The greeting uses
+  `useAppAccount().user`.
+
 ## Notification inbox
 
-- The bell leads to the notification inbox. Its count is the total returned
-  by the API. Group notices by their creation date in Costa Rica time and
-  use the existing notification access rules for clients and owners.
+- The page and the header bell share one store (`NotificationCenter`, mounted by
+  AppLayout): one request, one copy of each notice. Never fetch notices apart.
+- Read and archive marks live in `notification_states`, one row per person and
+  notice. PATCH /api/v1/notification writes only the session user's marks and
+  never the notice or its appointment. No row means unread and not archived.
+- A notice has one context: an own appointment is personal even in an own
+  business; the rest is business. Titles come from `describeNotice`; its kinds
+  are the ones the server really writes (app/lib/notifications.ts).
+- Opening a notice marks it as read. Its links only navigate, never act.
+- Group by reception day in Costa Rica time. Keep reception time and
+  appointment date visibly apart.
+- Run prisma/proposals/0011_notification-states.sql before deploying.
+- Tailwind container variants are `@max-2xl:`; `max-@2xl:` compiles to nothing.
 
 ## Profile and navigation
 
@@ -334,10 +364,36 @@ message is rejected at `git commit` time. Bypass deliberately with
      `.env`.
   3. Deploy the code. The app host runs neither `db push` nor this SQL.
 - Notifications are written by the server inside booking transactions; the
-  notification API is read-only.
+  notification API never creates or edits them (PATCH stores personal marks).
 
 ## Unified business availability
 
+- Hours are set only on the calendar (`WeeklyHoursGrid`: drag to mark or
+  erase, day name to open or close). Do not bring back Desde/Hasta fields,
+  the list view or the per-service panel; old per-service rows are only
+  removed from the day detail (`LegacyHours`).
+- "Agregar fechas" picks days on one calendar with one-tap periods
+  (`periodPresets`); do not bring back a Desde/Hasta pair of calendars.
+  "Inicio y fin" is the default way and comes first (owner's request,
+  2026-12-29): one tapped day is already valid and the second tap makes the
+  range; Desde/Hasta are buttons that restart or change the end. "Días sueltos"
+  toggles days one by one. Presets are shortcuts after them, in the
+  owner's order: Hoy, Mañana, Esta semana, Próximos 15 días, Resto del mes, Mes
+  siguiente.
+  Service and venue are optional there (owner's request, 2026-12-29) and start
+  undefined: POST sends explicit `null` and the server writes `Availability`
+  windows, one row per active service, with optional `venueId` and
+  `replacesWeekly` (SQL `0009_open-availability.sql`, needed before deploying).
+  Each service cuts them by its own duration; services created later are not
+  included. The day detail shows and removes those rows as one
+  (`DELETE ?openingId=`). Both defined, editing and group events keep using
+  `FlexibleAvailability`, which needs service and venue.
+  Days and hours sit side by side from `lg`; below it they are two steps. The
+  summary and save button stay in a sticky bar; the pair must fit in 1440x787.
+- Business blocks are made and removed on the same calendar ("Bloquear
+  tiempo", rules in the `BlockEditor` entry below) and always
+  removed through `removeBlock` (`dashboard/remove-block.ts`). `ScheduleBlocks` no longer exists; do not add
+  a second calendar or a separate form for blocks.
 - Disponibilidad opens AvailabilityPlanner. Its habitual editor writes one
   shared set of weekday hours and one venue per business, for the chosen
   services, using WorkingHours with venueId. Legacy rows stay stored and
@@ -447,9 +503,8 @@ message is rejected at `git commit` time. Bypass deliberately with
 - Reuse DatedEditor, AppointmentCalendar, AgendaDay and their existing dialog.
   Preserve Costa Rica dates, focus restoration and the indigo/lavender palette.
 - Auth forms declare `method="post"`: a submit before hydration must never put
-  the password in the URL (tests/frontend-ui.test.ts guards it). The app has no
-  dark theme; globals.css keeps light colours because cards use fixed
-  `bg-white`, so a dark `--foreground` made their text unreadable.
+  the password in the URL (tests/frontend-ui.test.ts guards it). For themes see
+  «Apariencia Claro, Oscuro y Sistema».
 - Input/Select connect labels and errors with stable IDs. Auth errors focus once
   per error change. Prefer Spanish UI text and specific private-page metadata.
 - Review browser flows on localhost in this local test setup: requests from
@@ -609,7 +664,7 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 
 ### VB-63 — Teclado, nombres y foco, 2026-12-02
 
-- La lista diaria debe mostrar estado en texto; el botón de timeline incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
+- La vista de día ya no repite las citas en una lista: el timeline escribe el estado cuando no es confirmada y su botón incluye estado/sesión/bloqueo en nombre accesible. MonthGrid conserva grupo nombrado y mover foco no cambia selección.
 - AppointmentDetail conserva diálogo nativo y contiene Tab/Shift+Tab en controles visibles habilitados; no interceptar atajos modificados de navegador. Escape cierra y devuelve foco al disparador conectado. Reprobar variante personal y owner al cambiar controles o estados disabled.
 - Evidencia en docs/frontend/VB-63.md:45 tests frontend,5 casos nuevos, build/tipos/lint y teclado real. Tres muestras de contraste pasan4.5:1; lector de pantalla, zoom y contraste completo siguen pendientes. No declarar WCAG o Done con SSR ni cerrar VB-62 automáticamente.
 
@@ -660,7 +715,160 @@ Mantener la trazabilidad entre Jira, GitHub y las implementaciones realizadas po
 ### Calendario web y reserva visual — 2026-12-04
 
 - Nueva solicitud explícita con referencias Apple autoriza presentación frontend en la misma rama, sin ampliar Sprint1 en Jira. BookingCalendar orquesta MonthGrid/CalendarToolbar/TimeSlotPicker/DatePicker, solo slots públicos; Mes/Semana/Día, retorno al mes con foco y resumen lateral real. Cambios visuales compartidos alcanzan agendas owner/personal. No infiere bloqueos o cupos omitidos ni resuelve VB-124/125.
+- 2026-12-27: la reserva pública ya no tiene vistas; BookingCalendar une DatePicker bare y TimeSlotPicker (solo horas de un día). BookingSlotList se eliminó.
 - timelineLayout es proyección compartida de carriles para citas y oferta, sin mutar datos. TimeSlotPicker lista/timeline usa nombres de radio distintos para que lista oculta no desmarque timeline. Fieldsets relativos contienen legends sr-only y evitan overflow global semanal en móvil; conservar esta contención.
 - Evidencia docs/frontend/CALENDARIO_UX_2026-12-04.md:106tests14archivos(incl72FE), build/tipos y lint1previa. DBdestructiva nueva distinta deDBnavegador, reserva sintética35real con1notificación;grupo15dic2/2únicoeventoowner;dobleclickdetalle/Escape/foco yresponsive verificados. Servidor manual3000 continúa; ninguna escritura Jira/backend o despliegue.
 - Commit del calendario autorizado expresamente por la propietaria en la misma rama; agrupar implementación, pruebas y evidencia de VB-42/VB-53. No incluye push, merge o despliegue.
 - Posteriormente la propietaria autorizó el push de codex/frontend-sprint-1 a origin para revisión de German, incluidos los cambios de calendario ccdeed3. Esta autorización puntual no permite force push, merge, despliegue ni futuras publicaciones automáticas.
+
+## Rediseño petróleo — 17/12/2026
+
+Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout aislado. Paleta #08777C/#065B60/#13474C, fondo #F5F9F8; Inter local y Lucide. Esta solicitud sustituye las referencias históricas violeta/lavanda y la rama única para este rediseño. Conservar contratos, permisos y navegación persistente. No publicar ni modificar PR #15. Los módulos inexistentes no se simulan como funciones reales.
+
+- 17/12/2026: corrección local autorizada de esquema en 127.0.0.1:5432/virtual_buddy, backup privado pg_dump y transacción aditiva 0002/0003 con preservación de 16 tablas. 3 usuarios/2 negocios/7 citas intactos; pilotos anteriores true/default nuevos false, sin grants ni precios retroactivos. db push sin diferencias y Prisma regenerado; login Owner real y lecturas de directorio/slots/Mis citas verificadas en localhost:3167. Sin Neon/PR15/seed/roles nuevos. Ver docs/frontend/ESQUEMA_LOCAL_REDIsENO_2026-12-17.md.
+
+- 17/12/2026: recorrido individual real completo en localhost:3167 documentado en docs/frontend/PRUEBAS_REALES_OWNER_CLIENTE_2026-12-17.md. Servicio QA 9304, catálogo 9204, lugar/configuración 1, slots 1/2; reserva 9408 confirmada por cliente y cancelada por Owner, avisos para ambos y métricas CRC 1000 → sin confirmadas. Filas originales comparadas con respaldo sin cambios. Correo sin configurar; .ics no acreditado por herramienta. Sin fuente/Neon/PR15/push/merge.
+
+- 17/12/2026: ajuste al prototipo en codex/uxui-teal-redesign: shell petróleo oscuro, identidad real, Gestión lateral por portal sin duplicar acciones y dashboard reorganizado. Mantener sidebar/navbar presentes desde 768px; móvil colapsable con foco y diálogos conservados. 444 pruebas frontend, build/tipos y lint0errores. Evidencia docs/frontend/SIDEBAR_PROTO_2026-12-17.md. Sin datos/API/Neon/PR15/push.
+
+- Commit local autorizado del rediseño y sus dependencias visuales, incluido el menú oscuro y distribución del prototipo. Mantener codex/uxui-teal-redesign sin push y PR #15 intacto; validación vigente: 444 pruebas frontend, build/TypeScript correctos y lint sin errores (una advertencia previa).
+
+### Indicadores para decidir — 2026-12-29
+
+- Estadísticas usa `GET /owner/insights` (horas libres, clientes que no han vuelto, cancelaciones y servicios que más dejan) mediante `useOwnerInsights` en OwnerInsights.tsx. Contrato en API_CONTRACTS.md; `listFreeTime` reutiliza `availableSlots`: no crear otro cálculo de disponibilidad.
+- Inicio no pide estos datos. Horas libres mira solo hacia adelante; no presentarla como ocupación histórica, que sigue sin medirse. No afirmar que un cliente asistió: solo se conoce la cita confirmada.
+
+### Recordatorios por WhatsApp — 2026-12-29
+
+- Apagados salvo `WHATSAPP_REMINDERS=on` con token e ID de número. Guía y borrador de privacidad en docs/RECORDATORIOS_WHATSAPP.md. No encender sin el texto legal aprobado y publicado.
+- `sendAppointmentReminders` reclama cada fila de `appointment_reminders` (única por cita y hora) antes de enviar. Una respuesta dudosa no se repite: es preferible perder un aviso que duplicarlo. No registrar teléfonos ni textos.
+- El permiso vale para el número aceptado. Si cambia `reminderConsentText`, cambiar `reminderConsentVersion`.
+- `WhatsappReminders` no muestra nada con la función apagada. No ponerlo en Mis citas.
+- Las pruebas sustituyen `fetch`; nunca deben llegar a graph.facebook.com.
+
+### Iconos de acción y colores de estado — 2026-12-29
+
+- Reglas de la propietaria en CONSTITUTION.md: editar lápiz (`edit`), borrar o quitar basurero (`remove`), bloquear círculo con línea (`block`); confirmado verde, pendiente amarillo (`pending-*`), cancelado o rechazado naranja (`cancelled-*`), bloqueado rojo (`blocked-*`). Usar `tones`/`eventTone` y AppIcon; no escribir estos colores a mano.
+- Los estados van en color liso, sin rayas. Los iconos generales son neutrales: servicio es una etiqueta (`services`), nunca un oficio.
+
+### Disponibilidad en pestañas — 2026-12-29
+
+- «Configurar horario» usa `WeekInspector`: muestra la semana, un día o un intervalo según `selection` (estado de `WeeklyEditor`). Totales y grupos salen solo de `describeWeek`; la barra de guardar muestra únicamente el estado de los cambios. Con `onSelect`, `WeeklyHoursGrid` elige al tocar (arrastrar marca o borra), crece con la página sin desplazamiento propio y abre una hora antes de la primera configurada. Una hora corregida que no es válida queda en `pending` y bloquea Guardar. Bajo `xl` el inspector se despliega sobre la barra (`.week-inspector`). La cuadrícula lleva tramos con contorno en `WeeklyHoursGrid` cuando la semana es editable. Al elegir horas, las medias horas se ven siempre (sin botón ni interruptor), en formato «2:00 pm» y con las horas completas más oscuras (`spokenTime`): decisión de la propietaria para toda Disponibilidad.
+- El calendario del negocio (Agenda y pestaña Calendario) muestra las horas de atención de cada día desde hoy con `attentionHours`: horario habitual, fechas agregadas y bloqueos. Sin ellas un mes sin citas parecía no tener horario. Nunca en Mis citas.
+- «Bloquear tiempo» es `BlockEditor` (encargo de la propietaria, 29/12/2026): un calendario con Año, Mes, Semana y Día (`BlockViews`), sin panel lateral ni tipos de bloqueo. Seleccionar → revisar en la barra inferior → «Guardar bloqueos». Nada se guarda al seleccionar.
+- El borrador (`useBlockDraft`, con deshacer y rehacer) es una lista de tramos en minutos de reloj de Costa Rica (`block-selection.ts`, `app/lib/block-ranges.ts`); las cuatro vistas lo comparten. `useCalendarSelection` resuelve clic, doble clic, arrastre, Mayúsculas y pulsación prolongada: una celda nueva solo necesita `cellProps`. El doble clic abre y restaura lo que había antes del primer clic.
+- La barra inferior (`late-bar`) espera 0,4 s y se oculta al arrastrar: si tapa los días, corta el gesto. No quitarlo.
+- Se guarda todo junto: POST schedule-block con `blocks`, antes con `dryRun`. Con citas dentro, el servidor responde 409 salvo `keepReservations`; nunca se cancelan. Desde 7 días también pide confirmar. «Deshacer» usa DELETE con `ids`. `ScheduleBlock.reason` es privado del negocio: no incluirlo en respuestas públicas ni en correos.
+- La pestaña Calendario es `AppointmentCalendar` (`bare`), la misma Agenda: no crear otro calendario de consulta. Lo configurado del día elegido se edita debajo.
+- La revisión antes de publicar varias fechas es una pregunta de `confirmAction`, no un panel en la página: el borrador sigue detrás y los errores se muestran en la ventana.
+- «Eliminar horario» (DELETE weekly) quita todas las horas semanales del negocio, también las antiguas por servicio, para que no vuelvan a regir; conserva citas, fechas agregadas y bloqueos. Sin horario guardado el botón es «Limpiar horas» y solo vacía el borrador.
+- El horario habitual también se guarda sin servicio ni lugar: `serviceIds: null` y `venueId: null` en PUT weekly, con filas `managed`. Usar `isManaged` para distinguirlo de las horas antiguas por servicio; nunca mirar solo `venueId`. Un servicio creado después no entra solo: hay que volver a guardar el horario.
+- «Agregar fechas» guarda sin servicio ni lugar (`serviceId`/`venueId` null, solo INTERVALS). Requiere `prisma/proposals/0009_open-availability.sql` antes de desplegar.
+- POST GROUP acepta varias fechas: un evento por día con cupos propios, todo o nada. PUT sigue siendo de una fecha. Ambos cambios del servidor esperan la revisión de German.
+- Estructura común: toda pantalla con menú usa `PageLayout`, `PageHeader`, `PageToolbar` y `PageFooter` (`app/components/layout/PageLayout.tsx`; reglas en DESIGN_SYSTEM.md). Las migas salen de `trailFor` en AppLayout y `PageCrumb`; el perfil está en `AccountMenu`. No hay botón «Nueva cita» porque esa función no existe.
+- En Reservas, el estado y el buscador filtran las citas ya cargadas de las fechas visibles (`filterBusinessEvents`); no consultan otra vez el servidor. En Estadísticas, los períodos solo cambian «Resultados del período».
+- Estilo visual: los tokens de color, sombra y letra están en `app/globals.css` y sus reglas en «Refinamiento visual» de DESIGN_SYSTEM.md. Las variantes `personal` de AppointmentCalendar, AgendaDay y TimeGrid conservan la composición de «Mis citas».
+- Reserva pública: elegir una hora nunca envía. Solo «Confirmar cita», dentro de la fila elegida, llama a `book()`; la pantalla no usa `<form>` para que Enter sobre una hora no confirme. El servidor vuelve a validar el horario en la transacción: 409 borra la elección y recarga; los demás errores la conservan.
+- La proyección pública (`publicBusinessSelect`) incluye `priceAmount` (texto) y `currency` de cada servicio, que ya eran públicos en su página de reserva. Portada con foto, logotipo, descripción e imagen de servicio no existen en el esquema: no simularlos en la interfaz.
+
+### Nota y resultado de la reserva con SweetAlert2 — 2026-12-29
+
+- `sweetalert2` 11.26.26 (versión exacta) entra solo por `app/components/ui/swal.ts`. La página de reserva ya no tiene campo de nota; `book` es el único POST y `confirmBooking` comparte la solicitud en curso si la acción se repite.
+- `title` y `html` de SweetAlert2 interpretan HTML: usar solo textos fijos ahí. En jsdom no usar `titleText` (depende de `innerText`).
+- La protección del doble clic va en `willOpen` y el teclado escucha en la ventana; con `didOpen` y la opción por defecto, un segundo clic rápido cerraba el diálogo o anulaba Escape.
+- La nota se conserva al cancelar, ante un error y al actualizar horarios, pero no al salir a iniciar sesión.
+
+### Encabezado de reserva — 2026-12-29
+
+- BookingHeader muestra negocio y servicio. `listBookingStarts` añade `businessId` y `coverColor` a `data.service` (aditivo, sin datos privados); pendiente de revisión de backend. El logotipo no existe en el esquema: se usan iniciales y color.
+- «Cambiar servicio» enlaza a `/businesses/{id}#business-services`; el perfil lleva el foco a esa sección cuando termina de cargar.
+
+### Refrescar conserva el lugar — 2026-12-29
+
+- `useUrlPlace` (`app/lib/url-place.ts`) guarda en la dirección la sección del Panel y de Administración (`seccion`), la pestaña de Explorar (`ver`) y la vista y el día de Agenda, Reservas, Mis citas y la reserva (`vista`, `dia`). Usarlo para una sección nueva en vez de `useState`; el nombre de cada valor en la dirección es estable.
+- Reemplaza el historial, no lo añade: «Atrás» conserva su comportamiento y no salta los avisos de borrador. Cambiar de sección o de negocio retira `vista` y `dia`.
+- No guardar ahí búsquedas, notas, contactos ni borradores. El valor de la dirección no da permisos.
+- En pruebas con jsdom, la dirección persiste entre casos: restablecerla en `beforeEach`.
+
+## Customizable owner home — 2026-12-29
+
+- Inicio lives in app/components/dashboard/home/. Personal layout is stored per
+  user and business (`dashboard_preferences`); logo, banner and brand colour
+  belong to the business. Rules in DESIGN_SYSTEM.md, contracts in API_CONTRACTS.md.
+- Images are stored in PostgreSQL (`business_images`), already optimised by the
+  browser (app/lib/image-file.ts). apiEndpoint skips the JSON body check only for
+  the PUT image route and measures the file instead; proxy.ts leaves that route's
+  cache headers alone. Never expose banner fields in public projections.
+- Run prisma/proposals/0010_dashboard.sql before deploying this version.
+- Server messages reach the UI only when listed in app/lib/api/error-messages.ts.
+- The preference cache in BusinessDashboard only avoids a flash; the server wins.
+- Edit mode must look like normal mode: controls are absolutely positioned and
+  card content is `inert`. Sizes are changed only from each card's menu.
+- The drawer pushes the page from 1280px and is a bottom sheet below that.
+
+## Appointments created by the business — 2026-12-29
+
+- One reservation system: `createAppointment` (app/lib/create-appointment.ts) is the
+  only place that inserts an appointment, for clients and for the business. Never
+  add a second path or skip its lock and availability check.
+- An appointment has exactly one person: `userId` (account) or `externalClientId`
+  (`external_clients`, private to one business). The CHECK `appointments_one_client`
+  enforces it (`npm run db:constraints`). `userId` can be null: use `personName` and
+  `clientKey` from app/lib/appointment-client.ts, never `row.user.name`.
+- `origin` says who created it, `bookingSource` through which channel, `createdById`
+  and `updatedById` which account. None of them is a status.
+- `internalNote`, `bookingSource`, `createdById` and `updatedById` are private to the
+  business. Any query that returns whole appointment rows to someone else must use
+  `omit: privateAppointmentFields` (app/lib/booking.ts). `description` is the client's
+  own message, a different field.
+- Accounts the business does not know are found only by their complete email, with a
+  rate limit; ids work only for known clients. Never add a partial account search,
+  and never link an external client to an account automatically.
+- External clients get no in-app notice, email or WhatsApp reminder. Never claim in the UI that they did.
+- NewAppointmentDrawer is the only form; the dashboard page mounts it. CreateLayer
+  sits below the appointments, so pressing or dragging never edits one.
+- Run prisma/proposals/0012_owner-appointments.sql together with this code: the
+  previous version requires a non-null `userId`.
+- The panel follows the owner's reference (2026-12-29): 584px drawer, one scroll, paired
+  fields (new-appointment/fields.tsx), one picker open at a time below its row, and the
+  submit button stays disabled while `missingFields` names what is left in the footer.
+  Recent accounts come from the owner's latest appointments; never list other accounts.
+
+### Sistema global de avisos con SweetAlert2 — 2026-12-29
+
+- `app/components/ui/alerts.ts` es la única entrada para confirmar, cargar, avisar un éxito o un error. Reglas de uso en DESIGN_SYSTEM.md («Diálogos con SweetAlert2»). `ConfirmDialog` y `BlockDialog` ya no existen; no recrearlos.
+- Quien llama actualiza la pantalla y luego muestra el éxito. No volver a llamar a la API ni a `onSave` dentro de `request`. Mover el foco solo después de `await showSuccess(...)`.
+- `UpdateStatus` (agenda) devuelve el `ApiResult`; ya no hay `actionError`. Un 401 no muestra aviso: lo atiende AppLayout. En login, registro y contraseña, `showServiceFailure` avisa solo lo que no depende de lo escrito.
+- `title` es siempre un texto fijo; los datos de personas van en `text` o `details`.
+- Pruebas: usar `tests/helpers/alerts.ts` (`ask`, `press`, `accept`, `escape`, `toast`). SweetAlert2 devuelve el foco 100 ms después de cerrar y el ayudante ya lo espera.
+
+### Apariencia Claro, Oscuro y Sistema — 2026-12-29
+
+- `app/lib/theme.ts` es la única fuente de estado (`preference` y tema resuelto) y `app/components/theme/use-theme.ts` la usa en React. El selector existe solo con sesión: icono del encabezado (`ThemeSwitcher`) y Mi perfil (`AppearanceSettings`). No ponerlo en portada, acceso, registro ni contraseña.
+- La preferencia es de la cuenta: `users.theme`, se lee en `auth/me` y se guarda con `PUT /api/v1/appearance`. localStorage guarda solo la última vista en ese navegador, sin id ni datos de la cuenta, y no se borra al cerrar sesión: de ahí la toman las pantallas sin sesión. Al entrar manda la de la cuenta; si nunca eligió, Claro.
+- `themeScript` corre en el `<head>` antes de pintar y sigue la misma regla que `currentTheme()`: cambiar uno obliga a cambiar el otro (`tests/frontend-theme.test.ts` los compara).
+- Run `prisma/proposals/0013_user-theme.sql` (additive) before deploying: `auth/me` and login read that column.
+- Colores y reglas en DESIGN_SYSTEM.md («Apariencia»).
+
+### Idiomas: español e inglés — 2026-12-29
+
+- Todo está en `app/lib/i18n/`. El texto en español es la clave: `t("Hola, {name}", { name })`; el inglés va en `en.ts`. Cada texto nuevo necesita su línea ahí (`tests/i18n.test.ts` lo exige) y debe ser una frase completa: no armar frases con pedazos ni plurales con `s`.
+- No llamar a `t` al cargar un módulo, porque el idioma aún no se conoce: en una constante usar `msg("…")` y `t(x)` al mostrarla, o un getter. En páginas, layouts y `generateMetadata` de servidor va antes `await loadLocale()`; sin eso salen en español.
+- Fechas con `dateFormat(options)` y números con `formatLocale()`, nunca `Intl` con `"es-CR"` fijo. La hora sigue siendo la de Costa Rica.
+- Idioma: cookie `vb-locale`; sin ella, el del navegador (español salvo que prefiera inglés). Con cuenta manda `users.locale` (`PUT /api/v1/language`, se lee en `auth/me`). Cambiarlo recarga la página. Selector «ES | EN» solo sin sesión (`LanguageSwitch`); con sesión, Mi perfil.
+- No se traducen lo que escriben los negocios, los títulos de avisos guardados en la base (se reconocen por su texto en `notifications.ts`) ni los textos legales, que avisan que solo están en español.
+- Etapa 1 lista: portada, acceso, explorar, reservar, Mis citas, menú, perfil, avisos y errores de la API. Etapa 2 lista: todo el panel del negocio (los días usan `dayWord`, en minúscula solo en español; `widgetCategories` y `unavailable` de `owner/overview` llevan `msg` y se traducen al mostrarse). Etapa 3 lista: ayuda (también su buscador, con palabras de relleno por idioma en `help.ts`), administración y correos. No poner `lang="es"` fijo en pantallas traducidas: el lector de pantalla las leería mal.
+- Correos: cada persona recibe su copia en su `users.locale` (sin elegir, español), no en el idioma de quien hizo la solicitud. `sendEmails(key, recipients, write)` ejecuta `write` una vez por persona dentro de `inLocale`; ahí se usa `t` y nada asíncrono. Lo que se guarda en la base sigue en español con `inLocale("es", …)`, porque `notifications.ts` lo lee. Los recordatorios por WhatsApp siguen en español: dependen de la plantilla aprobada en Meta.
+- Run `prisma/proposals/0014_user-locale.sql` (additive) before deploying: `auth/me` reads that column.
+
+### iPad y pantallas táctiles — 2026-12-29
+
+- El tamaño compacto del panel depende del puntero, no solo del ancho: un iPad horizontal mide más de 1024 px y se toca con el dedo. Para compactar un control usar `lg:pointer-fine:min-h-9`, no `lg:min-h-9`; `--app-control` ya lo hace. Con `pointer: coarse` los campos usan 16 px para que Safari no acerque la pantalla.
+- Revisado con WebKit y pantalla táctil simulada, sin guardar datos: 744, 820 y 1024 en vertical; 1133, 1180 y 1366 en horizontal, y 507 (pantalla dividida). Sin desbordes. Falta un iPad real. Las horas de la semana en «Bloquear tiempo» miden 26 px de alto en todos los tamaños.
+
+### Inicio de sesión ilustrado — 2026-12-29
+
+- `/login` y `/register` usan `LoginShell` (diseño pedido por la propietaria con una imagen). Las pantallas de contraseña siguen en `AuthShell`.
+- El panel petróleo es igual en claro y oscuro: fija `data-theme="dark"` y sus colores en `login.module.css`. No poner colores sueltos en los campos o avisos.
+- `LoginIllustration` es un SVG propio y decorativo, sin textos ni datos. Desde 768 px se ve a la izquierda del formulario; en celular queda solo el formulario.
+- Formulario sencillo: etiquetas visibles, sin ondas, sin punteado y sin segundo botón. `Input` acepta `icon`.

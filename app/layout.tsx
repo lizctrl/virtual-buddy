@@ -1,45 +1,45 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import "@fontsource-variable/inter";
 import "./globals.css";
+import LocaleProvider from "./components/i18n/LocaleProvider";
+import ThemeSync from "./components/theme/ThemeSync";
 import { siteUrl } from "./lib/site";
+import { t } from "@/app/lib/i18n";
+import { loadLocale } from "@/app/lib/i18n/server";
+import { themeScript } from "./lib/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const description = () =>
+  t("Encuentra negocios de Costa Rica y agenda tu cita en línea. Para negocios: agenda, servicios y horarios en un solo lugar.");
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale } = await loadLocale();
+  return {
+    metadataBase: siteUrl,
+    applicationName: "Virtual Buddy",
+    title: { default: t("Virtual Buddy · Agenda citas en Costa Rica"), template: "%s · Virtual Buddy" },
+    description: description(),
+    openGraph: {
+      type: "website",
+      locale: locale === "en" ? "en_US" : "es_CR",
+      siteName: "Virtual Buddy",
+      title: t("Virtual Buddy · Agenda citas en Costa Rica"),
+      description: description(),
+    },
+    twitter: { card: "summary_large_image", title: t("Virtual Buddy · Agenda citas en Costa Rica"), description: description() },
+  };
+}
 
-const description =
-  "Encuentra negocios de Costa Rica y agenda tu cita en línea. Para negocios: agenda, servicios y horarios en un solo lugar.";
-
-export const metadata: Metadata = {
-  metadataBase: siteUrl,
-  applicationName: "Virtual Buddy",
-  title: { default: "Virtual Buddy · Agenda citas en Costa Rica", template: "%s · Virtual Buddy" },
-  description,
-  openGraph: {
-    type: "website",
-    locale: "es_CR",
-    siteName: "Virtual Buddy",
-    title: "Virtual Buddy · Agenda citas en Costa Rica",
-    description,
-  },
-  twitter: { card: "summary_large_image", title: "Virtual Buddy · Agenda citas en Costa Rica", description },
-};
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { locale, messages } = await loadLocale();
   return (
     <html
-      lang="es"
-      // Browser extensions can add attributes before React hydrates this element.
+      lang={locale}
+      // The theme script and browser extensions add attributes before React hydrates this element.
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body className="min-h-full flex flex-col"><LocaleProvider locale={locale} messages={messages}><ThemeSync />{children}</LocaleProvider></body>
     </html>
   );
 }

@@ -52,8 +52,8 @@ export default function Checkbox({
                 id={id}
                 type="checkbox"
                 className="
-                    w-4
-                    h-4
+                    size-[1.125rem]
+                    shrink-0
                     cursor-pointer
                 "
                 {...props}

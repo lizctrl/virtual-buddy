@@ -27,12 +27,12 @@ export default function Select({
     const describedBy = [props["aria-describedby"], error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
     return (
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1.5">
 
             {label && (
                 <label
                     htmlFor={fieldId}
-                    className="text-sm font-medium"
+                    className="text-label font-medium text-neutral-700"
                 >
                     {label}
                 </label>
@@ -41,17 +41,19 @@ export default function Select({
             <select
                 id={fieldId}
                 className={`
-                    min-h-11 min-w-0 max-w-full bg-white text-slate-900
+                    min-h-(--app-control) min-w-0 max-w-full bg-surface text-neutral-900
                     border
-                    rounded-md
+                    rounded-control
                     px-3
                     py-2
                     outline-none
-                    focus:ring-2
-                    focus:ring-indigo-600
+                    hover:border-neutral-500
+                    focus:border-brand
+                    focus:ring-3
+                    focus:ring-brand/20
                     ${error
-                        ? "border-red-500"
-                        : "border-slate-500"
+                        ? "border-danger-500"
+                        : "border-field"
                     }
                     ${className}
                 `}
@@ -70,7 +72,7 @@ export default function Select({
             </select>
 
             {error && (
-                <span id={errorId} className="text-sm text-rose-800">
+                <span id={errorId} className="text-sm text-danger-800">
                     {error}
                 </span>
             )}

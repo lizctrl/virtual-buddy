@@ -12,24 +12,24 @@ export default function Badge({
 
     const variants = {
         success:
-            "bg-green-100 text-green-700",
+            "bg-success-100 text-success-700",
 
         danger:
-            "bg-red-100 text-red-700",
+            "bg-danger-100 text-danger-700",
 
         warning:
-            "bg-yellow-100 text-yellow-700",
+            "bg-warning-100 text-warning-700",
 
         default:
-            "bg-gray-100 text-gray-700"
+            "bg-neutral-100 text-neutral-700"
     };
 
     return (
         <span
             className={`
                 inline-flex
-                px-2
-                py-1
+                px-2.5
+                py-0.5
                 text-xs
                 font-medium
                 rounded-full

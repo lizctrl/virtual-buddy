@@ -5,9 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WeekViewport, { revealWeekDay } from "@/app/components/calendar/WeekViewport";
 import WeekView from "@/app/components/calendar/WeekView";
-import BookingCalendar from "@/app/components/calendar/BookingCalendar";
 import { parseDay } from "@/app/lib/calendar";
-import type { BookingSlot } from "@/app/lib/flexible-schedule";
 
 // jsdom has no layout: rectangle cases below deliberately supply synthetic geometry.
 const start = "2099-01-05", selected = "2099-01-11";
@@ -39,10 +37,10 @@ describe("VB-62 selected weekday scroll geometry", () => {
     it("reveals a column obscured by the sticky hour rail", () => {
         const view = geometry(30, 158, 400);
         revealWeekDay(view, selected);
-        expect(view.scrollLeft).toBe(371); // visible left is 10 + 1 + 48
+        expect(view.scrollLeft).toBe(363); // visible left is 10 + 1 + 56
     });
     it("does not move a fully visible selected day or an unknown date", () => {
-        const view = geometry(60, 188, 200);
+        const view = geometry(70, 198, 200);
         revealWeekDay(view, selected);
         expect(view.scrollLeft).toBe(200);
         revealWeekDay(view, "2099-01-12");
@@ -91,7 +89,7 @@ describe("VB-62 shared week viewport behavior", () => {
     it("keeps owner and personal day navigation and the existing list alternative", async () => {
         for (const personal of [false, true]) {
             const onSelect = vi.fn();
-            const { unmount } = render(createElement(WeekView, { days, selected, onSelect, byDay: new Map(), blocksForDay: () => [], loading: false, personal, saving: null, actionError: null }));
+            const { unmount } = render(createElement(WeekView, { days, selected, onSelect, byDay: new Map(), blocksForDay: () => [], loading: false, personal, saving: null, }));
             const view = screen.getByRole("region", { name: "Cuadrícula semanal desplazable" });
             const sunday = view.querySelector<HTMLButtonElement>(`button[data-week-day="${selected}"]`)!;
             expect(sunday.getAttribute("aria-pressed")).toBe("true");
@@ -100,22 +98,5 @@ describe("VB-62 shared week viewport behavior", () => {
             expect(screen.getByText("Ver citas de la semana como lista")).toBeTruthy();
             unmount();
         }
-    });
-    it("preserves public slot identity, selection and disabled booking state in week view", async () => {
-        const slot: BookingSlot = { id: 5, startsAt: "2099-01-11T15:00:00.000Z", endsAt: "2099-01-11T16:00:00.000Z", durationMinutes: 60, mode: "GROUP", capacity: 3, remaining: 2, venue: null };
-        const onChange = vi.fn(), onDayChange = vi.fn();
-        const props = { slots: [slot], day: selected, value: "", onChange, onDayChange, disabled: false };
-        const { rerender } = render(createElement(BookingCalendar, props));
-        await userEvent.click(screen.getByRole("button", { name: "Semana" }));
-        const view = screen.getByRole("region", { name: "Disponibilidad semanal desplazable" });
-        const radio = within(view).getByRole("radio");
-        await userEvent.click(radio);
-        expect(onChange).toHaveBeenCalledExactlyOnceWith(slot);
-        rerender(createElement(BookingCalendar, { ...props, value: slot.startsAt, disabled: true }));
-        expect((radio as HTMLInputElement).checked).toBe(true);
-        expect((radio as HTMLInputElement).matches(":disabled")).toBe(true);
-        await userEvent.click(radio);
-        expect(onChange).toHaveBeenCalledTimes(1);
-        expect(onDayChange).not.toHaveBeenCalled();
     });
 });

@@ -1,3 +1,4 @@
+import { dateFormat } from "@/app/lib/i18n";
 export const calendarTimeZone = "America/Costa_Rica";
 export const defaultDuration = 30;
 export const maxDuration = 480;
@@ -30,7 +31,7 @@ export function calendarInstant(day: string, time: string) {
 }
 
 export function formatAppointment(value: Date | string) {
-    return new Intl.DateTimeFormat("es-CR", {
+    return dateFormat({
         timeZone: calendarTimeZone,
         dateStyle: "medium",
         timeStyle: "short"

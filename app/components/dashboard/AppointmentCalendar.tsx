@@ -1,63 +1,76 @@
 "use client";
 
-import CalendarToolbar from "@/app/components/calendar/CalendarToolbar";
-import CalendarDateNavigation from "@/app/components/calendar/CalendarDateNavigation";
+import { useUrlPlace } from "@/app/lib/url-place";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import AppIcon from "@/app/components/ui/AppIcon";
+import CalendarToolbar, { calendarControl } from "@/app/components/calendar/CalendarToolbar";
+import ViewSwitcher from "@/app/components/calendar/ViewSwitcher";
+import CalendarDateNavigation, { CalendarDateTrigger } from "@/app/components/calendar/CalendarDateNavigation";
+import type { CreateAt } from "@/app/components/calendar/CreateLayer";
 import AppointmentList from "@/app/components/calendar/AppointmentList";
 import WeekView from "@/app/components/calendar/WeekView";
-import MonthGrid from "@/app/components/calendar/MonthGrid";
+import MonthGrid, { CalendarKeyboardHelp } from "@/app/components/calendar/MonthGrid";
+import { PageToolbar } from "@/app/components/layout/PageLayout";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { apiGet, apiPut, type Pagination } from "@/app/lib/api/client";
+import { useEffect, useId, useRef, useState } from "react";
+import { apiDelete, apiGet, type ApiResult } from "@/app/lib/api/client";
+import { loadAppointments } from "./load-appointments";
 import { calendarDate, calendarInstant, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
-import type { AvailabilityEntry } from "@/app/lib/flexible-schedule";
+import { attentionHours, type Openings } from "./attention-hours";
+import { spokenHours } from "./schedule-block-form";
 import AgendaDay from "./AgendaDay";
+import { applyAppointmentChange, saveAppointmentChange } from "./appointment-change";
 import PersonalAppointmentNavigation from "./PersonalAppointmentNavigation";
+import ReservationFilters from "./ReservationFilters";
 import PersonalCalendarFilters from "./PersonalCalendarFilters";
-import { appointmentsInPeriod, filterPersonalAppointments, type AppointmentStatusFilter } from "./personal-appointment-filter";
+import { appointmentsInPeriod, filterBusinessEvents, filterPersonalAppointments, noOriginFilters, type OriginFilters, type AppointmentStatusFilter } from "./personal-appointment-filter";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
-import { isGroupSession, calendarEvents, eventRelatedName, businessName, compactTime, dayLength, serviceName, tones, toneFor, type Appointment, type Block } from "./agenda-events";
+import { dateFormat, t } from "@/app/lib/i18n";
+import { isGroupSession, calendarEvents, eventRelatedName, businessName, clockTime, dayLength, serviceName, tones, toneFor, type Appointment, type AppointmentChange, type StatusResult, type Block } from "./agenda-events";
 
-const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dateLabel = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const monthLabel = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const weekLabel = dateFormat({ day: "numeric", month: "long", timeZone: "UTC" });
+const dateLabel = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-async function loadAppointments(params: URLSearchParams) {
-    const appointments: Appointment[] = [];
-
-    for (let page = 1; ; page++) {
-        params.set("page", String(page));
-        const result = await apiGet<{ appointments: Appointment[]; pagination: Pagination }>(`/api/v1/appointment?${params}`);
-        if (!result.ok) return result;
-        appointments.push(...result.data.appointments);
-        if (!result.data.pagination.hasNextPage) return { ok: true as const, data: appointments };
-    }
-}
-
-type CalendarProps =
+type CalendarProps = (
     | { mode: "personal" }
-    | { mode: "business"; ownerId: number; businessId: number; onManageAvailability: () => void };
+    | { mode: "business"; ownerId: number; businessId: number; title?: string; /** Reservas is only the list, so a picked date opens in Agenda. */ onOpenDay?: (day: string) => void;
+        /** Dentro de otro panel, que ya pone el borde. */ bare?: boolean; /** Cambia cuando hay que volver a consultar. */ refresh?: number;
+        /** El día y la vista quedan en la dirección. Mis citas siempre los recuerda. */ remember?: boolean;
+        /** Empieza una cita en la hora o el período que se tocó. */ onCreate?: CreateAt; /** Cita que se abre al llegar. */ openId?: number;
+        onDayChange?: (day: string) => void; /** Una cita cambió. */ onChange?: () => void }) & { initialView?: "month" | "week" | "day" | "list"; initialDay?: string };
 
-const control = "inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600";
+const viewPlaces = { month: "mes", week: "semana", day: "dia", list: "lista" };
+
+const card = "rounded-card border border-line bg-surface shadow-card";
+const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-700";
+const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-surface px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
 export default function AppointmentCalendar(props: CalendarProps) {
     const personal = props.mode === "personal";
     const ownerId = personal ? undefined : props.ownerId;
     const businessId = personal ? undefined : props.businessId;
-    const title = personal ? "Mis citas" : "Agenda del negocio";
-    const Heading = personal ? "h1" : "h2";
+    const refresh = personal ? 0 : props.refresh ?? 0;
+    const title = personal ? t("Mis citas") : props.title ?? t("Agenda");
     const today = calendarDate(new Date());
-    const [selected, setSelected] = useState(today);
-    const [view, setView] = useState<"month" | "week" | "day" | "list">("month");
+    const remember = personal || props.remember;
+    const [selected, setSelected] = useUrlPlace<string>(remember ? "dia" : null, "day", props.initialDay ?? today);
+    const [view, setView] = useUrlPlace(remember && props.initialView !== "list" ? "vista" : null, viewPlaces, props.initialView ?? "month");
+    const [choosingDate, setChoosingDate] = useState(false);
+    const dateTrigger = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<AppointmentStatusFilter>("all");
+    const [originFilters, setOriginFilters] = useState<OriginFilters>(noOriginFilters);
     const moveFocus = useRef(false);
     const selectedDayButton = useRef<HTMLButtonElement>(null);
-    const backButton = useRef<HTMLButtonElement>(null);
+    const gridHelp = useId();
 
     useEffect(() => {
         if (!moveFocus.current) return;
         moveFocus.current = false;
-        const target = view === "month" ? selectedDayButton.current : backButton.current;
-        target?.focus({ preventScroll: true });
+        if (view === "month") selectedDayButton.current?.focus({ preventScroll: true });
+        // The day or week that was pressed is gone; the switcher keeps its own focus.
+        else if (document.activeElement === document.body) dateTrigger.current?.focus({ preventScroll: true });
     }, [view]);
 
     const monthKey = selected.slice(0, 7);
@@ -67,13 +80,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
     const to = calendarInstant(dayKey(new Date(+days[days.length - 1] + dayLength)), "00:00").toISOString();
 
     const scope = `${props.mode}:${ownerId ?? "mine"}:${businessId ?? "mine"}:${from}`;
-    const [snapshot, setSnapshot] = useState<{ scope: string; appointments: Appointment[]; blocks: Block[]; entries: AvailabilityEntry[] } | null>(null);
+    const [snapshot, setSnapshot] = useState<{ scope: string; appointments: Appointment[]; blocks: Block[]; openings: Openings } | null>(null);
     const [failure, setFailure] = useState<{ scope: string; message: string; status?: number } | null>(null);
     const data = snapshot?.scope === scope ? snapshot : null;
     const loadError = failure?.scope === scope
-        ? personal && failure.status === 401 ? "Inicia sesión para consultar tus citas." : failure.message
+        ? personal && failure.status === 401 ? t("Inicia sesión para consultar tus citas.") : failure.message
         : "";
-    const [actionError, setActionError] = useState<{ id: number; message: string } | null>(null);
     const [saving, setSaving] = useState<number | null>(null);
     const [retry, setRetry] = useState(0);
     const mutating = useRef(false);
@@ -89,29 +101,33 @@ export default function AppointmentCalendar(props: CalendarProps) {
         } else {
             params.set("ownerId", String(ownerId));
             params.set("businessId", String(businessId));
+            params.set("business", "true");
         }
         const blockParams = new URLSearchParams({ businessId: String(businessId), from: calendarDate(new Date(from)), to: calendarDate(new Date(to)) });
         Promise.all([
             loadAppointments(params),
             personal
-                ? Promise.resolve({ ok: true as const, data: { blocks: [], entries: [] } })
-                : apiGet<{ blocks: Block[]; entries: AvailabilityEntry[] }>(`/api/v1/business-schedule?${blockParams}`)
+                ? Promise.resolve({ ok: true as const, data: { blocks: [], entries: [], venues: [], weekly: [], dated: [] } })
+                : apiGet<{ blocks: Block[] } & Openings>(`/api/v1/business-schedule?${blockParams}`)
         ]).then(([appointments, blocks]) => {
             if (!active) return;
             if (!appointments.ok) setFailure({ scope, message: appointments.message, status: appointments.status });
             else if (!blocks.ok) setFailure({ scope, message: blocks.message, status: blocks.status });
             else {
                 setFailure(null);
-                setSnapshot({ scope, appointments: appointments.data, blocks: blocks.data.blocks, entries: blocks.data.entries });
+                setSnapshot({ scope, appointments: appointments.data, blocks: blocks.data.blocks, openings: blocks.data });
             }
         });
         return () => { active = false; };
-    }, [personal, ownerId, businessId, from, to, scope, retry]);
+    }, [personal, ownerId, businessId, from, to, scope, retry, refresh]);
 
     const byDay = new Map<string, Appointment[]>();
     const filtered = personal ? filterPersonalAppointments(data?.appointments ?? [], query, statusFilter) : data?.appointments ?? [];
-    const hasFilters = personal && (query.trim() !== "" || statusFilter !== "all");
-    for (const appointment of calendarEvents(filtered, data?.entries ?? [], personal)) {
+    /** Reservas filtra lo que ya cargó; las vistas de calendario siempre muestran todo. */
+    const reservations = !personal && view === "list";
+    const hasFilters = (personal || reservations) && (query.trim() !== "" || statusFilter !== "all" || reservations && Object.values(originFilters).some(value => value !== "all"));
+    const events = calendarEvents(filtered, data?.openings.entries ?? [], personal);
+    for (const appointment of reservations ? filterBusinessEvents(events, query, statusFilter, originFilters) : events) {
         const key = calendarDate(new Date(appointment.dueDate));
         const items = byDay.get(key) ?? [];
         items.push(appointment);
@@ -124,6 +140,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
         const end = new Date(+start + dayLength);
         return (data?.blocks ?? []).filter(block => new Date(block.startsAt) < end && new Date(block.endsAt) > start);
     };
+    const hoursForDay = (key: string) => personal || !data ? [] : attentionHours(key, data.openings, blocksForDay(key), today);
     const selectedBlocks = blocksForDay(selected);
     const weekStart = +selectedDate - ((selectedDate.getUTCDay() + 6) % 7) * dayLength;
     const week = Array.from({ length: 7 }, (_, i) => new Date(weekStart + i * dayLength));
@@ -138,11 +155,12 @@ export default function AppointmentCalendar(props: CalendarProps) {
     function clearFilters() {
         setQuery("");
         setStatusFilter("all");
+        setOriginFilters(noOriginFilters);
     }
 
     function selectDay(day: string) {
-        setActionError(null);
         setSelected(day);
+        if (!personal) props.onDayChange?.(day);
     }
 
     function changeView(next: "month" | "week" | "day" | "list") {
@@ -161,149 +179,178 @@ export default function AppointmentCalendar(props: CalendarProps) {
         else selectDay(dayKey(new Date(+selectedDate + offset * dayLength * (view === "week" ? 7 : 1))));
     }
 
-    async function updateStatus(appointment: Appointment, status: string) {
-        if (personal || mutating.current || appointment.id <= 0) return false;
+    async function updateStatus(appointment: Appointment, status: string, change?: AppointmentChange): Promise<ApiResult<StatusResult>> {
+        // The client can only cancel; every other status belongs to the business.
+        if ((personal && status !== "cancelled") || mutating.current || appointment.id <= 0)
+            return { ok: false, data: null, code: null, status: 400, message: t("Espera a que termine el cambio anterior e inténtalo de nuevo.") };
         mutating.current = true;
-        setActionError(null);
         setSaving(appointment.id);
-        const result = await apiPut<{ appointment: { status: string } }>(`/api/v1/appointment/${appointment.id}`, { status });
+        const result = personal ? await apiDelete<StatusResult>(`/api/v1/appointment/${appointment.id}`)
+            : await saveAppointmentChange(appointment, status, change);
         if (result.ok) {
+            // A status filter would remove the cancelled appointment and close its detail without the result.
+            if (statusFilter !== "all" && statusFilter !== result.data.appointment.status) setStatusFilter("all");
             setSnapshot(previous => previous && ({
                 ...previous,
                 appointments: previous.appointments.map(item =>
-                    item.id === appointment.id ? { ...item, status: result.data.appointment.status } : item
+                    item.id === appointment.id ? applyAppointmentChange(item, result.data.appointment.status, change?.slot) : item
                 )
             }));
             // PUT returns the reservation, not refreshed aggregate session counts.
             // Reload the authorized calendar so every participant shares current metadata.
             setRetry(value => value + 1);
-        } else setActionError({ id: appointment.id, message: result.message });
+            if (!personal) props.onChange?.();
+        }
         setSaving(null);
         mutating.current = false;
-        return result.ok;
+        return result;
     }
 
+    /** El mes al lado del día: solo números y puntos, sin cuadrícula. */
+    const mini = view === "day" && !personal;
     const monthGrid = (
         <>
-            <MonthGrid className="gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
+            <MonthGrid keyboardHelpId={gridHelp} className={mini ? "gap-0.5" : "gap-px overflow-hidden rounded-xl border border-line bg-line"}>
                 {days.map(day => {
                     const key = dayKey(day);
                     const entries = [
-                        ...blocksForDay(key).map(block => ({ key: `block-${block.id}`, text: "Bloqueo", subtitle: undefined, status: "block" })),
+                        ...blocksForDay(key).map(block => ({ key: `block-${block.id}`, text: t("Bloqueo"), subtitle: undefined, status: "block" })),
                         ...(byDay.get(key) ?? []).map(a => ({
                             key: `appointment-${a.id}`,
-                            text: `${compactTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? " · Sesión grupal" : ""}`,
+                            text: `${clockTime.format(new Date(a.dueDate))} · ${serviceName(a)}${isGroupSession(a) ? ` ${t("· Sesión grupal")}` : ""}`,
                             subtitle: isGroupSession(a) ? eventRelatedName(a, personal) : personal ? businessName(a) : undefined,
-                            status: a.status
+                            status: a.group?.blocked ? "block" : a.status
                         }))
                     ];
                     const dayAppointments = (byDay.get(key) ?? []).length;
+                    const dayPending = (byDay.get(key) ?? []).filter(a => a.status === "pending").length;
                     const dayBlocks = entries.length - dayAppointments;
                     const currentMonth = key.startsWith(monthKey);
+                    const open = hoursForDay(key).map(hour => spokenHours(hour.start, hour.end));
                     return (
                         <button key={key} data-calendar-day={key} type="button"
                             ref={view === "month" && key === selected ? selectedDayButton : undefined}
                             onClick={() => { selectDay(key); changeView("day"); }}
                             aria-current={key === today ? "date" : undefined}
                             aria-pressed={key === selected}
-                            aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}`}
-                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-indigo-700 ${view === "day" ? "min-h-8 justify-center" : "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5"} ${key === selected
-                                ? "border-indigo-200 bg-indigo-50 ring-1 ring-inset ring-indigo-300"
-                                : currentMonth ? "border-white bg-white hover:bg-indigo-50/70" : "border-transparent bg-white/50 text-slate-500 hover:border-indigo-200"}`}>
-                            <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${view === "month" ? "sm:self-end" : ""} ${key === today ? "bg-indigo-700 text-white" : ""}`}>
+                            aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? t("cita") : t("citas")}` : ""}${dayPending ? `, ${dayPending} ${dayPending === 1 ? t("pendiente") : t("pendientes")}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? t("bloqueo") : t("bloqueos")}` : ""}${open.length ? t(", atiendes {join}", { join: open.join(t(" y ")) }) : ""}`}
+                            className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-700 ${mini ? "min-h-11 justify-center gap-0.5! rounded-control" : view === "day" ? "min-h-8 justify-center" : personal ? "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5" : "min-h-20 p-1.5 lg:min-h-28 lg:items-stretch lg:p-2.5"} ${key === selected
+                                ? "border-brand-100 bg-brand-50 ring-1 ring-inset ring-brand-200"
+                                : currentMonth ? "border-surface bg-surface hover:bg-brand-50/70" : `border-transparent text-neutral-500 ${mini ? "bg-surface hover:bg-brand-50/70" : "bg-canvas hover:border-brand-200"}`}`}>
+                            <span className={`flex items-center justify-center rounded-full tabular-nums ${mini ? "size-7 text-sm font-medium" : "size-6 text-xs font-semibold"} ${view !== "month" ? "" : personal ? "sm:self-end" : "lg:self-end"} ${key === today ? "bg-brand-700 text-on-brand" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
-                            <span className={`flex max-w-full items-center gap-0.5 ${view === "month" ? "sm:hidden" : ""}`} aria-hidden="true">
-                                {entries.slice(0, 3).map(entry => <span key={entry.key} className={`${view === "day" ? "size-1" : "size-1.5"} rounded-full ${toneFor(entry.status).dot}`} />)}
+                            <span className={`flex max-w-full items-center gap-0.5 ${view !== "month" ? "" : personal ? "sm:hidden" : "lg:hidden"}`} aria-hidden="true">
+                                {entries.slice(0, 3).map(entry => <span key={entry.key} className={`${view === "day" ? "size-1.5" : "size-2"} rounded-full ${toneFor(entry.status).dot}`} />)}
                             </span>
-                            <span className={view === "month" ? "hidden min-w-0 space-y-1 sm:block" : "hidden"} aria-hidden="true">
+                            {open.length > 0 && view === "month" && <span className={`h-1 w-5 rounded-full bg-brand-300 ${personal ? "sm:hidden" : "lg:hidden"}`} aria-hidden="true" />}
+                            <span className={view !== "month" ? "hidden" : `hidden min-w-0 space-y-1 ${personal ? "sm:block" : "lg:block"}`} aria-hidden="true">
+                                {open.slice(0, 2).map(hours => <span key={hours} className="block rounded bg-brand-50 px-1.5 py-0.5 text-xs leading-tight text-brand-800">{hours}</span>)}
+                                {open.length > 2 && <span className="block px-1.5 text-xs text-brand-800">{t("y {count} más", { count: open.length - 2 })}</span>}
                                 {entries.slice(0, 2).map(entry => (
-                                    <span key={entry.key} className={`block truncate rounded px-1.5 py-1 text-[11px] font-medium leading-tight ${toneFor(entry.status).chip}`}>
+                                    <span key={entry.key} className={`block truncate rounded border px-1.5 py-1 text-xs font-medium leading-tight ${toneFor(entry.status).frame} ${toneFor(entry.status).chip}`}>
+                                        {entry.status === "pending" && <span className="block truncate font-semibold">{t("Pendiente")}</span>}
+                                        {entry.status === "block" && <AppIcon name="block" className="mr-1 inline size-3 shrink-0 stroke-[2.5] align-[-2px]" />}
                                         {entry.subtitle ? (
-                                            <><span className="block truncate">{entry.text}</span><span className="block truncate opacity-90">{entry.subtitle}</span></>
+                                            <><span className="block truncate">{entry.text}</span><span className="block truncate">{entry.subtitle}</span></>
                                         ) : entry.text}
                                     </span>
                                 ))}
-                                {entries.length > 2 && <span className="block px-1 text-[11px] font-semibold text-slate-600">+{entries.length - 2} más</span>}
+                                {entries.length > 2 && <span className="block px-1 text-xs font-semibold text-neutral-600">{t("+{count} más", { count: entries.length - 2 })}</span>}
                             </span>
                         </button>
                     );
                 })}
             </MonthGrid>
+            <CalendarKeyboardHelp hidden id={gridHelp} />
         </>
     );
 
+    const unit = view === "day" ? t("Día") : view === "week" ? t("Semana") : t("Mes");
+    const periodLabel = view === "day" ? dateLabel.format(selectedDate) : view === "week" ? weekLabel.formatRange(week[0], week[6]) : monthLabel.format(month);
+    const dateTriggerButton = <CalendarDateTrigger ref={dateTrigger} icon={!personal} open={choosingDate} onToggle={() => setChoosingDate(open => !open)} label={periodLabel} />;
+    const datePicker = choosingDate && <CalendarDateNavigation selected={selected} trigger={dateTrigger} onCancel={restoreFocus => {
+                    setChoosingDate(false);
+                    if (restoreFocus) dateTrigger.current?.focus();
+                }} onSelect={day => {
+                    setChoosingDate(false);
+                    if (!personal && view === "list" && props.onOpenDay) return props.onOpenDay(day);
+                    selectDay(day);
+                    // A month or a list would not show which day was picked.
+                    if (view === "month" || view === "list") changeView("day");
+                    else dateTrigger.current?.focus();
+                }} />;
+    const bare = !personal && props.bare;
+    const onCreate = personal ? undefined : props.onCreate;
+    const businessToolbar = !personal && <div className="space-y-3">
+        {reservations && <ReservationFilters query={query} onQuery={setQuery} status={statusFilter} onStatus={setStatusFilter} filters={originFilters} onFilters={setOriginFilters} onClear={hasFilters ? clearFilters : undefined} />}
+        <PageToolbar wide={view === "week"} label={view === "list" ? t("Fecha de las reservas") : t("Fecha y vista del calendario")}
+            start={<div className="flex min-w-0 items-center">
+                <button type="button" className={step} aria-label={t("{unit} anterior", { unit })} onClick={() => movePeriod(-1)}><ChevronLeft aria-hidden="true" className="size-4" /></button>
+                <p aria-live="polite" className="min-w-0 text-base font-semibold text-ink">{dateTriggerButton}</p>
+                <button type="button" className={step} aria-label={t("{unit} siguiente", { unit })} onClick={() => movePeriod(1)}><ChevronRight aria-hidden="true" className="size-4" /></button>
+            </div>}
+            center={view !== "list" && <ViewSwitcher label={t("Vista del calendario")} value={view} onChange={changeView} list={false} />}
+            end={<button type="button" className={calendarControl} onClick={() => selectDay(today)}>{t("Hoy")}</button>} />
+        {datePicker && <div className="relative top-3">{datePicker}</div>}
+    </div>;
+
     return (
-        <section lang="es" aria-label={title}
-            className="rounded-2xl border border-indigo-100 bg-[#fafafd] shadow-sm">
-            <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-indigo-100 bg-white px-4 py-4 sm:px-6">
+        <section aria-label={title}
+            className={`relative min-w-0 ${personal ? card : bare ? "" : "space-y-4"}`}>
+            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-card border-b border-neutral-100 bg-surface px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-indigo-100 p-2.5 text-indigo-700">
+                    <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700">
                         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
                             <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2" />
                         </svg>
                     </span>
                     <div>
-                        <Heading id={personal ? "personal-calendar-title" : "owner-calendar-title"} tabIndex={-1} className="text-lg font-bold text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600">{title}</Heading>
-                        <p className="text-xs text-slate-600">Hora de Costa Rica</p>
+                        <h1 id="personal-calendar-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">{title}</h1>
+                        <p className="text-xs text-neutral-600">{t("Hora de Costa Rica")}</p>
                     </div>
                 </div>
-                {props.mode === "business" ? (
-                    <button type="button" onClick={props.onManageAvailability}
-                        className="rounded-lg bg-indigo-700 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
-                        Gestionar horarios
-                    </button>
-                ) : (
-                    <Link href="/explore" className={control}>Explorar servicios</Link>
-                )}
-            </header>
+                <Link href="/explore" className={control}>{t("Explorar servicios")}</Link>
+            </header>}
 
-            <div className="p-2.5 sm:p-4">
-                {personal && <PersonalAppointmentNavigation onSelect={appointment => {
+            {!personal && !bare && businessToolbar}
+            <div className={`px-3 pb-4 sm:px-5 sm:pb-5 ${personal ? "" : "agenda-body"} ${!personal && !bare ? `${card} pt-4 sm:pt-5` : ""}`}>
+                {personal && <div className="pt-4"><PersonalAppointmentNavigation onSelect={appointment => {
                     clearFilters();
                     selectDay(calendarDate(new Date(appointment.dueDate)));
                     changeView("day");
-                    requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
-                }} />}
-                <CalendarToolbar label={view === "day" ? dateLabel.format(selectedDate) : view === "week" ? `${dateLabel.format(week[0])} – ${dateLabel.format(week[6])}` : monthLabel.format(month)}
-                    unit={view === "day" ? "Día" : view === "week" ? "Semana" : "Mes"} onMove={movePeriod} onToday={() => selectDay(today)}>
-                    <div aria-label="Vista del calendario" className="flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
-                        {([["day", "Día"], ["week", "Semana"], ["month", "Mes"], ["list", "Lista"]] as const).map(([value, label]) =>
-                            <button key={value} type="button" aria-pressed={view === value} onClick={() => changeView(value)}
-                                className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-600 aria-pressed:text-indigo-800 aria-pressed:bg-white aria-pressed:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600">{label}</button>)}
-                    </div>
-                </CalendarToolbar>
-                <CalendarDateNavigation selected={selected} onSelect={day => {
-                    selectDay(day);
-                    requestAnimationFrame(() => document.getElementById(personal ? "personal-calendar-title" : "owner-calendar-title")?.focus({ preventScroll: true }));
-                }} />
+                    requestAnimationFrame(() => dateTrigger.current?.focus({ preventScroll: true }));
+                }} /></div>}
+                {personal ? <>
+                    <CalendarToolbar label={dateTriggerButton} unit={unit} onMove={movePeriod} onToday={() => selectDay(today)}>
+                        <ViewSwitcher label={t("Vista del calendario")} value={view} onChange={changeView} />
+                    </CalendarToolbar>
+                    {datePicker}
+                </> : props.bare && <div className="pt-4 pb-3 sm:pt-5">{businessToolbar}</div>}
                 {personal && <PersonalCalendarFilters query={query} status={statusFilter} onQuery={setQuery} onStatus={setStatusFilter}
                     onClear={clearFilters} count={visibleCount} total={visibleTotal} />}
-                {view !== "month" && <button ref={backButton} type="button" onClick={() => changeView("month")}
-                    className={`${control} mb-3 min-h-11`}>← Volver al calendario</button>}
 
-                {(loading || loadError) && <RequestFeedback loading="Cargando agenda…" error={loadError && `No se pudo cargar la agenda. ${loadError}`}
+                {(loading || loadError) && <RequestFeedback loading={t("Cargando agenda…")} error={loadError && t("No se pudo cargar la agenda. {loadError}", { loadError })}
                     successFocusId={personal ? "personal-calendar-title" : "owner-calendar-title"}
                     onRetry={() => { setSnapshot(null); setFailure(null); setRetry(n => n + 1); }} />}
-                {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>Iniciar sesión</Link>}
+                {personal && failure?.scope === scope && failure.status === 401 && <Link href="/login" className={`${control} mt-3`}>{t("Iniciar sesión")}</Link>}
 
-                {!loading && !loadError && (view === "list" ? <section aria-label="Agenda mensual en lista" className="space-y-3">
-                    <p className="text-sm text-slate-600">Citas y sesiones del mes seleccionado. Abre una fila para ver sus detalles.{!personal && " También se muestran los bloqueos del negocio."}</p>
-                    <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
-                        saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} />
-                </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} selected={selected}
+                {!loading && !loadError && (view === "list" ? <section aria-label={t("Agenda mensual en lista")} className="space-y-3">
+                                        <AppointmentList days={listDays} byDay={byDay} blocksForDay={personal || hasFilters ? undefined : blocksForDay} personal={personal} filtered={hasFilters}
+                        saving={saving} updateStatus={updateStatus} />
+                </section> : view === "week" ? <WeekView days={week} byDay={byDay} blocksForDay={blocksForDay} hoursForDay={hoursForDay} selected={selected}
                     onSelect={day => { selectDay(day); changeView("day"); }} loading={loading} personal={personal} filtered={hasFilters}
-                    saving={saving} actionError={actionError} updateStatus={personal ? undefined : updateStatus} /> : view === "day" ? (
+                    saving={saving} updateStatus={updateStatus} onCreate={onCreate} /> : view === "day" ? (
                     <AgendaDay key={selected} day={selected} title={dateLabel.format(selectedDate)} appointments={appointments}
-                        blocks={selectedBlocks} loading={loading} loadError={loadError} actionError={actionError}
-                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={personal ? undefined : updateStatus}
+                        blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError}
+                        saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus} onCreate={onCreate} openId={personal ? undefined : props.openId}
                         calendar={
-                            <section aria-label="Calendario mensual" className="rounded-xl border border-slate-200 bg-white p-3">
-                                <div className="mb-2 flex items-center justify-between gap-1">
-                                    <h4 className="text-xs font-bold text-slate-900 first-letter:uppercase">{monthLabel.format(month)}</h4>
-                                    <div className="flex text-sm text-slate-700">
-                                        <button type="button" aria-label="Mes anterior" onClick={() => moveMonth(-1)} className="rounded px-2 py-1 hover:bg-indigo-50">‹</button>
-                                        <button type="button" aria-label="Mes siguiente" onClick={() => moveMonth(1)} className="rounded px-2 py-1 hover:bg-indigo-50">›</button>
+                            <section aria-label={t("Calendario mensual")} className="rounded-xl border border-line bg-surface p-3">
+                                <div className="flex items-center justify-between gap-1">
+                                    <h4 className={`font-bold text-neutral-900 first-letter:uppercase ${personal ? "text-xs" : "text-sm xl:pl-2"}`}>{monthLabel.format(month)}</h4>
+                                    <div className="flex text-sm text-neutral-700">
+                                        <button type="button" aria-label={t("Mes anterior")} onClick={() => moveMonth(-1)} className={step}><ChevronLeft aria-hidden="true" className="size-[1.125rem]" /></button>
+                                        <button type="button" aria-label={t("Mes siguiente")} onClick={() => moveMonth(1)} className={step}><ChevronRight aria-hidden="true" className="size-[1.125rem]" /></button>
                                     </div>
                                 </div>
                                 {monthGrid}
@@ -315,11 +362,13 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         {monthGrid}
                     </>
                 ))}
-                    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 px-1 pb-1 text-xs text-slate-700">
-                        {[tones.confirmed, tones.pending, { ...tones.cancelled, label: "Cancelada o rechazada" }, ...(!personal ? [tones.block] : [])].map(tone => (
+                    {/* The list writes the status on every row, so it needs no color key. */}
+                    {view !== "list" && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 px-1 text-xs text-neutral-700">
+                        {!personal && <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-sm bg-brand-50 ring-1 ring-brand-300" />{t("Horario de atención")}</span>}
+                        {[tones.confirmed, tones.pending, { ...tones.cancelled, label: t("Cancelada o rechazada") }, ...(!personal ? [tones.block] : [])].map(tone => (
                             <span key={tone.label} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${tone.dot}`} />{tone.label}</span>
                         ))}
-                    </div>
+                    </div>}
             </div>
         </section>
     );

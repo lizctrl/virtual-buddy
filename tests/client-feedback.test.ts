@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppointmentCalendar from "@/app/components/dashboard/AppointmentCalendar";
 import NotificationsPage from "@/app/(app)/notifications/page";
+import NotificationCenter from "@/app/components/notifications/NotificationCenter";
 import BusinessModeration from "@/app/components/dashboard/BusinessModeration";
 import BusinessLocation from "@/app/components/dashboard/BusinessLocation";
 import { profileFields } from "@/app/lib/profile-form";
@@ -14,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("VB-23 client recovery states", () => {
     it("does not expose moderation actions or a false empty result before an authorized read", () => {
-        const html = renderToStaticMarkup(createElement(BusinessModeration, { businessId: 1, businessName: "QA" }));
+        const html = renderToStaticMarkup(createElement(BusinessModeration, { businessId: 1, businessName: "QA", ownerId: 1, onNew() {}, onOpen() {} }));
         expect(html).toContain('aria-busy="true"');
         expect(html).toContain("Cargando clientes…");
         expect(html).toContain('role="status"');
@@ -40,7 +41,7 @@ describe("VB-23 client recovery states", () => {
         expect(html).not.toContain("Horario del día");
     });
     it("does not present a zero-notification result while loading", () => {
-        const html = renderToStaticMarkup(createElement(NotificationsPage));
+        const html = renderToStaticMarkup(createElement(NotificationCenter, { userId: 1, path: "/notifications" }, createElement(NotificationsPage)));
         expect(html).toContain("Cargando notificaciones…");
         expect(html).not.toContain("Todavía no tienes avisos");
         expect(html).not.toContain("0 avisos");
@@ -78,14 +79,14 @@ describe("VB-23 venue editing", () => {
         expect(venueDraftError({ name: "x".repeat(100), address: "x".repeat(500), information: "x".repeat(500) })).toBeNull();
         expect(venueDraftError({ name: "  Sede  ", address: "  ", information: "" })).toBeNull();
     });
-    it("renders an inline editor without a nested form or accidental submit buttons", () => {
+    it("renders an editor window without a nested form or accidental submit buttons", () => {
         const html = renderToStaticMarkup(createElement("form", null, createElement(VenueEditor, {
             endpoint: "/api/v1/business-schedule/venues?businessId=1", onSave() {}, onClose() {}
         })));
         expect((html.match(/<form/g) ?? [])).toHaveLength(1);
         expect((html.match(/<button type="button"/g) ?? [])).toHaveLength(2);
         expect(html).toContain('aria-busy="false"');
-        expect(html).toContain("No incluyas contraseñas ni enlaces privados.");
+        expect(html).toContain("No pongas contraseñas ni enlaces privados.");
         expect(html).not.toContain('role="alert"');
         expect(html).not.toContain('aria-invalid="true"');
     });

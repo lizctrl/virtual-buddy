@@ -1,0 +1,29 @@
+.bar {
+    display: grid;
+    margin: 0 16px 8px;
+    min-width: 0;
+    border: 1px solid var(--app-field);
+    border-radius: var(--app-radius-control);
+    background: var(--app-surface);
+    color: var(--app-ink);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 3%);
+}
+.search { position: relative; min-width: 0; }
+.search > div, .selection > div { min-width: 0; }
+.search input, .selection select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    border: 0;
+    background-color: transparent;
+    font-size: 0.875rem;
+}
+.search input { padding-left: 2.25rem; padding-right: 2.75rem; }
+.search input::-webkit-search-cancel-button { display: none; }
+.selection { min-width: 0; border-top: 1px solid var(--app-line); }
+.selection select { text-overflow: ellipsis; }
+.icon { pointer-events: none; position: absolute; top: 14px; left: 12px; width: 16px; height: 16px; color: var(--app-muted); }
+.clear { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; color: var(--app-muted); border-radius: 999px; }
+.clear svg { width: 16px; height: 16px; }
+.clear:hover { color: var(--app-brand); background: var(--app-brand-soft); }
+.clear:focus-visible { outline: 2px solid var(--app-brand); outline-offset: -3px; }

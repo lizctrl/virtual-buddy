@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 export type PublicShareTarget = { kind: "business" | "service"; id: number; name: string };
 export type PublicShareData = { title: string; text: string; url: string };
 
@@ -9,8 +10,8 @@ export function publicShareData(target: PublicShareTarget, origin: string): Publ
         if (!["http:", "https:"].includes(base.protocol) || base.username || base.password) return null;
         const path = target.kind === "business" ? "businesses" : "services";
         return {
-            title: `${target.name} · Virtual Buddy`,
-            text: target.kind === "business" ? `Conoce ${target.name} y consulta sus servicios.` : `Consulta los horarios de ${target.name} y reserva tu cita.`,
+            title: t("{name} · Virtual Buddy", { name: target.name }),
+            text: target.kind === "business" ? t("Conoce {name} y consulta sus servicios.", { name: target.name }) : t("Consulta los horarios de {name} y reserva tu cita.", { name: target.name }),
             url: `${base.origin}/${path}/${target.id}`
         };
     } catch {
