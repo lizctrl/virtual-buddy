@@ -16,10 +16,11 @@ import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import Select from "@/app/components/ui/Select";
 import { calendarDate } from "@/app/lib/calendar";
 import { dayTitle, notificationKinds, type NotificationKind } from "@/app/lib/notifications";
+import { t } from "@/app/lib/i18n";
 import { useUrlPlace } from "@/app/lib/url-place";
 
 const scopes = { all: "todas", personal: "personales", business: "negocios" };
-const scopeLabels = { all: "Todas", personal: "Personales", business: "Mis negocios" };
+const scopeLabels = { get all() { return t("Todas"); }, get personal() { return t("Personales"); }, get business() { return t("Mis negocios"); } };
 const views = { inbox: "bandeja", unread: "sin-leer", archived: "archivadas" };
 const kindPlaces: Record<"all" | NotificationKind, string> = { all: "todos", booking: "nuevas", scheduled: "agendadas", confirmed: "confirmadas", cancelled: "canceladas", rescheduled: "reprogramadas", updated: "actualizadas", other: "otras" };
 
@@ -33,7 +34,7 @@ function Empty({ icon: Icon, title, text, children }: { icon: LucideIcon; title:
 }
 
 function Loading() {
-    return <div role="status"><span className="sr-only">Cargando notificaciones…</span>
+    return <div role="status"><span className="sr-only">{t("Cargando notificaciones…")}</span>
         <div aria-hidden="true" className="divide-y divide-line rounded-card border border-line bg-surface motion-safe:animate-pulse">{[0, 1, 2, 3].map(row => <div key={row} className="flex gap-3 p-4">
             <span className="size-10 shrink-0 rounded-control bg-neutral-100" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded bg-neutral-100" /><span className="block h-3 w-3/5 rounded bg-neutral-100" /><span className="block h-3 w-1/3 rounded bg-neutral-100" /></span></div>)}</div></div>;
 }
@@ -91,7 +92,7 @@ export default function NotificationsPage() {
         setLoadingMore(true);
         const result = await load(params.toString());
         setLoadingMore(false);
-        if (!result.ok) return void showFailure("No pudimos cargar más notificaciones", result);
+        if (!result.ok) return void showFailure(t("No pudimos cargar más notificaciones"), result);
         const { notifications, pagination } = result.data;
         setPages(previous => ({ key, ids: [...(previous?.key === key ? previous.ids : []), ...notifications.map(row => row.id)], hasMore: pagination.hasNextPage }));
         requestAnimationFrame(() => { if (notifications[0]) document.getElementById(`notice-${notifications[0].id}`)?.focus(); });
@@ -109,9 +110,9 @@ export default function NotificationsPage() {
         if (!await change(ids, next)) return document.getElementById(`notice-${ids[0]}`)?.focus({ preventScroll: true });
         setChosen(new Set());
         const many = ids.length > 1;
-        if (next.archived === undefined) return void showToast(`¡${many ? "Notificaciones marcadas" : "Notificación marcada"} como ${next.read ? "" : "no "}leída${many ? "s" : ""}!`);
-        const title = next.archived ? many ? `¡${ids.length} notificaciones archivadas!` : "¡Notificación archivada!" : many ? `¡${ids.length} notificaciones de vuelta en la bandeja!` : "¡De vuelta en la bandeja!";
-        if (await showToast(title, { action: "Deshacer" })) void change(ids, { archived: !next.archived });
+        if (next.archived === undefined) return void showToast(next.read ? many ? t("¡Notificaciones marcadas como leídas!") : t("¡Notificación marcada como leída!") : many ? t("¡Notificaciones marcadas como no leídas!") : t("¡Notificación marcada como no leída!"));
+        const title = next.archived ? many ? t("¡{count} notificaciones archivadas!", { count: ids.length }) : t("¡Notificación archivada!") : many ? t("¡{count} notificaciones de vuelta en la bandeja!", { count: ids.length }) : t("¡De vuelta en la bandeja!");
+        if (await showToast(title, { action: t("Deshacer") })) void change(ids, { archived: !next.archived });
     }
     function archive(ids: number[], archived: boolean) {
         // La fila desaparece: el foco sigue en la lista.
@@ -139,62 +140,61 @@ export default function NotificationsPage() {
     const allChosen = list.length > 0 && selected.length === list.length;
 
     return <PageLayout className="space-y-5!">
-        <PageHeader id="notifications-title" title="Notificaciones" description={manages ? "Mantente al día con tus citas y negocios." : "Mantente al día con tus citas."}
+        <PageHeader id="notifications-title" title={t("Notificaciones")} description={manages ? t("Mantente al día con tus citas y negocios.") : t("Mantente al día con tus citas.")}
             secondaryActions={inbox && <>
-                <p role="status" className="text-sm text-muted max-sm:w-full">{unread ? `${unread} sin leer` : "Todo leído"}</p>
-                {unread > 0 && <button type="button" className={panelSecondary} onClick={() => void change("all", { read: true }).then(saved => { if (saved) void showToast("¡Notificaciones marcadas como leídas!"); })}>
-                    <AppIcon name="success" className="size-4 shrink-0" />Marcar todas como leídas</button>}
-                <ActionsMenu bordered label="Más opciones de notificaciones" actions={[view === "archived" ? { label: "Volver a la bandeja", run: filter(() => setView("inbox")) } : { label: "Ver archivadas", run: filter(() => setView("archived")) }]} />
+                <p role="status" className="text-sm text-muted max-sm:w-full">{unread ? t("{unread} sin leer", { unread }) : t("Todo leído")}</p>
+                {unread > 0 && <button type="button" className={panelSecondary} onClick={() => void change("all", { read: true }).then(saved => { if (saved) void showToast(t("¡Notificaciones marcadas como leídas!")); })}>
+                    <AppIcon name="success" className="size-4 shrink-0" />{t("Marcar todas como leídas")}</button>}
+                <ActionsMenu bordered label={t("Más opciones de notificaciones")} actions={[view === "archived" ? { label: t("Volver a la bandeja"), run: filter(() => setView("inbox")) } : { label: t("Ver archivadas"), run: filter(() => setView("archived")) }]} />
             </>} />
 
-        {inbox && <PageToolbar label="Filtrar notificaciones"
-            start={manages && <div role="group" aria-label="Qué notificaciones ver" className="flex min-w-0 gap-1 max-sm:w-full">{(Object.keys(scopes) as (keyof typeof scopes)[]).map(item => <button key={item} type="button" aria-pressed={scope === item}
+        {inbox && <PageToolbar label={t("Filtrar notificaciones")}
+            start={manages && <div role="group" aria-label={t("Qué notificaciones ver")} className="flex min-w-0 gap-1 max-sm:w-full">{(Object.keys(scopes) as (keyof typeof scopes)[]).map(item => <button key={item} type="button" aria-pressed={scope === item}
                 onClick={filter(() => { setScope(item); setBusinessId(""); })} className={`${panelFilter} whitespace-nowrap max-sm:flex-1 max-sm:justify-center max-sm:px-1.5`}>{scopeLabels[item]}
-                {inbox.unread[item === "all" ? "total" : item] > 0 && <span className={`${panelCount} max-[28rem]:hidden`}>{inbox.unread[item === "all" ? "total" : item]}<span className="sr-only"> sin leer</span></span>}</button>)}</div>}
+                {inbox.unread[item === "all" ? "total" : item] > 0 && <span className={`${panelCount} max-[28rem]:hidden`}>{inbox.unread[item === "all" ? "total" : item]}<span className="sr-only"> {t("sin leer")}</span></span>}</button>)}</div>}
             end={<>
                 <div className="relative min-w-0 flex-1 basis-24 max-[22rem]:basis-full sm:w-48 sm:flex-none"><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-                    <input type="search" aria-label="Buscar notificaciones" placeholder="Buscar…" maxLength={100} value={text} onChange={event => { setChosen(new Set()); setText(event.target.value); }}
+                    <input type="search" aria-label={t("Buscar notificaciones")} placeholder={t("Buscar…")} maxLength={100} value={text} onChange={event => { setChosen(new Set()); setText(event.target.value); }}
                         className="min-h-(--app-control) w-full min-w-0 rounded-control border border-field bg-surface pr-2 pl-9 text-sm text-ink outline-none hover:border-neutral-500 focus:border-brand focus:ring-3 focus:ring-brand/20" /></div>
-                {view !== "archived" && <button type="button" aria-pressed={view === "unread"} onClick={filter(() => setView(view === "unread" ? "inbox" : "unread"))} className={`${panelFilter} whitespace-nowrap max-sm:px-2`}>Sin leer</button>}
+                {view !== "archived" && <button type="button" aria-pressed={view === "unread"} onClick={filter(() => setView(view === "unread" ? "inbox" : "unread"))} className={`${panelFilter} whitespace-nowrap max-sm:px-2`}>{t("Sin leer")}</button>}
                 <div ref={filterRoot} onKeyDown={filterKeys} className="relative">
                     <button ref={filterTrigger} type="button" aria-expanded={showFilters} aria-controls="notification-filters" onClick={() => setShowFilters(!showFilters)} className={panelSecondary}>
-                        <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">Filtros</span>{active > 0 && <span className="rounded-full bg-brand-soft px-1.5 text-xs leading-5 text-brand-strong tabular-nums">{active}<span className="sr-only"> activos</span></span>}</button>
+                        <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">{t("Filtros")}</span>{active > 0 && <span className="rounded-full bg-brand-soft px-1.5 text-xs leading-5 text-brand-strong tabular-nums">{active}<span className="sr-only"> {t("activos")}</span></span>}</button>
                     <div id="notification-filters" hidden={!showFilters} className="absolute top-full right-0 z-30 mt-2 w-64 space-y-2 rounded-card border border-line bg-raised p-3 shadow-popover">
-                        {businesses.length > 1 && <Select aria-label="Negocio" value={businessId} className="w-full text-sm" options={[{ label: "Todos los negocios", value: "" }, ...businesses.map(({ id, name }) => ({ label: name, value: String(id) }))]}
+                        {businesses.length > 1 && <Select aria-label={t("Negocio")} value={businessId} className="w-full text-sm" options={[{ label: t("Todos los negocios"), value: "" }, ...businesses.map(({ id, name }) => ({ label: name, value: String(id) }))]}
                             onChange={event => filter(() => setBusinessId(event.target.value))()} />}
-                        <Select aria-label="Tipo de notificación" value={kind} className="w-full text-sm" options={[{ label: "Todos los tipos", value: "all" }, ...Object.entries(notificationKinds).map(([value, label]) => ({ value, label }))]}
+                        <Select aria-label={t("Tipo de notificación")} value={kind} className="w-full text-sm" options={[{ label: t("Todos los tipos"), value: "all" }, ...Object.entries(notificationKinds).map(([value, label]) => ({ value, label }))]}
                             onChange={event => filter(() => setKind(event.target.value as NotificationKind | "all"))()} />
                     </div>
                 </div>
-                <button type="button" aria-pressed={selecting} disabled={!list.length && !selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)} title={selecting ? "Terminar la selección" : "Seleccionar varias"}
-                    className={`${panelFilter} border-line`}><ListChecks aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">{selecting ? "Listo" : "Seleccionar"}</span></button>
+                <button type="button" aria-pressed={selecting} disabled={!list.length && !selecting} onClick={() => selecting ? stopSelecting() : setSelecting(true)} title={selecting ? t("Terminar la selección") : t("Seleccionar varias")}
+                    className={`${panelFilter} border-line`}><ListChecks aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">{selecting ? t("Listo") : t("Seleccionar")}</span></button>
             </>} />}
 
-        {view === "archived" && <p className="flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">Estás viendo las archivadas. Sus citas no cambiaron.
-            <button type="button" onClick={filter(() => setView("inbox"))} className="min-h-11 rounded font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">Volver a la bandeja</button></p>}
+        {view === "archived" && <p className="flex flex-wrap items-center gap-x-2 text-sm text-neutral-700">{t("Estás viendo las archivadas. Sus citas no cambiaron.")}<button type="button" onClick={filter(() => setView("inbox"))} className="min-h-11 rounded font-medium text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8">{t("Volver a la bandeja")}</button></p>}
 
         <div className="flex min-w-0 items-start gap-5">
             <div className="@container min-w-0 flex-1 space-y-5">
-                {selecting && list.length > 0 && <div role="group" aria-label="Notificaciones seleccionadas" className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3 sm:px-4 ${selected.length ? "sticky top-0 z-20 border border-brand bg-surface py-2 shadow-card" : ""}`}>
+                {selecting && list.length > 0 && <div role="group" aria-label={t("Notificaciones seleccionadas")} className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3 sm:px-4 ${selected.length ? "sticky top-0 z-20 border border-brand bg-surface py-2 shadow-card" : ""}`}>
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink lg:min-h-9"><input type="checkbox" checked={allChosen} ref={input => { if (input) input.indeterminate = selected.length > 0 && !allChosen; }}
-                        onChange={() => setChosen(allChosen ? new Set() : new Set(list.map(row => row.id)))} className="size-[1.125rem] cursor-pointer" />Seleccionar {list.length === 1 ? "la que ves" : `las ${list.length} que ves`}</label>
-                    {selected.length > 0 && <><p role="status" className="text-sm font-semibold text-ink">{selected.length} {selected.length === 1 ? "seleccionada" : "seleccionadas"}</p>
+                        onChange={() => setChosen(allChosen ? new Set() : new Set(list.map(row => row.id)))} className="size-[1.125rem] cursor-pointer" />{list.length === 1 ? t("Seleccionar la que ves") : t("Seleccionar las {count} que ves", { count: list.length })}</label>
+                    {selected.length > 0 && <><p role="status" className="text-sm font-semibold text-ink">{selected.length} {selected.length === 1 ? t("seleccionada") : t("seleccionadas")}</p>
                         <div className="gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-auto sm:flex sm:flex-wrap">
-                            <button type="button" className={panelSecondary} onClick={() => void mark(selected, { read: true })}>Marcar leídas</button>
-                            <button type="button" className={panelSecondary} onClick={() => void mark(selected, { read: false })}>Marcar no leídas</button>
-                            <button type="button" className={panelSecondary} onClick={() => archive(selected, view !== "archived")}>{view === "archived" ? "Devolver" : "Archivar"}</button>
-                            <button type="button" className={`${panelFilter} justify-center`} onClick={() => setChosen(new Set())}>Cancelar</button></div></>}
+                            <button type="button" className={panelSecondary} onClick={() => void mark(selected, { read: true })}>{t("Marcar leídas")}</button>
+                            <button type="button" className={panelSecondary} onClick={() => void mark(selected, { read: false })}>{t("Marcar no leídas")}</button>
+                            <button type="button" className={panelSecondary} onClick={() => archive(selected, view !== "archived")}>{view === "archived" ? t("Devolver") : t("Archivar")}</button>
+                            <button type="button" className={`${panelFilter} justify-center`} onClick={() => setChosen(new Set())}>{t("Cancelar")}</button></div></>}
                 </div>}
 
-                {failure ? <><RequestFeedback loading="Cargando notificaciones…" successFocusId="notifications-title"
-                    error={failure.status === 401 ? "Inicia sesión para ver tus notificaciones." : `No se pudieron cargar las notificaciones. ${failure.message}`}
+                {failure ? <><RequestFeedback loading={t("Cargando notificaciones…")} successFocusId="notifications-title"
+                    error={failure.status === 401 ? t("Inicia sesión para ver tus notificaciones.") : t("No se pudieron cargar las notificaciones. {message}", { message: failure.message })}
                     onRetry={() => query && inbox ? setAttempt(value => value + 1) : refresh()} />
-                    {failure.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}</>
+                    {failure.status === 401 && <Link href="/login" className={panelSecondary}>{t("Iniciar sesión")}</Link>}</>
                     : !loaded ? <Loading />
-                        : !list.length && !hasMore ? view === "archived" && !kind.replace("all", "") && !businessId && !search ? <Empty icon={Inbox} title="No hay notificaciones archivadas" />
-                            : view === "unread" && !active && !search ? <Empty icon={MailCheck} title="Todo leído" text="No tienes notificaciones pendientes de leer." />
-                                : filtered ? <Empty icon={SearchX} title="No encontramos notificaciones"><button type="button" className={panelSecondary} onClick={clear}>Limpiar filtros</button></Empty>
-                                    : <Empty icon={Inbox} title="Estás al día" text="No tienes notificaciones en este momento." />
+                        : !list.length && !hasMore ? view === "archived" && !kind.replace("all", "") && !businessId && !search ? <Empty icon={Inbox} title={t("No hay notificaciones archivadas")} />
+                            : view === "unread" && !active && !search ? <Empty icon={MailCheck} title={t("Todo leído")} text={t("No tienes notificaciones pendientes de leer.")} />
+                                : filtered ? <Empty icon={SearchX} title={t("No encontramos notificaciones")}><button type="button" className={panelSecondary} onClick={clear}>{t("Limpiar filtros")}</button></Empty>
+                                    : <Empty icon={Inbox} title={t("Estás al día")} text={t("No tienes notificaciones en este momento.")} />
                             : <>
                                 {[...days].map(([day, notices]) => <section key={day} aria-labelledby={`notices-${day}`}>
                                     <h2 id={`notices-${day}`} className="mb-2 px-1 text-[0.8125rem] font-medium text-muted">{dayTitle(day, today)}</h2>
@@ -202,7 +202,7 @@ export default function NotificationsPage() {
                                         selecting={selecting} selected={chosen.has(row.id)} onSelect={value => setChosen(previous => { const next = new Set(previous); if (value) next.add(row.id); else next.delete(row.id); return next; })}
                                         onOpen={() => open(row.id)} onRead={read => void mark([row.id], { read })} onArchive={archived => archive([row.id], archived)} />)}</ul>
                                 </section>)}
-                                {hasMore && <div className="text-center"><button type="button" className={panelSecondary} disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Cargando…" : "Mostrar más"}</button></div>}
+                                {hasMore && <div className="text-center"><button type="button" className={panelSecondary} disabled={loadingMore} onClick={() => void more()}>{loadingMore ? t("Cargando…") : t("Mostrar más")}</button></div>}
                             </>}
             </div>
             {detail && <NotificationDetail notice={detail} viewerId={viewerId!} onClose={closeDetail} onRead={read => void mark([detail.id], { read })} onArchive={archived => archive([detail.id], archived)} />}

@@ -18,6 +18,8 @@ model User {
   password  String
   /// light, dark or system. Null: never chosen.
   theme     String? @db.VarChar(10)
+  /// es o en; vacío si nunca eligió.
+  locale    String? @db.VarChar(5)
 
   businesses   Business[]
   appointments Appointment[]

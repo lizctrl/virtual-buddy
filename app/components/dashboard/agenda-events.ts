@@ -4,6 +4,7 @@ import { calendarDate, calendarTimeZone, defaultDuration } from "@/app/lib/calen
 
 import { personName } from "@/app/lib/appointment-client";
 import { displayMoney } from "@/app/lib/service-pricing";
+import { dateFormat, dayPeriod, msg, t } from "@/app/lib/i18n";
 import type { AvailabilityEntry, BookingSlot, ScheduleMode, VenueSummary } from "@/app/lib/flexible-schedule";
 
 export interface AppointmentSession {
@@ -51,24 +52,24 @@ export interface Block {
 }
 
 /** Un cliente externo no recibe nada de Virtual Buddy. */
-export const noNotices = "Este cliente no recibe avisos de Virtual Buddy: cuéntale tú del cambio.";
+export const noNotices = msg("Este cliente no recibe avisos de Virtual Buddy: cuéntale tú del cambio.");
 
 export const dayLength = 86_400_000;
-export const compactTime = new Intl.DateTimeFormat("es-CR", {
+export const compactTime = dateFormat({
     hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: calendarTimeZone
 });
 
 /** En pantalla las citas se leen en 12 horas, como en Inicio; la API sigue usando HH:mm. */
-export const clockTime = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
-export const hourLabels = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${hour < 12 ? "a. m." : "p. m."}`);
+export const clockTime = dateFormat({ hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
+export const hourLabels = () => Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${dayPeriod(hour)}`);
 
 /** Colores de estado de toda la aplicación (CONSTITUTION.md): verde, amarillo, naranja y rojo. */
 export const tones = {
-    confirmed: { label: "Confirmada", chip: "bg-success-100 text-success-700", frame: "border-success-200", dot: "bg-success-600", edge: "border-l-success-600" },
-    pending: { label: "Pendiente", chip: "bg-pending-100 text-pending-900", frame: "border-pending-300", dot: "bg-pending-500", edge: "border-l-pending-500" },
-    cancelled: { label: "Cancelada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
-    rejected: { label: "Rechazada", chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
-    block: { label: "Bloqueo", chip: "bg-blocked-100 text-blocked-900", frame: "border-blocked-200", dot: "bg-blocked-500", edge: "border-l-blocked-500" }
+    confirmed: { get label() { return t("Confirmada"); }, chip: "bg-success-100 text-success-700", frame: "border-success-200", dot: "bg-success-600", edge: "border-l-success-600" },
+    pending: { get label() { return t("Pendiente"); }, chip: "bg-pending-100 text-pending-900", frame: "border-pending-300", dot: "bg-pending-500", edge: "border-l-pending-500" },
+    cancelled: { get label() { return t("Cancelada"); }, chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
+    rejected: { get label() { return t("Rechazada"); }, chip: "bg-cancelled-100 text-cancelled-900", frame: "border-cancelled-300", dot: "bg-cancelled-500", edge: "border-l-cancelled-500" },
+    block: { get label() { return t("Bloqueo"); }, chip: "bg-blocked-100 text-blocked-900", frame: "border-blocked-200", dot: "bg-blocked-500", edge: "border-l-blocked-500" }
 };
 
 export function toneFor(status: string) {
@@ -92,16 +93,16 @@ export function appointmentHours(appointment: Appointment) {
 }
 
 export function clientName(appointment: Appointment) {
-    return personName(appointment) || `Cliente #${appointment.userId}`;
+    return personName(appointment) || t("Cliente #{id}", { id: appointment.userId });
 }
 
 export function serviceName(appointment: Appointment) {
-    return appointment.service?.name ?? `Servicio #${appointment.serviceId}`;
+    return appointment.service?.name ?? t("Servicio #{id}", { id: appointment.serviceId });
 }
 
 
 export function businessName(appointment: Appointment) {
-    return appointment.service?.catalog?.business.name ?? "Negocio no disponible";
+    return appointment.service?.catalog?.business.name ?? t("Negocio no disponible");
 }
 
 
@@ -124,7 +125,7 @@ export function groupCapacity(appointment: Appointment) {
 export function eventRelatedName(appointment: Appointment, personal: boolean) {
     const group = groupCapacity(appointment);
     if (group) {
-        const count = `${group.occupied}${group.capacity === null ? "" : ` / ${group.capacity}`} ${group.occupied === 1 ? "plaza ocupada" : "plazas ocupadas"}`;
+        const count = `${group.occupied}${group.capacity === null ? "" : ` / ${group.capacity}`} ${group.occupied === 1 ? t("plaza ocupada") : t("plazas ocupadas")}`;
         return personal ? `${businessName(appointment)} · ${count}` : count;
     }
     return personal ? businessName(appointment) : clientName(appointment);
@@ -169,18 +170,18 @@ export function calendarEvents(appointments: Appointment[], entries: Availabilit
 /** How soon an appointment is, by Costa Rica days. Empty once it has ended. */
 export function timeUntil(start: Date, end: Date, now: Date) {
     if (now >= end) return "";
-    if (now >= start) return "En curso";
+    if (now >= start) return t("En curso");
     const days = Math.round((Date.parse(calendarDate(start)) - Date.parse(calendarDate(now))) / 86_400_000);
-    if (days > 1) return `En ${days} días`;
-    if (days === 1) return "Mañana";
+    if (days > 1) return t("En {days} días", { days });
+    if (days === 1) return t("Mañana");
     const minutes = Math.ceil((+start - +now) / 60_000);
     const hours = Math.floor(minutes / 60), rest = minutes % 60;
-    if (!hours) return `Hoy, en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
-    return rest ? `Hoy, en ${hours} h ${rest} min` : `Hoy, en ${hours} ${hours === 1 ? "hora" : "horas"}`;
+    if (!hours) return minutes === 1 ? t("Hoy, en 1 minuto") : t("Hoy, en {minutes} minutos", { minutes });
+    return rest ? t("Hoy, en {hours} h {rest} min", { hours, rest }) : hours === 1 ? t("Hoy, en 1 hora") : t("Hoy, en {hours} horas", { hours });
 }
 
 /** The agreed price, or an empty text when the booking never stored one. */
 export function agreedPrice({ priceAmount, currency }: Appointment) {
     if (priceAmount == null || !currency) return "";
-    return Number(priceAmount) === 0 ? "Gratis" : displayMoney(priceAmount, currency);
+    return Number(priceAmount) === 0 ? t("Gratis") : displayMoney(priceAmount, currency);
 }

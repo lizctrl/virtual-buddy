@@ -1,35 +1,36 @@
+import { msg, t } from "@/app/lib/i18n";
 /** Opciones cerradas: con todas se lee bien el texto blanco (tests/frontend-business-cover.test.ts lo comprueba). */
 export const coverColors = {
-    petroleo: { label: "Petróleo", hex: "#08777C" },
-    azul: { label: "Azul", hex: "#2F5D8C" },
-    violeta: { label: "Violeta", hex: "#5B4B9A" },
-    ciruela: { label: "Ciruela", hex: "#7A3E65" },
-    rosa: { label: "Rosa", hex: "#A8406A" },
-    terracota: { label: "Terracota", hex: "#A34E32" },
-    bosque: { label: "Bosque", hex: "#2F6B45" },
-    grafito: { label: "Grafito", hex: "#3B4549" }
+    petroleo: { get label() { return t("Petróleo"); }, hex: "#08777C" },
+    azul: { get label() { return t("Azul"); }, hex: "#2F5D8C" },
+    violeta: { get label() { return t("Violeta"); }, hex: "#5B4B9A" },
+    ciruela: { get label() { return t("Ciruela"); }, hex: "#7A3E65" },
+    rosa: { get label() { return t("Rosa"); }, hex: "#A8406A" },
+    terracota: { get label() { return t("Terracota"); }, hex: "#A34E32" },
+    bosque: { get label() { return t("Bosque"); }, hex: "#2F6B45" },
+    grafito: { get label() { return t("Grafito"); }, hex: "#3B4549" }
 } as const;
 export type CoverColor = keyof typeof coverColors;
 
 export const coverArts = {
-    barberia: "Barbería y peluquería",
-    unas: "Uñas y maquillaje",
-    spa: "Spa y masajes",
-    salud: "Salud",
-    ejercicio: "Ejercicio",
-    mascotas: "Mascotas",
-    clases: "Clases",
-    reparaciones: "Reparaciones",
-    fotografia: "Fotografía"
+    get barberia() { return t("Barbería y peluquería"); },
+    get unas() { return t("Uñas y maquillaje"); },
+    get spa() { return t("Spa y masajes"); },
+    get salud() { return t("Salud"); },
+    get ejercicio() { return t("Ejercicio"); },
+    get mascotas() { return t("Mascotas"); },
+    get clases() { return t("Clases"); },
+    get reparaciones() { return t("Reparaciones"); },
+    get fotografia() { return t("Fotografía"); }
 } as const;
 export type CoverArt = keyof typeof coverArts;
 
 export const taglineLimit = 80;
-export const coverError = "Elige opciones de la lista y una frase de hasta 80 caracteres.";
+export const coverError = msg("Elige opciones de la lista y una frase de hasta 80 caracteres.");
 
 /** Fondos del banner de Inicio. Sin elegir, un degradado del color del negocio. */
 export const bannerStyles = {
-    gradient: "Degradado", solid: "Color sólido", minimal: "Minimalista", waves: "Ondas", rings: "Círculos", grid: "Cuadrícula", image: "Imagen propia"
+    get gradient() { return t("Degradado"); }, get solid() { return t("Color sólido"); }, get minimal() { return t("Minimalista"); }, get waves() { return t("Ondas"); }, get rings() { return t("Círculos"); }, get grid() { return t("Cuadrícula"); }, get image() { return t("Imagen propia"); }
 } as const;
 export type BannerStyle = keyof typeof bannerStyles;
 export const isBannerStyle = (value: unknown): value is BannerStyle => typeof value === "string" && Object.hasOwn(bannerStyles, value);

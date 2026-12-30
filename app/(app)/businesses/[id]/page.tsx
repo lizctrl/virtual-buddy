@@ -15,6 +15,7 @@ import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import { apiGet } from "@/app/lib/api/client";
 import { matchesSearch } from "@/app/lib/directory";
 import { displayMoney } from "@/app/lib/service-pricing";
+import { t } from "@/app/lib/i18n";
 import type { PublicBusiness } from "@/app/lib/public-business";
 
 /** Con pocos servicios se encuentran de un vistazo: el buscador aparece a partir de esta cantidad. */
@@ -79,13 +80,13 @@ function BusinessDetail({ id }: { id: string }) {
     return <PageLayout>
         {business && <PageCrumb>{business.name}</PageCrumb>}
         {!business && <div aria-busy={!error}>
-            <RequestFeedback key={retry} loading="Cargando emprendimiento…"
+            <RequestFeedback key={retry} loading={t("Cargando emprendimiento…")}
                 error={error ? unavailable
-                    ? "Este emprendimiento ya no está disponible. Vuelve a Explorar para encontrar otro negocio."
-                    : `No se pudo cargar el emprendimiento. ${error}` : null}
+                    ? t("Este emprendimiento ya no está disponible. Vuelve a Explorar para encontrar otro negocio.")
+                    : t("No se pudo cargar el emprendimiento. {error}", { error }) : null}
                 onRetry={unavailable ? undefined : reloadBusiness} />
             {/* Salida mientras no hay perfil; con el perfil a la vista basta la barra superior. */}
-            <Link href="/explore" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700"><AppIcon name="explore" className="size-4 shrink-0" /> Explorar negocios</Link>
+            <Link href="/explore" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700"><AppIcon name="explore" className="size-4 shrink-0" /> {t("Explorar negocios")}</Link>
         </div>}
 
         {business && <>
@@ -101,24 +102,24 @@ function BusinessDetail({ id }: { id: string }) {
                 </BusinessCover>
             </header>
             {catalogs.length === 0
-                ? <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>
+                ? <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">{t("Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.")}</p>
                 : <section aria-labelledby="business-services" className="min-w-0 space-y-4">
                     <div>
-                        <h2 id="business-services" tabIndex={-1} className="scroll-mt-20 rounded-sm text-lg font-semibold text-ink outline-none md:scroll-mt-4">{business.acceptsBookings ? "Elige tu servicio" : "Servicios"}</h2>
-                        <p className="mt-1 text-sm text-muted">{business.acceptsBookings ? "Selecciona un servicio para consultar sus horarios disponibles." : "Este emprendimiento todavía no ofrece reservas en línea."}</p>
+                        <h2 id="business-services" tabIndex={-1} className="scroll-mt-20 rounded-sm text-lg font-semibold text-ink outline-none md:scroll-mt-4">{business.acceptsBookings ? t("Elige tu servicio") : t("Servicios")}</h2>
+                        <p className="mt-1 text-sm text-muted">{business.acceptsBookings ? t("Selecciona un servicio para consultar sus horarios disponibles.") : t("Este emprendimiento todavía no ofrece reservas en línea.")}</p>
                     </div>
-                    <PageToolbar label="Buscar y filtrar servicios"
-                        start={catalogs.length > 1 && <div role="group" aria-label="Categorías de servicios" className="flex min-w-0 flex-wrap gap-1">
-                            {[{ id: null, name: "Todos", services: { length: total } }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id} onClick={() => setCatalogId(catalog.id)}
+                    <PageToolbar label={t("Buscar y filtrar servicios")}
+                        start={catalogs.length > 1 && <div role="group" aria-label={t("Categorías de servicios")} className="flex min-w-0 flex-wrap gap-1">
+                            {[{ id: null, name: t("Todos"), services: { length: total } }, ...catalogs].map(catalog => <button key={catalog.id ?? "all"} type="button" aria-pressed={catalogId === catalog.id} onClick={() => setCatalogId(catalog.id)}
                                 className={`${panelFilter} [overflow-wrap:anywhere]`}>{catalog.name} <span className={panelCount}>{catalog.services.length}</span></button>)}
                         </div>}
                         end={total >= searchFrom && <div className="w-full sm:w-64">
-                            <Input ref={searchInput} type="search" aria-label="Buscar un servicio" placeholder="Buscar un servicio" value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-surface text-sm" />
+                            <Input ref={searchInput} type="search" aria-label={t("Buscar un servicio")} placeholder={t("Buscar un servicio")} value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-surface text-sm" />
                         </div>} />
-                    <p role="status" className="sr-only">{search.trim() && found > 0 ? `${found} ${found === 1 ? "servicio encontrado" : "servicios encontrados"}` : ""}</p>
+                    <p role="status" className="sr-only">{search.trim() && found > 0 ? `${found} ${found === 1 ? t("servicio encontrado") : t("servicios encontrados")}` : ""}</p>
                     {!found && <div role="status" className="rounded-card border border-line bg-surface p-6 text-center">
-                        <p className="font-semibold text-ink">No encontramos ese servicio.</p>
-                        <button type="button" className={`${panelSecondary} mt-3`} onClick={() => { setSearch(""); setCatalogId(null); searchInput.current?.focus(); }}>Ver todos los servicios</button>
+                        <p className="font-semibold text-ink">{t("No encontramos ese servicio.")}</p>
+                        <button type="button" className={`${panelSecondary} mt-3`} onClick={() => { setSearch(""); setCatalogId(null); searchInput.current?.focus(); }}>{t("Ver todos los servicios")}</button>
                     </div>}
                     <div className="space-y-6">
                         {visible.map(catalog => <section key={catalog.id} aria-labelledby={`catalog-${catalog.id}`} className="min-w-0">
@@ -128,13 +129,13 @@ function BusinessDetail({ id }: { id: string }) {
                                     const details = <span className="min-w-0 flex-1">
                                         <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{service.name}</span>
                                         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted">
-                                            <span className="inline-flex items-center gap-1.5"><AppIcon name="hours" className="size-4 shrink-0" />{service.durationMinutes} min</span>
+                                            <span className="inline-flex items-center gap-1.5"><AppIcon name="hours" className="size-4 shrink-0" />{service.durationMinutes} {t("min")}</span>
                                             {service.priceAmount != null && service.currency && <span className="font-semibold text-ink tabular-nums">{displayMoney(service.priceAmount, service.currency)}</span>}
                                         </span>
                                     </span>;
                                     return <li key={service.id} className="min-w-0">{business.acceptsBookings
                                         ? <Link href={`/services/${service.id}`} className={`${serviceCard} group transition-[border-color,box-shadow] hover:border-brand hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>{details}
-                                            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-brand-soft px-3 text-sm font-semibold text-brand-strong transition-colors group-hover:bg-brand group-hover:text-on-brand">Reservar<AppIcon name="forward" className="size-4 shrink-0" /></span></Link>
+                                            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-brand-soft px-3 text-sm font-semibold text-brand-strong transition-colors group-hover:bg-brand group-hover:text-on-brand">{t("Reservar")}<AppIcon name="forward" className="size-4 shrink-0" /></span></Link>
                                         : <div className={serviceCard}>{details}</div>}</li>;
                                 })}
                             </ul>

@@ -3,6 +3,7 @@
 import PanelSection from "@/app/components/dashboard/PanelSection";
 import AppIcon from "@/app/components/ui/AppIcon";
 import type { ResolvedTheme } from "@/app/lib/theme";
+import { t } from "@/app/lib/i18n";
 import { themeOptions, useTheme } from "./use-theme";
 
 /** Una pantalla en miniatura. `data-theme` le da los colores reales de ese tema, sin repetirlos aquí. */
@@ -25,7 +26,7 @@ function ThemePreview({ theme, className = "" }: { theme: ResolvedTheme; classNa
 /** Es de la persona: no cambia con el negocio activo. */
 export default function AppearanceSettings({ className }: { className?: string }) {
     const { preference, resolved, choose } = useTheme();
-    return <PanelSection id="appearance-title" icon="appearance" tone="petrol" title="Apariencia" textId="appearance-text" text="Personaliza cómo se ve Virtual Buddy en tus dispositivos." className={className}>
+    return <PanelSection id="appearance-title" icon="appearance" tone="petrol" title={t("Apariencia")} textId="appearance-text" text={t("Personaliza cómo se ve Virtual Buddy en tus dispositivos.")} className={className}>
         <div role="radiogroup" aria-labelledby="appearance-title" aria-describedby="appearance-text" className="grid gap-3 sm:grid-cols-3 sm:gap-4">
             {themeOptions.map(({ value, label, icon, text }) => <label key={value}
                 className="group/theme relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-card border border-line bg-surface transition-colors hover:border-neutral-300 has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
@@ -39,6 +40,6 @@ export default function AppearanceSettings({ className }: { className?: string }
                 <span id={`theme-${value}`} className="px-3.5 pt-1 pb-3.5 text-xs leading-snug text-muted">{text}</span>
             </label>)}
         </div>
-        <p role="status" className="mt-3 min-h-5 text-sm text-muted">{preference === "system" && `Actualmente estás utilizando el modo ${resolved === "dark" ? "oscuro" : "claro"}.`}</p>
+        <p role="status" className="mt-3 min-h-5 text-sm text-muted">{preference === "system" && (resolved === "dark" ? t("Actualmente estás utilizando el modo oscuro.") : t("Actualmente estás utilizando el modo claro."))}</p>
     </PanelSection>;
 }

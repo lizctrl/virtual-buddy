@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { t } from "@/app/lib/i18n";
 import { hourLabels } from "@/app/components/dashboard/agenda-events";
 
 const hourHeight = 84;
@@ -38,9 +39,9 @@ export default function WeekViewport({ label, selected, start, children }: {
         className="max-h-(--week-height,36rem) overflow-auto rounded-xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-brand-600">
         <div className="relative flex min-w-[59.5rem]">
             <div aria-hidden="true" className="sticky left-0 z-30 w-14 shrink-0 border-r border-line bg-surface">
-                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-line bg-surface text-xs font-medium text-neutral-600">Hora CR</div>
+                <div className="sticky top-0 z-10 flex h-14 items-center justify-center border-b border-line bg-surface text-xs font-medium text-neutral-600">{t("Hora CR")}</div>
                 {Array.from({ length: 24 }, (_, hour) => <div key={hour} className="border-t border-line pr-1.5 pt-1 text-right text-xs tracking-tight tabular-nums font-medium whitespace-nowrap text-muted" style={{ height: hourHeight }}>
-                    {hourLabels[hour]}
+                    {hourLabels()[hour]}
                 </div>)}
             </div>
             <div className="grid min-w-[56rem] flex-1 grid-cols-7">{children}</div>

@@ -3,14 +3,15 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import AppIcon from "@/app/components/ui/AppIcon";
 import { demoTime } from "./demo-trades";
 import WeekScreen, { days, week } from "./WeekScreen";
+import { msg, t } from "@/app/lib/i18n";
 import styles from "./DayScene.module.css";
 
 /** [paso, título, texto, citas]. A cada etapa le toca una luz; la primera de las cuatro es la de la portada. */
 const LIGHTS = 4;
 const stages: [string, string, string, number][] = [
-    ["Las reservas", "Caen las citas", "Tus clientes ven tus horas libres y eligen la suya, sin escribirte.", 7],
-    ["Los avisos", "Todo confirmado", "Cada cita se confirma al instante y te llega el aviso.", 14],
-    ["Tu semana", "Semana llena", "Veinte citas, y ni un solo mensaje de ida y vuelta.", 20]
+    [msg("Las reservas"), msg("Caen las citas"), msg("Tus clientes ven tus horas libres y eligen la suya, sin escribirte."), 7],
+    [msg("Los avisos"), msg("Todo confirmado"), msg("Cada cita se confirma al instante y te llega el aviso."), 14],
+    [msg("Tu semana"), msg("Semana llena"), msg("Veinte citas, y ni un solo mensaje de ida y vuelta."), 20]
 ];
 const START = 3, FULL = week.length, ROWS_PER_MS = 0.007, TAP_MS = 300;
 /** Sin recorrido: menos movimiento, o una ventana muy baja. Igual que en DayScene.module.css. */
@@ -104,21 +105,21 @@ export default function DayScene({ children }: { children: ReactNode }) {
                 <div className={styles.counts}>{stages.map(([step,,, count], index) => <span key={step} data-on={stage === index ? "" : undefined} data-past={stage > index ? "" : undefined}>{count}</span>)}</div>
                 <div className={styles.front}>{lights}</div>
                 <WeekScreen rows={rows} checked={stage >= 1}>
-                    {latest && <div key={latest[2]} className={styles.toast}><span><AppIcon name="notifications" className="size-8" /></span><p><strong>Nueva cita de {latest[2]}</strong>{days[latest[0]]} {latest[0] + 11}, {demoTime(latest[1] * 60)}</p></div>}
+                    {latest && <div key={latest[2]} className={styles.toast}><span><AppIcon name="notifications" className="size-8" /></span><p><strong>{t("Nueva cita de {name}", { name: latest[2] })}</strong>{t(days[latest[0]])} {latest[0] + 11}, {demoTime(latest[1] * 60)}</p></div>}
                 </WeekScreen>
             </div>
             <div className={styles.intro} onFocus={() => { if (stage >= 0) window.scrollTo({ top: 0 }); }}>
                 {children}
                 <button type="button" onPointerDown={press} onPointerUp={release} onPointerCancel={pause} onKeyDown={key} onKeyUp={key} onBlur={release} onContextMenu={event => event.preventDefault()}
                     onClick={event => { if (event.detail === 0) fill(); }} className={styles.hold}>
-                    <span aria-hidden="true" className={styles.level} /><span className="relative">{full ? "Volver a llenar" : "Mantén para llenar tu semana"}</span>
+                    <span aria-hidden="true" className={styles.level} /><span className="relative">{full ? t("Volver a llenar") : t("Mantén para llenar tu semana")}</span>
                 </button>
-                <p role="status" className="sr-only">{full ? "Semana llena: 20 citas de ejemplo." : ""}</p>
+                <p role="status" className="sr-only">{full ? t("Semana llena: 20 citas de ejemplo.") : ""}</p>
             </div>
-            <ol aria-label="Una semana con Virtual Buddy" className={styles.stages}>
-                {stages.map(([step, title, text], index) => <li key={step} data-on={stage === index ? "" : undefined}><h2>{title}</h2><p>{text}</p></li>)}
+            <ol aria-label={t("Una semana con Virtual Buddy")} className={styles.stages}>
+                {stages.map(([step, title, text], index) => <li key={step} data-on={stage === index ? "" : undefined}><h2>{t(title)}</h2><p>{t(text)}</p></li>)}
             </ol>
-            <div aria-hidden="true" className={styles.track}><span className={styles.trackFill} />{stages.map(([step]) => <span key={step}>{step}</span>)}</div>
+            <div aria-hidden="true" className={styles.track}><span className={styles.trackFill} />{stages.map(([step]) => <span key={step}>{t(step)}</span>)}</div>
         </div>
     </section>;
 }

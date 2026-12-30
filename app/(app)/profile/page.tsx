@@ -1,5 +1,6 @@
 "use client";
 
+import LanguageSettings from "@/app/components/i18n/LanguageSettings";
 import AppearanceSettings from "@/app/components/theme/AppearanceSettings";
 import PageLayout, { PageFooter, PageHeader } from "@/app/components/layout/PageLayout";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -15,6 +16,7 @@ import { profileFields } from "@/app/lib/profile-form";
 import { parseProfilePicture } from "@/app/lib/profile-picture";
 import WhatsappReminders from "@/app/components/ui/WhatsappReminders";
 import type { User } from "@/app/types/types";
+import { t } from "@/app/lib/i18n";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 function ProfileAvatar({ picture, initials }: { picture: string; initials: string }) {
@@ -60,38 +62,38 @@ function AccountDetails({ user, onSave }: { user: User; onSave: (user: User) => 
         submitting.current = true;
         setSaving(true);
         try {
-            const result = await runRequest({ busy: "Guardando cambios…", failed: "No pudimos guardar tus datos", request: () => apiPut<{ user: User }>(`/api/v1/user/${user.id}`, fields.data) });
+            const result = await runRequest({ busy: t("Guardando cambios…"), failed: t("No pudimos guardar tus datos"), request: () => apiPut<{ user: User }>(`/api/v1/user/${user.id}`, fields.data) });
             if (!result.ok) return;
             onSave(result.data.user);
             setEditing(false);
-            void showToast("¡Perfil actualizado correctamente!");
+            void showToast(t("¡Perfil actualizado correctamente!"));
             requestAnimationFrame(() => editButton.current?.focus());
         } finally { setSaving(false); submitting.current = false; }
     }
 
     return (
-        <PanelSection id="account-details-title" icon="profile" tone="petrol" title="Tus datos" text="Los negocios los usan para tus citas."
-            aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}><AppIcon name="edit" className="size-4 shrink-0" />Editar datos</button>}>
+        <PanelSection id="account-details-title" icon="profile" tone="petrol" title={t("Tus datos")} text={t("Los negocios los usan para tus citas.")}
+            aside={!editing && <button ref={editButton} type="button" className={panelSecondary} onClick={() => edit(true)}><AppIcon name="edit" className="size-4 shrink-0" />{t("Editar datos")}</button>}>
             {editing ? (
                 <form ref={form} onSubmit={save} aria-busy={saving} className="space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2"><Input id="account-name" name="name" label="Nombre" defaultValue={user.name}
+                    <div className="grid gap-4 sm:grid-cols-2"><Input id="account-name" name="name" label={t("Nombre")} defaultValue={user.name}
                         error={fieldErrors.name} onChange={() => setFieldErrors(previous => ({ ...previous, name: undefined }))}
                         autoComplete="given-name" autoFocus required maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" />
-                    <Input id="account-last-name" name="last_name" label="Apellidos" defaultValue={user.last_name}
+                    <Input id="account-last-name" name="last_name" label={t("Apellidos")} defaultValue={user.last_name}
                         error={fieldErrors.last_name} onChange={() => setFieldErrors(previous => ({ ...previous, last_name: undefined }))}
                         autoComplete="family-name" maxLength={100} disabled={saving} className="w-full min-w-0 text-sm" /></div>
-                    <Input id="account-phone" name="phone" label="Teléfono" defaultValue={user.phone}
+                    <Input id="account-phone" name="phone" label={t("Teléfono")} defaultValue={user.phone}
                         error={fieldErrors.phone} onChange={() => setFieldErrors(previous => ({ ...previous, phone: undefined }))}
                         type="tel" autoComplete="tel" maxLength={50} disabled={saving} className="w-full min-w-0 text-sm" />
-                    <p className="text-sm text-neutral-600">Entras con <strong className="font-semibold break-all text-ink">{user.email}</strong>. El correo no se cambia aquí.</p>
+                    <p className="text-sm text-neutral-600">{t("Entras con")} <strong className="font-semibold break-all text-ink">{user.email}</strong>. {t("El correo no se cambia aquí.")}</p>
                     <PageFooter>
-                        <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>Cancelar edición</button>
-                        <button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar datos"}</button>
+                        <button type="button" className={panelSecondary} disabled={saving} onClick={() => edit(false)}>{t("Cancelar edición")}</button>
+                        <button type="submit" className={panelPrimary} disabled={saving}>{saving ? t("Guardando…") : t("Guardar datos")}</button>
                     </PageFooter>
                 </form>
             ) : (
                 <dl className="divide-y divide-line">
-                    {[["Nombre", `${user.name} ${user.last_name}`.trim()], ["Correo para entrar", user.email], ["Teléfono", user.phone || "Sin registrar"]].map(([label, value]) =>
+                    {[[t("Nombre"), `${user.name} ${user.last_name}`.trim()], [t("Correo para entrar"), user.email], [t("Teléfono"), user.phone || t("Sin registrar")]].map(([label, value]) =>
                         <div key={label} className="py-3 first:pt-0 last:pb-0">
                             <dt className="text-sm text-neutral-600">{label}</dt>
                             <dd className="mt-0.5 font-semibold text-ink [overflow-wrap:anywhere]">{value}</dd>
@@ -159,7 +161,7 @@ export default function ProfilePage() {
         const value = parseProfilePicture(picture);
         if (value === null) {
             setInvalidPicture(true);
-            setSaveError("Usa una dirección de imagen que empiece con https:// o http://.");
+            setSaveError(t("Usa una dirección de imagen que empiece con https:// o http://."));
             requestAnimationFrame(() => pictureError.current?.focus());
             return;
         }
@@ -168,11 +170,11 @@ export default function ProfilePage() {
         setSaving(true);
         setSaveError("");
         try {
-            const result = await runRequest({ busy: "Guardando imagen…", failed: "No pudimos guardar tu foto", request: () => apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value }) });
+            const result = await runRequest({ busy: t("Guardando imagen…"), failed: t("No pudimos guardar tu foto"), request: () => apiPost<{ profile: { picture: string } }>("/api/v1/profile", { picture: value }) });
             if (result.ok) {
                 setSavedPicture(result.data.profile.picture);
                 setPicture(result.data.profile.picture);
-                void showToast(value ? "¡Foto actualizada correctamente!" : "¡Foto eliminada correctamente!");
+                void showToast(value ? t("¡Foto actualizada correctamente!") : t("¡Foto eliminada correctamente!"));
             }
         } finally { setSaving(false); submitting.current = false; }
     }
@@ -186,40 +188,38 @@ export default function ProfilePage() {
 
     return (
         <PageLayout>
-            <PageHeader id="profile-title" title="Mi perfil" description="Tus datos y tu foto." />
-            {(loading || error) && <RequestFeedback loading="Cargando tu perfil…"
-                error={error && (error.status === 401 ? "Inicia sesión para ver tu perfil." : `No se pudo cargar tu perfil. ${error.message}`)}
+            <PageHeader id="profile-title" title={t("Mi perfil")} description={t("Tus datos y tu foto.")} />
+            {(loading || error) && <RequestFeedback loading={t("Cargando tu perfil…")}
+                error={error && (error.status === 401 ? t("Inicia sesión para ver tu perfil.") : t("No se pudo cargar tu perfil. {message}", { message: error.message }))}
                 onRetry={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} successFocusId="profile-title" />}
-            {error?.status === 401 && <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>}
+            {error?.status === 401 && <Link href="/login" className={panelSecondary}>{t("Iniciar sesión")}</Link>}
 
             {user && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
                 <AccountDetails user={user} onSave={account => { setUser(account); updateAccount(account); }} />
 
-                <PanelSection id="profile-picture-title" icon="photo" tone="sand" title="Tu foto" text="Si no pones una, se ven tus iniciales.">
+                <PanelSection id="profile-picture-title" icon="photo" tone="sand" title={t("Tu foto")} text={t("Si no pones una, se ven tus iniciales.")}>
                     <div className="flex min-w-0 flex-wrap items-center gap-4">
                         <ProfileAvatar key={preview} picture={preview} initials={initials} />
                         <div className="min-w-0 flex-1 basis-40">
                             <p className="text-lg font-bold text-ink [overflow-wrap:anywhere]">{name}</p>
-                            <p role="status" className="text-sm text-neutral-600">{pictureDirty ? "Vista previa: todavía no está guardada." : "Así se ve en tu perfil."}</p>
+                            <p role="status" className="text-sm text-neutral-600">{pictureDirty ? t("Vista previa: todavía no está guardada.") : t("Así se ve en tu perfil.")}</p>
                         </div>
                     </div>
                     <form ref={pictureForm} onSubmit={handleSave} aria-busy={saving} aria-describedby={saveError ? "picture-save-error" : undefined} className="mt-4 space-y-3 border-t border-line pt-4">
                         <div>
-                            <Input id="picture" name="picture" type="url" label="Enlace de la imagen" placeholder="https://…"
+                            <Input id="picture" name="picture" type="url" label={t("Enlace de la imagen")} placeholder="https://…"
                                 aria-invalid={invalidPicture || undefined} maxLength={2048} value={picture} onChange={event => editPicture(event.target.value)} disabled={saving}
                                 aria-describedby={saveError ? "profile-picture-hint picture-save-error" : "profile-picture-hint"} className="w-full min-w-0 text-sm" />
-                            <p id="profile-picture-hint" className="mt-1 text-xs text-neutral-600">Pega el enlace de una imagen que ya esté en internet.</p>
+                            <p id="profile-picture-hint" className="mt-1 text-xs text-neutral-600">{t("Pega el enlace de una imagen que ya esté en internet.")}</p>
                         </div>
                         <PageFooter>
                             {!!picture && (
-                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>
-                                    Usar iniciales
-                                </button>
+                                <button type="button" className={panelSecondary} disabled={saving} onClick={() => { editPicture(""); focusPicture(); }}>{t("Usar iniciales")}</button>
                             )}
                             {pictureDirty && <button type="button" className={panelSecondary} disabled={saving}
-                                onClick={() => { editPicture(savedPicture); focusPicture(); }}>Deshacer</button>}
+                                onClick={() => { editPicture(savedPicture); focusPicture(); }}>{t("Deshacer")}</button>}
                             <button type="submit" className={panelPrimary} disabled={saving || !pictureDirty}>
-                                {saving ? "Guardando…" : "Guardar foto"}
+                                {saving ? t("Guardando…") : t("Guardar foto")}
                             </button>
                         </PageFooter>
                         {saveError && <p id="picture-save-error" ref={pictureError} tabIndex={-1} role="alert" className={failedNotice}>{saveError}</p>}
@@ -228,6 +228,7 @@ export default function ProfilePage() {
                 {/* A new phone needs a new acceptance. */}
                 <WhatsappReminders key={user.phone} />
                 <AppearanceSettings className="xl:col-span-2" />
+                <LanguageSettings className="xl:col-span-2" />
             </div>}
         </PageLayout>
     );

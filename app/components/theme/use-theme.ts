@@ -4,12 +4,13 @@ import { useSyncExternalStore } from "react";
 import { showFailure, showToast } from "@/app/components/ui/alerts";
 import type { AppIconName } from "@/app/components/ui/AppIcon";
 import { apiPut } from "@/app/lib/api/client";
+import { t } from "@/app/lib/i18n";
 import { adoptAccountTheme, currentPreference, currentTheme, setThemePreference, subscribeTheme, type ResolvedTheme, type ThemePreference } from "@/app/lib/theme";
 
 export const themeOptions: { value: ThemePreference; label: string; icon: AppIconName; text: string }[] = [
-    { value: "light", label: "Claro", icon: "light", text: "Utiliza una apariencia clara y luminosa" },
-    { value: "dark", label: "Oscuro", icon: "dark", text: "Utiliza una apariencia con fondos oscuros" },
-    { value: "system", label: "Sistema", icon: "system", text: "Se adapta automáticamente al tema de tu dispositivo" }
+    { value: "light", get label() { return t("Claro"); }, icon: "light", get text() { return t("Utiliza una apariencia clara y luminosa"); } },
+    { value: "dark", get label() { return t("Oscuro"); }, icon: "dark", get text() { return t("Utiliza una apariencia con fondos oscuros"); } },
+    { value: "system", get label() { return t("Sistema"); }, icon: "system", get text() { return t("Se adapta automáticamente al tema de tu dispositivo"); } }
 ];
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -27,8 +28,8 @@ async function choose(theme: ThemePreference) {
             queue = sent.catch(() => {});
             const result = await sent;
             if (!result || turn !== latest) return;
-            if (result.ok) return void showToast("Apariencia actualizada");
-            if (!await showFailure("No pudimos guardar tu apariencia", result, true)) return;
+            if (result.ok) return void showToast(t("Apariencia actualizada"));
+            if (!await showFailure(t("No pudimos guardar tu apariencia"), result, true)) return;
         }
     } finally { saving--; }
 }

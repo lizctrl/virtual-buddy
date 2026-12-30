@@ -2,6 +2,7 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import { clockTime, type Block } from "@/app/components/dashboard/agenda-events";
+import { t } from "@/app/lib/i18n";
 import { calendarInstant } from "@/app/lib/calendar";
 
 const stepMinutes = 30;
@@ -59,6 +60,6 @@ export default function CreateLayer({ day, minuteHeight, blocks, onCreate }: { d
         }}>
         {range && <div className="pointer-events-none absolute right-0.5 left-0.5 overflow-hidden rounded-md border border-dashed border-brand bg-brand-100/80 px-2 py-1 text-xs font-semibold text-brand-900"
             style={{ top: range.from * minuteHeight, height: (range.to - range.from) * minuteHeight }}>
-            <span className="block truncate">Nueva cita</span><span className="block truncate font-normal tabular-nums">{text(range.from)}{range.to - range.from > stepMinutes && ` – ${text(range.to)}`}</span></div>}
+            <span className="block truncate">{t("Nueva cita")}</span><span className="block truncate font-normal tabular-nums">{text(range.from)}{range.to - range.from > stepMinutes && ` – ${text(range.to)}`}</span></div>}
     </div>;
 }

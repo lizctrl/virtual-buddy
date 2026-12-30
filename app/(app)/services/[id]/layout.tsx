@@ -1,8 +1,11 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { prisma } from "@/app/lib/db";
+import { t } from "@/app/lib/i18n";
+import { loadLocale } from "@/app/lib/i18n/server";
 import { publicBusinessWhere } from "@/app/lib/public-business";
 
 export async function generateMetadata({ params }: LayoutProps<"/services/[id]">, parent: ResolvingMetadata): Promise<Metadata> {
+    await loadLocale();
     const id = Number((await params).id);
     let service: { name: string; durationMinutes: number; catalog: { business: { name: string } } } | null = null;
     try {
@@ -15,12 +18,12 @@ export async function generateMetadata({ params }: LayoutProps<"/services/[id]">
             : null;
     } catch {
         // A database blip must not replace the page with an error or de-index it.
-        return { title: "Servicio" };
+        return { title: t("Servicio") };
     }
-    if (!service) return { title: "Servicio no encontrado", robots: { index: false } };
+    if (!service) return { title: t("Servicio no encontrado"), robots: { index: false } };
     const business = service.catalog.business.name;
-    const title = `${service.name} en ${business}`;
-    const description = `Reserva ${service.name} (${service.durationMinutes} min) en ${business}. Elige día y hora libre en línea.`;
+    const title = t("{service} en {business}", { service: service.name, business });
+    const description = t("Reserva {name} ({durationMinutes} min) en {business}. Elige día y hora libre en línea.", { name: service.name, durationMinutes: service.durationMinutes, business });
     // A page-level openGraph replaces the root one, so carry the site image over.
     const images = (await parent).openGraph?.images ?? [];
     return {

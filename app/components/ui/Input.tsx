@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import { t } from "@/app/lib/i18n";
 import { useId, useState, InputHTMLAttributes, Ref } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -58,7 +59,7 @@ export default function Input({
                     aria-describedby={describedBy}
                 />
                 {isPassword && <button type="button" disabled={props.disabled}
-                    aria-label={passwordVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    aria-label={passwordVisible ? t("Ocultar contraseña") : t("Mostrar contraseña")}
                     aria-pressed={passwordVisible} aria-controls={fieldId}
                     onClick={() => setPasswordVisible(visible => !visible)}
                     className="absolute inset-y-0 right-0 flex min-h-(--app-control) w-11 items-center justify-center rounded-r-md text-neutral-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand-700 disabled:opacity-40">

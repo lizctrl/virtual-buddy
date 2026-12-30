@@ -13,6 +13,7 @@ import { authNavigation, takeLoginEmail } from "@/app/lib/auth-navigation";
 import { legalTexts, legalVersions } from "@/app/lib/legal";
 
 // Real form; navigation and transport are simulated. Persistence is covered in isolation.test.ts.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => ({ get: () => null }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/app/lib/api/client", () => ({ apiPost: vi.fn() }));
 beforeEach(() => { vi.mocked(apiPost).mockResolvedValue({ ok: false, status: 400, data: null, code: null, message: "QA" }); });
@@ -122,8 +123,8 @@ describe("VB-67 legal acceptance at registration", () => {
         }
     });
 
-    it("shows both texts in one page under a single main heading", () => {
-        const html = renderToStaticMarkup(createElement(LegalPage));
+    it("shows both texts in one page under a single main heading", async () => {
+        const html = renderToStaticMarkup(await LegalPage());
         expect(html.match(/<h1/g)).toHaveLength(1);
         for (const key of ["privacy", "terms"] as const) for (const section of legalTexts[key].sections) expect(html).toContain(section.title);
     });

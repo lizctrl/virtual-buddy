@@ -3,13 +3,14 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type Ref, type RefObject } from "react";
 import AppIcon from "@/app/components/ui/AppIcon";
+import { t } from "@/app/lib/i18n";
 import DatePicker from "./DatePicker";
 
 /** The period name opens the date picker. */
 export function CalendarDateTrigger({ label, icon = false, open, onToggle, ref }: { label: string; icon?: boolean; open: boolean; onToggle: () => void; ref: Ref<HTMLButtonElement> }) {
     return <button ref={ref} type="button" aria-expanded={open} onClick={onToggle}
         className={`${icon ? "" : "-mx-2"} inline-flex min-h-(--app-control) items-center gap-1.5 rounded-lg px-2 text-left hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700`}>
-        {icon && <AppIcon name="calendar" className="size-[18px] shrink-0 text-brand-700 max-sm:hidden" />}<span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">, ir a otra fecha</span>
+        {icon && <AppIcon name="calendar" className="size-[18px] shrink-0 text-brand-700 max-sm:hidden" />}<span className="inline-block first-letter:uppercase">{label}</span><span className="sr-only">{t(", ir a otra fecha")}</span>
         <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-brand-700 transition-transform ${open ? "rotate-180" : ""}`} />
     </button>;
 }
@@ -30,10 +31,10 @@ export default function CalendarDateNavigation({ selected, trigger, onSelect, on
         document.addEventListener("pointerdown", outside);
         return () => document.removeEventListener("pointerdown", outside);
     }, [trigger]);
-    return <div className="relative"><div ref={root} role="group" aria-label="Elegir fecha del calendario"
+    return <div className="relative"><div ref={root} role="group" aria-label={t("Elegir fecha del calendario")}
         onKeyDown={event => {
             if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(true); }
         }} className="absolute -top-2 left-0 z-30 w-80 max-w-full rounded-card border border-line bg-raised px-3 pb-3 shadow-popover">
-        <DatePicker bare label="Ir a otra fecha" value={selected} onChange={onSelect} />
+        <DatePicker bare label={t("Ir a otra fecha")} value={selected} onChange={onSelect} />
     </div></div>;
 }

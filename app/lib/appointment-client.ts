@@ -1,7 +1,8 @@
+import { t } from "@/app/lib/i18n";
 /** Para quién es una cita, quién la creó y por dónde llegó. Son tres cosas distintas y ninguna es un estado. */
 export const bookingSources = {
-    VIRTUAL_BUDDY: "Virtual Buddy", WHATSAPP: "WhatsApp", PHONE: "Teléfono", INSTAGRAM: "Instagram",
-    FACEBOOK: "Facebook", IN_PERSON: "Presencial", OTHER: "Otro"
+    VIRTUAL_BUDDY: "Virtual Buddy", WHATSAPP: "WhatsApp", get PHONE() { return t("Teléfono"); }, INSTAGRAM: "Instagram",
+    FACEBOOK: "Facebook", get IN_PERSON() { return t("Presencial"); }, get OTHER() { return t("Otro"); }
 } as const;
 export type BookingSource = keyof typeof bookingSources;
 export const isBookingSource = (value: unknown): value is BookingSource => typeof value === "string" && Object.hasOwn(bookingSources, value);

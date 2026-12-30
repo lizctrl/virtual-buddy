@@ -1,5 +1,6 @@
 import type { ApiResponseCode } from "./responses";
 import { apiErrorMessage } from "./error-messages";
+import { t } from "@/app/lib/i18n";
 import { announceUnauthenticated } from "@/app/lib/session-ended";
 
 /** Mirrors the `pagination` block every list route returns. */
@@ -72,7 +73,7 @@ async function request<T>(
         return {
             ok: false,
             data: null,
-            message: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+            message: t("No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo."),
             code: null,
             status: 0
         };

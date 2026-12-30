@@ -88,10 +88,10 @@ it("keeps the last look after signing out, with nothing about the account, and t
     expect(theme.currentPreference()).toBe("light");
 });
 
-it("screens without a session have no selector", async () => {
+it("screens without a session have no appearance selector", async () => {
     const { default: AuthShell } = await import("@/app/components/auth/AuthShell");
     render(AuthShell({ title: "Entrar", headline: "Hola", children: null }));
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /apariencia|claro|oscuro|sistema/i })).toBeNull();
 });
 
 it.each([

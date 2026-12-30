@@ -6,10 +6,11 @@ import RowCircle from "@/app/components/ui/RowCircle";
 import { SourceIcon } from "@/app/components/dashboard/BookingOrigin";
 import { calendarDate, calendarInstant, dayKey } from "@/app/lib/calendar";
 import { appointmentEnd, businessName, clientName, isGroupSession, clockTime, dayLength, eventRelatedName, serviceName, eventTone, toneFor, type Appointment, type Block } from "@/app/components/dashboard/agenda-events";
+import { dateFormat, t } from "@/app/lib/i18n";
 import AgendaDay, { AppointmentDetail } from "@/app/components/dashboard/AgendaDay";
 
-const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const dateLabel = dateFormat({ dateStyle: "full", timeZone: "UTC" });
+const shortDate = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const closed = (row: Appointment) => row.status === "cancelled" || row.status === "rejected";
 
 /** Group sessions are not appointments, and cancelled ones do not take time. */
@@ -17,8 +18,8 @@ function countLabel(rows: Appointment[]) {
     const active = rows.filter(row => row.group || !closed(row));
     const sessions = active.filter(row => row.group).length;
     const single = active.length - sessions;
-    return [single && `${single} ${single === 1 ? "cita" : "citas"}`, sessions && `${sessions} ${sessions === 1 ? "sesión grupal" : "sesiones grupales"}`]
-        .filter(Boolean).join(" · ") || "Sin citas activas";
+    return [single && `${single} ${single === 1 ? t("cita") : t("citas")}`, sessions && `${sessions} ${sessions === 1 ? t("sesión grupal") : t("sesiones grupales")}`]
+        .filter(Boolean).join(" · ") || t("Sin citas activas");
 }
 
 const activeCount = (rows: Appointment[]) => rows.filter(row => row.group || !closed(row)).length;
@@ -26,9 +27,9 @@ const activeCount = (rows: Appointment[]) => rows.filter(row => row.group || !cl
 /** The owner only sees what needs attention: a confirmed booking is the normal case. The client always sees the status. */
 function StatusChip({ row, personal }: { row: Appointment; personal: boolean }) {
     const group = !!row.group || isGroupSession(row);
-    const status = row.group ? row.group.blocked && "Horario bloqueado" : (personal || row.status !== "confirmed") && toneFor(row.status).label;
+    const status = row.group ? row.group.blocked && t("Horario bloqueado") : (personal || row.status !== "confirmed") && toneFor(row.status).label;
     if (!group && !status) return <span className="sr-only">{toneFor(row.status).label}</span>;
-    return <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${eventTone(row).chip}`}>{[group && "Sesión grupal", status].filter(Boolean).join(" · ")}</span>;
+    return <span className={`max-w-28 shrink-0 rounded-full px-2.5 py-1 text-center text-xs sm:max-w-none font-semibold break-words ${eventTone(row).chip}`}>{[group && t("Sesión grupal"), status].filter(Boolean).join(" · ")}</span>;
 }
 
 /** Shared list: one framed box per day, what comes next first and past days folded. Presentation of the calendar's authorized projection. */
@@ -48,17 +49,17 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
             className={`min-w-0 overflow-hidden rounded-xl border bg-surface ${key === today ? "border-brand-300" : "border-line"}`}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-line bg-brand-50 px-4 py-2.5 text-brand-950">
                 <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 text-base font-bold">
-                    {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-on-brand">Hoy</span>{" "}</>}
-                    {key === tomorrow && <><span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm text-brand-800">Mañana</span>{" "}</>}
+                    {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-on-brand">{t("Hoy")}</span>{" "}</>}
+                    {key === tomorrow && <><span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm text-brand-800">{t("Mañana")}</span>{" "}</>}
                     <span className="inline-block break-words first-letter:uppercase">{shortDate.format(date)}</span>
                 </h4>
-                <p className="text-sm">{appointments.length ? countLabel(appointments) : "Bloqueado"}</p>
+                <p className="text-sm">{appointments.length ? countLabel(appointments) : t("Bloqueado")}</p>
             </div>
             {blocks.map(block => {
                 const midnight = +calendarInstant(key, "00:00");
                 const start = Math.max(midnight, +new Date(block.startsAt));
                 const end = Math.min(midnight + dayLength, +new Date(block.endsAt));
-                return <p key={block.id} className="bg-blocked-100 px-4 py-3 text-sm break-words text-blocked-900"><AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />Horario bloqueado · {start === midnight && end === midnight + dayLength ? "Todo el día" : `${clockTime.format(start)} – ${clockTime.format(end)}`}</p>;
+                return <p key={block.id} className="bg-blocked-100 px-4 py-3 text-sm break-words text-blocked-900"><AppIcon name="block" className="mr-1 inline size-3.5 shrink-0 stroke-[2.5] align-[-2px]" />{t("Horario bloqueado ·")} {start === midnight && end === midnight + dayLength ? t("Todo el día") : `${clockTime.format(start)} – ${clockTime.format(end)}`}</p>;
             })}
             <ul className="divide-y divide-line">
                 {appointments.map(row => {
@@ -79,7 +80,7 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
                             </span>
                         </span>
                         <StatusChip row={row} personal={personal} />
-                        <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">Ver detalles</span>
+                        <AppIcon name="forward" className="size-4 shrink-0 text-muted max-sm:hidden" /><span className="sr-only">{t("Ver detalles")}</span>
                     </button>
                 </li>; })}
             </ul>
@@ -87,16 +88,16 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
 
     return <div className="min-w-0 space-y-6">
         {sections.length === 0 && <p className="rounded-xl border border-neutral-100 bg-surface p-4 text-sm text-neutral-600">
-            {filtered ? "No hay citas que coincidan con los filtros en estas fechas." : "No hay citas ni sesiones en estas fechas."}
+            {filtered ? t("No hay citas que coincidan con los filtros en estas fechas.") : t("No hay citas ni sesiones en estas fechas.")}
         </p>}
         {next.length > 0 && <div className="space-y-3">
-            <h3 className="text-lg font-bold text-ink">Próximas citas <span className="font-normal text-muted">· {activeCount(next.flatMap(day => day.appointments))}</span></h3>
+            <h3 className="text-lg font-bold text-ink">{t("Próximas citas")} <span className="font-normal text-muted">· {activeCount(next.flatMap(day => day.appointments))}</span></h3>
             {next.map(dayBox)}
         </div>}
         {past.length > 0 && <details open={filtered || !next.length} className="group">
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-lg text-ink focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
                 <AppIcon name="forward" className="size-4 shrink-0 text-brand-700 transition-transform group-open:rotate-90" />
-                <h3 className="text-lg font-bold">Días anteriores <span className="font-normal text-muted">· {activeCount(past.flatMap(day => day.appointments))}</span></h3>
+                <h3 className="text-lg font-bold">{t("Días anteriores")} <span className="font-normal text-muted">· {activeCount(past.flatMap(day => day.appointments))}</span></h3>
             </summary>
             <div className="mt-2 space-y-3">{past.map(dayBox)}</div>
         </details>}

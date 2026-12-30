@@ -270,3 +270,10 @@ Requiere `prisma/proposals/0012_owner-appointments.sql` (aditivo) junto con este
 - `PUT /api/v1/appearance` con `{ theme: "light" | "dark" | "system" }`. Requiere sesión y cambia solo la cuenta de la sesión. 400 con otro valor, 401 sin sesión.
 - `GET /api/v1/auth/me` agrega `theme`, null si la persona nunca eligió.
 - Requiere `prisma/proposals/0013_user-theme.sql` (aditivo) y `npm run db:generate`.
+
+## Idioma de la cuenta (2026-12-29)
+
+- `PUT /api/v1/language` con `{ locale: "es" | "en" }`. Requiere sesión y cambia solo la cuenta de la sesión. 400 con otro valor, 401 sin sesión.
+- `GET /api/v1/auth/me` agrega `locale`, null si la persona nunca eligió.
+- Las respuestas de la API siguen en español; la pantalla traduce los mensajes conocidos (`error-messages.ts`).
+- Requiere `prisma/proposals/0014_user-locale.sql` (aditivo) y `npm run db:generate`.

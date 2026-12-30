@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/app/lib/i18n";
 import { useId } from "react";
+import { hourLabels } from "@/app/components/dashboard/agenda-events";
 
-export const hourNames = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${hour < 12 ? "a. m." : "p. m."}`);
 const minutes = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0"));
 const control = "min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-surface px-3 text-sm tabular-nums text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60";
 
@@ -21,13 +22,13 @@ export default function TimePicker({ value, onChange, label, name, disabled, inv
     return <fieldset disabled={disabled} aria-describedby={describedBy} className="min-w-[min(100%,14rem)] flex-1 text-neutral-900">
         <legend className="mb-1 text-sm font-semibold">{label}</legend>
         <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
-            <select id={`${id}-hour`} aria-label={`${label}: hora`} value={hour} required={required} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+            <select id={`${id}-hour`} aria-label={t("{label}: hora", { label })} value={hour} required={required} aria-invalid={invalid || undefined} aria-describedby={describedBy}
                 className={`${control} ${endOfDay ? "col-span-2" : ""}`} onChange={event => onChange(!event.target.value ? "" : event.target.value === "24" ? "24:00" : `${event.target.value}:${minute}`)}>
-                <option value="">Hora</option>
-                {hourNames.map((text, index) => <option key={text} value={String(index).padStart(2, "0")}>{text}</option>)}
-                {allowEndOfDay && <option value="24">Medianoche (fin del día)</option>}
+                <option value="">{t("Hora")}</option>
+                {hourLabels().map((text, index) => <option key={text} value={String(index).padStart(2, "0")}>{text}</option>)}
+                {allowEndOfDay && <option value="24">{t("Medianoche (fin del día)")}</option>}
             </select>
-            {!endOfDay && <select id={`${id}-minute`} aria-label={`${label}: minutos`} value={minute} disabled={!chosen} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+            {!endOfDay && <select id={`${id}-minute`} aria-label={t("{label}: minutos", { label })} value={minute} disabled={!chosen} aria-invalid={invalid || undefined} aria-describedby={describedBy}
                 className={control} onChange={event => onChange(`${hour}:${event.target.value}`)}>
                 {minuteOptions.map(text => <option key={text} value={text}>:{text}</option>)}
             </select>}

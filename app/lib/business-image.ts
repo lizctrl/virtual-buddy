@@ -1,3 +1,4 @@
+import { msg } from "@/app/lib/i18n";
 /** Imágenes del negocio. El navegador ya las envía recortadas u optimizadas; el servidor vuelve a comprobarlas. */
 export const imageKinds = {
     /** Público: menú, Inicio, perfil y reserva. */
@@ -8,7 +9,7 @@ export const imageKinds = {
 export type ImageKind = keyof typeof imageKinds;
 export const isImageKind = (value: unknown): value is ImageKind => typeof value === "string" && Object.hasOwn(imageKinds, value);
 export const imageTypes = ["image/jpeg", "image/png", "image/webp"];
-export const imageError = "Elige una imagen JPG, PNG o WebP.";
+export const imageError = msg("Elige una imagen JPG, PNG o WebP.");
 export const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
 
 /** El formato real según sus primeros bytes: el nombre y el tipo declarado los elige quien envía. */

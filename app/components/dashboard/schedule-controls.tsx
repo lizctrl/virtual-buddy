@@ -7,6 +7,7 @@ import { apiPost, apiPut } from "@/app/lib/api/client";
 import type { Hours, Venue } from "@/app/lib/flexible-schedule";
 import { alertButton, alertSecondary } from "./panel-styles";
 export { daysOfWeek } from "./week-days";
+import { t } from "@/app/lib/i18n";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
 export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-surface px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
@@ -28,13 +29,13 @@ export function HoursFields({ hours, onChange, label, limit, invalid, describedB
         <fieldset className="min-w-0 space-y-2" aria-describedby={describedBy}>
             <legend className={limit === 1 ? "sr-only" : "mb-1 text-sm font-semibold"}>{label}</legend>
             {hours.map((hour, index) => <div key={index} className="flex flex-wrap items-end gap-2">
-                <TimePicker label={`Hora de inicio${hours.length > 1 ? ` ${index + 1}` : ""}`} value={hour.start} invalid={invalid} describedBy={describedBy}
+                <TimePicker label={hours.length > 1 ? t("Hora de inicio {number}", { number: index + 1 }) : t("Hora de inicio")} value={hour.start} invalid={invalid} describedBy={describedBy}
                     onChange={start => onChange(hours.map((item, i) => i === index ? { ...item, start } : item))} />
-                {hours.length > 1 && <button type="button" className={action} aria-label={`Quitar hora ${index + 1}`}
-                    onClick={() => onChange(hours.filter((_, i) => i !== index))}><AppIcon name="remove" className="size-4 shrink-0" />Quitar</button>}
+                {hours.length > 1 && <button type="button" className={action} aria-label={t("Quitar hora {index}", { index: index + 1 })}
+                    onClick={() => onChange(hours.filter((_, i) => i !== index))}><AppIcon name="remove" className="size-4 shrink-0" />{t("Quitar")}</button>}
             </div>)}
             {(limit === undefined || hours.length < limit) && <button type="button" className={`${action} min-h-11`}
-                onClick={() => onChange([...hours, { start: "" }])}>+ Agregar otra hora</button>}
+                onClick={() => onChange([...hours, { start: "" }])}>{t("+ Agregar otra hora")}</button>}
         </fieldset>
     );
 }
@@ -78,10 +79,10 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
         setError(null);
         try {
             const body = { name: name.trim(), address: address.trim(), information: information.trim(), state: active, id: initial?.id };
-            const result = await runRequest({ busy: "Guardando lugar…", failed: "No pudimos guardar el lugar", request: () => (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body) });
+            const result = await runRequest({ busy: t("Guardando lugar…"), failed: t("No pudimos guardar el lugar"), request: () => (initial ? apiPut : apiPost)<{ venue: Venue }>(endpoint, body) });
             if (!result.ok) return;
             onSave(result.data.venue);
-            void showToast(initial ? "¡Lugar actualizado correctamente!" : "¡Lugar agregado correctamente!");
+            void showToast(initial ? t("¡Lugar actualizado correctamente!") : t("¡Lugar agregado correctamente!"));
         } finally {
             submitting.current = false;
             setBusy(false);
@@ -102,29 +103,28 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
                     void save();
                 }
             }}>
-            <h3 id={titleId} className="text-xl font-bold">{initial ? "Editar lugar" : "Nuevo lugar"}</h3>
-            <p id={helpId} className="mt-1 text-sm text-neutral-600">Tus clientes pueden ver estos datos. No pongas contraseñas ni enlaces privados.</p>
+            <h3 id={titleId} className="text-xl font-bold">{initial ? t("Editar lugar") : t("Nuevo lugar")}</h3>
+            <p id={helpId} className="mt-1 text-sm text-neutral-600">{t("Tus clientes pueden ver estos datos. No pongas contraseñas ni enlaces privados.")}</p>
             <fieldset disabled={busy} className="mt-4 min-w-0 space-y-4">
-            <label className="block text-sm font-semibold">Nombre<input ref={nameRef} className={`${field} mt-1.5`} maxLength={100} value={name}
+            <label className="block text-sm font-semibold">{t("Nombre")}<input ref={nameRef} className={`${field} mt-1.5`} maxLength={100} value={name}
                 aria-invalid={error?.field === "name" || undefined} aria-describedby={error?.field === "name" ? errorId : undefined}
                 onChange={event => setName(event.target.value)} /></label>
-            <label className="block text-sm font-semibold">Dirección <span className="font-normal text-neutral-600">(opcional)</span>
+            <label className="block text-sm font-semibold">{t("Dirección")} <span className="font-normal text-neutral-600">{t("(opcional)")}</span>
                 <input className={`${field} mt-1.5`} maxLength={500} value={address}
                     aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? errorId : undefined}
                     onChange={event => setAddress(event.target.value)} />
             </label>
-            <label className="block text-sm font-semibold">Información adicional <span className="font-normal text-neutral-600">(opcional)</span>
+            <label className="block text-sm font-semibold">{t("Información adicional")} <span className="font-normal text-neutral-600">{t("(opcional)")}</span>
                 <textarea className={`${field} mt-1.5`} rows={2} maxLength={500} value={information}
                     aria-invalid={error?.field === "information" || undefined} aria-describedby={error?.field === "information" ? errorId : undefined}
                     onChange={event => setInformation(event.target.value)} />
             </label>
             {initial && <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} /> Lugar activo
-            </label>}
+                <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} /> {t("Lugar activo")}</label>}
             {error && <p ref={errorRef} id={errorId} tabIndex={-1} role="alert" className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-danger-700">{error.message}</p>}
             <div className="flex flex-wrap gap-3 pt-1">
-                <button type="button" className={alertSecondary} onClick={close}>Cancelar</button>
-                <button type="button" className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`} onClick={() => void save()}>{busy ? "Guardando…" : "Guardar lugar"}</button>
+                <button type="button" className={alertSecondary} onClick={close}>{t("Cancelar")}</button>
+                <button type="button" className={`${alertButton} bg-brand hover:bg-brand-strong focus-visible:outline-brand-700`} onClick={() => void save()}>{busy ? t("Guardando…") : t("Guardar lugar")}</button>
             </div>
             </fieldset>
         </dialog>
@@ -140,14 +140,14 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd, inline =
     const select = useRef<HTMLSelectElement>(null);
     return (
         <div className={inline ? "flex min-w-0 items-center gap-2 max-sm:flex-wrap sm:gap-3" : "flex min-w-0 items-end gap-3 max-sm:flex-wrap"}>
-            <label className={inline ? inlineField : "block min-w-0 flex-1 text-sm font-semibold max-sm:basis-full"}>{inline ? <span className="max-sm:w-16">Lugar</span> : "Lugar de atención"}
-                <IconField icon="location" inline={inline}><select ref={select} aria-label={inline ? "Lugar de atención" : undefined} required={!optional} className={`${field} pl-10`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
-                    <option value="">{optional ? "Sin lugar definido" : "Selecciona un lugar"}</option>
+            <label className={inline ? inlineField : "block min-w-0 flex-1 text-sm font-semibold max-sm:basis-full"}>{inline ? <span className="max-sm:w-16">{t("Lugar")}</span> : t("Lugar de atención")}
+                <IconField icon="location" inline={inline}><select ref={select} aria-label={inline ? t("Lugar de atención") : undefined} required={!optional} className={`${field} pl-10`} value={value || ""} onChange={event => onChange(Number(event.target.value))}>
+                    <option value="">{optional ? t("Sin lugar definido") : t("Selecciona un lugar")}</option>
                     {venues.filter(venue => venue.state || venue.id === value).map(venue =>
-                        <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
+                        <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? ` ${t("(inactivo)")}` : ""}</option>)}
                 </select></IconField>
             </label>
-            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
+            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>{t("+ Agregar lugar")}</button>
             {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());
@@ -166,11 +166,11 @@ export function ServicePicker({ services, value, onChange }: { services: { id: n
     const button = useRef<HTMLButtonElement>(null);
     const chosen = services.filter(service => value.includes(service.id));
     const all = services.length > 0 && chosen.length === services.length;
-    const text = !chosen.length ? "Sin servicio definido" : all && chosen.length > 1 ? `Todos los servicios (${chosen.length})` : chosen.map(service => service.name).join(", ");
+    const text = !chosen.length ? t("Sin servicio definido") : all && chosen.length > 1 ? t("Todos los servicios ({count})", { count: chosen.length }) : chosen.map(service => service.name).join(", ");
     const option = "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-600";
     return <div className="relative min-w-0" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
         onKeyDown={event => { if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); button.current?.focus(); } }}>
-        <span id={labelId} className="block text-sm font-semibold">Servicios con este horario</span>
+        <span id={labelId} className="block text-sm font-semibold">{t("Servicios con este horario")}</span>
         <button ref={button} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-labelledby={`${labelId} ${valueId}`} onClick={() => setOpen(!open)}
             className={`${field} mt-1.5 flex items-center justify-between gap-2 text-left`}>
             <AppIcon name="services" className="size-5 shrink-0 text-brand-700" /><span id={valueId} className="min-w-0 flex-1 truncate">{text}</span>
@@ -178,7 +178,7 @@ export function ServicePicker({ services, value, onChange }: { services: { id: n
         </button>
         {open && <div id={panelId} tabIndex={-1} role="group" aria-labelledby={labelId} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-raised p-1.5 shadow-popover outline-none">
             {services.length > 1 && <label className={`${option} font-semibold`}>
-                <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={all} onChange={() => onChange(all ? [] : services.map(service => service.id))} />Todos los servicios</label>}
+                <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={all} onChange={() => onChange(all ? [] : services.map(service => service.id))} />{t("Todos los servicios")}</label>}
             {services.map(service => <label key={service.id} className={option}>
                 <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={value.includes(service.id)}
                     onChange={event => onChange(event.target.checked ? [...value, service.id] : value.filter(id => id !== service.id))} />

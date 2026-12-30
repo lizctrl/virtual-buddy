@@ -10,6 +10,7 @@ import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
 import { apiGet, apiPost } from "@/app/lib/api/client";
 
+import { t } from "@/app/lib/i18n";
 import { authNavigation, takeLoginEmail } from "@/app/lib/auth-navigation";
 
 /** The business lookup may never answer; a signed-in person must not wait for it. */
@@ -50,9 +51,9 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
             const result = await apiPost<{ user: { id: number } }>("/api/v1/auth/login", { email: String(data.get("email") ?? ""), password: String(data.get("password") ?? "") });
 
             if (!result.ok) {
-                if (await showServiceFailure("No pudimos iniciar tu sesión", result)) return;
+                if (await showServiceFailure(t("No pudimos iniciar tu sesión"), result)) return;
                 setError(
-                    result.message || "No se pudo iniciar sesión."
+                    result.message || t("No se pudo iniciar sesión.")
                 );
 
                 return;
@@ -67,7 +68,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
             router.refresh();
 
         } catch {
-            setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+            setError(t("No se pudo conectar con el servidor. Inténtalo de nuevo."));
         } finally {
             submitting.current = false;
             setLoading(false);
@@ -89,9 +90,9 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="email"
                 name="email"
                 type="email"
-                label="Correo electrónico"
+                label={t("Correo electrónico")}
                 autoComplete="email" maxLength={254}
-                placeholder="nombre@correo.com"
+                placeholder={t("nombre@correo.com")}
                 required
             />
 
@@ -99,9 +100,9 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="password"
                 name="password"
                 type="password"
-                label="Contraseña"
+                label={t("Contraseña")}
                 autoComplete="current-password" maxLength={100}
-                placeholder="Escribe tu contraseña"
+                placeholder={t("Escribe tu contraseña")}
                 required
             />
 
@@ -126,22 +127,19 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 className="mt-1 min-h-12 bg-brand-deep text-base! hover:bg-brand-950!"
             >
                 {loading
-                    ? "Iniciando sesión…"
-                    : "Iniciar sesión"
+                    ? t("Iniciando sesión…")
+                    : t("Iniciar sesión")
                 }
             </Button>
-            <p className="-mt-1 text-center text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>¿Olvidaste tu contraseña?</Link></p>
+            <p className="-mt-1 text-center text-sm"><Link className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>{t("¿Olvidaste tu contraseña?")}</Link></p>
 
             </fieldset>
-            <p className="-mt-3 text-center text-sm">
-                ¿Todavía no tienes cuenta?{" "}
+            <p className="-mt-3 text-center text-sm">{t("¿Todavía no tienes cuenta?")}{" "}
 
                 <Link
                     href={open ? "/register" : `/register?${navigation.query}`}
                     className="inline-flex min-h-11 items-center font-bold text-brand-800 underline"
-                >
-                    Crear cuenta
-                </Link>
+                >{t("Crear cuenta")}</Link>
             </p>
         </form>
     );

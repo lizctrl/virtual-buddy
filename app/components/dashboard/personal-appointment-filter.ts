@@ -1,13 +1,14 @@
 import { sourceOf, type BookingSource } from "@/app/lib/appointment-client";
 import { calendarDate } from "@/app/lib/calendar";
+import { t } from "@/app/lib/i18n";
 import { businessName, clientName, serviceName, type Appointment } from "./agenda-events";
 
 export const appointmentStatuses = [
-    { value: "all", label: "Todos los estados" },
-    { value: "confirmed", label: "Confirmadas" },
-    { value: "pending", label: "Pendientes" },
-    { value: "cancelled", label: "Canceladas" },
-    { value: "rejected", label: "Rechazadas" }
+    { value: "all", get label() { return t("Todos los estados"); } },
+    { value: "confirmed", get label() { return t("Confirmadas"); } },
+    { value: "pending", get label() { return t("Pendientes"); } },
+    { value: "cancelled", get label() { return t("Canceladas"); } },
+    { value: "rejected", get label() { return t("Rechazadas"); } }
 ] as const;
 export type AppointmentStatusFilter = typeof appointmentStatuses[number]["value"];
 

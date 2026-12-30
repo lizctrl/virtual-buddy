@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import { imageError, imageKinds, imageType, megabytes, type ImageKind } from "./business-image";
 
 export interface ImagePosition { x: number; y: number; zoom: number }
@@ -8,7 +9,7 @@ export async function checkImageFile(file: File, kind: ImageKind) {
     const { original } = imageKinds[kind];
     if (file.size > original) return `La imagen pesa más de ${megabytes(original)}. Elige una más liviana.`;
     const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
-    return imageType(head) ? null : imageError;
+    return imageType(head) ? null : t(imageError);
 }
 
 /** Parte de la imagen que se ve en un marco con esa proporción. Es la misma cuenta que hace el CSS de `positionStyle`. */

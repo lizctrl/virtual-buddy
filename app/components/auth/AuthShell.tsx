@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { t } from "@/app/lib/i18n";
+import LanguageSwitch from "@/app/components/i18n/LanguageSwitch";
 import Brand from "@/app/components/ui/Brand";
 
 /** Tarjeta de las pantallas de cuenta: panel petróleo liso con la frase y una sola cita de muestra, y el formulario. En
  *  celular solo queda el formulario. `centered` centra todo (una sola pantalla corta); sin él, el formulario empieza
  *  siempre a la misma altura para que nada salte entre pasos. */
 export default function AuthShell({ title, intro, headline, centered = false, children }: { title: string; intro?: string; headline: string; centered?: boolean; children: ReactNode }) {
-    return <main className="auth-shell min-h-svh bg-surface text-neutral-900 lg:flex lg:items-center lg:justify-center lg:bg-canvas lg:p-3">
+    return <main className="auth-shell relative min-h-svh bg-surface text-neutral-900 lg:flex lg:items-center lg:justify-center lg:bg-canvas lg:p-3">
+        <LanguageSwitch className="absolute top-2 right-3 z-10" />
         <div className="w-full min-w-0 lg:grid lg:min-h-[min(39rem,calc(100svh-1.5rem))] lg:max-w-[58rem] lg:grid-cols-[23rem_minmax(0,1fr)] lg:overflow-clip lg:rounded-2xl lg:bg-surface lg:shadow-[0_1px_2px_rgb(13_59_64/10%),0_16px_40px_-16px_rgb(13_59_64/20%)]">
             <div className="hidden bg-[#0d3b40] p-10 text-white lg:flex lg:flex-col lg:justify-between">
                 <p className="text-balance text-[1.75rem] font-semibold leading-tight tracking-[-.02em]">{headline}</p>
                 <div aria-hidden="true" className="border-t border-white/20 pt-5">
-                    <p className="text-sm text-[#b9dad7]">Tu próxima cita</p>
+                    <p className="text-sm text-[#b9dad7]">{t("Tu próxima cita")}</p>
                     <p className="mt-2 flex items-baseline justify-between gap-4 text-xl font-semibold tracking-tight">Laura Mena<span className="tabular-nums">9:00</span></p>
                 </div>
             </div>

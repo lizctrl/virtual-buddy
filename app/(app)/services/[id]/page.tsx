@@ -18,11 +18,12 @@ import { slotTime } from "@/app/components/calendar/TimeSlotPicker";
 import { calendarDate, calendarTimeZone } from "@/app/lib/calendar";
 import { useUrlPlace } from "@/app/lib/url-place";
 
+import { dateFormat, t } from "@/app/lib/i18n";
 import type { BookingSlot, VenueSummary } from "@/app/lib/flexible-schedule";
 
-const slotDay = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
+const slotDay = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: calendarTimeZone });
 /** "9:30 a. m. a 10:00 a. m." */
-const slotHours = (startsAt: string, endsAt: string) => `${slotTime.format(new Date(startsAt))} a ${slotTime.format(new Date(endsAt))}`;
+const slotHours = (startsAt: string, endsAt: string) => t("{start} a {end}", { start: slotTime.format(new Date(startsAt)), end: slotTime.format(new Date(endsAt)) });
 
 interface BookingConfirmation {
     appointment: { id: number; dueDate: string; endsAt: string | null; status: string; venue: VenueSummary | null };
@@ -156,9 +157,9 @@ function Booking({ id }: { id: string }) {
             if (!result) return;
             if (!result.ok) {
                 if (result.status === 401) {
-                    setBookingError("Inicia sesión para confirmar tu cita. El horario todavía no está reservado.");
+                    setBookingError(t("Inicia sesión para confirmar tu cita. El horario todavía no está reservado."));
                     setNeedsLogin(true);
-                } else await showError({ title: "No pudimos agendar tu cita", text: result.message, button: "Elegir otro horario" });
+                } else await showError({ title: t("No pudimos agendar tu cita"), text: result.message, button: t("Elegir otro horario") });
                 return;
             }
             note.current = "";
@@ -173,7 +174,7 @@ function Booking({ id }: { id: string }) {
             if (seeAppointments) router.push("/my-appointments");
             else document.getElementById("booking-confirmed")?.focus();
         } catch {
-            setBookingError("No se pudo abrir la confirmación. Revisa tu conexión e inténtalo de nuevo.");
+            setBookingError(t("No se pudo abrir la confirmación. Revisa tu conexión e inténtalo de nuevo."));
         } finally {
             asking.current = false;
         }
@@ -182,30 +183,29 @@ function Booking({ id }: { id: string }) {
     return (
         <PageLayout>
             {options && <PageCrumb parent={{ label: options.service.business, href: `/businesses/${options.service.businessId}` }}>{options.service.name}</PageCrumb>}
-            {loading && <p ref={loadingRef} tabIndex={-1} role="status">Cargando horarios…</p>}
+            {loading && <p ref={loadingRef} tabIndex={-1} role="status">{t("Cargando horarios…")}</p>}
             {loadError && <Link href="/explore" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700">
-                <AppIcon name="back" className="size-4 shrink-0" /> Explorar servicios
-            </Link>}
+                <AppIcon name="back" className="size-4 shrink-0" /> {t("Explorar servicios")}</Link>}
             {loadError && <BookingAvailabilityFeedback error={loadError} onRetry={reloadSlots} />}
             {bookingError && <p ref={errorRef} tabIndex={-1} role="alert" className={failedNotice}>{bookingError}</p>}
-            {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">Inicia sesión para continuar</Link>}
+            {needsLogin && <Link href={`/login?next=/services/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">{t("Inicia sesión para continuar")}</Link>}
             {options && (
                 <>
                     <BookingHeader service={options.service} booked={!!confirmation} titleRef={titleRef} />
                     {confirmation ? (<>
                         <div role="status" className="max-w-3xl">
-                            <PanelSection id="booking-confirmed" icon="success" tone="green" title={confirmation.appointment.status === "confirmed" ? "Cita confirmada" : "Cita pendiente de confirmación"} text={`Reserva #${confirmation.appointment.id}`}>
+                            <PanelSection id="booking-confirmed" icon="success" tone="green" title={confirmation.appointment.status === "confirmed" ? t("Cita confirmada") : t("Cita pendiente de confirmación")} text={t("Reserva #{id}", { id: confirmation.appointment.id })}>
                                 <p className="text-lg font-semibold text-ink first-letter:uppercase">{slotDay.format(new Date(confirmation.appointment.dueDate))}</p>
                                 <p className="text-neutral-700">{confirmation.appointment.endsAt ? slotHours(confirmation.appointment.dueDate, confirmation.appointment.endsAt) : slotTime.format(new Date(confirmation.appointment.dueDate))}</p>
                                 {confirmation.appointment.venue && <p className="mt-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">{confirmation.appointment.venue.name}{confirmation.appointment.venue.address && ` · ${confirmation.appointment.venue.address}`}</p>}
                                 <p className="mt-3 border-t border-line pt-3 text-sm text-neutral-600">
                                     {confirmation.email === "accepted"
-                                        ? "Enviamos la confirmación por correo a ti y al negocio. Si no te llega, mira tu cita en Mis citas."
+                                        ? t("Enviamos la confirmación por correo a ti y al negocio. Si no te llega, mira tu cita en Mis citas.")
                                         : confirmation.email === "unconfigured"
-                                            ? "Tu reserva quedó guardada. Por ahora no enviamos correos: consulta tu cita en Mis citas."
-                                            : "Tu reserva quedó guardada. El correo de confirmación no pudo enviarse. Puedes consultar tu confirmación en Mis citas."}
+                                            ? t("Tu reserva quedó guardada. Por ahora no enviamos correos: consulta tu cita en Mis citas.")
+                                            : t("Tu reserva quedó guardada. El correo de confirmación no pudo enviarse. Puedes consultar tu confirmación en Mis citas.")}
                                 </p>
-                                <Link href="/my-appointments" className={`${panelPrimary} mt-4`}>Ver mis citas</Link>
+                                <Link href="/my-appointments" className={`${panelPrimary} mt-4`}>{t("Ver mis citas")}</Link>
                             </PanelSection>
                         </div>
                         <div className="max-w-3xl">
@@ -217,23 +217,20 @@ function Booking({ id }: { id: string }) {
                         </div>
                     </>
                     ) : days.length === 0 ? (
-                        <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">
-                            No hay horarios disponibles en los próximos 60 días. Puedes elegir otro servicio de este negocio o volver más tarde.
-                        </p>
+                        <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">{t("No hay horarios disponibles en los próximos 60 días. Puedes elegir otro servicio de este negocio o volver más tarde.")}</p>
                     ) : (<section aria-labelledby="booking-when" className="min-w-0">
-                        <h2 id="booking-when" className="mb-3 text-lg font-semibold text-ink">Elige tu fecha y hora</h2>
+                        <h2 id="booking-when" className="mb-3 text-lg font-semibold text-ink">{t("Elige tu fecha y hora")}</h2>
                         <div aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-surface p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
                             <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting} onConfirm={() => void confirm()}
                                 onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
                                 onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />
                             {/* El lugar solo se repite aquí cuando no todos los horarios son en el mismo. */}
-                            {selectedSlot?.venue && options.slots.some(slot => slot.venue?.id !== selectedSlot.venue?.id) && <aside aria-label="Lugar de tu cita" className="min-w-0 border-t border-line pt-3 text-sm text-neutral-700 [overflow-wrap:anywhere] lg:col-start-2 lg:row-start-3">
+                            {selectedSlot?.venue && options.slots.some(slot => slot.venue?.id !== selectedSlot.venue?.id) && <aside aria-label={t("Lugar de tu cita")} className="min-w-0 border-t border-line pt-3 text-sm text-neutral-700 [overflow-wrap:anywhere] lg:col-start-2 lg:row-start-3">
                                 {selectedSlot.venue.name}{selectedSlot.venue.address && ` · ${selectedSlot.venue.address}`}{selectedSlot.venue.information && <span className="block">{selectedSlot.venue.information}</span>}
                             </aside>}
                         </div>
-                        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-neutral-600">Hora de Costa Rica.
-                            <button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
-                                title="Al actualizar, vuelve a elegir un horario. Si escribiste una nota, se conserva en esta página.">Actualizar horarios</button></p>
+                        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-neutral-600">{t("Hora de Costa Rica.")}<button type="button" className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-800 underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand-700" disabled={submitting} onClick={reloadSlots}
+                                title={t("Al actualizar, vuelve a elegir un horario. Si escribiste una nota, se conserva en esta página.")}>{t("Actualizar horarios")}</button></p>
                     </section>)}
                 </>
             )}

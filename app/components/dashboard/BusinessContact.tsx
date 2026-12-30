@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/app/lib/i18n";
 import { PageFooter } from "@/app/components/layout/PageLayout";
 import { type FormEvent, useRef, useState } from "react";
 import { runRequest, showToast } from "@/app/components/ui/alerts";
@@ -22,7 +23,7 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
         if (submitting.current) return;
         const digits = whatsappDigits(value);
         if (digits === undefined) {
-            setFieldError(whatsappError);
+            setFieldError(t(whatsappError));
             document.getElementById("business-whatsapp")?.focus();
             return;
         }

@@ -10,6 +10,7 @@ import BookingReturnNotice from "./BookingReturnNotice";
 import { apiPost } from "@/app/lib/api/client";
 import LegalAcceptanceFields, { legalPayload } from "@/app/components/legal/LegalAcceptanceFields";
 import { authNavigation, rememberLoginEmail, type AccountIntent } from "@/app/lib/auth-navigation";
+import { t } from "@/app/lib/i18n";
 import { emailTaken } from "@/app/lib/api/error-messages";
 
 const empty = { name: "", last_name: "", email: "", phone: "", password: "" };
@@ -82,7 +83,7 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
         if (step === 1) {
             // Password managers can fill a value that skips the browser's own length check.
             if (values.password.length < 8 || values.password.length > 100) {
-                setError({ message: "Usa una contraseña de entre 8 y 100 caracteres.", field: "password" });
+                setError({ message: t("Usa una contraseña de entre 8 y 100 caracteres."), field: "password" });
                 return;
             }
             show(2);
@@ -95,16 +96,16 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
         try {
             const result = await apiPost("/api/v1/auth/register", { ...values, ...legalPayload(accepted) });
             if (!result.ok) {
-                if (await showServiceFailure("No pudimos crear tu cuenta", result)) return;
+                if (await showServiceFailure(t("No pudimos crear tu cuenta"), result)) return;
                 const taken = result.message === emailTaken;
-                setError({ message: result.message || "No se pudo crear la cuenta.", field: taken ? "email" : undefined });
+                setError({ message: result.message || t("No se pudo crear la cuenta."), field: taken ? "email" : undefined });
                 if (taken && window.history.state?.registerStep === 2) window.history.back();
                 return;
             }
             router.push(target.destination);
             router.refresh();
         } catch {
-            setError({ message: "No se pudo conectar con el servidor. Inténtalo de nuevo." });
+            setError({ message: t("No se pudo conectar con el servidor. Inténtalo de nuevo.") });
         } finally {
             submitting.current = false;
             setLoading(false);
@@ -123,46 +124,46 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
             className={`flex flex-col gap-4 ${settling ? "pointer-events-none" : ""}`}
             aria-busy={loading}
         >
-            <p id="register-step" className="text-sm text-neutral-700">Paso {step} de 2</p>
+            <p id="register-step" className="text-sm text-neutral-700">{t("Paso {step} de 2", { step })}</p>
             {step === 1 && <BookingReturnNotice service={navigation.service} registration />}
             <fieldset disabled={loading} className="contents">
             {step === 1 ? <>
                 {open && <fieldset className="min-w-0">
-                    <legend className="mb-2 text-sm font-semibold text-brand-deep">¿Qué quieres hacer primero?</legend>
+                    <legend className="mb-2 text-sm font-semibold text-brand-deep">{t("¿Qué quieres hacer primero?")}</legend>
                     <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
-                        {([["business", "Crear mi negocio"], ["booking", "Reservar una cita"]] as const).map(([value, label]) =>
+                        {([["business", t("Crear mi negocio")], ["booking", t("Reservar una cita")]] as const).map(([value, label]) =>
                             <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-surface has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
                                 <input type="radio" name="intent" value={value} defaultChecked={intent === value} required className="sr-only" />{label}
                             </label>)}
                     </div>
                 </fieldset>}
-                <Input key="email" id="email" name="email" type="email" label="Correo electrónico" autoComplete="email" maxLength={254}
-                    placeholder="nombre@correo.com" autoFocus={moved} defaultValue={form.email} required {...invalid("email")} />
-                <Input key="password" id="password" name="password" type="password" label="Contraseña (mínimo 8)" placeholder="8 caracteres o más" autoComplete="new-password" minLength={8} maxLength={100}
+                <Input key="email" id="email" name="email" type="email" label={t("Correo electrónico")} autoComplete="email" maxLength={254}
+                    placeholder={t("nombre@correo.com")} autoFocus={moved} defaultValue={form.email} required {...invalid("email")} />
+                <Input key="password" id="password" name="password" type="password" label={t("Contraseña (mínimo 8)")} placeholder={t("8 caracteres o más")} autoComplete="new-password" minLength={8} maxLength={100}
                     defaultValue={form.password} required {...invalid("password")} />
             </> : <>
-                <Input key="name" id="name" name="name" label="Nombre" autoComplete="given-name" maxLength={100}
+                <Input key="name" id="name" name="name" label={t("Nombre")} autoComplete="given-name" maxLength={100}
                     autoFocus aria-describedby="register-step" defaultValue={form.name} required />
-                <Input key="last_name" id="last_name" name="last_name" label="Apellidos" autoComplete="family-name" maxLength={100}
+                <Input key="last_name" id="last_name" name="last_name" label={t("Apellidos")} autoComplete="family-name" maxLength={100}
                     defaultValue={form.last_name} required />
-                <Input key="phone" id="phone" name="phone" type="tel" label="Teléfono" autoComplete="tel" maxLength={50}
+                <Input key="phone" id="phone" name="phone" type="tel" label={t("Teléfono")} autoComplete="tel" maxLength={50}
                     defaultValue={form.phone} required />
                 <LegalAcceptanceFields value={accepted} onChange={setAccepted} />
             </>}
 
             {error && <div id="register-error" role="alert" tabIndex={-1} ref={errorRef} className="rounded-md bg-danger-50 p-3 text-sm text-danger-600">
                 {error.message}
-                {error.field === "email" && <>{" "}<Link href={loginHref} onClick={() => rememberLoginEmail(form.email)} className="inline-block py-1 font-bold underline">Iniciar sesión con este correo</Link></>}
+                {error.field === "email" && <>{" "}<Link href={loginHref} onClick={() => rememberLoginEmail(form.email)} className="inline-block py-1 font-bold underline">{t("Iniciar sesión con este correo")}</Link></>}
             </div>}
 
             <Button type="submit" disabled={loading} className="mt-1 min-h-12 bg-brand-deep text-base! hover:bg-brand-950!">
-                {step === 1 ? "Continuar" : loading ? "Creando cuenta…" : "Crear cuenta"}
+                {step === 1 ? t("Continuar") : loading ? t("Creando cuenta…") : t("Crear cuenta")}
             </Button>
             </fieldset>
             <div className="flex min-h-11 items-center justify-center text-center text-sm">
                 {step === 1
-                    ? <p>¿Ya tienes cuenta?{" "}<Link href={loginHref} className="inline-flex min-h-11 items-center font-bold text-brand-800 underline">Iniciar sesión</Link></p>
-                    : <button type="button" disabled={loading} onClick={() => window.history.back()} className="min-h-11 px-3 font-bold text-brand-800 underline focus-visible:outline-2 focus-visible:outline-brand-700">Volver</button>}
+                    ? <p>{t("¿Ya tienes cuenta?")}{" "}<Link href={loginHref} className="inline-flex min-h-11 items-center font-bold text-brand-800 underline">{t("Iniciar sesión")}</Link></p>
+                    : <button type="button" disabled={loading} onClick={() => window.history.back()} className="min-h-11 px-3 font-bold text-brand-800 underline focus-visible:outline-2 focus-visible:outline-brand-700">{t("Volver")}</button>}
             </div>
         </form>
     );

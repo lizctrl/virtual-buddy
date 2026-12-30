@@ -4,10 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { calendarDate, dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import { manualDateError, manualDateSelectionError } from "@/app/lib/calendar-validation";
 import CalendarToolbar from "./CalendarToolbar";
+import { dateFormat, t } from "@/app/lib/i18n";
 import MonthGrid, { CalendarKeyboardHelp } from "./MonthGrid";
 
-const monthLabel = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dateLabel = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
+const monthLabel = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const dateLabel = dateFormat({ dateStyle: "full", timeZone: "UTC" });
 
 export default function DatePicker({ value, onChange, label, availableDays, disabled = false, name, required = false, range, keyboardHelpId, bare = false, min }: {
     value: string; onChange: (day: string) => void; label: string; availableDays?: readonly string[];
@@ -45,13 +46,13 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
     return <fieldset disabled={disabled} className={`min-w-0 text-neutral-900 ${bare ? "" : "rounded-xl border border-brand-100 bg-surface p-2"}`}>
         <legend className={bare ? "sr-only" : "px-1 text-sm font-semibold"}>{label}</legend>
         <CalendarToolbar compact={!!availableDays} label={monthLabel.format(first)} onMove={move} onToday={bare ? undefined : () => setMonth(today.slice(0, 7))} />
-        <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
+        <MonthGrid label={t("{label}: calendario", { label })} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
             {monthDays(first).map(date => {
                 const key = dayKey(date);
                 const available = (!availableDays || availableDays.includes(key)) && !(min && key < min);
                 const inRange = range && key >= range.start && key <= range.end;
                 return <button key={key} data-calendar-day={key} type="button" disabled={!available}
-                    aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
+                    aria-label={`${dateLabel.format(date)}${availableDays ? available ? t(", con horarios disponibles") : t(", sin horarios disponibles") : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
                     onClick={() => chooseDay(key)}
                     className={`date-picker-day relative flex min-w-0 flex-col items-center justify-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${availableDays ? "group/day min-h-11 rounded-xl lg:min-h-10" : `min-h-10 rounded-lg ${value === key ? "bg-brand-700 text-on-brand" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}`}>
@@ -64,10 +65,10 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
             })}
         </MonthGrid>
         {bare && <CalendarKeyboardHelp hidden id={`${id}-help`} />}
-        {availableDays && <p id={`${id}-hint`} role="status" className={`mt-2 text-xs text-neutral-600 ${availableDays.some(day => day.startsWith(month)) ? "lg:sr-only" : ""}`}>{availableDays.some(day => day.startsWith(month)) ? "Los días con punto tienen horarios disponibles." : "No hay horarios en este mes. Prueba con otro."}</p>}
+        {availableDays && <p id={`${id}-hint`} role="status" className={`mt-2 text-xs text-neutral-600 ${availableDays.some(day => day.startsWith(month)) ? "lg:sr-only" : ""}`}>{availableDays.some(day => day.startsWith(month)) ? t("Los días con punto tienen horarios disponibles.") : t("No hay horarios en este mes. Prueba con otro.")}</p>}
         {!bare && <details className="mt-2 text-xs text-neutral-600">
-            <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-brand-600">Escribir fecha manualmente</summary>
-            <label htmlFor={id} className="mt-1 block">Fecha exacta</label>
+            <summary className="cursor-pointer rounded py-2 focus-visible:outline-2 focus-visible:outline-brand-600">{t("Escribir fecha manualmente")}</summary>
+            <label htmlFor={id} className="mt-1 block">{t("Fecha exacta")}</label>
             <input ref={manualInput} id={id} type="date" name={name} value={draft} required={required}
                 onInvalid={event => { setTouched(true); const details = event.currentTarget.closest("details"); if (details) details.open = true; }}
                 aria-invalid={error ? true : undefined} aria-describedby={description}

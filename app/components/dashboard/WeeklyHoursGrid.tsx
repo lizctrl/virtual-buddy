@@ -5,6 +5,7 @@ import type { Hours } from "@/app/lib/flexible-schedule";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { spokenTime } from "./schedule-block-form";
 import { daysOfWeek, firstHours } from "./schedule-controls";
+import { t } from "@/app/lib/i18n";
 import { closedDay } from "./panel-styles";
 
 export type ScheduleColumn = { key: string; label: string; short?: string; hours: Hours[];
@@ -36,7 +37,7 @@ const covers = (hours: Hours[], from: number, to: number) => hours.some(row => m
 const moreHours = "min-h-11 w-full px-3 text-left text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50 lg:min-h-9";
 
 /** El calendario de horas. Con `onChange` se edita: arrastrar marca un bloque; un toque, una sola celda. */
-export default function WeeklyHoursGrid({ columns, onChange, disabled = false, label = "Horario semanal por horas", maxRanges, heading, actions, shown, soft, selection, onSelect, describedBy }: {
+export default function WeeklyHoursGrid({ columns, onChange, disabled = false, label = t("Horario semanal por horas"), maxRanges, heading, actions, shown, soft, selection, onSelect, describedBy }: {
     columns: ScheduleColumn[]; onChange?: (changes: Record<string, Hours[]>) => void; disabled?: boolean; label?: string;
     /** El horario habitual admite dos tramos por día: un solo descanso. */ maxRanges?: number;
     /** Título en la misma línea que la ayuda. */ heading?: ReactNode; actions?: ReactNode; /** Verde suave mientras aún no toca este paso. */ soft?: boolean;
@@ -87,7 +88,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
             if (maxRanges && next.length > maxRanges) refused = true;
             else changes[columns[col].key] = next;
         }
-        setMessage(refused ? "Cada día admite un solo descanso. Marca las horas que faltan en medio o borra el otro descanso." : "");
+        setMessage(refused ? t("Cada día admite un solo descanso. Marca las horas que faltan en medio o borra el otro descanso.") : "");
         if (!Object.keys(changes).length) return;
         onChange?.(changes);
         const [day] = Object.keys(changes);
@@ -130,24 +131,24 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
     return <section className={`w-full min-w-0 max-w-full ${onSelect ? "" : "overflow-hidden"} ${single ? "flex grow flex-col gap-2" : "space-y-2"}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }}>
         {!describedBy && <div className={`flex items-center justify-between gap-2 ${single ? "lg:min-h-12" : "flex-wrap"}`}>
             <div className={single ? "min-w-0" : "min-w-0 flex-1 basis-72"}>{heading}<p id={hint} className={`max-w-2xl text-sm text-neutral-600 ${heading ? "mt-0.5" : ""}`}>{editable ? <>
-                {days ? "Arrastra o toca para marcar tus horas." : "Arrastra o toca para marcarlas."}{days && " Toca el nombre de un día para abrirlo o cerrarlo."}
-                <span className="sr-only"> Con teclado, las flechas mueven el foco, Espacio marca o borra, y Mayúsculas con flechas extiende.</span>
-            </> : <>Esta vista no indica cupos libres.</>}</p></div>
+                {days ? t("Arrastra o toca para marcar tus horas.") : t("Arrastra o toca para marcarlas.")}{days && ` ${t("Toca el nombre de un día para abrirlo o cerrarlo.")}`}
+                <span className="sr-only"> {t("Con teclado, las flechas mueven el foco, Espacio marca o borra, y Mayúsculas con flechas extiende.")}</span>
+            </> : <>{t("Esta vista no indica cupos libres.")}</>}</p></div>
             <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${single ? "shrink-0" : ""}`}>{actions}{!editable && <button type="button" disabled={disabled} aria-pressed={fullDay} onClick={() => setFullDay(value => !value)}
-                    className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
+                    className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? t("Ver horas de atención") : t("Ver las 24 horas")}</button>}</div>
         </div>}
         {!onSelect && notice}
         <div className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-surface ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
-            {onSelect && start > 0 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, before: true })}>Ver antes de las {spokenTime(start * 60)}</button>}
+            {onSelect && start > 0 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, before: true })}>{t("Ver antes de las")} {spokenTime(start * 60)}</button>}
             <table ref={table} className="w-full table-fixed border-collapse text-sm select-none" style={onSelect ? undefined : { minWidth: `${64 + columns.length * 36}px` }}>
-                <caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption>
+                <caption className="sr-only">{label}{t(". Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.")}</caption>
                 {single && <colgroup><col className="w-20" /><col /></colgroup>}
                 <thead className={single ? "sr-only" : `sticky top-0 z-10 bg-surface ${onSelect ? "md:-top-6" : ""}`}><tr>
-                    <th scope="col" className="sticky left-0 z-[2] w-16 bg-surface p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
+                    <th scope="col" className="sticky left-0 z-[2] w-16 bg-surface p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">{t("Hora")}</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
-                        {onSelect ? <button type="button" disabled={disabled} aria-label={`${column.label}, ${column.hours.length ? "abierto" : "cerrado"}`} aria-pressed={selection?.day === column.key} onClick={() => { setMessage(""); onSelect({ day: column.key }, true); }}
+                        {onSelect ? <button type="button" disabled={disabled} aria-label={`${column.label}, ${column.hours.length ? t("abierto") : t("cerrado")}`} aria-pressed={selection?.day === column.key} onClick={() => { setMessage(""); onSelect({ day: column.key }, true); }}
                             className={`min-h-11 w-full rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-brand aria-pressed:text-on-brand max-sm:px-0 max-sm:text-xs lg:min-h-9 ${column.hours.length ? "bg-success-100 text-success-900 hover:bg-success-200" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}>{column.short ?? column.label}</button>
-                            : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? "Cerrar este día" : "Abrir este día"} onClick={() => toggleDay(column)}
+                            : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? t("Cerrar este día") : t("Abrir este día")} onClick={() => toggleDay(column)}
                             className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
                     </th>)}
@@ -168,7 +169,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                         const own = specialAt(row);
                         const full = covers(merged, from, to);
                         const precise = ranges.map(range => `${range.start}–${range.end}`).join(", ");
-                        const state = blocked ? "Bloqueo configurado" : own?.tone === "group" ? "Evento grupal configurado" : ranges.length ? "Horario configurado" : "Sin horario configurado";
+                        const state = blocked ? t("Bloqueo configurado") : own?.tone === "group" ? t("Evento grupal configurado") : ranges.length ? t("Horario configurado") : t("Sin horario configurado");
                         const cellLabel = `${column.label}, ${clock(from)}–${clock(to)}: ${state}${precise ? ` (${precise})` : ""}`;
                         const preview = drag && within(row, drag.start.row, drag.end.row) && within(col, drag.start.col, drag.end.col);
                         // El intervalo elegido, o todos los del día elegido.
@@ -202,7 +203,7 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                             {shown !== "" && <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 ${days ? "inset-x-0.5" : "inset-x-0"} ${picked && shown === "on" ? "bg-success-200" : look.fill} ${outlined ? `${picked ? "border-x-2" : "border-x"} ${picked ? "border-brand" : shown === "on" ? "border-success-300" : shown.startsWith("block") ? "border-blocked-200" : "border-transparent"} ${opens ? picked ? "border-t-2" : "border-t" : ""} ${closes ? picked ? "border-b-2" : "border-b" : ""}` : ""} ${opens && begin === from ? "rounded-t-xl" : ""} ${closes && finish === to ? "rounded-b-xl" : ""}`} />}
                             {opens && <span aria-hidden="true" className={`pointer-events-none absolute z-[1] flex font-semibold ${days && last > row ? "top-1.5 items-center 2xl:items-start" : "inset-y-0 items-center"} ${days ? "" : "whitespace-nowrap"} ${look.text} ${days ? `inset-x-1 ${outlined ? "2xl:inset-x-2.5" : ""} ${last > row + 1 ? "flex-col 2xl:flex-row" : ""} justify-center gap-1 text-xs xl:text-[11px] 2xl:text-xs` : "left-3 gap-2 text-sm"}`}>
                                 <AppIcon name={look.name} className={`shrink-0 stroke-[2.5] ${look.icon} ${days ? "size-3.5" : "size-4"}`} />
-                                <span className={days ? `hidden min-w-0 text-center leading-tight ${last > row + 1 ? "xl:inline" : "2xl:inline"}` : ""}>{shown.startsWith("block") ? <span className="line-clamp-2 break-words">{block?.reason || "Bloqueado"}</span> : own && shown !== "on" ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : <><span className="whitespace-nowrap">{spokenTime(begin)} –</span> <span className="whitespace-nowrap">{spokenTime(finish)}</span></>}</span></span>}
+                                <span className={days ? `hidden min-w-0 text-center leading-tight ${last > row + 1 ? "xl:inline" : "2xl:inline"}` : ""}>{shown.startsWith("block") ? <span className="line-clamp-2 break-words">{block?.reason || t("Bloqueado")}</span> : own && shown !== "on" ? `${spokenTime(minute(own.start))} – ${spokenTime(minute(own.end))}` : <><span className="whitespace-nowrap">{spokenTime(begin)} –</span> <span className="whitespace-nowrap">{spokenTime(finish)}</span></>}</span></span>}
                             {!editable ? <span title={cellLabel} aria-label={cellLabel} className="relative block min-h-9"><span className="sr-only">{state}</span></span>
                                 : <button type="button" data-row={row} data-col={col} aria-label={cellLabel} aria-pressed={full} disabled={disabled}
                                     tabIndex={focused.row === row && focused.col === col ? 0 : -1} onFocus={() => setActive({ row, col })}
@@ -237,12 +238,12 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     })}
                 </tr>)}</tbody>
             </table>
-            {onSelect && end < 24 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, after: true })}>Ver después de las {spokenTime(end * 60)}</button>}
+            {onSelect && end < 24 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, after: true })}>{t("Ver después de las")} {spokenTime(end * 60)}</button>}
         </div>
         {onSelect && notice}
     </section>;
 }
 
 export function weeklyColumns(days: Record<string, Hours[]>): ScheduleColumn[] {
-    return daysOfWeek.map(([key, label]) => ({ key, label, short: label.slice(0, 3), hours: days[key] ?? [] }));
+    return daysOfWeek.map(([key, name]) => { const label = t(name); return { key, label, short: label.slice(0, 3), hours: days[key] ?? [] }; });
 }

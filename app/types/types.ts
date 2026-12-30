@@ -9,6 +9,8 @@ export type User = {
     sessionSeconds?: number | null,
     /** Only in /auth/me: light, dark or system; null when never chosen. */
     theme?: string | null,
+    /** Only in /auth/me: es or en; null when never chosen. */
+    locale?: string | null,
     id: number,
     name: string,
     email: string,

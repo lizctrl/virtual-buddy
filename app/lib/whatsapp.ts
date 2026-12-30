@@ -1,5 +1,6 @@
+import { msg } from "@/app/lib/i18n";
 /** Stored as international digits without "+", the format wa.me expects. */
-export const whatsappError = "Escribe un número de WhatsApp de 8 dígitos o, si es de otro país, con + y su código.";
+export const whatsappError = msg("Escribe un número de WhatsApp de 8 dígitos o, si es de otro país, con + y su código.");
 
 /** Eight digits mean Costa Rica. Returns null for an empty field and undefined when it is not a number. */
 export function whatsappDigits(value: string): string | null | undefined {

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { showFailure } from "@/app/components/ui/alerts";
 import { apiGet, apiPatch, type ApiResult, type Pagination } from "@/app/lib/api/client";
+import { t } from "@/app/lib/i18n";
 import type { Notice, NoticeBusiness, UnreadCounts } from "@/app/lib/notifications";
 
 interface Summary { unread: UnreadCounts; businesses: NoticeBusiness[]; manages: boolean; newestId: number | null }
@@ -108,7 +109,7 @@ export default function NotificationCenter({ userId, path, children }: { userId:
         version.current++;
         if (!result.ok) {
             update(store => ({ ...store, rows: { ...store.rows, ...Object.fromEntries(touched.map(row => [row.id, row])) } }));
-            await showFailure("No pudimos actualizar tus notificaciones", result);
+            await showFailure(t("No pudimos actualizar tus notificaciones"), result);
             return false;
         }
         update(store => ({ ...store, inbox: store.inbox && { ...store.inbox, unread: result.data.unread } }));

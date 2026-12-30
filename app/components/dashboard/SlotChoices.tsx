@@ -1,4 +1,5 @@
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
+import { t } from "@/app/lib/i18n";
 import { clockTime } from "./agenda-events";
 
 export const slotKey = (slot: BookingSlot) => `${slot.id ?? "weekly"}-${slot.startsAt}`;
@@ -13,7 +14,7 @@ export default function SlotChoices({ slots, value, onChange, name, compact = fa
             <input type="radio" name={name} className="peer sr-only" checked={!!value && slotKey(value) === slotKey(item)} onChange={() => onChange(item)} />
             <span className={`flex flex-col items-center justify-center rounded-lg border ${compact ? "border-line" : "border-field"} bg-surface px-1 text-center font-semibold text-ink hover:bg-brand-50 peer-checked:border-brand peer-checked:bg-brand peer-checked:text-on-brand peer-checked:hover:bg-brand-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 ${compact ? "min-h-11 py-1 text-sm" : "min-h-12 py-2 text-base"}`}>
                 {clockTime.format(new Date(item.startsAt))}
-                {item.mode === "GROUP" && <span className="text-xs font-medium">{item.remaining} {item.remaining === 1 ? "cupo" : "cupos"}</span>}
+                {item.mode === "GROUP" && <span className="text-xs font-medium">{item.remaining} {item.remaining === 1 ? t("cupo") : t("cupos")}</span>}
                 {manyVenues && item.venue && <span className="max-w-full text-xs font-medium break-words">{item.venue.name}</span>}
             </span>
         </label>)}

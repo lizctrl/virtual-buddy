@@ -1,9 +1,10 @@
 import { personName } from "./appointment-client";
+import { dateFormat, formatLocale, t } from "@/app/lib/i18n";
 import { calendarDate, calendarTimeZone, parseDay } from "./calendar";
 
 /** Los tipos que el sistema realmente guarda. Agregar uno exige que alguna operación lo escriba. */
 export const notificationKinds = {
-    booking: "Nuevas reservas", scheduled: "Agendadas por el negocio", confirmed: "Confirmadas", cancelled: "Canceladas", rescheduled: "Reprogramadas", updated: "Actualizadas", other: "Otras"
+    get booking() { return t("Nuevas reservas"); }, get scheduled() { return t("Agendadas por el negocio"); }, get confirmed() { return t("Confirmadas"); }, get cancelled() { return t("Canceladas"); }, get rescheduled() { return t("Reprogramadas"); }, get updated() { return t("Actualizadas"); }, get other() { return t("Otras"); }
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 export const notificationScopes = ["personal", "business"] as const;
@@ -54,12 +55,12 @@ export function describeNotice(notice: Notice, viewerId: number) {
     const waiting = kind === "booking" && appointment.status === "pending";
     const rejected = plainText(notice.title.trim()) === "appointment rejected";
     const title = {
-        booking: waiting ? personal ? "Tu reserva está por confirmar" : "Nueva reserva por confirmar" : personal ? "Hiciste una reserva" : "Nueva reserva",
-        scheduled: personal ? `${business.name} ha agendado una cita para ti` : "Agendaste una cita",
-        confirmed: personal ? "Tu cita está confirmada" : "Cita confirmada",
-        cancelled: rejected ? personal ? "Tu reserva fue rechazada" : "Reserva rechazada" : personal ? "Tu cita fue cancelada" : "Cita cancelada",
-        rescheduled: personal ? "Tu cita cambió de horario" : "Cita reprogramada",
-        updated: personal ? "Tu cita se actualizó" : "Cita actualizada",
+        booking: waiting ? personal ? t("Tu reserva está por confirmar") : t("Nueva reserva por confirmar") : personal ? t("Hiciste una reserva") : t("Nueva reserva"),
+        scheduled: personal ? t("{name} ha agendado una cita para ti", { name: business.name }) : t("Agendaste una cita"),
+        confirmed: personal ? t("Tu cita está confirmada") : t("Cita confirmada"),
+        cancelled: rejected ? personal ? t("Tu reserva fue rechazada") : t("Reserva rechazada") : personal ? t("Tu cita fue cancelada") : t("Cita cancelada"),
+        rescheduled: personal ? t("Tu cita cambió de horario") : t("Cita reprogramada"),
+        updated: personal ? t("Tu cita se actualizó") : t("Cita actualizada"),
         other: notice.title
     }[kind];
     const closed = ["cancelled", "rejected"].includes(appointment.status);
@@ -69,8 +70,8 @@ export function describeNotice(notice: Notice, viewerId: number) {
         client: personName(appointment), service: appointment.service.name,
         duration: minutes && minutes > 0 ? `${minutes} min` : null,
         /** El aviso cuenta un momento; la cita pudo cambiar después. */
-        later: kind !== "cancelled" && closed ? appointment.status === "rejected" ? "Después se rechazó" : "Después se canceló" : null,
-        action: kind === "cancelled" || closed ? null : waiting && !personal ? "Ver solicitud" : kind === "rescheduled" ? "Consultar cita" : "Ver cita",
+        later: kind !== "cancelled" && closed ? appointment.status === "rejected" ? t("Después se rechazó") : t("Después se canceló") : null,
+        action: kind === "cancelled" || closed ? null : waiting && !personal ? t("Ver solicitud") : kind === "rescheduled" ? t("Consultar cita") : t("Ver cita"),
         day: calendarDate(new Date(appointment.dueDate)),
         /** Motivo y horarios de un cambio. Una confirmación solo repetiría los datos de la cita. */
         message: ["cancelled", "rescheduled", "other"].includes(kind) && !notice.content.startsWith("A client booked ")
@@ -82,19 +83,19 @@ export type NoticeView = ReturnType<typeof describeNotice>;
 /** Mis citas o la agenda del negocio, en el día de la cita. Solo abre: nunca confirma ni cancela. */
 export const noticeHref = (view: NoticeView) => view.personal ? `/my-appointments?vista=dia&dia=${view.day}` : `/dashboard?seccion=agenda&vista=dia&dia=${view.day}`;
 
-export const noticeTime = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
+export const noticeTime = dateFormat({ hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone: calendarTimeZone });
 /** «29 de diciembre»; el año solo si no es el actual. */
 export function noticeDate(date: Date) {
     const day = calendarDate(date), other = day.slice(0, 4) !== calendarDate(new Date()).slice(0, 4);
-    return new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "long", ...(other && { year: "numeric" }), timeZone: calendarTimeZone }).format(date);
+    return dateFormat({ day: "numeric", month: "long", ...(other && { year: "numeric" }), timeZone: calendarTimeZone }).format(date);
 }
 
 /** «Hoy», «Ayer» o «Lunes, 28 de diciembre», en hora de Costa Rica. El año solo si es otro. */
 export function dayTitle(day: string, today: string) {
     const date = parseDay(day)!;
     const offset = Math.round((+date - +parseDay(today)!) / 86_400_000);
-    if (offset === 0) return "Hoy";
-    if (offset === -1) return "Ayer";
-    const text = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }), timeZone: "UTC" }).format(date);
-    return text.charAt(0).toLocaleUpperCase("es-CR") + text.slice(1);
+    if (offset === 0) return t("Hoy");
+    if (offset === -1) return t("Ayer");
+    const text = dateFormat({ weekday: "long", day: "numeric", month: "long", ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }), timeZone: "UTC" }).format(date);
+    return text.charAt(0).toLocaleUpperCase(formatLocale()) + text.slice(1);
 }

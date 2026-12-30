@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import ForgotPasswordForm from "@/app/components/auth/ForgotPasswordForm";
+import { t } from "@/app/lib/i18n";
+import { loadLocale } from "@/app/lib/i18n/server";
 import { authNavigation } from "@/app/lib/auth-navigation";
 
-export const metadata: Metadata = { title: "Recuperar contraseña", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+    await loadLocale();
+    return { title: t("Recuperar contraseña"), robots: { index: false } };
+}
 
 export default async function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
     const { next, intent } = await searchParams;

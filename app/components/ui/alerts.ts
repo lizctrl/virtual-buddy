@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import type { ApiResult } from "@/app/lib/api/client";
 
 /**
@@ -35,7 +36,7 @@ function restoreOrigin(retry = true) {
     target?.focus({ preventScroll: true });
 }
 
-async function show(icon: "success" | "error" | "warning" | "info", { title, text = "", details = [], button = "Entendido", secondary }: Message) {
+async function show(icon: "success" | "error" | "warning" | "info", { title, text = "", details = [], button = t("Entendido"), secondary }: Message) {
     rememberOrigin();
     const { fireSwal, Swal, swalDetails } = await load();
     const { result, closed } = await fireSwal({
@@ -59,7 +60,7 @@ export const showToast = async (title: string, options: { icon?: "success" | "in
 export async function showLoading(title: string) {
     const { fireSwal, Swal } = await load();
     let open = true;
-    void fireSwal({ title, text: "Espera un momento, no cierres esta página.", busyText: "Procesando…", didOpen: () => Swal.showLoading() }).then(() => { open = false; });
+    void fireSwal({ title, text: t("Espera un momento, no cierres esta página."), busyText: t("Procesando…"), didOpen: () => Swal.showLoading() }).then(() => { open = false; });
     return () => { if (open) Swal.close(); };
 }
 export const closeAlerts = () => { void ready?.then(({ closeModal }) => closeModal()).catch(() => {}); };
@@ -74,7 +75,7 @@ const retryable = ({ status }: Failure) => status === 0 || status >= 500;
 export async function showFailure(title: string, result: Failure, retry = false) {
     if (result.status === 401) return false;
     if (!retry || !retryable(result)) { await showError({ title, text: result.message }); return false; }
-    return showError({ title, text: result.message, secondary: "Reintentar" });
+    return showError({ title, text: result.message, secondary: t("Reintentar") });
 }
 
 /**
@@ -118,7 +119,7 @@ export interface Confirmation<T> extends Omit<Message, "button" | "secondary"> {
  * Pregunta, ejecuta y devuelve la respuesta. Null: la persona canceló, pulsó Escape o cerró, y no se envió nada.
  * Si falla, explica el motivo; al reintentar vuelve a la pregunta con el motivo ya escrito.
  */
-export async function confirmAction<T>({ title, text = "", details = [], action, busy, failed, cancel = "Cancelar", danger = false, icon = "warning", reason, request }: Confirmation<T>): Promise<ApiResult<T> | null> {
+export async function confirmAction<T>({ title, text = "", details = [], action, busy, failed, cancel = t("Cancelar"), danger = false, icon = "warning", reason, request }: Confirmation<T>): Promise<ApiResult<T> | null> {
     rememberOrigin(true);
     const { fireSwal, Swal, swalDetails } = await load();
     let written = "";
@@ -156,8 +157,8 @@ export async function confirmDiscard({ title, text }: { title: string; text: str
     rememberOrigin(true);
     const { fireSwal } = await load();
     const { result, closed } = await fireSwal({
-        icon: "warning", title, text, danger: true, confirmButtonText: "Descartar y salir",
-        showCancelButton: true, cancelButtonText: "Seguir editando", focusCancel: true
+        icon: "warning", title, text, danger: true, confirmButtonText: t("Descartar y salir"),
+        showCancelButton: true, cancelButtonText: t("Seguir editando"), focusCancel: true
     });
     await closed;
     if (!result.isConfirmed) restoreOrigin();

@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import type { ApiResponseCode } from "./responses";
 
 /** Shared by the register route and the form, which returns to the email when it reads this. */
@@ -146,26 +147,26 @@ const fieldLabels: Record<string, string> = {
 export function apiErrorMessage(status: number, code: ApiResponseCode | null, raw: string | null): string {
     // Infrastructure errors must never disclose SQL, stack traces, credentials or provider text.
     if (status >= 500) return status === 503
-        ? "El servicio no está disponible temporalmente. Inténtalo de nuevo más tarde."
-        : "No se pudo completar la operación. Inténtalo de nuevo más tarde.";
-    if (status === 429) return "Has realizado demasiadas solicitudes. Espera un momento antes de volver a intentarlo.";
+        ? t("El servicio no está disponible temporalmente. Inténtalo de nuevo más tarde.")
+        : t("No se pudo completar la operación. Inténtalo de nuevo más tarde.");
+    if (status === 429) return t("Has realizado demasiadas solicitudes. Espera un momento antes de volver a intentarlo.");
     const message = raw?.trim() ?? "";
-    if (publicMessages.has(message)) return message;
+    if (publicMessages.has(message)) return t(message);
     // Only this reviewed 409 template may carry a dynamic value. Do not accept
     // arbitrary Spanish text, prefixes, suffixes or provider details.
-    if (status === 409 && /^El \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) se cruza con otro turno personalizado, bloqueo o reserva\.$/.test(message)) return message;
-    if (Object.hasOwn(legacy, message) && (status === 401 || !["Unauthorized", "User not authenticated"].includes(message))) return legacy[message];
+    if (status === 409 && /^El \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) se cruza con otro turno personalizado, bloqueo o reserva\.$/.test(message)) return t("El {date} se cruza con otro turno personalizado, bloqueo o reserva.", { date: message.slice(3, 13) });
+    if (Object.hasOwn(legacy, message) && (status === 401 || !["Unauthorized", "User not authenticated"].includes(message))) return t(legacy[message]);
     const field = /^(?:Revisa el campo (\w+)\.|Missing (\w+) (?:field|parameter)|Invalid (\w+) parameter)$/.exec(message);
     const label = field && fieldLabels[field[1] ?? field[2] ?? field[3]];
-    if (label) return `Revisa el campo: ${label}.`;
-    if (status === 401) return "Inicia sesión para continuar.";
-    if (status === 403) return "No tienes permiso para realizar esta acción.";
-    if (status === 404) return "No se encontró la información solicitada.";
-    if (status === 409) return "Los datos cambiaron o la operación entra en conflicto con un registro existente. Actualiza la información antes de continuar.";
-    if (status === 413) return "La información enviada supera el tamaño permitido. Reduce su contenido e inténtalo de nuevo.";
-    if (code === "InvalidSorting") return "Revisa el orden de los resultados.";
-    if (code === "InvalidPagination") return "Revisa la página y la cantidad de resultados.";
-    if (code === "InvalidRange") return "Revisa el rango de fechas o valores.";
-    if (status === 400 || status === 422) return "Revisa los datos enviados e inténtalo de nuevo.";
-    return "No se pudo completar la solicitud. Inténtalo de nuevo.";
+    if (label) return t("Revisa el campo: {label}.", { label: t(label) });
+    if (status === 401) return t("Inicia sesión para continuar.");
+    if (status === 403) return t("No tienes permiso para realizar esta acción.");
+    if (status === 404) return t("No se encontró la información solicitada.");
+    if (status === 409) return t("Los datos cambiaron o la operación entra en conflicto con un registro existente. Actualiza la información antes de continuar.");
+    if (status === 413) return t("La información enviada supera el tamaño permitido. Reduce su contenido e inténtalo de nuevo.");
+    if (code === "InvalidSorting") return t("Revisa el orden de los resultados.");
+    if (code === "InvalidPagination") return t("Revisa la página y la cantidad de resultados.");
+    if (code === "InvalidRange") return t("Revisa el rango de fechas o valores.");
+    if (status === 400 || status === 422) return t("Revisa los datos enviados e inténtalo de nuevo.");
+    return t("No se pudo completar la solicitud. Inténtalo de nuevo.");
 }

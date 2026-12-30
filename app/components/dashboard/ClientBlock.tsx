@@ -4,6 +4,7 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiGet } from "@/app/lib/api/client";
 import { moderateClient } from "./client-moderation";
+import { t } from "@/app/lib/i18n";
 import { panelSecondary } from "./panel-styles";
 
 /** Which clients can be blocked and which already are. One request for the whole detail. */
@@ -25,7 +26,7 @@ export function useClientBlocks(businessId: number | undefined) {
 export const quietButton = "min-h-11 flex-1 whitespace-nowrap rounded-control px-1 text-sm font-semibold max-[380px]:text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50";
 
 export function BlockedChip() {
-    return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blocked-100 px-2 py-0.5 text-xs font-semibold text-blocked-900"><AppIcon name="block" className="size-3 shrink-0" />Bloqueado</span>;
+    return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blocked-100 px-2 py-0.5 text-xs font-semibold text-blocked-900"><AppIcon name="block" className="size-3 shrink-0" />{t("Bloqueado")}</span>;
 }
 
 /** Blocks a client from the appointment itself, with the same rules as the Clientes section.
@@ -51,9 +52,9 @@ export default function ClientBlock({ businessId, userId, name, disabled, initia
     return <div className={toolbar ? "mt-5 space-y-2 border-t border-line pt-2" : "mt-1 space-y-2"}>
         <div className={toolbar ? "flex" : "flex flex-wrap items-center gap-2"}>
             {!toolbar && blocked && <BlockedChip />}
-            {initiallyBlocked !== undefined && <button type="button" disabled={disabled || saving} aria-label={`${blocked ? "Desbloquear" : "Bloquear"} cliente: ${name}`}
+            {initiallyBlocked !== undefined && <button type="button" disabled={disabled || saving} aria-label={blocked ? t("Desbloquear cliente: {name}", { name }) : t("Bloquear cliente: {name}", { name })}
                 onClick={() => void toggle()}
-                className={toolbar ? `${quietButton} inline-flex items-center justify-center gap-1.5 text-neutral-700 hover:bg-neutral-50` : `${panelSecondary} ${blocked ? "" : "text-blocked-900 hover:bg-blocked-100"}`}>{!saving && !blocked && <AppIcon name="block" className="size-4 shrink-0" />}{saving ? "Guardando…" : `${blocked ? "Desbloquear" : "Bloquear"}${toolbar ? "" : " cliente"}`}</button>}
+                className={toolbar ? `${quietButton} inline-flex items-center justify-center gap-1.5 text-neutral-700 hover:bg-neutral-50` : `${panelSecondary} ${blocked ? "" : "text-blocked-900 hover:bg-blocked-100"}`}>{!saving && !blocked && <AppIcon name="block" className="size-4 shrink-0" />}{saving ? t("Guardando…") : blocked ? toolbar ? t("Desbloquear") : t("Desbloquear cliente") : toolbar ? t("Bloquear") : t("Bloquear cliente")}</button>}
             {actions}
         </div>
     </div>;

@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import { parseDay } from "./calendar";
 
 export interface PersonalCalendarCopy {
@@ -21,11 +22,11 @@ function instant(value: string) {
 
 export function calendarCopyError(event: PersonalCalendarCopy) {
     if (!Number.isSafeInteger(event.id) || event.id <= 0 || !Object.hasOwn(statuses, event.status))
-        return "Esta cita no se puede exportar con su información actual.";
+        return t("Esta cita no se puede exportar con su información actual.");
     const start = instant(event.startsAt);
     const end = event.endsAt ? instant(event.endsAt) : null;
     if (!start || !end || +end <= +start)
-        return "La cita necesita una hora de inicio y finalización válidas para descargarla.";
+        return t("La cita necesita una hora de inicio y finalización válidas para descargarla.");
     return null;
 }
 

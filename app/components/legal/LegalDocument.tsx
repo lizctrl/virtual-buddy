@@ -1,7 +1,13 @@
 import { ChevronDown } from "lucide-react";
+import { currentLocale, t } from "@/app/lib/i18n";
 import { legalDraft, legalTexts, legalVersions, type LegalBlock, type LegalDocumentKey } from "@/app/lib/legal";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-brand-700";
+
+/** Lo que obliga es el texto en español: no se traduce hasta que lo revise un abogado. */
+export function SpanishOnlyNotice() {
+    return currentLocale() === "es" ? null : <p role="note" lang="en" className="mb-4 max-w-[72rem] rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink">{t("Este texto solo está disponible en español por ahora.")}</p>;
+}
 
 /** Los textos se muestran tal cual están en `legal.ts`; aquí solo se decide cómo se ven. */
 function Block({ block, title }: { block: LegalBlock; title: string }) {
@@ -33,7 +39,7 @@ export default function LegalDocument({ document, nested = false }: { document: 
     // Within /legal each text sits under the page's own h1.
     const Title = nested ? "h2" : "h1", Section = nested ? "h3" : "h2";
     return (
-        <article className="grid max-w-[72rem] min-w-0 items-start gap-x-6 gap-y-4 break-words text-neutral-700 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <article lang="es" className="grid max-w-[72rem] min-w-0 items-start gap-x-6 gap-y-4 break-words text-neutral-700 lg:grid-cols-[minmax(0,1fr)_17rem]">
             <header className="min-w-0 lg:col-span-2">
                 <Title className="page-title">{text.title}</Title>
                 <p className="mt-2 max-w-prose text-base leading-7">{text.intro}</p>

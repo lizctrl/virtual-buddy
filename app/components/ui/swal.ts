@@ -1,6 +1,7 @@
 import Swal from "sweetalert2/dist/sweetalert2.js";
 import type { SweetAlertOptions, SweetAlertResult } from "sweetalert2";
 import "sweetalert2/dist/sweetalert2.css";
+import { t } from "@/app/lib/i18n";
 import "./swal.css";
 
 /** Cargar con `import()`: la librería solo se descarga donde se usa. */
@@ -65,7 +66,7 @@ export function swalDetails(text: string, rows: [string, string | undefined][]) 
  * `closed` se cumple cuando el diálogo ya se fue y devolvió el foco. Pasar los datos de personas con `text` o como
  * elementos, nunca dentro de `title` o `html` en texto.
  */
-export async function fireSwal<T>({ stacked = false, busyText = "Procesando…", danger = false, customClass, didClose, ...options }: SwalOptions) {
+export async function fireSwal<T>({ stacked = false, busyText = t("Procesando…"), danger = false, customClass, didClose, ...options }: SwalOptions) {
     let markClosed!: () => void;
     const closed = new Promise<void>(resolve => { markClosed = resolve; });
     modal = closed;

@@ -849,3 +849,13 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - `themeScript` corre en el `<head>` antes de pintar y sigue la misma regla que `currentTheme()`: cambiar uno obliga a cambiar el otro (`tests/frontend-theme.test.ts` los compara).
 - Run `prisma/proposals/0013_user-theme.sql` (additive) before deploying: `auth/me` and login read that column.
 - Colores y reglas en DESIGN_SYSTEM.md («Apariencia»).
+
+### Idiomas: español e inglés — 2026-12-29
+
+- Todo está en `app/lib/i18n/`. El texto en español es la clave: `t("Hola, {name}", { name })`; el inglés va en `en.ts`. Cada texto nuevo necesita su línea ahí (`tests/i18n.test.ts` lo exige) y debe ser una frase completa: no armar frases con pedazos ni plurales con `s`.
+- No llamar a `t` al cargar un módulo, porque el idioma aún no se conoce: en una constante usar `msg("…")` y `t(x)` al mostrarla, o un getter. En páginas, layouts y `generateMetadata` de servidor va antes `await loadLocale()`; sin eso salen en español.
+- Fechas con `dateFormat(options)` y números con `formatLocale()`, nunca `Intl` con `"es-CR"` fijo. La hora sigue siendo la de Costa Rica.
+- Idioma: cookie `vb-locale`; sin ella, el del navegador (español salvo que prefiera inglés). Con cuenta manda `users.locale` (`PUT /api/v1/language`, se lee en `auth/me`). Cambiarlo recarga la página. Selector «ES | EN» solo sin sesión (`LanguageSwitch`); con sesión, Mi perfil.
+- No se traducen lo que escriben los negocios, los títulos de avisos guardados en la base (se reconocen por su texto en `notifications.ts`) ni los textos legales, que avisan que solo están en español.
+- Etapa 1 lista: portada, acceso, explorar, reservar, Mis citas, menú, perfil, avisos y errores de la API. Faltan el panel del dueño (etapa 2) y correos, ayuda y administración (etapa 3): ahí se ve español.
+- Run `prisma/proposals/0014_user-locale.sql` (additive) before deploying: `auth/me` reads that column.
