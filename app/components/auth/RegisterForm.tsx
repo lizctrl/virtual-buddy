@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LockKeyhole, Mail, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
 import Input from "@/app/components/ui/Input";
@@ -124,29 +125,29 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
             className={`flex flex-col gap-4 ${settling ? "pointer-events-none" : ""}`}
             aria-busy={loading}
         >
-            <p id="register-step" className="text-sm text-neutral-700">{t("Paso {step} de 2", { step })}</p>
+            <p id="register-step" className="mb-2 text-base text-muted">{t("Paso {step} de 2", { step })}</p>
             {step === 1 && <BookingReturnNotice service={navigation.service} registration />}
             <fieldset disabled={loading} className="contents">
             {step === 1 ? <>
                 {open && <fieldset className="min-w-0">
-                    <legend className="mb-2 text-sm font-semibold text-brand-deep">{t("¿Qué quieres hacer primero?")}</legend>
-                    <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
+                    <legend className="mb-2 text-sm font-semibold">{t("¿Qué quieres hacer primero?")}</legend>
+                    <div className="grid grid-cols-2 gap-1 rounded-xl border border-field p-1">
                         {([["business", t("Crear mi negocio")], ["booking", t("Reservar una cita")]] as const).map(([value, label]) =>
-                            <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-surface has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
+                            <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight transition-colors hover:bg-white/8 has-checked:bg-brand has-checked:text-on-brand! has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
                                 <input type="radio" name="intent" value={value} defaultChecked={intent === value} required className="sr-only" />{label}
                             </label>)}
                     </div>
                 </fieldset>}
-                <Input key="email" id="email" name="email" type="email" label={t("Correo electrónico")} autoComplete="email" maxLength={254}
+                <Input key="email" id="email" name="email" type="email" label={t("Correo electrónico")} icon={<Mail className="size-5" strokeWidth={1.75} />} autoComplete="email" maxLength={254}
                     placeholder={t("nombre@correo.com")} autoFocus={moved} defaultValue={form.email} required {...invalid("email")} />
-                <Input key="password" id="password" name="password" type="password" label={t("Contraseña (mínimo 8)")} placeholder={t("8 caracteres o más")} autoComplete="new-password" minLength={8} maxLength={100}
+                <Input key="password" id="password" name="password" type="password" label={t("Contraseña (mínimo 8)")} icon={<LockKeyhole className="size-5" strokeWidth={1.75} />} placeholder={t("8 caracteres o más")} autoComplete="new-password" minLength={8} maxLength={100}
                     defaultValue={form.password} required {...invalid("password")} />
             </> : <>
-                <Input key="name" id="name" name="name" label={t("Nombre")} autoComplete="given-name" maxLength={100}
+                <Input key="name" id="name" name="name" label={t("Nombre")} icon={<UserRound className="size-5" strokeWidth={1.75} />} autoComplete="given-name" maxLength={100}
                     autoFocus aria-describedby="register-step" defaultValue={form.name} required />
-                <Input key="last_name" id="last_name" name="last_name" label={t("Apellidos")} autoComplete="family-name" maxLength={100}
+                <Input key="last_name" id="last_name" name="last_name" label={t("Apellidos")} icon={<UserRound className="size-5" strokeWidth={1.75} />} autoComplete="family-name" maxLength={100}
                     defaultValue={form.last_name} required />
-                <Input key="phone" id="phone" name="phone" type="tel" label={t("Teléfono")} autoComplete="tel" maxLength={50}
+                <Input key="phone" id="phone" name="phone" type="tel" label={t("Teléfono")} icon={<Phone className="size-5" strokeWidth={1.75} />} autoComplete="tel" maxLength={50}
                     defaultValue={form.phone} required />
                 <LegalAcceptanceFields value={accepted} onChange={setAccepted} />
             </>}
@@ -156,14 +157,14 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
                 {error.field === "email" && <>{" "}<Link href={loginHref} onClick={() => rememberLoginEmail(form.email)} className="inline-block py-1 font-bold underline">{t("Iniciar sesión con este correo")}</Link></>}
             </div>}
 
-            <Button type="submit" disabled={loading} className="mt-1 min-h-12 bg-brand-deep text-base! hover:bg-brand-950!">
+            <Button type="submit" disabled={loading} className="mt-1 min-h-12 rounded-xl! text-base! focus-visible:outline-brand!">
                 {step === 1 ? t("Continuar") : loading ? t("Creando cuenta…") : t("Crear cuenta")}
             </Button>
             </fieldset>
-            <div className="flex min-h-11 items-center justify-center text-center text-sm">
+            <div className="flex -mb-2 min-h-11 items-center justify-center text-center text-base">
                 {step === 1
-                    ? <p>{t("¿Ya tienes cuenta?")}{" "}<Link href={loginHref} className="inline-flex min-h-11 items-center font-bold text-brand-800 underline">{t("Iniciar sesión")}</Link></p>
-                    : <button type="button" disabled={loading} onClick={() => window.history.back()} className="min-h-11 px-3 font-bold text-brand-800 underline focus-visible:outline-2 focus-visible:outline-brand-700">{t("Volver")}</button>}
+                    ? <p className="flex flex-wrap items-center justify-center gap-x-3">{t("¿Ya tienes cuenta?")}{" "}<Link href={loginHref} className="inline-flex min-h-11 items-center rounded font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">{t("Iniciar sesión")}</Link></p>
+                    : <button type="button" disabled={loading} onClick={() => window.history.back()} className="min-h-11 cursor-pointer rounded px-3 font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">{t("Volver")}</button>}
             </div>
         </form>
     );

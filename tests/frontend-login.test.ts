@@ -30,7 +30,7 @@ describe("where login leads", () => {
     it("keeps the chosen service when changing to register or password recovery", () => {
         const navigation = authNavigation("/services/9301", undefined);
         render(createElement(LoginForm, { navigation }));
-        expect(screen.getByRole("link", { name: "Crear cuenta gratis" }).getAttribute("href")).toBe(`/register?${navigation.query}`);
+        expect(screen.getByRole("link", { name: "Crear cuenta" }).getAttribute("href")).toBe(`/register?${navigation.query}`);
         expect(screen.getByRole("link", { name: "¿Olvidaste tu contraseña?" }).getAttribute("href")).toBe(`/forgot-password?${navigation.query}`);
     });
     it("takes an account with a business to its panel without asking", async () => {

@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     await loadLocale();
     const { next, intent, session } = await searchParams;
     const navigation = authNavigation(next, intent);
-    return <LoginShell title={t("¡Bienvenido de nuevo!")} intro={t("Inicia sesión para gestionar tus citas, clientes y servicios.")}>
+    return <LoginShell title={t("¡Hola de nuevo!")} intro={t("Inicia sesión para continuar.")}>
         {session === "ended" && <p role="status" className="mb-4 rounded-xl bg-brand-50 p-3 text-sm font-semibold text-brand-900">{t("Tu sesión terminó por seguridad. Vuelve a entrar para continuar.")}</p>}
         <LoginForm navigation={navigation} open={intent !== "business" && intent !== "booking" && !navigation.service} />
     </LoginShell>;

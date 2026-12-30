@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { preloadAlerts, showServiceFailure } from "@/app/components/ui/alerts";
-import { ArrowRight, LockKeyhole, Mail } from "lucide-react";
+import { LockKeyhole, Mail } from "lucide-react";
 import Input from "@/app/components/ui/Input";
 import Button from "@/app/components/ui/Button";
 import BookingReturnNotice from "./BookingReturnNotice";
@@ -82,7 +82,7 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
             // POST so a submit before hydration never puts the password in the URL.
             method="post"
             onSubmit={handleSubmit}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
             aria-busy={loading}
         >
             <BookingReturnNotice service={navigation.service} />
@@ -91,9 +91,9 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="email"
                 name="email"
                 type="email"
-                label={t("Correo electrónico")} labelHidden icon={<Mail className="size-5" strokeWidth={1.75} />}
+                label={t("Correo electrónico")} icon={<Mail className="size-5" strokeWidth={1.75} />}
                 autoComplete="email" maxLength={254}
-                placeholder={t("Correo electrónico")}
+                placeholder={t("nombre@correo.com")}
                 required
             />
 
@@ -101,13 +101,12 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 id="password"
                 name="password"
                 type="password"
-                label={t("Contraseña")} labelHidden icon={<LockKeyhole className="size-5" strokeWidth={1.75} />}
+                label={t("Contraseña")} icon={<LockKeyhole className="size-5" strokeWidth={1.75} />}
                 autoComplete="current-password" maxLength={100}
-                placeholder={t("Contraseña")}
                 required
             />
 
-            <p className="-my-2 text-right"><Link className="inline-flex min-h-11 items-center rounded text-base font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>{t("¿Olvidaste tu contraseña?")}</Link></p>
+            <p className="-my-2 text-right"><Link className="inline-flex min-h-11 items-center rounded text-base font-medium text-brand underline underline-offset-3 hover:no-underline focus-visible:outline-2 focus-visible:outline-brand" href={open ? "/forgot-password" : `/forgot-password?${navigation.query}`}>{t("¿Olvidaste tu contraseña?")}</Link></p>
 
             {error && (
                 <div
@@ -124,14 +123,14 @@ export default function LoginForm({ navigation, open = false }: { navigation: Re
                 </div>
             )}
 
-            <Button type="submit" disabled={loading} className="relative min-h-12 rounded-xl! px-12! text-base! focus-visible:outline-brand!">
+            <Button type="submit" disabled={loading} className="min-h-12 rounded-xl! text-base! focus-visible:outline-brand!">
                 {loading ? t("Iniciando sesión…") : t("Iniciar sesión")}
-                <ArrowRight aria-hidden="true" className="absolute top-1/2 right-4 size-6 -translate-y-1/2" strokeWidth={1.75} />
             </Button>
             </fieldset>
-            <p className="mt-2 flex items-center gap-4 text-sm text-[#e2f2f1] before:h-px before:flex-1 before:bg-field after:h-px after:flex-1 after:bg-field">{t("¿Aún no tienes cuenta?")}</p>
-            <Link href={open ? "/register" : `/register?${navigation.query}`}
-                className="flex min-h-12 items-center justify-center rounded-xl border border-field text-base font-semibold hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{t("Crear cuenta gratis")}</Link>
+            <p className="-mb-2 flex flex-wrap items-center justify-center gap-x-3 text-base">{t("¿No tienes cuenta?")}
+                <Link href={open ? "/register" : `/register?${navigation.query}`}
+                    className="inline-flex min-h-11 items-center rounded font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">{t("Crear cuenta")}</Link>
+            </p>
         </form>
     );
 }

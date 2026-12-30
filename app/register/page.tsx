@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { authNavigation } from "@/app/lib/auth-navigation";
-import AuthShell from "@/app/components/auth/AuthShell";
+import LoginShell from "@/app/components/auth/LoginShell";
 import { t } from "@/app/lib/i18n";
 import { loadLocale } from "@/app/lib/i18n/server";
 import RegisterForm from "@/app/components/auth/RegisterForm";
@@ -18,7 +18,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
     await loadLocale();
     const { next, intent } = await searchParams;
     const navigation = authNavigation(next, intent);
-    return <AuthShell title={t("Crea tu cuenta")} headline={t("Tu agenda, siempre en orden.")}>
+    return <LoginShell steps title={t("Crea tu cuenta")}>
         <RegisterForm navigation={navigation} open={intent !== "business" && intent !== "booking" && !navigation.service} />
-    </AuthShell>;
+    </LoginShell>;
 }

@@ -5,22 +5,30 @@
 
 .panel {
   --app-surface: #054a4f; --app-ink: #ffffff; --app-field: #8cc4c1; --app-muted: #c4e2df;
-  --app-brand: #86efd8; --app-brand-strong: #a3f5e3; --app-brand-deep: #bdf8eb; --app-on-brand: #06383c; --app-brand-50: #0b5d61;
+  --app-brand: #86efd8; --app-brand-strong: #a3f5e3; --app-brand-deep: #bdf8eb; --app-on-brand: #06383c; --app-brand-50: #0b5d61; --app-brand-soft: #0b5d61;
   position: relative; display: flex; min-height: 100svh; align-items: center; justify-content: center; overflow: clip;
-  padding: 4.5rem 1.5rem; background: linear-gradient(160deg, #01464b, #054c51 45%, #01343a);
+  padding: 4.5rem 1.5rem; background: #04444a;
 }
-.content { position: relative; width: 100%; max-width: 25rem; text-align: center; }
+.content { position: relative; width: 100%; max-width: 25rem; }
 .brand { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .75rem; border-radius: .5rem; font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; }
 .brand:focus-visible { outline: 2px solid var(--app-brand); outline-offset: 4px; }
 .brand :global(.app-brand-mark) { width: 2em; height: 2em; border-radius: .55em; background: var(--app-brand); color: var(--app-on-brand); font-size: 1em; }
-.title { margin-top: 1rem; font-size: 1.75rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
-.intro { margin: .5rem auto 0; max-width: 24rem; font-size: 1rem; line-height: 1.45; color: #e2f2f1; text-wrap: balance; }
-.form { margin-top: 1.25rem; text-align: left; }
+.title { margin-top: 1rem; font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.intro { margin-top: .375rem; font-size: 1rem; line-height: 1.45; color: #c4e2df; }
+.form { margin-top: 1.5rem; }
+.title + .form { margin-top: .375rem; }
 
 /* `.page` repetida: gana a las reglas comunes de `.auth-shell`. */
-.page.page .form :is(input[type="email"], input[type="password"], input[type="text"]) { min-height: 3rem; padding-left: 3.25rem; border-radius: .75rem; font-size: 1rem; }
-.page.page .form :is(input[type="email"], input[type="password"], input[type="text"])::placeholder { color: #c4e2df; }
+.page.page .form :is(input[type="email"], input[type="password"], input[type="text"], input[type="tel"], input:not([type])) { min-height: 3rem; padding-left: 3.25rem; border-radius: .75rem; font-size: 1rem; }
+.page.page .form :is(input[type="email"], input[type="password"], input[type="text"], input[type="tel"], input:not([type]))::placeholder { color: #c4e2df; }
+.page.page .form label { font-weight: 600; }
 .page.page .form label + div > button { color: #e2f2f1; min-width: 3.5rem; }
+
+.form input[type="checkbox"] { appearance: none; width: 1.375rem; height: 1.375rem; border: 1px solid var(--app-field); border-radius: .375rem; background: var(--app-surface) center / 1rem no-repeat; cursor: pointer; }
+.form input[type="checkbox"]:checked { border-color: var(--app-brand); background-color: var(--app-brand); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306383c' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 5 5L19.5 7'/%3E%3C/svg%3E"); }
+/* Con «colores forzados» del sistema vuelve la casilla normal. */
+@media (forced-colors: active) { .form input[type="checkbox"] { appearance: auto; } }
+.steps { min-height: 36.25rem; }
 
 .showcase { display: none; }
 .language { position: absolute; z-index: 10; top: .5rem; right: .5rem; color: #e2f2f1; }

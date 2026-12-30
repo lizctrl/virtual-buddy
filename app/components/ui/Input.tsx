@@ -7,8 +7,6 @@ import { useId, useState, InputHTMLAttributes, ReactNode, Ref } from "react";
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
     label?: string;
     error?: string;
-    /** El nombre lo leen los lectores de pantalla; a la vista queda el icono con el texto de ejemplo. */
-    labelHidden?: boolean;
     icon?: ReactNode;
     ref?: Ref<HTMLInputElement>;
 }
@@ -16,7 +14,6 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export default function Input({
     label,
     error,
-    labelHidden = false,
     icon,
     id,
     className = "",
@@ -34,7 +31,7 @@ export default function Input({
             {label && (
                 <label
                     htmlFor={fieldId}
-                    className={labelHidden ? "sr-only" : "text-label font-medium text-neutral-700"}
+                    className="text-label font-medium text-neutral-700"
                 >
                     {label}
                 </label>

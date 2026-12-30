@@ -868,7 +868,7 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 ### Inicio de sesión ilustrado — 2026-12-29
 
-- `/login` usa `LoginShell` (diseño pedido por la propietaria con una imagen). Registro y contraseña siguen en `AuthShell`.
+- `/login` y `/register` usan `LoginShell` (diseño pedido por la propietaria con una imagen). Las pantallas de contraseña siguen en `AuthShell`.
 - El panel petróleo es igual en claro y oscuro: fija `data-theme="dark"` y sus colores en `login.module.css`. No poner colores sueltos en los campos o avisos.
 - `LoginIllustration` es un SVG propio y decorativo, sin textos ni datos. Desde 768 px se ve a la izquierda del formulario; en celular queda solo el formulario.
-- `Input` acepta `icon` y `labelHidden`: la etiqueta sigue existiendo para lectores de pantalla.
+- Formulario sencillo: etiquetas visibles, sin ondas, sin punteado y sin segundo botón. `Input` acepta `icon`.
