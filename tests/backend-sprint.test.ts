@@ -474,6 +474,46 @@ describe("group booking participant contract", () => {
         } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
     });
 
+    it("writes each email in the language its reader chose and keeps the stored notice in Spanish", async () => {
+        const make = () => prisma.appointment.create({ data: { userId: client.id, serviceId, status: "confirmed", dueDate: new Date(Date.now() + 86_400_000) } });
+        const cancel = async (id: number) => (await appointmentDetail.PUT(request("/appointment", "PUT", { status: "cancelled", reason: "Emergencia" }), context("appointmentId", id))).status;
+        const before = await prisma.user.findMany({ where: { id: { in: [client.id, owner.id] } }, select: { id: true, locale: true } });
+        const mail = vi.fn(async (...args: Parameters<typeof fetch>) => { void args; return new Response(null, { status: 200 }); });
+        vi.stubEnv("RESEND_API_KEY", "test-key");
+        vi.stubEnv("BOOKING_EMAIL_FROM", "citas@example.test");
+        vi.stubGlobal("fetch", mail);
+        try {
+            await prisma.user.update({ where: { id: client.id }, data: { locale: "en" } });
+            await prisma.user.update({ where: { id: owner.id }, data: { locale: null } });
+            const booking = await make();
+            signIn(owner);
+            expect(await cancel(booking.id)).toBe(200);
+            expect(mail).toHaveBeenCalledTimes(1);
+            const [, options] = mail.mock.calls[0];
+            expect(new Headers(options?.headers).get("Idempotency-Key")).toBe(`booking-cancellation/${booking.id}`);
+            const copies = JSON.parse(String(options?.body)) as { to: string[]; subject: string; text: string }[];
+            const to = (email: string) => copies.find(copy => copy.to.length === 1 && copy.to[0] === email)!;
+            expect(to(client.email).subject).toBe(`Appointment canceled · Booking #${booking.id}`);
+            // The reason is what the business wrote: it is never translated.
+            expect(to(client.email).text).toMatch(/^The business canceled the appointment\.\nReason: Emergencia\n\n[\s\S]*\(Costa Rica time\)\nBooking #\d+$/);
+            expect(to(owner.email).subject).toBe(`Cita cancelada · Reserva #${booking.id}`);
+            expect(to(owner.email).text).toMatch(/^El negocio canceló la cita\.\nMotivo: Emergencia\n\n[\s\S]*\(hora de Costa Rica\)\nReserva #\d+$/);
+            const notice = await prisma.notification.findFirstOrThrow({ where: { appointmentId: booking.id } });
+            expect(notice.content).toMatch(/Motivo: Emergencia[\s\S]*\(hora de Costa Rica\)$/);
+
+            // The language is a detail: if it cannot be read, the email still goes out.
+            const second = await make(), log = vi.spyOn(console, "error").mockImplementation(() => {});
+            const lookup = vi.spyOn(prisma.user, "findMany").mockRejectedValueOnce(new Error("offline"));
+            try {
+                expect(await cancel(second.id)).toBe(200);
+                expect(JSON.parse(String(mail.mock.calls[1][1]?.body))[0].subject).toBe(`Cita cancelada · Reserva #${second.id}`);
+            } finally { lookup.mockRestore(); log.mockRestore(); }
+        } finally {
+            vi.unstubAllGlobals(); vi.unstubAllEnvs();
+            for (const { id, locale } of before) await prisma.user.update({ where: { id }, data: { locale } });
+        }
+    });
+
     it("serves only the owner of a private calendar link and stops at once when it is replaced or removed", async () => {
         const make = (userId: number, status: string, days: number, endsAt = true) => {
             const dueDate = new Date(Date.now() + days * 86_400_000);

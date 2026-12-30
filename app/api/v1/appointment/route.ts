@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 // api/appoitment? page=1&limit=10&name=&description=&idFrom=&idTo=&excludedId=&sortBy=&sortOrder=&state=true&service=true&business=true
 
@@ -310,9 +311,9 @@ async function handlePOST(req: NextRequest) {
     });
     if (result.status !== 201) return bookingRefused(result);
 
-    const { appointment, details, ownerEmail } = result;
+    const { appointment, describe, ownerEmail } = result;
     const email = await sendBookingConfirmation(
-        appointment.id, [currentUser.email, ownerEmail], `Tu cita está confirmada.\n\n${details}\nReserva #${appointment.id}`
+        appointment.id, [currentUser.email, ownerEmail], () => `${t("Tu cita está confirmada.")}\n\n${describe()}`
     );
     return Response.json(ApiResponse.success("Cita confirmada.", { appointment, email }), { status: 201 });
 }

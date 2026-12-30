@@ -7,6 +7,7 @@ import { ApiResponse } from "@/app/lib/api/responses";
 import { passwordResetToken } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/db";
 import { emailConfigured, sendEmails } from "@/app/lib/email";
+import { t } from "@/app/lib/i18n";
 import { siteUrl } from "@/app/lib/site";
 
 async function handlePOST(request: NextRequest) {
@@ -27,8 +28,10 @@ async function handlePOST(request: NextRequest) {
             // The fragment never reaches servers, logs or referrers. The origin is ours, never the request's Host.
             const link = new URL("/reset-password", siteUrl);
             link.hash = passwordResetToken(user);
-            await sendEmails(`password-reset/${randomUUID()}`, "Cambia tu contraseña de Virtual Buddy", [email],
-                `Recibimos una solicitud para cambiar tu contraseña.\n\nAbre este enlace en los próximos 30 minutos:\n${link}\n\nSi no la pediste, ignora este correo: tu contraseña sigue igual.`);
+            await sendEmails(`password-reset/${randomUUID()}`, [email], () => ({
+                subject: t("Cambia tu contraseña de Virtual Buddy"),
+                text: `${t("Recibimos una solicitud para cambiar tu contraseña.")}\n\n${t("Abre este enlace en los próximos 30 minutos:")}\n${link}\n\n${t("Si no la pediste, ignora este correo: tu contraseña sigue igual.")}`
+            }));
         } catch { console.error("Password reset email failed"); }
     });
     return Response.json(ApiResponse.success("Solicitud recibida.", { email: "requested" }));

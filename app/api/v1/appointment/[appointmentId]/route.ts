@@ -1,3 +1,5 @@
+import { t } from "@/app/lib/i18n";
+import { inLocale } from "@/app/lib/i18n/server";
 import { ownerAuthorizationWhere, requireCommercialBusiness } from "@/app/lib/commerce";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 /// api/appointment/[appointmentId]? service=true
@@ -104,13 +106,13 @@ const cancellationContext = {
 } satisfies Prisma.AppointmentSelect;
 type CancellationContext = Prisma.AppointmentGetPayload<{ select: typeof cancellationContext }>;
 
-// No notes or contact details: the same text goes to both parties.
+// No notes or contact details: both parties get the same data, each in their language.
 const cancellationDetails = ({ service, ...person }: CancellationContext, dueDate: Date) =>
-    `${personName(person)} · ${service.name} · ${service.catalog.business.name}\n${formatAppointment(dueDate)} (hora de Costa Rica)`;
+    `${personName(person)} · ${service.name} · ${service.catalog.business.name}\n${t("{date} (hora de Costa Rica)", { date: formatAppointment(dueDate) })}`;
 
 /** Runs after the commit: a failed email never undoes the cancellation. */
-async function cancelledResponse(appointment: { id: number }, reason: string, details: string, recipients: string[]) {
-    const email = await sendBookingCancellation(appointment.id, recipients, `${reason}\n\n${details}\nReserva #${appointment.id}`);
+async function cancelledResponse(appointment: { id: number }, recipients: string[], write: () => string) {
+    const email = await sendBookingCancellation(appointment.id, recipients, write);
     return Response.json(ApiResponse.success("Cita cancelada", { appointment, email }));
 }
 
@@ -147,7 +149,8 @@ async function updateAppointment(
     }
 
     // Written for the client: the same reason reaches both parties.
-    const reason = typeof reasonText === "string" && reasonText.trim() ? `\nMotivo: ${reasonText.trim()}` : "";
+    const written = typeof reasonText === "string" ? reasonText.trim() : "";
+    const reason = () => written ? `\n${t("Motivo: {reason}", { reason: written })}` : "";
 
     const where = {
         id, state: true, service: { catalog: { business: { ownerId: user.id, state: true } } }
@@ -191,13 +194,14 @@ async function updateAppointment(
         }
 
         const cancelled = nextStatus === "cancelled";
-        const details = cancellationDetails(appointment, current.dueDate);
+        const details = () => cancellationDetails(appointment, current.dueDate);
         const change = slot && dueDate
-            ? `${personName(appointment)} · ${appointment.service.name} · ${appointment.service.catalog.business.name}\nAntes: ${formatAppointment(current.dueDate)}\nAhora: ${formatAppointment(dueDate)} (hora de Costa Rica)${slot.venue ? `\nLugar: ${slot.venue.name}` : ""}`
+            ? () => `${personName(appointment)} · ${appointment.service.name} · ${appointment.service.catalog.business.name}\n${t("Antes: {date}", { date: formatAppointment(current.dueDate) })}\n${t("Ahora: {date} (hora de Costa Rica)", { date: formatAppointment(dueDate) })}${slot.venue ? `\n${t("Lugar: {name}", { name: slot.venue.name })}` : ""}`
             : null;
         const title = cancelled ? "Cita cancelada" : change ? "Cita reprogramada" : "Cita actualizada";
-        const content = cancelled ? `El negocio canceló la reserva #${id}.${reason}\n${details}`
-            : change ? `El negocio reprogramó la reserva #${id}.${reason}\n${change}` : `Se actualizó la reserva #${id}.`;
+        // Lo guardado queda en español; las mismas funciones escriben cada correo en el idioma de quien lo recibe.
+        const content = inLocale("es", () => cancelled ? `El negocio canceló la reserva #${id}.${reason()}\n${details()}`
+            : change ? `El negocio reprogramó la reserva #${id}.${reason()}\n${change()}` : `Se actualizó la reserva #${id}.`);
         const updated = await tx.appointment.update({
             where: { id },
             data: {
@@ -213,14 +217,15 @@ async function updateAppointment(
     // Un cliente externo no recibe avisos: quien administra le confirma por su cuenta y la respuesta no habla de correos.
     if (!appointment.user) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
     const recipients = [appointment.user.email, user.email];
-    if (result.change) {
+    const { change, details } = result;
+    if (change) {
         // A booking can move several times: each notice has its own email.
         const email = await sendBookingReschedule(id, result.appointment.notifications.at(-1)!.id, recipients,
-            `El negocio reprogramó la cita.${reason}\n\n${result.change}\nReserva #${id}`);
+            () => `${t("El negocio reprogramó la cita.")}${reason()}\n\n${change()}`);
         return Response.json(ApiResponse.success(result.title, { appointment: result.appointment, email }));
     }
-    if (!result.details) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
-    return cancelledResponse(result.appointment, `El negocio canceló la cita.${reason}`, result.details, recipients);
+    if (!details) return Response.json(ApiResponse.success(result.title, { appointment: result.appointment }));
+    return cancelledResponse(result.appointment, recipients, () => `${t("El negocio canceló la cita.")}${reason()}\n\n${details()}`);
 }
 
 /** The client may only cancel, only their own reservation, and only before it starts. */
@@ -248,12 +253,12 @@ async function cancelOwnAppointment(id: number, userId: number) {
         if (current.dueDate <= new Date()) {
             return Response.json(ApiResponse.error("La cita ya empezó y no se puede cancelar. Comunícate con el negocio."), { status: 409 });
         }
-        const details = cancellationDetails(own, current.dueDate);
+        const details = () => cancellationDetails(own, current.dueDate);
         const appointment = await tx.appointment.update({
             where: { id },
             data: {
                 status: "cancelled", updatedById: userId,
-                notifications: { create: { title: "Cita cancelada", content: `El cliente canceló la reserva #${id}.\n${details}` } }
+                notifications: { create: { title: "Cita cancelada", content: `El cliente canceló la reserva #${id}.\n${inLocale("es", details)}` } }
             },
             select
         });
@@ -261,7 +266,8 @@ async function cancelOwnAppointment(id: number, userId: number) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     if (result instanceof Response) return result;
     const owner = own.service.catalog.business.owner?.email;
-    return cancelledResponse(result.appointment, "El cliente canceló la cita.", result.details, [...(own.user ? [own.user.email] : []), ...(owner ? [owner] : [])]);
+    return cancelledResponse(result.appointment, [...(own.user ? [own.user.email] : []), ...(owner ? [owner] : [])],
+        () => `${t("El cliente canceló la cita.")}\n\n${result.details()}`);
 }
 
 export const GET = apiEndpoint(handleGET, "appointment/[appointmentId]", "GET");

@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import type { Prisma } from "@prisma/client";
 import { apiEndpoint } from "@/app/lib/api/endpoint";
 import { rateDenied } from "@/app/lib/api/rate-limit";
@@ -98,11 +99,11 @@ async function handlePOST(request: Request, context: RouteContext<"/api/v1/busin
     });
     if (result.status !== 201) return bookingRefused(result);
 
-    const { appointment, details, service } = result;
+    const { appointment, describe, service } = result;
     const account = notified ? await prisma.user.findUnique({ where: { id: appointment.userId! }, select: { email: true } }) : null;
     // Solo a cuentas de Virtual Buddy: un cliente externo no aceptó recibir correos nuestros.
     const email = account ? await sendBookingConfirmation(appointment.id, [account.email],
-        `${service.catalog.business.name} ha agendado una cita para ti.\n\n${details}\nReserva #${appointment.id}`) : null;
+        () => `${t("{business} ha agendado una cita para ti.", { business: service.catalog.business.name })}\n\n${describe()}`) : null;
     const { id, dueDate: startsAt, endsAt, status, venue } = appointment;
     return Response.json(ApiResponse.success("Cita agendada.", { appointment: { id, dueDate: startsAt, endsAt, status, venue }, notified, email }), { status: 201 });
 }

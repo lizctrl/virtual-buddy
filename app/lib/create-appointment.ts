@@ -3,6 +3,8 @@ import { ApiResponse } from "@/app/lib/api/responses";
 import { findBookingService, findReservableSlot, lockCalendar } from "@/app/lib/booking";
 import { formatAppointment } from "@/app/lib/calendar";
 import { prisma } from "@/app/lib/db";
+import { t } from "@/app/lib/i18n";
+import { inLocale } from "@/app/lib/i18n/server";
 
 type Service = NonNullable<Awaited<ReturnType<typeof findBookingService>>>;
 type Tx = Prisma.TransactionClient;
@@ -47,7 +49,9 @@ export async function createAppointment({ serviceId, businessId, dueDate, slotId
         if (!slot) return { status: 409, message: taken } satisfies Refusal;
 
         const location = slot.venue ? ` · ${slot.venue.name}${slot.venue.address ? `, ${slot.venue.address}` : ""}` : "";
-        const details = `${client.name} · ${current.name} · ${business.name}${location}\n${formatAppointment(dueDate)} (hora de Costa Rica) · ${slot.durationMinutes} min`;
+        const describe = () => `${client.name} · ${current.name} · ${business.name}${location}\n${t("{date} (hora de Costa Rica)", { date: formatAppointment(dueDate) })} · ${slot.durationMinutes} min`;
+        // Lo guardado queda en español; `describe` lo escribe en el idioma de cada correo.
+        const details = inLocale("es", describe);
         const appointment = await tx.appointment.create({
             data: {
                 ...data(details),
@@ -58,6 +62,6 @@ export async function createAppointment({ serviceId, businessId, dueDate, slotId
                 dueDate, endsAt: new Date(slot.endsAt), flexibleSlotId: slot.id, venueId: slot.venue?.id
             }
         });
-        return { status: 201 as const, appointment: { ...appointment, venue: slot.venue }, details, ownerEmail: current.catalog.business.owner.email, service: current };
+        return { status: 201 as const, appointment: { ...appointment, venue: slot.venue }, describe, ownerEmail: current.catalog.business.owner.email, service: current };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
