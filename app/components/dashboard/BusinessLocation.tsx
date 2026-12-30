@@ -20,11 +20,11 @@ export function LocationFields({ initialCode = null }: { initialCode?: number | 
             <Select id="business-province" label="Provincia" value={provinceCode}
                 onChange={event => { setProvinceCode(Number(event.target.value)); setCantonCode(0); }}
                 options={[{ label: "Sin ubicación", value: 0 }, ...provinces.map(item => ({ label: item.name, value: item.code }))]}
-                className="min-w-0 w-full bg-white text-sm" />
+                className="min-w-0 w-full bg-surface text-sm" />
             <Select id="business-canton" name="cantonCode" label="Cantón" value={cantonCode || ""}
                 disabled={!province} required={!!province} onChange={event => setCantonCode(Number(event.target.value))}
                 options={[{ label: "Selecciona un cantón", value: "" }, ...(province?.cantons ?? []).map(([value, label]) => ({ value, label }))]}
-                className="min-w-0 w-full bg-white text-sm disabled:bg-neutral-100" />
+                className="min-w-0 w-full bg-surface text-sm disabled:bg-neutral-100" />
         </div>
     );
 }

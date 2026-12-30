@@ -12,7 +12,7 @@ export default function ReservationFilters({ query, onQuery, status, onStatus, f
     query: string; onQuery: (query: string) => void; status: AppointmentStatusFilter; onStatus: (status: AppointmentStatusFilter) => void;
     filters: OriginFilters; onFilters: (filters: OriginFilters) => void; onClear?: () => void;
 }) {
-    return <div className="rounded-card border border-line bg-white">
+    return <div className="rounded-card border border-line bg-surface">
         <PageToolbar attached label="Quién creó la cita y búsqueda" className="rounded-t-card p-2 sm:px-3"
             start={<div className="flex flex-wrap gap-1">{authors.map(([key, label]) => <button key={key} type="button" aria-pressed={filters.author === key} className={panelFilter} onClick={() => onFilters({ ...filters, author: key })}>{label}</button>)}</div>}
             end={<div className="w-full sm:w-64"><Input type="search" aria-label="Buscar por cliente o servicio" placeholder="Cliente o servicio" value={query} maxLength={200} onChange={event => onQuery(event.target.value)} className="text-sm" /></div>} />

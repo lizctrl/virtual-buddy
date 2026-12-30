@@ -503,9 +503,8 @@ message is rejected at `git commit` time. Bypass deliberately with
 - Reuse DatedEditor, AppointmentCalendar, AgendaDay and their existing dialog.
   Preserve Costa Rica dates, focus restoration and the indigo/lavender palette.
 - Auth forms declare `method="post"`: a submit before hydration must never put
-  the password in the URL (tests/frontend-ui.test.ts guards it). The app has no
-  dark theme; globals.css keeps light colours because cards use fixed
-  `bg-white`, so a dark `--foreground` made their text unreadable.
+  the password in the URL (tests/frontend-ui.test.ts guards it). For themes see
+  «Apariencia Claro, Oscuro y Sistema».
 - Input/Select connect labels and errors with stable IDs. Auth errors focus once
   per error change. Prefer Spanish UI text and specific private-page metadata.
 - Review browser flows on localhost in this local test setup: requests from
@@ -842,3 +841,11 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 - `UpdateStatus` (agenda) devuelve el `ApiResult`; ya no hay `actionError`. Un 401 no muestra aviso: lo atiende AppLayout. En login, registro y contraseña, `showServiceFailure` avisa solo lo que no depende de lo escrito.
 - `title` es siempre un texto fijo; los datos de personas van en `text` o `details`.
 - Pruebas: usar `tests/helpers/alerts.ts` (`ask`, `press`, `accept`, `escape`, `toast`). SweetAlert2 devuelve el foco 100 ms después de cerrar y el ayudante ya lo espera.
+
+### Apariencia Claro, Oscuro y Sistema — 2026-12-29
+
+- `app/lib/theme.ts` es la única fuente de estado (`preference` y tema resuelto) y `app/components/theme/use-theme.ts` la usa en React. El selector existe solo con sesión: icono del encabezado (`ThemeSwitcher`) y Mi perfil (`AppearanceSettings`). No ponerlo en portada, acceso, registro ni contraseña.
+- La preferencia es de la cuenta: `users.theme`, se lee en `auth/me` y se guarda con `PUT /api/v1/appearance`. localStorage guarda solo la última vista en ese navegador, sin id ni datos de la cuenta, y no se borra al cerrar sesión: de ahí la toman las pantallas sin sesión. Al entrar manda la de la cuenta; si nunca eligió, Claro.
+- `themeScript` corre en el `<head>` antes de pintar y sigue la misma regla que `currentTheme()`: cambiar uno obliga a cambiar el otro (`tests/frontend-theme.test.ts` los compara).
+- Run `prisma/proposals/0013_user-theme.sql` (additive) before deploying: `auth/me` and login read that column.
+- Colores y reglas en DESIGN_SYSTEM.md («Apariencia»).

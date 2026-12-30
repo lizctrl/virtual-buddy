@@ -45,10 +45,10 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
     const active = detail && sections.flatMap(day => day.appointments).find(row => row.id === detail.id);
 
     const dayBox = ({ date, key, appointments, blocks }: (typeof sections)[number]) => <section key={key} aria-label={dateLabel.format(date)}
-            className={`min-w-0 overflow-hidden rounded-xl border bg-white ${key === today ? "border-brand-300" : "border-line"}`}>
+            className={`min-w-0 overflow-hidden rounded-xl border bg-surface ${key === today ? "border-brand-300" : "border-line"}`}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-line bg-brand-50 px-4 py-2.5 text-brand-950">
                 <h4 className="flex min-w-0 flex-wrap items-center gap-x-2 text-base font-bold">
-                    {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-white">Hoy</span>{" "}</>}
+                    {key === today && <><span className="rounded-full bg-brand px-2.5 py-0.5 text-sm text-on-brand">Hoy</span>{" "}</>}
                     {key === tomorrow && <><span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm text-brand-800">Mañana</span>{" "}</>}
                     <span className="inline-block break-words first-letter:uppercase">{shortDate.format(date)}</span>
                 </h4>
@@ -86,7 +86,7 @@ export default function AppointmentList({ days, byDay, blocksForDay, personal, f
         </section>;
 
     return <div className="min-w-0 space-y-6">
-        {sections.length === 0 && <p className="rounded-xl border border-neutral-100 bg-white p-4 text-sm text-neutral-600">
+        {sections.length === 0 && <p className="rounded-xl border border-neutral-100 bg-surface p-4 text-sm text-neutral-600">
             {filtered ? "No hay citas que coincidan con los filtros en estas fechas." : "No hay citas ni sesiones en estas fechas."}
         </p>}
         {next.length > 0 && <div className="space-y-3">

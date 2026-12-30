@@ -7,6 +7,8 @@ export type User = {
     legalPending?: LegalDocumentKey[],
     /** Only in /auth/me: seconds until the session expires. */
     sessionSeconds?: number | null,
+    /** Only in /auth/me: light, dark or system; null when never chosen. */
+    theme?: string | null,
     id: number,
     name: string,
     email: string,

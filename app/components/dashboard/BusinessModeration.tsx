@@ -96,21 +96,21 @@ function ModerationPanel({ businessId, businessName, ownerId, refresh = 0, onNew
                     {([["all", "Todos"], ["account", "Con cuenta"], ["external", "Externos"], ["blocked", "Bloqueados"]] as const).map(([key, name]) => <li key={key}><button type="button" aria-pressed={show === key} onClick={() => setShow(key)}
                         className={panelFilter}>{name}<span className={panelCount}>{rows.filter(row => inShow(row, key)).length}</span></button></li>)}
                 </ul>} end={<div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o contacto"
-                    value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-white text-sm" /></div>} />}
+                    value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-surface text-sm" /></div>} />}
 
-            {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5">
+            {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
                 <div className="mb-4 flex items-center gap-3">
                     <span className={`${cardIcon} ${cardTones.petrol}`}><AppIcon name={show === "blocked" ? "block" : "clients"} className="size-[1.125rem]" /></span>
                     <div className="min-w-0"><h3 id="moderation-list-title" className="text-lg leading-tight font-bold text-ink">{titles[show]}</h3>
                         <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? "persona" : "personas"}</p></div>
                 </div>
-                {!visible.length && <p className="rounded-xl border border-dashed border-line bg-white px-4 py-6 text-center text-sm text-neutral-600">
+                {!visible.length && <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-6 text-center text-sm text-neutral-600">
                     {query ? "No encontramos clientes con esa búsqueda." : emptyText[show]}
                 </p>}
                 <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {visible.map(row => {
                         const { client, key, name, contact, chosen } = row;
-                        return <li key={key} data-moderation-client={client?.id} className="flex min-w-0 flex-col rounded-xl border border-line bg-white px-4 pt-4 pb-2">
+                        return <li key={key} data-moderation-client={client?.id} className="flex min-w-0 flex-col rounded-xl border border-line bg-surface px-4 pt-4 pb-2">
                             <div className="mb-3 flex items-center gap-3">
                                 <RowCircle small icon="profile" name={name} />
                                 <div className="min-w-0 flex-1">

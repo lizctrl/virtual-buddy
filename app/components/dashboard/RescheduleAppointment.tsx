@@ -61,7 +61,7 @@ export default function RescheduleAppointment({ appointment, saving, onSave, onC
                 </fieldset>
                 <label className="block text-base font-semibold">Motivo (opcional)
                     <textarea rows={2} maxLength={500} value={reason} disabled={saving} onChange={event => setReason(event.target.value)}
-                        placeholder="Ej. Ese día cerramos antes" className="mt-1 w-full rounded-control border border-field bg-white p-3 text-base font-normal" /></label>
+                        placeholder="Ej. Ese día cerramos antes" className="mt-1 w-full rounded-control border border-field bg-surface p-3 text-base font-normal" /></label>
                 <p className="text-sm text-neutral-600">{appointment.externalClientId ? noNotices : "El cliente verá el cambio y el motivo."}</p>
                 {slot && <p role="status" className="rounded-lg bg-brand-50 p-3 text-center text-base text-brand-950">Nuevo horario: <strong>{dayLabel.format(new Date(slot.startsAt))}, {clockTime.format(new Date(slot.startsAt))}</strong></p>}
             </>}

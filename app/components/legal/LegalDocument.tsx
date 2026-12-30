@@ -42,7 +42,7 @@ export default function LegalDocument({ document, nested = false }: { document: 
                     Este texto es un borrador en revisión legal. Los datos entre corchetes están pendientes.
                 </p>}
             </header>
-            <nav aria-label={`Contenido: ${text.title}`} className="min-w-0 rounded-card border border-line bg-white lg:sticky lg:top-4 lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:p-3">
+            <nav aria-label={`Contenido: ${text.title}`} className="min-w-0 rounded-card border border-line bg-surface lg:sticky lg:top-4 lg:col-start-2 lg:row-start-2 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:p-3">
                 <details className="group lg:hidden">
                     <summary className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 font-semibold text-ink [&::-webkit-details-marker]:hidden ${focusRing}`}>
                         Ir a una sección <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-brand transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -54,7 +54,7 @@ export default function LegalDocument({ document, nested = false }: { document: 
                     <Index document={document} />
                 </div>
             </nav>
-            <div className="min-w-0 divide-y divide-line rounded-card border border-line bg-white px-4 shadow-card sm:px-7 lg:col-start-1 lg:row-start-2">
+            <div className="min-w-0 divide-y divide-line rounded-card border border-line bg-surface px-4 shadow-card sm:px-7 lg:col-start-1 lg:row-start-2">
                 {text.sections.map((section, index) => (
                     <section key={section.title} id={`${document}-${index + 1}`} aria-labelledby={`${document}-${index + 1}-title`} className="scroll-mt-20 space-y-3 py-6 text-base leading-7 md:scroll-mt-4">
                         <Section id={`${document}-${index + 1}-title`} className="text-lg font-semibold text-ink">{section.title}</Section>

@@ -41,9 +41,9 @@ type CalendarProps = (
 
 const viewPlaces = { month: "mes", week: "semana", day: "dia", list: "lista" };
 
-const card = "rounded-card border border-line bg-white shadow-card";
+const card = "rounded-card border border-line bg-surface shadow-card";
 const step = "inline-flex min-h-(--app-control) min-w-(--app-control) shrink-0 items-center justify-center rounded-control text-neutral-700 hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-700";
-const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
+const control = "inline-flex min-h-11 items-center justify-center rounded-lg border border-neutral-200 bg-surface px-3 text-sm font-semibold text-neutral-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600";
 
 export default function AppointmentCalendar(props: CalendarProps) {
     const personal = props.mode === "personal";
@@ -235,8 +235,8 @@ export default function AppointmentCalendar(props: CalendarProps) {
                             aria-label={`${dateLabel.format(day)}${dayAppointments ? `, ${dayAppointments} ${dayAppointments === 1 ? "cita" : "citas"}` : ""}${dayPending ? `, ${dayPending} ${dayPending === 1 ? "pendiente" : "pendientes"}` : ""}${dayBlocks ? `, ${dayBlocks} ${dayBlocks === 1 ? "bloqueo" : "bloqueos"}` : ""}${open.length ? `, atiendes ${open.join(" y ")}` : ""}`}
                             className={`flex min-w-0 flex-col items-center gap-1 border text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-700 ${mini ? "min-h-11 justify-center gap-0.5! rounded-control" : view === "day" ? "min-h-8 justify-center" : personal ? "min-h-20 p-1.5 sm:min-h-28 sm:items-stretch sm:p-2.5" : "min-h-20 p-1.5 lg:min-h-28 lg:items-stretch lg:p-2.5"} ${key === selected
                                 ? "border-brand-100 bg-brand-50 ring-1 ring-inset ring-brand-200"
-                                : currentMonth ? "border-white bg-white hover:bg-brand-50/70" : `border-transparent text-neutral-500 ${mini ? "bg-white hover:bg-brand-50/70" : "bg-neutral-50 hover:border-brand-200"}`}`}>
-                            <span className={`flex items-center justify-center rounded-full tabular-nums ${mini ? "size-7 text-sm font-medium" : "size-6 text-xs font-semibold"} ${view !== "month" ? "" : personal ? "sm:self-end" : "lg:self-end"} ${key === today ? "bg-brand-700 text-white" : ""}`}>
+                                : currentMonth ? "border-surface bg-surface hover:bg-brand-50/70" : `border-transparent text-neutral-500 ${mini ? "bg-surface hover:bg-brand-50/70" : "bg-canvas hover:border-brand-200"}`}`}>
+                            <span className={`flex items-center justify-center rounded-full tabular-nums ${mini ? "size-7 text-sm font-medium" : "size-6 text-xs font-semibold"} ${view !== "month" ? "" : personal ? "sm:self-end" : "lg:self-end"} ${key === today ? "bg-brand-700 text-on-brand" : ""}`}>
                                 {day.getUTCDate()}
                             </span>
                             <span className={`flex max-w-full items-center gap-0.5 ${view !== "month" ? "" : personal ? "sm:hidden" : "lg:hidden"}`} aria-hidden="true">
@@ -297,7 +297,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     return (
         <section lang="es" aria-label={title}
             className={`relative min-w-0 ${personal ? card : bare ? "" : "space-y-4"}`}>
-            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-card border-b border-neutral-100 bg-white px-4 py-5 sm:px-6">
+            {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-card border-b border-neutral-100 bg-surface px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">
                     <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700">
                         <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
@@ -344,7 +344,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
                         blocks={selectedBlocks} hours={hoursForDay(selected)} loading={loading} loadError={loadError}
                         saving={saving} personal={personal} filtered={hasFilters} updateStatus={updateStatus} onCreate={onCreate} openId={personal ? undefined : props.openId}
                         calendar={
-                            <section aria-label="Calendario mensual" className="rounded-xl border border-line bg-white p-3">
+                            <section aria-label="Calendario mensual" className="rounded-xl border border-line bg-surface p-3">
                                 <div className="flex items-center justify-between gap-1">
                                     <h4 className={`font-bold text-neutral-900 first-letter:uppercase ${personal ? "text-xs" : "text-sm xl:pl-2"}`}>{monthLabel.format(month)}</h4>
                                     <div className="flex text-sm text-neutral-700">

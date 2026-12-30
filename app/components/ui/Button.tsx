@@ -13,12 +13,12 @@ export default function Button({
 }: ButtonProps) {
 
     const variants = {
-        primary: "border border-transparent bg-brand hover:bg-brand-strong active:bg-brand-deep text-white",
+        primary: "border border-transparent bg-brand hover:bg-brand-strong active:bg-brand-deep text-on-brand",
         secondary: "border border-line bg-surface hover:border-neutral-300 hover:bg-neutral-50 active:bg-neutral-100 text-ink",
         ghost: "border border-transparent text-muted hover:bg-neutral-100 hover:text-ink",
         /** Sobre un fondo petróleo. */
-        inverse: "border border-transparent bg-white hover:bg-brand-soft active:bg-brand-100 text-brand-strong focus-visible:outline-white",
-        danger: "border border-transparent bg-danger-700 hover:bg-danger-800 text-white"
+        inverse: "border border-transparent bg-surface hover:bg-brand-soft active:bg-brand-100 text-brand-strong focus-visible:outline-white",
+        danger: "border border-transparent bg-danger-700 hover:bg-danger-800 text-on-brand"
     };
 
     return (

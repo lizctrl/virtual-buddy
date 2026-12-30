@@ -1,6 +1,6 @@
 /** Un calendario y una pregunta. Solo acompaña: no dice nada que no esté en el texto. */
 export default function HelpIllustration({ className = "" }: { className?: string }) {
-    return <svg aria-hidden="true" viewBox="0 0 260 150" fill="none" className={className}>
+    return <svg aria-hidden="true" data-theme="light" viewBox="0 0 260 150" fill="none" className={className}>
         <rect x="104" y="26" width="140" height="108" rx="14" fill="#fff" fillOpacity=".12" />
         <rect x="96" y="20" width="140" height="108" rx="14" fill="var(--app-brand-soft)" />
         <path d="M96 34a14 14 0 0 1 14-14h112a14 14 0 0 1 14 14v12H96z" fill="#91D9CF" />

@@ -264,3 +264,9 @@ Requiere `prisma/proposals/0012_owner-appointments.sql` (aditivo) junto con este
 - `GET /appointment`: `userId` y `user` pueden ser null; añade `externalClientId`, `externalClient` y el filtro `externalClientId`. Solo en la agenda del dueño: `origin`, `bookingSource`, `internalNote`, `createdBy`. El teléfono de una cuenta que nunca reservó por sí misma llega vacío.
 - `GET /owner/overview` añade `sources: [{source|null, count}]`, por fecha de la cita; suma lo mismo que `counts.reservations`. En `GET /owner/insights`, los `id` de `awayClients` son texto (`account-5`, `external-3`).
 - Aviso nuevo: tipo `scheduled` («Cita agendada por el negocio»).
+
+## Apariencia de la cuenta (2026-12-29)
+
+- `PUT /api/v1/appearance` con `{ theme: "light" | "dark" | "system" }`. Requiere sesión y cambia solo la cuenta de la sesión. 400 con otro valor, 401 sin sesión.
+- `GET /api/v1/auth/me` agrega `theme`, null si la persona nunca eligió.
+- Requiere `prisma/proposals/0013_user-theme.sql` (aditivo) y `npm run db:generate`.

@@ -2,6 +2,8 @@
 
 import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
 import AccountMenu from "@/app/components/layout/AccountMenu";
+import ThemeSwitcher from "@/app/components/theme/ThemeSwitcher";
+import { syncAccountTheme } from "@/app/components/theme/use-theme";
 import NotificationBell from "@/app/components/notifications/NotificationBell";
 import NotificationCenter from "@/app/components/notifications/NotificationCenter";
 import { CrumbItem } from "@/app/components/layout/PageLayout";
@@ -91,6 +93,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         apiGet<User>("/api/v1/auth/me")
             .then(result => {
                 if (!active) return;
+                if (result.ok) syncAccountTheme(result.data.theme);
                 setUser(result.ok ? result.data : null);
                 setDeadline(result.ok ? deadlineFrom(result.data) : null);
                 setSessionError(!result.ok && result.status !== 401 ? result.message : "");
@@ -106,7 +109,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         checking.current = true;
         try {
             const result = await apiGet<User>("/api/v1/auth/me");
-            if (result.ok) { setUser(result.data); setDeadline(deadlineFrom(result.data)); }
+            if (result.ok) { syncAccountTheme(result.data.theme); setUser(result.data); setDeadline(deadlineFrom(result.data)); }
             else if (result.status === 401) setEnded(true);
         } finally { checking.current = false; }
     }, []);
@@ -159,7 +162,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <SidebarSlotsContext.Provider value={{ navigation: sidebarNavigation, identity: sidebarIdentity, crumb, collapseMenu: closeNavigation }}>
         <NotificationCenter userId={displayedUser?.id ?? null} path={pathname}>
         <div className="app-shell flex min-h-screen flex-col bg-canvas text-ink md:h-dvh md:flex-row md:overflow-hidden">
-            <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Saltar al contenido</a>
+            <a href="#main-content" className="fixed top-2 left-2 z-50 -translate-y-24 rounded-lg bg-brand-700 px-4 py-3 font-semibold text-on-brand focus:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">Saltar al contenido</a>
             <aside onKeyDown={event => {
                 if (event.key === "Escape" && menuOpen) {
                     event.preventDefault();
@@ -175,6 +178,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     >
                         <Brand />
                     </Link>
+                    {/* En Panel el celular no muestra la barra superior. */}
+                    {displayedUser && pathname === "/dashboard" && <div className="ml-auto md:hidden"><ThemeSwitcher onDark /></div>}
                     <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="application-navigation" onClick={() => setMenuOpen(!menuOpen)}
                         className="min-h-11 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600 md:hidden">
                         {menuOpen ? "Cerrar menú" : "Menú"}
@@ -238,6 +243,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <nav aria-label="Accesos rápidos" className="flex shrink-0 items-center gap-2">
                         {displayedUser && <Link href={pathname === "/dashboard" || pathname.startsWith("/admin") ? "/my-appointments" : "/dashboard"} className="hidden min-h-(--app-control) items-center gap-2 rounded-control border border-line px-3 text-sm font-medium text-ink hover:border-neutral-300 hover:bg-neutral-50 sm:inline-flex"><AppIcon name={pathname === "/dashboard" ? "profile" : "panel"} className="size-[1.125rem]" />{pathname === "/dashboard" || pathname.startsWith("/admin") ? "Mi espacio personal" : "Gestionar negocio"}</Link>}
                         {displayedUser ? <>
+                            <ThemeSwitcher />
                             <NotificationBell />
                             <AccountMenu name={displayedUser.name} email={displayedUser.email} loggingOut={loggingOut} onLogout={() => void handleLogout()} />
                         </> : !loading && <Link href={loginHrefForPath(pathname)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">
@@ -246,7 +252,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     </nav>
                 </header>
             <main ref={main} id="main-content" tabIndex={-1} className="app-main outline-none min-h-0 min-w-0 flex-1 p-4 sm:p-6 md:overflow-y-auto lg:px-8">
-                {sessionError && <div role="alert" className="mb-4 rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
+                {sessionError && <div role="alert" className="mb-4 rounded-xl border border-danger-200 bg-surface p-4 text-sm text-danger-800"><p>No se pudo comprobar tu sesión. {sessionError}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setSessionError(""); setLoading(true); setRetry(n => n + 1); }}>Reintentar conexión</button></div>}
                 {leaving ? <p role="status" className="text-sm text-neutral-600">Te llevamos a iniciar sesión…</p> : mustAccept ? <LegalGate onAccepted={() => {
                     setUser(current => current && { ...current, legalPending: [] });
                     main.current?.focus({ preventScroll: true });

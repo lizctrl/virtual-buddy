@@ -34,9 +34,9 @@ export default function BlockPopover({ title, anchor, onClose, children }: { tit
     function close() { onClose(); anchor.current?.focus({ preventScroll: true }); }
 
     return <>
-        <div aria-hidden="true" className="fixed inset-0 z-40 bg-brand-900/40 sm:bg-transparent" onClick={onClose} />
+        <div aria-hidden="true" className="fixed inset-0 z-40 bg-overlay/40 sm:bg-transparent" onClick={onClose} />
         <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}
-            className="detail-in fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] space-y-3 overflow-y-auto rounded-t-2xl border border-line bg-white p-4 text-sm text-ink shadow-popover focus:outline-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:w-80 sm:rounded-xl">
+            className="detail-in fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] space-y-3 overflow-y-auto rounded-t-2xl border border-line bg-raised p-4 text-sm text-ink shadow-popover focus:outline-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:w-80 sm:rounded-xl">
             <div className="flex items-start justify-between gap-2">
                 <h4 id={titleId} className="min-w-0 pt-2 text-base font-semibold break-words first-letter:uppercase">{title}</h4>
                 <button type="button" aria-label="Cerrar" title="Cerrar" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 sm:size-9"><AppIcon name="close" className="size-5" /></button>
@@ -58,7 +58,7 @@ function DateField({ label, value, min, onChange }: { label: string; value: stri
         <span id={id} className="block font-semibold">{label}</span>
         <button ref={trigger} type="button" aria-expanded={open} aria-labelledby={`${id} ${id}-value`} onClick={() => setOpen(!open)} className={`${field} mt-1.5 flex min-h-11 items-center gap-2.5 text-left hover:border-brand-700`}>
             <AppIcon name="calendar" className="size-5 shrink-0 text-brand-700" /><span id={`${id}-value`} className="min-w-0 flex-1 first-letter:uppercase">{fullDate.format(parseDay(value)!)}</span></button>
-        {open && <div className="mt-2 rounded-xl border border-line bg-white p-2"><DatePicker bare min={min} label={label} value={value} onChange={day => { onChange(day); close(); }} /></div>}
+        {open && <div className="mt-2 rounded-xl border border-line bg-surface p-2"><DatePicker bare min={min} label={label} value={value} onChange={day => { onChange(day); close(); }} /></div>}
     </div>;
 }
 

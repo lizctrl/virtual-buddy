@@ -5,7 +5,7 @@ import Switch from "@/app/components/ui/Switch";
 import { useReorder } from "./use-reorder";
 import { tones, type Tone } from "./widgets";
 
-export const swatch = "flex size-11 items-center justify-center rounded-full border-3 border-white text-sm font-bold text-transparent ring-1 ring-line peer-checked:text-white peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand lg:size-9";
+export const swatch = "flex size-11 items-center justify-center rounded-full border-3 border-surface text-sm font-bold text-transparent ring-1 ring-line peer-checked:text-white peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand lg:size-9";
 export const textButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-40 lg:min-h-9";
 
 export function Group({ title, note, value, children }: { title: string; /** Quién lo ve, o cuántas hay. */ note?: string; value?: string; children: ReactNode }) {

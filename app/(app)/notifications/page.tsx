@@ -24,7 +24,7 @@ const views = { inbox: "bandeja", unread: "sin-leer", archived: "archivadas" };
 const kindPlaces: Record<"all" | NotificationKind, string> = { all: "todos", booking: "nuevas", scheduled: "agendadas", confirmed: "confirmadas", cancelled: "canceladas", rescheduled: "reprogramadas", updated: "actualizadas", other: "otras" };
 
 function Empty({ icon: Icon, title, text, children }: { icon: LucideIcon; title: string; text?: string; children?: ReactNode }) {
-    return <div className="flex flex-col items-center rounded-card border border-line bg-white px-4 py-8 text-center">
+    return <div className="flex flex-col items-center rounded-card border border-line bg-surface px-4 py-8 text-center">
         <span aria-hidden="true" className="mb-3 grid size-10 place-items-center rounded-control bg-brand-soft text-brand-strong"><Icon className="size-5" strokeWidth={1.75} /></span>
         <h2 className="text-base font-semibold text-ink">{title}</h2>
         {text && <p className="mt-1 text-sm text-muted">{text}</p>}
@@ -34,7 +34,7 @@ function Empty({ icon: Icon, title, text, children }: { icon: LucideIcon; title:
 
 function Loading() {
     return <div role="status"><span className="sr-only">Cargando notificaciones…</span>
-        <div aria-hidden="true" className="divide-y divide-line rounded-card border border-line bg-white motion-safe:animate-pulse">{[0, 1, 2, 3].map(row => <div key={row} className="flex gap-3 p-4">
+        <div aria-hidden="true" className="divide-y divide-line rounded-card border border-line bg-surface motion-safe:animate-pulse">{[0, 1, 2, 3].map(row => <div key={row} className="flex gap-3 p-4">
             <span className="size-10 shrink-0 rounded-control bg-neutral-100" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded bg-neutral-100" /><span className="block h-3 w-3/5 rounded bg-neutral-100" /><span className="block h-3 w-1/3 rounded bg-neutral-100" /></span></div>)}</div></div>;
 }
 
@@ -154,12 +154,12 @@ export default function NotificationsPage() {
             end={<>
                 <div className="relative min-w-0 flex-1 basis-24 max-[22rem]:basis-full sm:w-48 sm:flex-none"><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
                     <input type="search" aria-label="Buscar notificaciones" placeholder="Buscar…" maxLength={100} value={text} onChange={event => { setChosen(new Set()); setText(event.target.value); }}
-                        className="min-h-(--app-control) w-full min-w-0 rounded-control border border-field bg-white pr-2 pl-9 text-sm text-ink outline-none hover:border-neutral-500 focus:border-brand focus:ring-3 focus:ring-brand/20" /></div>
+                        className="min-h-(--app-control) w-full min-w-0 rounded-control border border-field bg-surface pr-2 pl-9 text-sm text-ink outline-none hover:border-neutral-500 focus:border-brand focus:ring-3 focus:ring-brand/20" /></div>
                 {view !== "archived" && <button type="button" aria-pressed={view === "unread"} onClick={filter(() => setView(view === "unread" ? "inbox" : "unread"))} className={`${panelFilter} whitespace-nowrap max-sm:px-2`}>Sin leer</button>}
                 <div ref={filterRoot} onKeyDown={filterKeys} className="relative">
                     <button ref={filterTrigger} type="button" aria-expanded={showFilters} aria-controls="notification-filters" onClick={() => setShowFilters(!showFilters)} className={panelSecondary}>
                         <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" /><span className="max-sm:sr-only">Filtros</span>{active > 0 && <span className="rounded-full bg-brand-soft px-1.5 text-xs leading-5 text-brand-strong tabular-nums">{active}<span className="sr-only"> activos</span></span>}</button>
-                    <div id="notification-filters" hidden={!showFilters} className="absolute top-full right-0 z-30 mt-2 w-64 space-y-2 rounded-card border border-line bg-white p-3 shadow-popover">
+                    <div id="notification-filters" hidden={!showFilters} className="absolute top-full right-0 z-30 mt-2 w-64 space-y-2 rounded-card border border-line bg-raised p-3 shadow-popover">
                         {businesses.length > 1 && <Select aria-label="Negocio" value={businessId} className="w-full text-sm" options={[{ label: "Todos los negocios", value: "" }, ...businesses.map(({ id, name }) => ({ label: name, value: String(id) }))]}
                             onChange={event => filter(() => setBusinessId(event.target.value))()} />}
                         <Select aria-label="Tipo de notificación" value={kind} className="w-full text-sm" options={[{ label: "Todos los tipos", value: "all" }, ...Object.entries(notificationKinds).map(([value, label]) => ({ value, label }))]}
@@ -175,7 +175,7 @@ export default function NotificationsPage() {
 
         <div className="flex min-w-0 items-start gap-5">
             <div className="@container min-w-0 flex-1 space-y-5">
-                {selecting && list.length > 0 && <div role="group" aria-label="Notificaciones seleccionadas" className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3 sm:px-4 ${selected.length ? "sticky top-0 z-20 border border-brand bg-white py-2 shadow-card" : ""}`}>
+                {selecting && list.length > 0 && <div role="group" aria-label="Notificaciones seleccionadas" className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 rounded-card px-3 sm:px-4 ${selected.length ? "sticky top-0 z-20 border border-brand bg-surface py-2 shadow-card" : ""}`}>
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink lg:min-h-9"><input type="checkbox" checked={allChosen} ref={input => { if (input) input.indeterminate = selected.length > 0 && !allChosen; }}
                         onChange={() => setChosen(allChosen ? new Set() : new Set(list.map(row => row.id)))} className="size-[1.125rem] cursor-pointer" />Seleccionar {list.length === 1 ? "la que ves" : `las ${list.length} que ves`}</label>
                     {selected.length > 0 && <><p role="status" className="text-sm font-semibold text-ink">{selected.length} {selected.length === 1 ? "seleccionada" : "seleccionadas"}</p>
@@ -198,7 +198,7 @@ export default function NotificationsPage() {
                             : <>
                                 {[...days].map(([day, notices]) => <section key={day} aria-labelledby={`notices-${day}`}>
                                     <h2 id={`notices-${day}`} className="mb-2 px-1 text-[0.8125rem] font-medium text-muted">{dayTitle(day, today)}</h2>
-                                    <ul className="divide-y divide-line rounded-card border border-line bg-white">{notices.map(row => <NotificationItem key={row.id} notice={row} viewerId={viewerId!} showScope={manages} current={opened === row.id}
+                                    <ul className="divide-y divide-line rounded-card border border-line bg-surface">{notices.map(row => <NotificationItem key={row.id} notice={row} viewerId={viewerId!} showScope={manages} current={opened === row.id}
                                         selecting={selecting} selected={chosen.has(row.id)} onSelect={value => setChosen(previous => { const next = new Set(previous); if (value) next.add(row.id); else next.delete(row.id); return next; })}
                                         onOpen={() => open(row.id)} onRead={read => void mark([row.id], { read })} onArchive={archived => archive([row.id], archived)} />)}</ul>
                                 </section>)}

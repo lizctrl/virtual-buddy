@@ -33,7 +33,7 @@ export default function NotificationItem({ notice, viewerId, showScope, current,
     const view = describeNotice(notice, viewerId);
     const visit = prepareVisit(view, viewerId);
     const received = new Date(notice.createTime);
-    return <li data-notice={notice.id} className={`group/notice relative flex min-h-19 min-w-0 items-start gap-3 px-3 py-3 transition-colors duration-150 first:rounded-t-card last:rounded-b-card sm:px-4 ${selected ? "bg-brand-soft" : notice.read ? "bg-white hover:bg-neutral-50" : "bg-brand-50 hover:bg-brand-soft"} ${current ? "ring-1 ring-brand ring-inset" : ""}`}>
+    return <li data-notice={notice.id} className={`group/notice relative flex min-h-19 min-w-0 items-start gap-3 px-3 py-3 transition-colors duration-150 first:rounded-t-card last:rounded-b-card sm:px-4 ${selected ? "bg-brand-soft" : notice.read ? "bg-surface hover:bg-neutral-50" : "bg-brand-50 hover:bg-brand-soft"} ${current ? "ring-1 ring-brand ring-inset" : ""}`}>
         {selecting && <label className="relative z-10 -my-1 -ml-2 grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" checked={selected} onChange={event => onSelect(event.target.checked)} aria-label={`Seleccionar ${view.title}, ${view.business.name}`} className="size-[1.125rem] cursor-pointer" /></label>}
         <NotificationIcon kind={view.kind} />
         <div className="min-w-0 flex-1 text-[0.8125rem] leading-snug text-neutral-700 [overflow-wrap:anywhere]">

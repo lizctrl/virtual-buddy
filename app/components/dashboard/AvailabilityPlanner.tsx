@@ -317,7 +317,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     function renderCalendar(selection: string[], onSelect: (day: string) => void) {
         const seen = new Map<string, Marker["tone"]>();
         return (
-            <div className="overflow-hidden rounded-xl border border-line bg-white">
+            <div className="overflow-hidden rounded-xl border border-line bg-surface">
                 <div className="px-3"><CalendarToolbar compact atStart={dayKey(month).slice(0, 7) <= today.slice(0, 7)} label={monthName.format(month)}
                     onMove={offset => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, 1)))} onToday={() => setMonth(parseDay(`${today.slice(0, 7)}-01`)!)} /></div>
                 <CalendarKeyboardHelp id={keyboardHelpId} hidden />
@@ -338,7 +338,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={day < today}
                             onClick={() => onSelect(day)}
-                            className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 lg:min-h-10 ${selection.includes(day) ? "bg-success-200 hover:bg-success-300" : "bg-white hover:bg-brand-50"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
+                            className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl p-1 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-45 lg:min-h-10 ${selection.includes(day) ? "bg-success-200 hover:bg-success-300" : "bg-surface hover:bg-brand-50"} ${date.getUTCMonth() !== month.getUTCMonth() ? "text-neutral-500" : "text-neutral-900"}`}>
                             {selection.includes(day) && <span className="absolute top-1 right-1 text-success-700"><AppIcon name="success" className="size-3 stroke-[3]" /></span>}
                             <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full font-semibold ${day === today ? "text-brand-800 ring-1 ring-brand-700 ring-inset" : ""}`}>{date.getUTCDate()}</span>
                             {/* Al elegir fechas, lo que ya hay son puntos, como en el celular. */}
@@ -382,7 +382,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                 }} />}
             <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="sr-only">Tu disponibilidad</h2>
             {/* Pestañas sobre una línea: la elegida lleva fondo claro, letra gruesa y subrayado. */}
-            <div ref={tabs} className="scroll-mt-4 rounded-card border border-line bg-white shadow-card">
+            <div ref={tabs} className="scroll-mt-4 rounded-card border border-line bg-surface shadow-card">
             <PageToolbar attached label="Qué quieres hacer" className="mx-1.5 pt-1.5 sm:mx-5 sm:pt-3 [&>div]:w-full [&>div]:flex-nowrap [&>div]:items-stretch [&>div]:gap-0.5 sm:[&>div]:gap-1" center={<>
                 <Tab icon="calendar" name="Calendario" short="Calendario" active={!editing} disabled={removing !== null} onOpen={showCalendar} />
                 <Tab icon={managed.length ? "edit" : "hours"} short="Horario" active={editor?.kind === "weekly"} disabled={unavailable} onOpen={() => start({ kind: "weekly" })}
@@ -433,7 +433,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                             scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={() => void legacyRemoved()} />)}
                         {view.blocks.map(block => <li key={`block-${block.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blocked-100 p-3 text-sm text-blocked-900">
                             <p className="min-w-0"><Mark tone="block" /><strong>{block.reason || "Tiempo bloqueado"}</strong> · {blockText(block.startsAt, block.endsAt)}</p>
-                            <button type="button" className={`${action} min-h-11 bg-white`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => void unblock(block)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
+                            <button type="button" className={`${action} min-h-11 bg-surface`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => void unblock(block)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
                         </li>)}
                         {view.entries.map(entry => {
                             const reservations = entry.slots.flatMap(slot => slot.appointments);
@@ -458,7 +458,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                                 <p className="mt-1 text-sm">{group ? `${reservations.length} / ${entry.capacity} participantes · ${remaining} cupos disponibles` :
                                     `${confirmed} confirmadas · ${remaining} turnos disponibles`}</p>
                                 <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                                    {entry.slots.map(slot => <li key={slot.id} className="rounded bg-white px-2 py-1">
+                                    {entry.slots.map(slot => <li key={slot.id} className="rounded bg-surface px-2 py-1">
                                         {spokenHours(time(slot.startsAt), time(slot.endsAt))}{slot.blocked ? " · Bloqueado" : !group && slot.appointments.length ? " · Reservado" : ""}
                                     </li>)}
                                 </ul>

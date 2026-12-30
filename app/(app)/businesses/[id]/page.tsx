@@ -74,7 +74,7 @@ function BusinessDetail({ id }: { id: string }) {
         .map(catalog => ({ ...catalog, services: catalog.services.filter(service => matchesSearch(search, service.name, catalog.name)) }))
         .filter(catalog => catalog.services.length > 0);
     const found = visible.reduce((sum, catalog) => sum + catalog.services.length, 0);
-    const serviceCard = "flex h-full min-w-0 items-center justify-between gap-4 rounded-card border border-line bg-white p-4";
+    const serviceCard = "flex h-full min-w-0 items-center justify-between gap-4 rounded-card border border-line bg-surface p-4";
 
     return <PageLayout>
         {business && <PageCrumb>{business.name}</PageCrumb>}
@@ -101,7 +101,7 @@ function BusinessDetail({ id }: { id: string }) {
                 </BusinessCover>
             </header>
             {catalogs.length === 0
-                ? <p role="status" className="rounded-card border border-line bg-white p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>
+                ? <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">Este emprendimiento todavía no tiene servicios publicados. Puedes explorar otros negocios.</p>
                 : <section aria-labelledby="business-services" className="min-w-0 space-y-4">
                     <div>
                         <h2 id="business-services" tabIndex={-1} className="scroll-mt-20 rounded-sm text-lg font-semibold text-ink outline-none md:scroll-mt-4">{business.acceptsBookings ? "Elige tu servicio" : "Servicios"}</h2>
@@ -113,10 +113,10 @@ function BusinessDetail({ id }: { id: string }) {
                                 className={`${panelFilter} [overflow-wrap:anywhere]`}>{catalog.name} <span className={panelCount}>{catalog.services.length}</span></button>)}
                         </div>}
                         end={total >= searchFrom && <div className="w-full sm:w-64">
-                            <Input ref={searchInput} type="search" aria-label="Buscar un servicio" placeholder="Buscar un servicio" value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-white text-sm" />
+                            <Input ref={searchInput} type="search" aria-label="Buscar un servicio" placeholder="Buscar un servicio" value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-surface text-sm" />
                         </div>} />
                     <p role="status" className="sr-only">{search.trim() && found > 0 ? `${found} ${found === 1 ? "servicio encontrado" : "servicios encontrados"}` : ""}</p>
-                    {!found && <div role="status" className="rounded-card border border-line bg-white p-6 text-center">
+                    {!found && <div role="status" className="rounded-card border border-line bg-surface p-6 text-center">
                         <p className="font-semibold text-ink">No encontramos ese servicio.</p>
                         <button type="button" className={`${panelSecondary} mt-3`} onClick={() => { setSearch(""); setCatalogId(null); searchInput.current?.focus(); }}>Ver todos los servicios</button>
                     </div>}
@@ -134,7 +134,7 @@ function BusinessDetail({ id }: { id: string }) {
                                     </span>;
                                     return <li key={service.id} className="min-w-0">{business.acceptsBookings
                                         ? <Link href={`/services/${service.id}`} className={`${serviceCard} group transition-[border-color,box-shadow] hover:border-brand hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>{details}
-                                            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-brand-soft px-3 text-sm font-semibold text-brand-strong transition-colors group-hover:bg-brand group-hover:text-white">Reservar<AppIcon name="forward" className="size-4 shrink-0" /></span></Link>
+                                            <span className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-control bg-brand-soft px-3 text-sm font-semibold text-brand-strong transition-colors group-hover:bg-brand group-hover:text-on-brand">Reservar<AppIcon name="forward" className="size-4 shrink-0" /></span></Link>
                                         : <div className={serviceCard}>{details}</div>}</li>;
                                 })}
                             </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import AppearanceSettings from "@/app/components/theme/AppearanceSettings";
 import PageLayout, { PageFooter, PageHeader } from "@/app/components/layout/PageLayout";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -226,6 +227,7 @@ export default function ProfilePage() {
                 </PanelSection>
                 {/* A new phone needs a new acceptance. */}
                 <WhatsappReminders key={user.phone} />
+                <AppearanceSettings className="xl:col-span-2" />
             </div>}
         </PageLayout>
     );

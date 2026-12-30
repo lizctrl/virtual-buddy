@@ -210,7 +210,7 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
     const toggle = (next: "day" | "time") => setPicker(value => value === next ? null : next);
 
     return createPortal(<div className="app-shell contents" lang="es">
-        <div aria-hidden="true" onClick={leave} className={`fixed inset-0 z-50 bg-brand-900/25 transition-opacity duration-150 motion-safe:animate-[fade-in_.18s_ease-out] ${closing ? "opacity-0" : ""}`} />
+        <div aria-hidden="true" onClick={leave} className={`fixed inset-0 z-50 bg-overlay/25 transition-opacity duration-150 motion-safe:animate-[fade-in_.18s_ease-out] ${closing ? "opacity-0" : ""}`} />
         <aside ref={panel} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`} aria-busy={busy} tabIndex={-1}
             onKeyDown={event => {
                 if (event.key !== "Escape") return trapDialogFocus(event);
@@ -219,7 +219,7 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
                 setPicker(null);
                 document.getElementById(`${id}-${picker}`)?.focus();
             }}
-            className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-white shadow-popover outline-none [--app-control:2.75rem] motion-safe:transition-transform motion-safe:duration-150 motion-safe:animate-[sheet-in_.18s_ease-out] sm:left-auto sm:w-[36.5rem] sm:rounded-l-2xl sm:motion-safe:animate-[drawer-in_.18s_ease-out] ${closing ? "max-sm:translate-y-full sm:translate-x-full" : ""}`}>
+            className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-raised shadow-popover outline-none [--app-control:2.75rem] motion-safe:transition-transform motion-safe:duration-150 motion-safe:animate-[sheet-in_.18s_ease-out] sm:left-auto sm:w-[36.5rem] sm:rounded-l-2xl sm:motion-safe:animate-[drawer-in_.18s_ease-out] ${closing ? "max-sm:translate-y-full sm:translate-x-full" : ""}`}>
             <header className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-5">
                 <div className="border-b border-line pb-3">
                     <div className="flex items-start gap-3 sm:gap-4">
@@ -277,10 +277,10 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
                             <div role="radiogroup" aria-labelledby={`${id}-source`}><p id={`${id}-source`} className="mb-1.5 text-sm font-medium text-ink">¿Por dónde te reservó?</p>
                                 <div className="flex flex-wrap gap-2">{(Object.keys(bookingSources) as BookingSource[]).map(key => <label key={key} className="relative cursor-pointer">
                                     <input type="radio" name={`${id}-source`} checked={draft.source === key} onChange={() => change({ source: key })} className="peer sr-only" />
-                                    <span className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-white px-3 text-sm text-neutral-700 hover:border-neutral-300 peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:font-semibold peer-checked:text-brand-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand lg:min-h-9"><AppIcon name={sourceIcons[key]} className="size-4 shrink-0" />{bookingSources[key]}</span></label>)}</div></div>
+                                    <span className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-sm text-neutral-700 hover:border-neutral-300 peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:font-semibold peer-checked:text-brand-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand lg:min-h-9"><AppIcon name={sourceIcons[key]} className="size-4 shrink-0" />{bookingSources[key]}</span></label>)}</div></div>
                             <div><FieldLabel htmlFor={`${id}-note`}>Agregar nota interna</FieldLabel>
                                 <textarea id={`${id}-note`} rows={3} maxLength={maxInternalNote} value={draft.note} aria-describedby={`${id}-note-help`} onChange={event => change({ note: event.target.value })}
-                                    className="w-full rounded-control border border-field bg-white p-3 text-sm text-ink hover:border-neutral-500 focus-visible:outline-2 focus-visible:outline-brand" />
+                                    className="w-full rounded-control border border-field bg-surface p-3 text-sm text-ink hover:border-neutral-500 focus-visible:outline-2 focus-visible:outline-brand" />
                                 <p id={`${id}-note-help`} className="text-label text-muted">Solo la ve tu negocio. El cliente no la recibe.</p></div>
                         </div>
                     </details>
@@ -291,7 +291,7 @@ export default function NewAppointmentDrawer({ business, ownerId, start, onClose
                 </fieldset>
             </div>
 
-            <footer className="shrink-0 space-y-3 border-t border-line bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+            <footer className="shrink-0 space-y-3 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
                 {error && <p ref={alert} role="alert" tabIndex={-1} className={failedNotice}>{error.message}</p>}
                 <div id={`${id}-summary`} role="status">{!services?.length ? null : missing.length ? <p className="text-label text-muted">Para agendar falta {andList.format(missing)}.</p>
                     : service && slot && <div className="rounded-control bg-brand-50 px-3 py-2 text-label text-neutral-700"><p className="font-semibold break-words text-ink">{service.name} · {draft.client?.name ?? draft.name.trim()}</p>

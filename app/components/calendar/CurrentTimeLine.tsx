@@ -16,6 +16,6 @@ export default function CurrentTimeLine({ day, minuteHeight }: { day: string; mi
     const elapsed = (+now - +calendarInstant(day, "00:00")) / 60_000;
     return <div aria-label={`Hora actual ${time}, Costa Rica`} style={{ top: elapsed * minuteHeight }}
         className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger-600">
-        <span className="absolute right-1 rounded bg-danger-700 px-1 text-xs font-semibold text-white">{time}</span>
+        <span className="absolute right-1 rounded bg-danger-700 px-1 text-xs font-semibold text-on-brand">{time}</span>
     </div>;
 }

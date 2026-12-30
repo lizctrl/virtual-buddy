@@ -42,7 +42,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
     function move(offset: number) {
         setMonth(dayKey(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1))).slice(0, 7));
     }
-    return <fieldset disabled={disabled} className={`min-w-0 text-neutral-900 ${bare ? "" : "rounded-xl border border-brand-100 bg-white p-2"}`}>
+    return <fieldset disabled={disabled} className={`min-w-0 text-neutral-900 ${bare ? "" : "rounded-xl border border-brand-100 bg-surface p-2"}`}>
         <legend className={bare ? "sr-only" : "px-1 text-sm font-semibold"}>{label}</legend>
         <CalendarToolbar compact={!!availableDays} label={monthLabel.format(first)} onMove={move} onToday={bare ? undefined : () => setMonth(today.slice(0, 7))} />
         <MonthGrid label={`${label}: calendario`} className="gap-0.5" keyboardHelpId={bare ? `${id}-help` : keyboardHelpId}>
@@ -54,10 +54,10 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                     aria-label={`${dateLabel.format(date)}${availableDays ? available ? ", con horarios disponibles" : ", sin horarios disponibles" : ""}`}
                     aria-pressed={value === key} aria-current={key === today ? "date" : undefined}
                     onClick={() => chooseDay(key)}
-                    className={`date-picker-day relative flex min-w-0 flex-col items-center justify-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${availableDays ? "group/day min-h-11 rounded-xl lg:min-h-10" : `min-h-10 rounded-lg ${value === key ? "bg-brand-700 text-white" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}`}>
+                    className={`date-picker-day relative flex min-w-0 flex-col items-center justify-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-35 ${availableDays ? "group/day min-h-11 rounded-xl lg:min-h-10" : `min-h-10 rounded-lg ${value === key ? "bg-brand-700 text-on-brand" : inRange ? "bg-brand-100 text-brand-950" : key.slice(0, 7) !== month ? "text-neutral-500 hover:bg-brand-50" : "hover:bg-brand-50"}`}`}>
                     {/* Con días disponibles se elige como en el teléfono: círculo en el día y punto si hay horarios. */}
                     {availableDays ? <>
-                        <span className={`grid size-8 place-items-center rounded-full text-base ${value === key ? "bg-brand-700 font-semibold text-white" : available ? "font-semibold text-ink group-hover/day:bg-brand-100" : "font-normal"} ${key === today && value !== key ? "text-brand-700! underline decoration-2 underline-offset-4" : ""}`}>{date.getUTCDate()}</span>
+                        <span className={`grid size-8 place-items-center rounded-full text-base ${value === key ? "bg-brand-700 font-semibold text-on-brand" : available ? "font-semibold text-ink group-hover/day:bg-brand-100" : "font-normal"} ${key === today && value !== key ? "text-brand-700! underline decoration-2 underline-offset-4" : ""}`}>{date.getUTCDate()}</span>
                         <span aria-hidden="true" className={`mt-0.5 size-1 rounded-full ${available ? "bg-brand" : ""}`} />
                     </> : <span className={key === today ? "underline decoration-2 underline-offset-4" : ""}>{date.getUTCDate()}</span>}
                 </button>;
@@ -81,7 +81,7 @@ export default function DatePicker({ value, onChange, label, availableDays, disa
                     // nonempty draft remains visible and blocks native form submission.
                     if (!next || !failure) onChange(next);
                 }}
-                className="mt-1 min-h-11 max-w-full rounded-lg border border-neutral-500 bg-white p-2 text-sm text-neutral-900" />
+                className="mt-1 min-h-11 max-w-full rounded-lg border border-neutral-500 bg-surface p-2 text-sm text-neutral-900" />
             {error && <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-danger-800">{error}</p>}
         </details>}
     </fieldset>;

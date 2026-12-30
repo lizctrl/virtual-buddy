@@ -17,6 +17,7 @@ import BusinessActivation from "@/app/components/dashboard/BusinessActivation";
 import OwnerHome from "@/app/components/dashboard/OwnerHome";
 import BusinessDashboard from "@/app/components/dashboard/home/BusinessDashboard";
 import type { OwnerDestination } from "@/app/components/dashboard/home/home-context";
+import { useTheme } from "@/app/components/theme/use-theme";
 import { accentStyle } from "@/app/lib/dashboard-accent";
 import { logoUrl } from "@/app/lib/business-image";
 import NewAppointmentDrawer from "@/app/components/dashboard/new-appointment/NewAppointmentDrawer";
@@ -80,6 +81,7 @@ export default function DashboardPage() {
     const [creating, setCreating] = useState(false);
     const [editingAvailability, setEditingAvailability] = useState(false);
     const [availabilityAction, setAvailabilityAction] = useState<"block" | "group">();
+    const dark = useTheme().resolved === "dark";
     const [homeAccent, setHomeAccent] = useState("petroleo");
     /** Citas agendadas desde aquí: cada una actualiza lo que está en pantalla. */
     const [created, setCreated] = useState(0);
@@ -280,7 +282,7 @@ export default function DashboardPage() {
 
             {creating && <BusinessActivation onCancel={cancelCreate} />}
             {/* The appointment detail paints the client's initials with this color. */}
-            <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor), ...(tab === "overview" ? accentStyle(homeAccent) : {}) } as CSSProperties}>
+            <div hidden={creating} style={{ "--business-color": coverHex(business.coverColor), ...(tab === "overview" ? accentStyle(homeAccent, dark) : {}) } as CSSProperties}>
             {!creating && <SidebarBusinessIdentity name={business.name} color={business.coverColor} logo={logoUrl(business)}
                 businesses={searchable ? [] : businesses} selected={business.id} onSelect={requestBusinessChange}>
                 {searchable && <BusinessSelector businesses={businesses} selected={business.id} onSelect={requestBusinessChange} />}
@@ -301,7 +303,7 @@ export default function DashboardPage() {
             </PageHeader>
 
             {navigationError && <p ref={switchErrorRef} tabIndex={-1} role="alert"
-                className="rounded-xl border border-danger-200 bg-white p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
+                className="rounded-xl border border-danger-200 bg-surface p-3 text-sm text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700">{navigationError}</p>}
 
             {error && (
                 <p className="text-sm text-danger-600">{error}</p>

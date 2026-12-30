@@ -31,7 +31,7 @@ export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selec
                     const blocks = blocksForDay(day);
                     return <div key={day} className="relative min-w-0 border-r border-line last:border-r-0">
                         <button data-week-day={day} type="button" aria-pressed={day === selected} onClick={() => onSelect(day)}
-                            className="sticky top-0 z-20 h-14 w-full border-b border-line bg-white px-2 text-sm font-semibold text-neutral-700 first-letter:uppercase aria-pressed:bg-brand-50 aria-pressed:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600">
+                            className="sticky top-0 z-20 h-14 w-full border-b border-line bg-surface px-2 text-sm font-semibold text-neutral-700 first-letter:uppercase aria-pressed:bg-brand-50 aria-pressed:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-600">
                             {dateLabel.format(date)}
                             {blocks.length > 0 && <span className="block text-xs font-normal text-neutral-600">Contiene bloqueos</span>}
                         </button>
@@ -40,7 +40,7 @@ export default function WeekView({ days, byDay, blocksForDay, hoursForDay, selec
                     </div>;
                 })}
         </WeekViewport>
-        <details className="bg-white text-sm text-neutral-900">
+        <details className="bg-surface text-sm text-neutral-900">
             <summary className="min-h-11 cursor-pointer py-3 font-semibold">Ver citas de la semana como lista</summary>
             {!loading && <AppointmentList days={days} byDay={byDay} blocksForDay={personal ? undefined : blocksForDay}
                 personal={personal} filtered={filtered} saving={saving} updateStatus={updateStatus} />}

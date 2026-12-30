@@ -51,7 +51,7 @@ export function YearView({ day, today, draft, saved }: Shared & { day: string })
             const name = monthName.format(parseDay(`${month}-01`)!);
             return <button key={month} type="button" {...cellProps("month", range)} disabled={past} aria-pressed={picked} aria-current={month === today.slice(0, 7) ? "date" : undefined}
                 aria-label={`${name} de ${year}${status ? `, ${status.toLowerCase()}` : ""}`}
-                className={`flex min-w-0 flex-col items-stretch rounded-xl border p-2.5 text-left transition-colors sm:p-3 ${focusRing} disabled:opacity-40 ${full ? `border-blocked-200 ${blockedLook}` : picked ? `border-transparent ${pendingLook}` : "border-line bg-white enabled:hover:border-brand-300 enabled:hover:bg-brand-50"}`}>
+                className={`flex min-w-0 flex-col items-stretch rounded-xl border p-2.5 text-left transition-colors sm:p-3 ${focusRing} disabled:opacity-40 ${full ? `border-blocked-200 ${blockedLook}` : picked ? `border-transparent ${pendingLook}` : "border-line bg-surface enabled:hover:border-brand-300 enabled:hover:bg-brand-50"}`}>
                 <span className={`block font-semibold first-letter:uppercase ${month === today.slice(0, 7) ? "text-brand-700 underline decoration-2 underline-offset-4" : ""}`}>{name}</span>
                 <span aria-hidden="true" className="mt-2 grid grid-cols-7 gap-0.5 text-center text-[10px] leading-4">
                     {monthGrid(month).map(date => {
@@ -97,7 +97,7 @@ export function MonthView({ day, today, draft, saved, infoFor }: Shared & { day:
                         !full && !picked && info ? isClosed ? "cerrado" : "disponible" : "", reservations].filter(Boolean).join(", ");
                     return <button key={date} type="button" data-calendar-day={date} {...cellProps("day", range)} disabled={past} aria-pressed={picked} aria-current={date === today ? "date" : undefined}
                         aria-label={`${dayName.format(parseDay(date)!)}, ${past ? "ya pasó" : spoken}`}
-                        className={`${rowHeight} relative flex min-w-0 flex-col items-center gap-0.5 overflow-hidden rounded-lg p-1 text-left text-xs transition-colors sm:items-stretch sm:p-1.5 ${focusRing} disabled:opacity-40 ${full ? blockedLook : picked ? pendingLook : past || !info ? "bg-white" : isClosed ? `${closed} enabled:hover:bg-neutral-100` : "bg-success-100 enabled:hover:bg-success-200"} ${date.slice(0, 7) === month ? "text-ink" : "text-neutral-500"}`}>
+                        className={`${rowHeight} relative flex min-w-0 flex-col items-center gap-0.5 overflow-hidden rounded-lg p-1 text-left text-xs transition-colors sm:items-stretch sm:p-1.5 ${focusRing} disabled:opacity-40 ${full ? blockedLook : picked ? pendingLook : past || !info ? "bg-surface" : isClosed ? `${closed} enabled:hover:bg-neutral-100` : "bg-success-100 enabled:hover:bg-success-200"} ${date.slice(0, 7) === month ? "text-ink" : "text-neutral-500"}`}>
                         <span className={`grid h-6 min-w-6 shrink-0 place-items-center self-center rounded-full px-1 text-sm font-semibold sm:self-start ${date === today ? "text-brand-800 ring-2 ring-brand-700 ring-inset" : ""}`}>{Number(date.slice(8))}</span>
                         <span aria-hidden="true" className="flex min-w-0 gap-0.5 xl:flex-col">
                             {(full || blocked.length > 0 && !picked) && <span className="flex min-w-0 items-center gap-1 rounded text-blocked-900 xl:bg-blocked-100 xl:px-1"><AppIcon name="block" className="size-3.5 shrink-0 text-blocked-500" /><span className="hidden truncate xl:inline">{full ? "Bloqueado" : hours(blocked)}</span></span>}
@@ -138,7 +138,7 @@ export function HoursView({ days, today, limit, draft, saved, infoFor, onDetails
 
     return <div ref={scroll} data-scroll role="group" aria-label="Horas para bloquear. Usa las flechas para recorrerlas y Enter o Espacio para elegir." onKeyDown={navigate}
         className="relative h-[clamp(20rem,calc(100dvh-28.5rem),46rem)] overflow-y-auto overscroll-contain rounded-xl border border-line">
-        <div className="sticky top-0 z-30 grid border-b border-line bg-white" style={columns}>
+        <div className="sticky top-0 z-30 grid border-b border-line bg-surface" style={columns}>
             <span />
             {days.map(day => {
                 const range = dayRange(day), { full, picked } = stateOf(range, draft, saved);
@@ -151,7 +151,7 @@ export function HoursView({ days, today, limit, draft, saved, infoFor, onDetails
             })}
         </div>
         <div className="grid" style={columns}>
-            <div aria-hidden="true" className="bg-white">{slots.map(minutes => <div key={minutes} style={{ height: slotHeight }} className={`pr-2 text-right text-[11px] leading-none whitespace-nowrap ${minutes % 60 ? "text-neutral-500" : "font-semibold text-ink"}`}><span className="relative top-1">{spokenTime(minutes)}</span></div>)}</div>
+            <div aria-hidden="true" className="bg-surface">{slots.map(minutes => <div key={minutes} style={{ height: slotHeight }} className={`pr-2 text-right text-[11px] leading-none whitespace-nowrap ${minutes % 60 ? "text-neutral-500" : "font-semibold text-ink"}`}><span className="relative top-1">{spokenTime(minutes)}</span></div>)}</div>
             {days.map((day, index) => {
                 const info = infos[index], range = dayRange(day), blocked = saved.flatMap(block => clipRanges([block], range).map(part => ({ ...block, ...part }))), chosen = clipRanges(draft, range);
                 const name = dayName.format(parseDay(day)!);
@@ -162,9 +162,9 @@ export function HoursView({ days, today, limit, draft, saved, infoFor, onDetails
                         const status = [past ? "ya pasó" : state.full ? "bloqueado" : state.chosen.length ? "seleccionado" : info ? open ? "disponible" : "cerrado" : "", info?.bookings.some(item => item.start < slot.end && item.end > start) ? "con reserva" : ""].filter(Boolean).join(", ");
                         return <button key={minutes} type="button" {...cellProps("slot", slot)} disabled={past} tabIndex={start === tabStop ? 0 : -1} aria-pressed={state.picked}
                             aria-label={`${name}, ${spokenTime(minutes)}, ${status}`} onFocus={() => setFocused(start)} style={{ height: slotHeight }}
-                            className={`block w-full border-t ${minutes % 60 ? "border-line/60" : "border-neutral-300"} ${focusRing} focus-visible:relative disabled:opacity-50 ${open ? "bg-success-100 enabled:hover:bg-success-200" : info ? `${closed} enabled:hover:bg-neutral-100` : "bg-white"}`} />;
+                            className={`block w-full border-t ${minutes % 60 ? "border-line/60" : "border-neutral-300"} ${focusRing} focus-visible:relative disabled:opacity-50 ${open ? "bg-success-100 enabled:hover:bg-success-200" : info ? `${closed} enabled:hover:bg-neutral-100` : "bg-surface"}`} />;
                     })}
-                    {info?.bookings.flatMap(booking => clipRanges([booking], range).map(part => <div key={`booking-${booking.id}`} aria-hidden="true" style={place(part)} className="pointer-events-none absolute right-1 left-1 z-[12] flex items-start gap-1 overflow-hidden rounded-md border border-l-4 border-success-500 bg-white px-1 text-[11px] leading-5 text-success-900">
+                    {info?.bookings.flatMap(booking => clipRanges([booking], range).map(part => <div key={`booking-${booking.id}`} aria-hidden="true" style={place(part)} className="pointer-events-none absolute right-1 left-1 z-[12] flex items-start gap-1 overflow-hidden rounded-md border border-l-4 border-success-500 bg-surface px-1 text-[11px] leading-5 text-success-900">
                         <AppIcon name={booking.seats > 1 ? "clients" : "profile"} className="mt-1 size-3 shrink-0" /><span className="truncate">{booking.title}</span></div>))}
                     {blocked.map(block => <div key={`block-${block.id}`} aria-hidden="true" style={place(block)} className="pointer-events-none absolute inset-x-0.5 z-10 flex items-start gap-1 overflow-hidden rounded-md border border-blocked-200 bg-blocked-100 px-1.5 text-xs leading-5 font-semibold text-blocked-900">
                         <AppIcon name="block" className="mt-1 size-3.5 shrink-0" /><span className="truncate">{block.reason || "Bloqueado"}</span></div>)}
@@ -172,7 +172,7 @@ export function HoursView({ days, today, limit, draft, saved, infoFor, onDetails
                         <div className="flex h-full items-start gap-1 overflow-hidden px-1 leading-5"><span className={`min-w-0 flex-1 font-semibold ${single ? "truncate" : "max-sm:hidden"}`}>{isWholeDay(part) ? "Todo el día" : `${spokenTime(minuteOf(part.start))} – ${minuteOf(part.end) ? spokenTime(minuteOf(part.end)) : "medianoche"}`}</span>
                             <button type="button" aria-label={`Editar ${rangeText(part, today)}`} title="Editar horas y motivo" onClick={event => onDetails(part.start, event.currentTarget)}
                                 className={`pointer-events-auto grid size-6 shrink-0 place-items-center rounded hover:bg-warning-200 focus-visible:outline-2 focus-visible:outline-brand-700 ${part.end - part.start < 2 * slotMinutes ? "-mt-0.5" : ""}`}><AppIcon name="edit" className="size-3.5" /></button></div>
-                        {!isWholeDay(part) && <><span aria-hidden="true" className="absolute -top-1.5 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-warning-500 bg-white" /><span aria-hidden="true" className="absolute -bottom-1.5 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-warning-500 bg-white" /></>}
+                        {!isWholeDay(part) && <><span aria-hidden="true" className="absolute -top-1.5 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-warning-500 bg-surface" /><span aria-hidden="true" className="absolute -bottom-1.5 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-warning-500 bg-surface" /></>}
                     </div>)}
                 </div>;
             })}

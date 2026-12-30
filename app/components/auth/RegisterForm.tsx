@@ -131,7 +131,7 @@ export default function RegisterForm({ navigation, open = false }: { navigation:
                     <legend className="mb-2 text-sm font-semibold text-brand-deep">¿Qué quieres hacer primero?</legend>
                     <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
                         {([["business", "Crear mi negocio"], ["booking", "Reservar una cita"]] as const).map(([value, label]) =>
-                            <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-white has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
+                            <label key={value} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-2 text-center text-sm font-semibold leading-tight text-neutral-700 transition-colors hover:text-brand-deep has-checked:bg-surface has-checked:text-brand-deep has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-brand-700">
                                 <input type="radio" name="intent" value={value} defaultChecked={intent === value} required className="sr-only" />{label}
                             </label>)}
                     </div>

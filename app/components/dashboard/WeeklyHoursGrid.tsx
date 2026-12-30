@@ -137,23 +137,23 @@ export default function WeeklyHoursGrid({ columns, onChange, disabled = false, l
                     className="min-h-11 shrink-0 rounded-lg px-1 text-sm font-semibold text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 lg:min-h-10">{fullDay ? "Ver horas de atención" : "Ver las 24 horas"}</button>}</div>
         </div>}
         {!onSelect && notice}
-        <div className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-white ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
+        <div className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-surface ${onSelect ? "overflow-clip" : "overflow-auto pr-2 pb-1"} ${height}`} style={onSelect ? undefined : { contain: "inline-size layout paint" }} tabIndex={onSelect ? undefined : 0} role="region" aria-label={label} aria-describedby={hint}>
             {onSelect && start > 0 && <button type="button" disabled={disabled} className={moreHours} onClick={() => setWider({ ...wider, before: true })}>Ver antes de las {spokenTime(start * 60)}</button>}
             <table ref={table} className="w-full table-fixed border-collapse text-sm select-none" style={onSelect ? undefined : { minWidth: `${64 + columns.length * 36}px` }}>
                 <caption className="sr-only">{label}. Hora de Costa Rica. Horarios configurados; no representa disponibilidad libre para reservar.</caption>
                 {single && <colgroup><col className="w-20" /><col /></colgroup>}
-                <thead className={single ? "sr-only" : `sticky top-0 z-10 bg-white ${onSelect ? "md:-top-6" : ""}`}><tr>
-                    <th scope="col" className="sticky left-0 z-[2] w-16 bg-white p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
+                <thead className={single ? "sr-only" : `sticky top-0 z-10 bg-surface ${onSelect ? "md:-top-6" : ""}`}><tr>
+                    <th scope="col" className="sticky left-0 z-[2] w-16 bg-surface p-2 text-right sm:w-18 text-xs font-medium text-neutral-600">Hora</th>
                     {columns.map(column => <th key={column.key} scope="col" className="px-0.5 py-1.5 text-center font-semibold text-neutral-700">
                         {onSelect ? <button type="button" disabled={disabled} aria-label={`${column.label}, ${column.hours.length ? "abierto" : "cerrado"}`} aria-pressed={selection?.day === column.key} onClick={() => { setMessage(""); onSelect({ day: column.key }, true); }}
-                            className={`min-h-11 w-full rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-brand aria-pressed:text-white max-sm:px-0 max-sm:text-xs lg:min-h-9 ${column.hours.length ? "bg-success-100 text-success-900 hover:bg-success-200" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}>{column.short ?? column.label}</button>
+                            className={`min-h-11 w-full rounded-xl px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-brand aria-pressed:text-on-brand max-sm:px-0 max-sm:text-xs lg:min-h-9 ${column.hours.length ? "bg-success-100 text-success-900 hover:bg-success-200" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}>{column.short ?? column.label}</button>
                             : editable && days ? <button type="button" disabled={disabled} aria-label={column.label} aria-pressed={column.hours.length > 0} title={column.hours.length ? "Cerrar este día" : "Abrir este día"} onClick={() => toggleDay(column)}
                             className="min-h-11 w-full rounded-xl bg-neutral-100 px-1 text-neutral-600 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 aria-pressed:bg-success-100 aria-pressed:text-success-900 max-sm:px-0 max-sm:text-xs lg:min-h-9">{column.short ?? column.label}</button>
                             : <span className="block px-1 py-2"><span className="sr-only">{column.label}</span><span aria-hidden="true" className="block first-letter:uppercase">{column.short ?? column.label}</span></span>}
                     </th>)}
                 </tr></thead>
                 <tbody>{rows.map((from, row) => <tr key={from} data-minute={from}>
-                    <th scope="row" className={`sticky left-0 z-[2] bg-white px-2 pr-3 text-right align-top text-xs whitespace-nowrap max-sm:px-1 ${from % 60 ? "font-normal text-neutral-500" : "font-bold text-neutral-900"}`}>{spokenTime(from)}</th>
+                    <th scope="row" className={`sticky left-0 z-[2] bg-surface px-2 pr-3 text-right align-top text-xs whitespace-nowrap max-sm:px-1 ${from % 60 ? "font-normal text-neutral-500" : "font-bold text-neutral-900"}`}>{spokenTime(from)}</th>
                     {columns.map((column, col) => {
                         const to = from + step;
                         const ranges = column.hours.filter(range => minute(range.start) < to && minute(range.end) > from);

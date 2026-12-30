@@ -25,7 +25,7 @@ const businessRegister = `/register?${businessNavigation.query}`;
 const businessLogin = `/login?${businessNavigation.query}`;
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 
-const mainButton = `${styles.button} inline-flex min-h-12 items-center rounded-control bg-brand-deep px-6 text-lg font-semibold text-white hover:bg-brand-950 max-[360px]:px-4 max-[360px]:text-base ${focus}`;
+const mainButton = `${styles.button} inline-flex min-h-12 items-center rounded-control bg-brand-deep px-6 text-lg font-semibold text-on-brand hover:bg-brand-950 max-[360px]:px-4 max-[360px]:text-base ${focus}`;
 
 const bookingSteps: [AppIconName, string, string][] = [
     ["explore", "Encuentra tu servicio", "Busca un negocio por nombre, provincia o cantón."],
@@ -39,7 +39,7 @@ const facts: [AppIconName, string][] = [
 ];
 
 function Feature({ title, text, span, order = 0, children }: { title: string; text: string; span: string; order?: number; children: ReactNode }) {
-    return <div style={step(order * 3)} className={`${styles.reveal} min-w-0 max-sm:[--i:0]! ${span}`}><article className={`${styles.card} flex h-full min-w-0 flex-col justify-between gap-6 rounded-2xl bg-white p-5 sm:p-7`}>
+    return <div style={step(order * 3)} className={`${styles.reveal} min-w-0 max-sm:[--i:0]! ${span}`}><article className={`${styles.card} flex h-full min-w-0 flex-col justify-between gap-6 rounded-2xl bg-surface p-5 sm:p-7`}>
         <div><h3 className="text-xl font-bold text-brand-deep">{title}</h3><p className="mt-2 text-base leading-relaxed text-neutral-700">{text}</p></div>
         {children}
     </article></div>;
@@ -47,13 +47,13 @@ function Feature({ title, text, span, order = 0, children }: { title: string; te
 
 export default function Home() {
     return <div className="relative min-h-screen bg-canvas text-neutral-900">
-        <a href="#home-content" className={`sr-only fixed left-3 top-3 z-50 rounded-lg bg-white p-3 font-semibold focus:not-sr-only ${focus}`}>Saltar al contenido</a>
-        <header className="absolute inset-x-0 top-0 z-20 text-brand-deep">
+        <a href="#home-content" className={`sr-only fixed left-3 top-3 z-50 rounded-lg bg-surface p-3 font-semibold focus:not-sr-only ${focus}`}>Saltar al contenido</a>
+        <header data-theme="light" className="absolute inset-x-0 top-0 z-20 text-brand-deep">
             <div className={`${styles.edge} flex items-center justify-between gap-2 py-4`}>
                 <Link href="/" aria-label="Virtual Buddy, inicio" className={`inline-flex min-h-11 items-center gap-2.5 rounded text-xl font-bold tracking-tight max-[360px]:text-base ${focus}`}><Brand /></Link>
                 <nav aria-label="Navegación de inicio" className="flex flex-wrap items-center gap-2 text-sm">
-                    <Link href="#como-funciona" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-white/50 max-sm:hidden ${focus}`}>Cómo funciona</Link>
-                    <Link href="/help" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-white/50 max-sm:hidden ${focus}`}>Ayuda</Link>
+                    <Link href="#como-funciona" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-surface/50 max-sm:hidden ${focus}`}>Cómo funciona</Link>
+                    <Link href="/help" className={`inline-flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-surface/50 max-sm:hidden ${focus}`}>Ayuda</Link>
                     <Link href="/login" className={panelSecondary}>Iniciar sesión</Link>
                 </nav>
             </div>
@@ -80,7 +80,7 @@ export default function Home() {
                         <div key={title} className="min-w-0"><div className="mx-auto mb-5 max-w-80 px-2"><h3 className="text-2xl font-bold text-brand-deep">{title}</h3><p className="mt-1 text-neutral-700 md:min-h-12">{text}</p></div>{sample}</div>)}
                 </div>
             </section>
-            <section id="como-funciona" aria-labelledby="business-title" className="scroll-mt-4 bg-[#E3ECE8]">
+            <section id="como-funciona" aria-labelledby="business-title" className="scroll-mt-4 bg-(--app-band)">
                 <div className={`${styles.edge} py-14 sm:py-24`}>
                     <BigTitle id="business-title">Todo tu negocio, en una agenda</BigTitle>
                     <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
@@ -103,7 +103,7 @@ export default function Home() {
                     <span aria-hidden="true" className={`${styles.line} absolute left-8 right-[33%] top-8 border-t-2 border-dashed border-brand-300 max-md:hidden`} />
                     <span aria-hidden="true" className={`${styles.lineDown} absolute bottom-12 left-8 top-8 border-l-2 border-dashed border-brand-300 md:hidden`} />
                     {bookingSteps.map(([icon, title, text], index) => <li key={title} className="relative flex min-w-0 items-start gap-4 md:flex-col">
-                        <span style={step(index)} className={`${styles.arrive} flex size-16 shrink-0 items-center justify-center rounded-full border-4 border-canvas bg-brand text-white`}><AppIcon name={icon} className="size-7" /></span>
+                        <span style={step(index)} className={`${styles.arrive} flex size-16 shrink-0 items-center justify-center rounded-full border-4 border-canvas bg-brand text-on-brand`}><AppIcon name={icon} className="size-7" /></span>
                         <div className="min-w-0"><h3 className="text-lg font-bold">{index + 1}. {title}</h3><p className="mt-1 leading-relaxed text-neutral-700 md:max-w-72">{text}</p></div>
                     </li>)}
                 </ol>
@@ -112,7 +112,7 @@ export default function Home() {
                 </ul>
                 <p className="mt-3 text-sm text-neutral-700">¿Tienes otra duda? <Link href="/help" className={`inline-flex min-h-11 items-center rounded font-semibold text-brand-700 underline ${focus}`}>Visita el centro de ayuda</Link></p>
             </section>
-            <section aria-labelledby="start-title" className="relative isolate overflow-clip">
+            <section aria-labelledby="start-title" data-theme="light" className="relative isolate overflow-clip">
                 <div aria-hidden="true" className={`${styles.room} absolute inset-0 -z-10`} />
                 <div aria-hidden="true" className={`${styles.dusk} ${styles.sunset} absolute inset-0 -z-10`} />
                 <div className={`${styles.edge} py-20 sm:py-36`}>
@@ -125,6 +125,6 @@ export default function Home() {
                 </div>
             </section>
         </main>
-        <footer className="border-t border-brand-100 bg-white py-6"><div className={`${styles.edge} flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-600`}><span className="font-semibold text-brand-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link><Link href="/privacy" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Privacidad</Link><Link href="/terms" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Condiciones</Link></nav></div></footer>
+        <footer className="border-t border-brand-100 bg-surface py-6"><div className={`${styles.edge} flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-600`}><span className="font-semibold text-brand-700">Virtual Buddy</span><nav aria-label="Enlaces del pie" className="flex flex-wrap gap-4"><Link href="/explore" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Explorar</Link><Link href="/help" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Ayuda y contacto</Link><Link href="/privacy" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Privacidad</Link><Link href="/terms" className={`inline-flex min-h-11 items-center rounded underline ${focus}`}>Condiciones</Link></nav></div></footer>
     </div>;
 }

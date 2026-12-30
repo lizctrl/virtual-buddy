@@ -55,7 +55,7 @@ export default function BookingQr({ target, origin }: { target: PublicShareTarge
         </button>
         {open && <section id={panelId} aria-labelledby={headingId} aria-busy={busy}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
-            className="mt-3 max-w-md rounded-2xl border border-brand-200 bg-white p-4 shadow-sm">
+            className="mt-3 max-w-md rounded-2xl border border-brand-200 bg-surface p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
                 <h3 ref={heading} id={headingId} tabIndex={-1} className="min-w-0 break-words font-bold text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600">QR de {target.name}</h3>
                 <button type="button" onClick={close} className={`${panelSecondary} min-h-11 shrink-0`} aria-label="Cerrar código QR">Cerrar</button>

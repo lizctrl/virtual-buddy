@@ -11,8 +11,8 @@ export default function BusinessActivation({onCancel}:{onCancel?:()=>void}) {
  // Solo consultamos las solicitudes de la cuenta actual; enviarlas no activa el negocio automáticamente.
  useEffect(()=>{let active=true;apiGet<CommerceAccount>('/api/v1/commerce').then(r=>{if(active){if(r.ok)setAccount(r.data);else setError(r.message);}});return()=>{active=false;};},[retry]);
  return <section className="mx-auto max-w-3xl space-y-5">
- {account && account.requests.length>0 && <div className="rounded-card border border-line bg-white p-5"><h2 className="font-semibold">Tus solicitudes</h2><ul className="mt-2 space-y-2 text-sm">{account.requests.map(r=><li key={r.id} className="break-words">{r.name} · {r.status==='PENDING'?'Pendiente de revisión':r.status==='APPROVED'?'Aprobada':r.status==='REJECTED'?'No aprobada':r.status}</li>)}</ul></div>}
+ {account && account.requests.length>0 && <div className="rounded-card border border-line bg-surface p-5"><h2 className="font-semibold">Tus solicitudes</h2><ul className="mt-2 space-y-2 text-sm">{account.requests.map(r=><li key={r.id} className="break-words">{r.name} · {r.status==='PENDING'?'Pendiente de revisión':r.status==='APPROVED'?'Aprobada':r.status==='REJECTED'?'No aprobada':r.status}</li>)}</ul></div>}
  <BusinessOnboarding activationRequest onCancel={onCancel} onRequested={()=>{setRetry(n=>n+1);void showSuccess({title:'¡Solicitud enviada correctamente!',text:'TI verificará el pago antes de habilitar tu negocio. La solicitud no publica servicios ni activa permisos.'});}}/>
- {error&&<div role="alert" className="rounded-xl border border-danger-200 bg-white p-4 text-sm text-danger-800"><p>{error}</p><Button variant="secondary" onClick={()=>{setError('');setRetry(n=>n+1);}}>Reintentar consulta</Button></div>}
+ {error&&<div role="alert" className="rounded-xl border border-danger-200 bg-surface p-4 text-sm text-danger-800"><p>{error}</p><Button variant="secondary" onClick={()=>{setError('');setRetry(n=>n+1);}}>Reintentar consulta</Button></div>}
  </section>;
 }

@@ -19,7 +19,7 @@ export default function LegalPage() {
         <header className="max-w-[72rem]">
             <h1 className="page-title">Privacidad y condiciones de uso</h1>
             <nav aria-label="Textos" className="mt-4 grid gap-2 sm:grid-cols-2">{documents.map(key => <Link key={key} href={`#${key}`}
-                className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line bg-white px-4 text-base font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">{legalTexts[key].title}<ChevronDown aria-hidden="true" className="size-5 shrink-0" /></Link>)}</nav>
+                className="flex min-h-12 items-center justify-between gap-3 rounded-control border border-line bg-surface px-4 text-base font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700">{legalTexts[key].title}<ChevronDown aria-hidden="true" className="size-5 shrink-0" /></Link>)}</nav>
         </header>
         {documents.map(key => <div key={key} id={key} className="scroll-mt-20 md:scroll-mt-4"><LegalDocument document={key} nested /></div>)}
     </PageLayout>;

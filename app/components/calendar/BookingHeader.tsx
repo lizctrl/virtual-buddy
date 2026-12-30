@@ -17,7 +17,7 @@ const action = "inline-flex min-h-11 items-center gap-1 rounded text-sm font-med
 export default function BookingHeader({ service, booked = false, titleRef }: { service: BookingService; booked?: boolean; titleRef?: Ref<HTMLHeadingElement> }) {
     const profile = `/businesses/${service.businessId}`;
     const price = service.priceAmount != null && service.currency ? displayMoney(service.priceAmount, service.currency) : "";
-    return <header className="min-w-0 rounded-card border border-line bg-white px-4 sm:px-6">
+    return <header className="min-w-0 rounded-card border border-line bg-surface px-4 sm:px-6">
         <div className="flex min-w-0 items-start gap-3 py-4 sm:items-center sm:gap-4 sm:py-5">
             <BusinessIdentity name={service.business} color={service.coverColor} logo={logoUrl({ id: service.businessId, logoVersion: service.logoVersion })} large />
             <div className="min-w-0 flex-1">

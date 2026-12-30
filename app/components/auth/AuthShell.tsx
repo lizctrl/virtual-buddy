@@ -6,8 +6,8 @@ import Brand from "@/app/components/ui/Brand";
  *  celular solo queda el formulario. `centered` centra todo (una sola pantalla corta); sin él, el formulario empieza
  *  siempre a la misma altura para que nada salte entre pasos. */
 export default function AuthShell({ title, intro, headline, centered = false, children }: { title: string; intro?: string; headline: string; centered?: boolean; children: ReactNode }) {
-    return <main className="auth-shell min-h-svh bg-white text-neutral-900 lg:flex lg:items-center lg:justify-center lg:bg-[#eef2f1] lg:p-3">
-        <div className="w-full min-w-0 lg:grid lg:min-h-[min(39rem,calc(100svh-1.5rem))] lg:max-w-[58rem] lg:grid-cols-[23rem_minmax(0,1fr)] lg:overflow-clip lg:rounded-2xl lg:bg-white lg:shadow-[0_1px_2px_rgb(13_59_64/10%),0_16px_40px_-16px_rgb(13_59_64/20%)]">
+    return <main className="auth-shell min-h-svh bg-surface text-neutral-900 lg:flex lg:items-center lg:justify-center lg:bg-canvas lg:p-3">
+        <div className="w-full min-w-0 lg:grid lg:min-h-[min(39rem,calc(100svh-1.5rem))] lg:max-w-[58rem] lg:grid-cols-[23rem_minmax(0,1fr)] lg:overflow-clip lg:rounded-2xl lg:bg-surface lg:shadow-[0_1px_2px_rgb(13_59_64/10%),0_16px_40px_-16px_rgb(13_59_64/20%)]">
             <div className="hidden bg-[#0d3b40] p-10 text-white lg:flex lg:flex-col lg:justify-between">
                 <p className="text-balance text-[1.75rem] font-semibold leading-tight tracking-[-.02em]">{headline}</p>
                 <div aria-hidden="true" className="border-t border-white/20 pt-5">

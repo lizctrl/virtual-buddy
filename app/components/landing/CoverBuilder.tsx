@@ -23,7 +23,7 @@ export default function CoverBuilder({ children }: { children: ReactNode }) {
     }
     const shown = name.trim() || "Tu negocio";
     // El fondo de la sección también toma el color elegido, muy claro para que el texto se lea.
-    return <div className={`${styles.edge} py-14 transition-colors duration-500 sm:py-20`} style={{ backgroundColor: `color-mix(in srgb, ${coverColors[color].hex} 14%, white)` }}>
+    return <div className={`${styles.edge} py-14 transition-colors duration-500 sm:py-20`} style={{ backgroundColor: `color-mix(in srgb, ${coverColors[color].hex} 14%, var(--app-surface))` }}>
         <div className="mb-10"><BigTitle id="style-title">Tu marca, desde el primer clic</BigTitle><p className="mt-4 text-lg text-neutral-800">Escribe el nombre de tu negocio y mira cómo queda.</p></div>
         <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
         <div className="min-w-0 space-y-6">
@@ -32,14 +32,14 @@ export default function CoverBuilder({ children }: { children: ReactNode }) {
                 <legend className="text-sm font-semibold">Elige tu color</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
                     {(Object.keys(coverColors) as CoverColor[]).map(key => <button key={key} type="button" aria-label={coverColors[key].label} aria-pressed={color === key} onClick={() => pick(key, art)} style={{ backgroundColor: coverColors[key].hex }}
-                        className={`flex size-11 items-center justify-center rounded-full text-white transition-transform hover:scale-110 aria-pressed:ring-3 aria-pressed:ring-brand-950 aria-pressed:ring-offset-2 ${ring}`}>{color === key && <CheckMark />}</button>)}
+                        className={`flex size-11 items-center justify-center rounded-full text-white transition-transform hover:scale-110 aria-pressed:ring-3 aria-pressed:ring-brand-950 aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface ${ring}`}>{color === key && <CheckMark />}</button>)}
                 </div>
             </fieldset>
             <fieldset>
                 <legend className="text-sm font-semibold">Elige tu dibujo</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
                     {(Object.keys(coverArts) as CoverArt[]).map(key => <button key={key} type="button" aria-label={coverArts[key]} title={coverArts[key]} aria-pressed={art === key} onClick={() => pick(color, key)}
-                        className={`flex size-11 items-center justify-center rounded-xl border border-line bg-white text-neutral-800 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white ${ring}`}><CoverArtIcon art={key} className="size-5" /></button>)}
+                        className={`flex size-11 items-center justify-center rounded-xl border border-line bg-surface text-neutral-800 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand ${ring}`}><CoverArtIcon art={key} className="size-5" /></button>)}
                 </div>
             </fieldset>
         </div>

@@ -76,6 +76,9 @@ it("every accent, even a pale one, keeps white text and soft backgrounds readabl
         const { brand, strong, soft } = accentTokens(color);
         expect(contrast(brand, "#ffffff"), color).toBeGreaterThanOrEqual(4.5);
         expect(contrast(strong, soft), color).toBeGreaterThanOrEqual(4.5);
+        const night = accentTokens(color, true);
+        for (const under of ["#142b35", "#1b3540", "#071920"]) expect(contrast(night.brand, under), color).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(night.strong, night.soft), color).toBeGreaterThanOrEqual(4.5);
     }
     for (const accent of Object.values(accents)) expect(accentTokens(accent.hex).brand).toBe(accent.hex.toLowerCase());
 });

@@ -37,7 +37,7 @@ export const tones = {
     rose: "bg-danger-100 text-danger-700", sand: "bg-pending-100 text-pending-900", orange: "bg-cancelled-100 text-cancelled-900", gray: "bg-neutral-100 text-neutral-700"
 };
 export type Tone = keyof typeof tones;
-const cardBody = "h-full min-w-0 rounded-card border border-line bg-white shadow-card [overflow-wrap:anywhere]";
+const cardBody = "h-full min-w-0 rounded-card border border-line bg-surface shadow-card [overflow-wrap:anywhere]";
 
 export function WidgetSkeleton({ lines = 3 }: { lines?: number }) {
     return <div role="status" className="w-full space-y-3 motion-safe:animate-pulse"><span className="sr-only">Cargando…</span>
@@ -183,7 +183,7 @@ function AttentionWidget() {
     ];
     const items = all.filter(item => !!item);
     // Sin pendientes no se estira hasta la altura de su vecina.
-    if (!items.length) return <section aria-labelledby="attention-title" className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-white p-4 shadow-card sm:px-5">
+    if (!items.length) return <section aria-labelledby="attention-title" className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card sm:px-5">
         <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-control ${tones.green}`}><AppIcon name="done" /></span>
         <div className="min-w-0"><h2 id="attention-title" className="text-[1.0625rem] leading-snug font-semibold text-ink"><span className="sr-only">Pendientes: </span>¡Todo al día!</h2>
             <p className="text-sm text-muted">No tienes tareas pendientes en este momento.</p></div>
@@ -207,7 +207,7 @@ export const quickActions: Record<ActionId, { label: string; icon: AppIconName; 
     share: { label: "Compartir mi negocio", icon: "share" },
     public: { label: "Ver página pública", icon: "open" }
 };
-const actionRow = "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control border border-line bg-white px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand";
+const actionRow = "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control border border-line bg-surface px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-neutral-300 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand";
 function ActionsWidget() {
     const { business, actions, onAction } = useHome();
     const shown = actions.filter(action => action.visible);

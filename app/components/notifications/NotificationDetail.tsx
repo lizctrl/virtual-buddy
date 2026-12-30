@@ -29,9 +29,9 @@ export default function NotificationDetail({ notice, viewerId, onClose, onRead, 
         else if (window.matchMedia?.("(max-width: 79.99rem)").matches) trapDialogFocus(event);
     }
     return <>
-        <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 bg-ink/30 xl:hidden" />
+        <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 bg-overlay/30 xl:hidden" />
         <aside role="dialog" aria-labelledby="notice-detail-title" onKeyDown={keyboard}
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] min-w-0 flex-col rounded-t-2xl border border-line bg-white shadow-popover motion-safe:animate-[sheet-in_.18s_ease-out] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[22.5rem] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:motion-safe:animate-[drawer-in_.18s_ease-out] xl:sticky xl:top-0 xl:z-0 xl:max-h-[calc(100dvh-7rem)] xl:shrink-0 xl:rounded-card xl:border xl:shadow-card">
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] min-w-0 flex-col rounded-t-2xl border border-line bg-raised shadow-popover motion-safe:animate-[sheet-in_.18s_ease-out] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[22.5rem] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:motion-safe:animate-[drawer-in_.18s_ease-out] xl:sticky xl:top-0 xl:z-0 xl:max-h-[calc(100dvh-7rem)] xl:shrink-0 xl:rounded-card xl:border xl:shadow-card">
             <div className="flex items-center justify-between gap-2 border-b border-line py-1.5 pr-1.5 pl-4"><p className="text-sm font-medium text-muted">Detalles</p>
                 <button type="button" onClick={onClose} aria-label="Cerrar detalles" className="grid size-11 place-items-center rounded-control text-muted hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand lg:size-9"><AppIcon name="close" className="size-[1.125rem]" /></button></div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 text-sm">

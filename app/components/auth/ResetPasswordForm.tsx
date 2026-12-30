@@ -9,7 +9,7 @@ import { apiPost } from "@/app/lib/api/client";
 import AuthShell from "./AuthShell";
 
 const link = "inline-flex min-h-11 items-center font-bold text-brand-800 underline";
-const primary = "flex min-h-12 items-center justify-center rounded-control bg-brand-deep px-4 font-semibold text-white hover:bg-brand-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
+const primary = "flex min-h-12 items-center justify-center rounded-control bg-brand-deep px-4 font-semibold text-on-brand hover:bg-brand-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
 const headline = "Tu agenda más simple, más productiva.";
 const mismatch = "Las contraseñas no coinciden.";
 const subscribe = (changed: () => void) => {

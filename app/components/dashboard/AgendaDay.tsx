@@ -60,7 +60,7 @@ export default function AgendaDay({ day, title, appointments, blocks, hours = []
 
     return (
         <div className={`grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem] ${personal ? "" : "xl:grid-cols-[minmax(0,1fr)_17.5rem] xl:gap-6"}`}>
-            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-line bg-white">
+            <section aria-label="Horario del día" className="relative min-w-0 self-start overflow-hidden rounded-xl border border-line bg-surface">
                 <h3 className="sr-only">{title}</h3>
                 {wholeDay && <p className="border-b border-neutral-200 bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-800">Bloqueado todo el día</p>}
                 {loading && <p role="status" className="px-4 py-3 text-sm text-muted">Cargando agenda…</p>}
@@ -260,7 +260,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
             onKeyDown={trapDialogFocus}
             onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
             style={placement}
-            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-white p-0 text-center text-ink shadow-dialog backdrop:bg-brand-900/60 sm:max-h-[calc(100dvh-48px)]">
+            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[30rem] overflow-y-auto rounded-card border-0 bg-raised p-0 text-center text-ink shadow-dialog backdrop:bg-overlay/60 sm:max-h-[calc(100dvh-48px)]">
             <div className="relative p-5 sm:p-7">
                 <button ref={closeButton} type="button" disabled={saving !== null} onClick={dismiss} aria-label={moving ? "Volver al detalle" : "Cerrar detalle"}
                     title={moving ? "Volver" : "Cerrar"}
@@ -303,7 +303,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                     <h5 className="mt-3 font-bold">Participantes</h5>
                     {!appointment.group.participants.length && <p className="mt-1">Todavía no hay reservas para esta sesión.</p>}
                     <ul className="mt-2 space-y-2 text-left">
-                        {appointment.group.participants.map(row => <li key={row.id} className="rounded-lg bg-white p-3">
+                        {appointment.group.participants.map(row => <li key={row.id} className="rounded-lg bg-surface p-3">
                             <p className="break-words font-semibold">{clientName(row)}</p>
                             <p className="text-xs">{toneFor(row.status).label}{agreedPrice(row) && ` · ${agreedPrice(row)}`}</p>
                             <Contact row={row} />
@@ -312,7 +312,7 @@ export function AppointmentDetail({ appointment, anchor, trigger, close, saving,
                             {row.description && <p className="mt-1 break-words whitespace-pre-wrap text-xs">{row.description}</p>}
                             {updateStatus && ["confirmed", "pending"].includes(row.status) && new Date(row.dueDate) > new Date() && <div className="mt-2 flex flex-wrap gap-2">
                                 <button type="button" disabled={busy} onClick={() => void cancelAppointment(row)} className="min-h-11 max-w-full break-words rounded-lg border border-danger-200 px-3 text-xs font-semibold text-danger-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">{saving === row.id ? "Guardando…" : `Cancelar cita de ${clientName(row)}`}</button>
-                                <button type="button" disabled={busy} onClick={event => requestReschedule(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-line bg-white px-3 text-xs font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Reprogramar a {clientName(row)}</button>
+                                <button type="button" disabled={busy} onClick={event => requestReschedule(row, event.currentTarget)} className="min-h-11 max-w-full break-words rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50">Reprogramar a {clientName(row)}</button>
                             </div>}
                             {blockButton(row)}
                         </li>)}

@@ -54,7 +54,7 @@ export default function CalendarSubscription() {
         catch { input.current?.focus(); input.current?.select(); setNotice("Copia el enlace seleccionado."); }
     }
 
-    return <details className="mt-4 min-w-0 rounded-2xl border border-neutral-200 bg-white p-4 text-sm text-neutral-700"
+    return <details className="mt-4 min-w-0 rounded-2xl border border-neutral-200 bg-surface p-4 text-sm text-neutral-700"
         onToggle={event => { if (event.currentTarget.open && active === null) void load(); }}>
         <summary className="cursor-pointer py-3 font-semibold text-brand-900 focus-visible:outline-2 focus-visible:outline-brand-600">Ver mis citas en mi calendario</summary>
         <div className="mt-2 space-y-3" aria-busy={busy}>
@@ -64,7 +64,7 @@ export default function CalendarSubscription() {
             {url && <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-3">
                 <label className="block text-xs font-semibold">Tu enlace privado
                     <input ref={input} type="url" readOnly value={url} onFocus={event => event.currentTarget.select()}
-                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-white p-2 text-sm font-normal text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600" />
+                        className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-surface p-2 text-sm font-normal text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600" />
                 </label>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" className={panelPrimary} onClick={() => void copy()}>Copiar enlace</button>

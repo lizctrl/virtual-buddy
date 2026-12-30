@@ -12,7 +12,7 @@ import type { IdentityDraft } from "./dashboard-draft";
 import ImagePositioner from "./ImagePositioner";
 import { Group, swatch, textButton } from "./customizer-parts";
 
-const imageButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-white px-2.5 text-[0.8125rem] font-medium text-ink hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:min-h-8";
+const imageButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:min-h-8";
 const removeButton = `${imageButton} px-0 min-w-11 text-danger-700 lg:min-w-8`;
 
 /** Zona donde también se puede soltar un archivo. Las acciones van donde cada imagen las necesita. */
@@ -68,12 +68,12 @@ export default function IdentityTab({ business, draft, disabled, onChange }: { b
                 banner: { file, url: URL.createObjectURL(file), position: centered }, bannerStyle: "image", bannerX: centered.x, bannerY: centered.y, bannerZoom: centered.zoom })}>
                 {pick => <>
                     {style === "image" && bannerImage ? <ImagePositioner src={bannerImage} ratio="4" label="tu banner" position={bannerPosition(draft)} onChange={({ x, y, zoom }) => onChange({ bannerX: x, bannerY: y, bannerZoom: zoom })} />
-                        : <div aria-hidden="true" className="relative aspect-4/1 rounded-control border border-line bg-white"><BannerBackground fields={{ ...draft, coverColor: color, bannerStyle: style }} image={null} /></div>}
+                        : <div aria-hidden="true" className="relative aspect-4/1 rounded-control border border-line bg-surface"><BannerBackground fields={{ ...draft, coverColor: color, bannerStyle: style }} image={null} /></div>}
                     <div className="mt-2 flex gap-1.5">{pick}{removeBanner}</div></>}
             </ImageDrop>
             <div role="radiogroup" aria-label="Fondo del banner" className="grid grid-cols-3 gap-x-2 gap-y-3 pt-1">{(Object.keys(bannerStyles) as BannerStyle[]).filter(key => key !== "image" || bannerImage).map(key => <label key={key} className="relative cursor-pointer">
                 <input type="radio" name="banner-style" checked={style === key} disabled={disabled} onChange={() => onChange({ bannerStyle: key })} className="peer sr-only" />
-                <span aria-hidden="true" className="relative block h-10 overflow-hidden rounded-control border border-line bg-white peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-brand peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
+                <span aria-hidden="true" className="relative block h-10 overflow-hidden rounded-control border border-line bg-surface peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-brand peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
                     <BannerBackground fields={{ ...draft, coverColor: color, bannerStyle: key }} image={bannerImage} /></span>
                 <span className="mt-1.5 block text-center text-xs text-neutral-700 peer-checked:font-semibold peer-checked:text-ink">{bannerStyles[key]}</span></label>)}</div>
         </Group>

@@ -49,7 +49,7 @@ export default function AppointmentDownload({ event, compact = false }: { event:
             {error && <p role="alert" className="text-sm text-danger-800">{error}</p>}
         </section>;
     }
-    return <section aria-label="Guardar en tu calendario" className="mt-3 rounded-xl border border-brand-100 bg-white p-3">
+    return <section aria-label="Guardar en tu calendario" className="mt-3 rounded-xl border border-brand-100 bg-surface p-3">
         <p className="mb-2 text-sm font-semibold text-brand-950">Guardar en mi calendario</p>
         <div className="flex flex-wrap gap-2">
             {google && <a href={google} target="_blank" rel="noopener noreferrer" className={`${panelSecondary} max-w-full text-center`}>Google<span className="sr-only"> Calendar (abre otra pestaña)</span></a>}

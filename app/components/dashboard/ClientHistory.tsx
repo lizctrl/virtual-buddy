@@ -33,7 +33,7 @@ export default function ClientHistory({ businessId, ownerId, client, blocked, on
     }, [businessId, ownerId, client.type, client.id, attempt]);
 
     return <dialog ref={dialog} aria-labelledby={`${id}-title`} onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}
-        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-5 text-ink shadow-dialog backdrop:bg-brand-900/60">
+        className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-raised p-5 text-ink shadow-dialog backdrop:bg-overlay/60">
         <div className="flex items-center gap-3"><RowCircle small icon="profile" name={client.name} /><div className="min-w-0 flex-1"><h3 id={`${id}-title`} className="text-lg leading-tight font-semibold break-words">Citas de {client.name}</h3><ClientKind external={client.type === "external"} /></div>
             <button type="button" aria-label="Cerrar" onClick={onClose} className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center self-start rounded-control text-muted hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"><AppIcon name="close" className="size-[1.125rem]" /></button></div>
         <div className="mt-4">

@@ -55,7 +55,7 @@ export function PageToolbar({ label, start, center, end, attached = false, wide 
     if (!start && !center && !end) return null;
     // El centro queda en medio de toda la barra mientras los lados quepan; si no, cede espacio sin encimarse.
     const centered = center && !attached;
-    return <div role="group" aria-label={label} className={`page-toolbar flex min-w-0 flex-wrap items-center justify-between gap-2 bg-white ${attached ? "border-b border-line" : "min-h-14 rounded-card border border-line p-2 sm:px-3"} ${!centered ? "" : wide ? "xl:grid xl:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]" : "lg:grid lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]"} ${className}`}>
+    return <div role="group" aria-label={label} className={`page-toolbar flex min-w-0 flex-wrap items-center justify-between gap-2 bg-surface ${attached ? "border-b border-line" : "min-h-14 rounded-card border border-line p-2 sm:px-3"} ${!centered ? "" : wide ? "xl:grid xl:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]" : "lg:grid lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]"} ${className}`}>
         {(start || centered) && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-1">{start}</div>}
         {center && <div className={`flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap ${wide ? "max-xl:order-last max-xl:w-full" : "max-lg:order-last max-lg:w-full"}`}>{center}</div>}
         {end && <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:has-[input]:w-full lg:justify-self-end">{end}</div>}
@@ -66,7 +66,7 @@ export function PageToolbar({ label, start, center, end, attached = false, wide 
 export function PageFooter({ status, notice, children, sticky = false, className = "" }: {
     status?: ReactNode; /** Un error o aviso que ocupa todo el ancho. */ notice?: ReactNode; children?: ReactNode; sticky?: boolean; className?: string;
 }) {
-    return <div className={`space-y-3 border-t border-line ${sticky ? "sticky bottom-0 z-20 -mx-4 -mb-4 min-h-16 rounded-b-card bg-white px-4 py-3 shadow-bar sm:-mx-5 sm:-mb-5 sm:px-5 md:-bottom-6" : "pt-4"} ${className}`}>
+    return <div className={`space-y-3 border-t border-line ${sticky ? "sticky bottom-0 z-20 -mx-4 -mb-4 min-h-16 rounded-b-card bg-surface px-4 py-3 shadow-bar sm:-mx-5 sm:-mb-5 sm:px-5 md:-bottom-6" : "pt-4"} ${className}`}>
         {notice}
         {(status || children) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             {status}

@@ -17,19 +17,27 @@ export function contrast(first: string, second: string) {
     return (light + 0.05) / (dark + 0.05);
 }
 
-/** Del color elegido, el más parecido con el que se lee bien el texto blanco encima y el propio color sobre blanco. */
-export function accentTokens(value: string) {
+/** Tarjeta y ventana del tema oscuro (globals.css), y el texto que va sobre el acento. */
+const darkSurface = "#1b3540", onBrandDark = "#071920";
+
+/**
+ * Del color elegido, el más parecido que se lee bien. En claro lleva texto blanco encima y también se lee sobre blanco; en
+ * oscuro lleva texto oscuro y se lee sobre las tarjetas.
+ */
+export function accentTokens(value: string, dark = false) {
     let base = parse(isHex(value) ? value : accents[value as Accent]?.hex ?? accents.petroleo.hex);
-    while (contrast(format(base), "#ffffff") < 4.6) base = mix(base, black, 0.04);
-    const soft = mix(base, white, 0.87);
-    let strong = mix(base, black, 0.16);
-    while (contrast(format(strong), format(soft)) < 4.6) strong = mix(strong, black, 0.06);
-    return { brand: format(base), strong: format(strong), deep: format(mix(strong, black, 0.35)), soft: format(soft) };
+    const away = dark ? white : black;
+    const readable = (color: Rgb) => contrast(format(color), dark ? darkSurface : "#ffffff") >= 4.6 && (!dark || contrast(format(color), onBrandDark) >= 4.6);
+    while (!readable(base)) base = mix(base, away, 0.04);
+    const soft = dark ? mix(parse(darkSurface), base, 0.2) : mix(base, white, 0.87);
+    let strong = mix(base, away, 0.16);
+    while (contrast(format(strong), format(soft)) < 4.6) strong = mix(strong, away, 0.06);
+    return { brand: format(base), strong: format(strong), deep: format(mix(strong, away, 0.35)), soft: format(soft) };
 }
 
 /** Cambia el acento solo dentro del elemento que lo recibe. Los colores de estado no dependen de él. */
-export function accentStyle(accent: string): CSSProperties {
+export function accentStyle(accent: string, dark = false): CSSProperties {
     if (accent === "petroleo") return {};
-    const { brand, strong, deep, soft } = accentTokens(accent);
+    const { brand, strong, deep, soft } = accentTokens(accent, dark);
     return { "--app-brand": brand, "--app-brand-strong": strong, "--app-brand-deep": deep, "--app-brand-soft": soft } as CSSProperties;
 }

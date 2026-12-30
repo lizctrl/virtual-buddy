@@ -28,7 +28,7 @@ export default function AccountMenu({ name, email, loggingOut, onLogout }: { nam
             <span className="hidden max-w-32 truncate lg:inline">{name}</span>
             <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
-        {open && <div id="account-menu" className="absolute top-full right-0 z-50 mt-2 w-60 rounded-card border border-line bg-white p-2 shadow-popover">
+        {open && <div id="account-menu" className="absolute top-full right-0 z-50 mt-2 w-60 rounded-card border border-line bg-raised p-2 shadow-popover">
             <p className="truncate border-b border-line px-3 pt-1 pb-2 text-xs text-muted">{email}</p>
             <ul className="mt-1">
                 <li><Link href="/profile" className={item} onClick={() => setOpen(false)}><AppIcon name="profile" className="size-4 shrink-0" />Mi perfil</Link></li>

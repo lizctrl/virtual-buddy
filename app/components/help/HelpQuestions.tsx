@@ -12,7 +12,7 @@ function Marked({ text, terms }: { text: string; terms: string[] }) {
 export default function HelpQuestions({ articles, terms = [], showCategory = false, onOpen }: {
     articles: readonly HelpArticle[]; terms?: string[]; showCategory?: boolean; onOpen: (id: string) => void;
 }) {
-    return <div className="divide-y divide-line rounded-card border border-line bg-white px-4 shadow-card sm:px-5">
+    return <div className="divide-y divide-line rounded-card border border-line bg-surface px-4 shadow-card sm:px-5">
         {articles.map(article => <details key={article.id} id={`help-${article.id}`} className="help-question group min-w-0">
             <summary className="-mx-2 flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 rounded-control px-2 py-3 text-[0.9375rem] font-semibold text-ink hover:text-brand-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0 [overflow-wrap:anywhere]"><Marked text={article.title} terms={terms} />

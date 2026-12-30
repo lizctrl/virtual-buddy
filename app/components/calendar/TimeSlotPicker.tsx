@@ -11,7 +11,7 @@ const hourLabel = new Intl.DateTimeFormat("es-CR", { hour: "numeric", timeZone: 
 /** "9:30": la hora de la izquierda ya dice si es a. m. o p. m. */
 const short = (value: string) => slotTime.format(new Date(value)).replace(/\s*[ap]\.?\s*m\.?$/i, "");
 
-export const listScroll = "[&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-white [&::-webkit-scrollbar-thumb]:bg-neutral-400";
+export const listScroll = "[&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-surface [&::-webkit-scrollbar-thumb]:bg-neutral-400";
 
 /** Lo que distingue a un turno de los demás a la vista: duración o lugar solo si cambian, y cupos si es grupal. */
 export function slotDetails(slots: BookingSlot[]) {
@@ -30,7 +30,7 @@ function SlotOption({ slot, selected, details, submitting, onChange, onConfirm }
     slot: BookingSlot; selected: boolean; details: string[]; submitting: boolean; onChange: (slot: BookingSlot) => void; onConfirm: () => void;
 }) {
     const start = slotTime.format(new Date(slot.startsAt)), end = slotTime.format(new Date(slot.endsAt));
-    return <div className={`flex h-14 min-w-0 items-center justify-between gap-2 rounded-lg border-l-[3px] transition-colors duration-150 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1 has-[input:focus-visible]:outline-brand-700 motion-reduce:transition-none ${selected ? "border-brand bg-brand text-white" : slot.remaining <= 0 ? "border-neutral-300 bg-neutral-100 text-neutral-600" : "border-brand bg-brand-50 text-brand-900 hover:bg-brand-100"}`}>
+    return <div className={`flex h-14 min-w-0 items-center justify-between gap-2 rounded-lg border-l-[3px] transition-colors duration-150 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-1 has-[input:focus-visible]:outline-brand-700 motion-reduce:transition-none ${selected ? "border-brand bg-brand text-on-brand" : slot.remaining <= 0 ? "border-neutral-300 bg-neutral-100 text-neutral-600" : "border-brand bg-brand-50 text-brand-900 hover:bg-brand-100"}`}>
         <label className="relative flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-center pl-2 has-disabled:cursor-not-allowed @sm:pl-3">
             <input className="sr-only scroll-my-6 lg:scroll-mt-20" type="radio" name="booking-time" value={slot.startsAt} checked={selected} disabled={slot.remaining <= 0}
                 aria-label={[`${start} a ${end}`, ...details].join(", ")} onChange={() => onChange(slot)} />

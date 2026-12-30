@@ -201,7 +201,7 @@ export default function Datatable<T>({
                 rounded-xl
                 border
                 border-neutral-200
-                bg-white
+                bg-surface
             "
         >
             <div className="overflow-x-auto">

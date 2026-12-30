@@ -84,7 +84,7 @@ export default function TimeGrid({ day, appointments, blocks, hours = [], person
                                             {end - start >= 60 && appointment.description && <p className="mt-1 truncate text-xs">{appointment.description}</p>}
                                         </div>
                                         <button type="button" aria-label={`Ver detalles de ${serviceName(appointment)}, ${relatedName(appointment)}, ${formatAppointment(appointment.dueDate)}, ${appointmentHours(appointment)}, ${appointment.group ? appointment.group.blocked ? "Sesión grupal, Horario bloqueado" : "Sesión grupal" : `${isGroupSession(appointment) ? "Sesión grupal, " : ""}${tone.label}`}`}
-                                            title="Ver detalles" className={showHours || personal ? "shrink-0 self-center rounded px-1.5 py-0.5 min-h-11 min-w-11 text-sm font-bold hover:bg-white/70 focus-visible:outline-2" : "absolute inset-0 rounded-md text-transparent focus-visible:outline-2"}
+                                            title="Ver detalles" className={showHours || personal ? "shrink-0 self-center rounded px-1.5 py-0.5 min-h-11 min-w-11 text-sm font-bold hover:bg-surface/70 focus-visible:outline-2" : "absolute inset-0 rounded-md text-transparent focus-visible:outline-2"}
                                             onClick={event => { event.stopPropagation(); showDetail(appointment, event.currentTarget.closest("article") ?? event.currentTarget, event.currentTarget); }}>···</button>
                                     </article>
                                 );

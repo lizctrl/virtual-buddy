@@ -16,6 +16,8 @@ model User {
   state     Boolean
   phone     String
   password  String
+  /// light, dark or system. Null: never chosen.
+  theme     String? @db.VarChar(10)
 
   businesses   Business[]
   appointments Appointment[]

@@ -110,7 +110,7 @@ export default function OwnerStatistics({ insights, now, data, error, period, on
             {now && <InsightCards insights={insights} />}
         </section>
 
-        {now && <details className="rounded-card border border-line bg-white px-5 py-1 text-sm"><summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">Cómo se calculan estos números</summary>
+        {now && <details className="rounded-card border border-line bg-surface px-5 py-1 text-sm"><summary className="min-h-11 cursor-pointer rounded-lg py-3 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">Cómo se calculan estos números</summary>
             <div className="max-w-4xl space-y-2 pb-3 text-neutral-600">
                 <p><strong className="font-semibold text-ink">Ingresos estimados:</strong> suma del precio guardado al reservar en las citas confirmadas de hoy y de todo el mes, incluidas las futuras. Cada moneda va por separado. Es una estimación, no dinero cobrado ni ganancia neta.</p>
                 <p><strong className="font-semibold text-ink">Clientes con cita:</strong> cada persona cuenta una vez por período, aunque tenga varias citas. Incluye confirmadas y pendientes, no canceladas ni rechazadas. La semana va de lunes a domingo.</p>

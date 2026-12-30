@@ -217,12 +217,12 @@ function Booking({ id }: { id: string }) {
                         </div>
                     </>
                     ) : days.length === 0 ? (
-                        <p role="status" className="rounded-card border border-line bg-white p-5 text-sm text-neutral-700">
+                        <p role="status" className="rounded-card border border-line bg-surface p-5 text-sm text-neutral-700">
                             No hay horarios disponibles en los próximos 60 días. Puedes elegir otro servicio de este negocio o volver más tarde.
                         </p>
                     ) : (<section aria-labelledby="booking-when" className="min-w-0">
                         <h2 id="booking-when" className="mb-3 text-lg font-semibold text-ink">Elige tu fecha y hora</h2>
-                        <div aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-white p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
+                        <div aria-busy={submitting} className="grid min-w-0 items-start gap-x-6 gap-y-5 lg:gap-y-4 rounded-card border border-line bg-surface p-4 shadow-card lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr] xl:grid-cols-[minmax(0,1fr)_20rem]">
                             <BookingCalendar slots={options.slots} day={day} value={selected} disabled={submitting} onConfirm={() => void confirm()}
                                 onDayChange={value => { setSelectedDay(value); setSelected(""); setBookingError(""); }}
                                 onChange={slot => { setSelectedDay(calendarDate(new Date(slot.startsAt))); setSelected(slot.startsAt); setBookingError(""); }} />

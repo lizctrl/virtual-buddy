@@ -9,8 +9,8 @@ import { alertButton, alertSecondary } from "./panel-styles";
 export { daysOfWeek } from "./week-days";
 import { venueDraftError, type VenueDraft } from "./venue-form";
 
-export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
-export const card = "min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5";
+export const field = "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-neutral-500 bg-surface px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600";
+export const card = "min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5";
 export const action = "inline-flex items-center gap-1.5 rounded px-1.5 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50";
 /** Etiqueta y lista en la misma línea. */
 export const inlineField = "flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold max-sm:basis-full";
@@ -89,7 +89,7 @@ export function VenueEditor({ endpoint, initial, onSave, onClose }: {
     }
     return (
         <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={helpId} aria-busy={busy}
-            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-white p-6 text-left text-ink shadow-dialog backdrop:bg-brand-900/60"
+            className="detail-in fixed inset-0 m-auto h-fit max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-md overflow-y-auto rounded-card border-0 bg-raised p-6 text-left text-ink shadow-dialog backdrop:bg-overlay/60"
             onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }}
             // Tocar afuera cierra solo si no hay nada escrito que se pueda perder.
             onClick={event => { if (event.target === event.currentTarget && untouched) close(); }}
@@ -147,7 +147,7 @@ export function VenuePicker({ endpoint, venues, value, onChange, onAdd, inline =
                         <option key={venue.id} value={venue.id} disabled={!venue.state}>{venue.name}{!venue.state ? " (inactivo)" : ""}</option>)}
                 </select></IconField>
             </label>
-            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-white px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
+            <button ref={addButton} type="button" className={`${action} min-h-11 shrink-0 rounded-lg border border-line bg-surface px-3 lg:min-h-10 ${inline ? "max-sm:ml-18" : ""}`} onClick={() => setAdding(true)}>+ Agregar lugar</button>
             {adding && <VenueEditor endpoint={endpoint} onClose={() => {
                 setAdding(false);
                 requestAnimationFrame(() => addButton.current?.focus());
@@ -176,7 +176,7 @@ export function ServicePicker({ services, value, onChange }: { services: { id: n
             <AppIcon name="services" className="size-5 shrink-0 text-brand-700" /><span id={valueId} className="min-w-0 flex-1 truncate">{text}</span>
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`size-4 shrink-0 text-neutral-600 ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
         </button>
-        {open && <div id={panelId} tabIndex={-1} role="group" aria-labelledby={labelId} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-popover outline-none">
+        {open && <div id={panelId} tabIndex={-1} role="group" aria-labelledby={labelId} className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-raised p-1.5 shadow-popover outline-none">
             {services.length > 1 && <label className={`${option} font-semibold`}>
                 <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={all} onChange={() => onChange(all ? [] : services.map(service => service.id))} />Todos los servicios</label>}
             {services.map(service => <label key={service.id} className={option}>

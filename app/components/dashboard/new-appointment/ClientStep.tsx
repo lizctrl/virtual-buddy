@@ -20,7 +20,7 @@ const kinds = [
     { key: "external", icon: "addPerson", title: "Cliente externo", text: "Registra una cita para alguien que no utiliza Virtual Buddy." }
 ] as const;
 const option = "flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2 text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:opacity-60";
-const list = "divide-y divide-line overflow-hidden rounded-control border border-line bg-white";
+const list = "divide-y divide-line overflow-hidden rounded-control border border-line bg-surface";
 const registered = <span className="shrink-0 rounded-full bg-success-100 px-2.5 py-1 text-xs font-medium text-success-800">Registrado</span>;
 const shown = 5;
 
@@ -65,7 +65,7 @@ export default function ClientStep({ businessId, draft, people, recent, onChange
 
     return <section aria-labelledby={`${id}-title`} className="space-y-4">
         <h3 id={`${id}-title`} className="text-base font-semibold text-ink">¿Para quién es la cita?</h3>
-        {draft.client ? <div className="flex min-w-0 items-center gap-3 rounded-control border border-line bg-white p-3">
+        {draft.client ? <div className="flex min-w-0 items-center gap-3 rounded-control border border-line bg-surface p-3">
             <span className="flex min-w-0 flex-1 items-center gap-3"><RowCircle small icon="profile" name={draft.client.name} /><span className="min-w-0"><span className="block text-sm font-semibold break-words text-ink">{draft.client.name}</span>
                 {(draft.client.type === "account" ? draft.client.email : draft.client.phone || draft.client.email) && <span className="block text-label text-muted [overflow-wrap:anywhere]">{draft.client.type === "account" ? draft.client.email : draft.client.phone || draft.client.email}</span>}
                 <ClientKind external={external} /></span></span>
@@ -76,9 +76,9 @@ export default function ClientStep({ businessId, draft, people, recent, onChange
         </div> : <>
             <div role="radiogroup" aria-labelledby={`${id}-title`} className="grid grid-cols-2 gap-3 sm:gap-4">{kinds.map(kind => <label key={kind.key} className="relative flex cursor-pointer">
                 <input type="radio" name={`${id}-kind`} checked={draft.type === kind.key} onChange={() => onChange({ type: kind.key })} className="peer sr-only" />
-                <span className="flex min-w-0 flex-1 flex-col rounded-xl border border-line bg-white p-3 transition-colors duration-150 hover:border-neutral-300 peer-checked:border-brand peer-checked:bg-brand-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand sm:p-4">
+                <span className="flex min-w-0 flex-1 flex-col rounded-xl border border-line bg-surface p-3 transition-colors duration-150 hover:border-neutral-300 peer-checked:border-brand peer-checked:bg-brand-50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand sm:p-4">
                     <AppIcon name={kind.icon} className="mb-1.5 size-5 text-ink" /><span className="text-sm leading-snug font-semibold text-ink">{kind.title}</span><span className="mt-0.5 text-label text-muted">{kind.text}</span></span>
-                <span aria-hidden="true" className="absolute top-3 right-3 grid size-5 place-items-center rounded-full border border-field text-transparent peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white sm:top-4 sm:right-4"><Check className="size-3" strokeWidth={3} /></span>
+                <span aria-hidden="true" className="absolute top-3 right-3 grid size-5 place-items-center rounded-full border border-field text-transparent peer-checked:border-brand peer-checked:bg-brand peer-checked:text-on-brand sm:top-4 sm:right-4"><Check className="size-3" strokeWidth={3} /></span>
             </label>)}</div>
 
             {!external ? <div className="space-y-2">

@@ -17,7 +17,7 @@ export function PickerField({ id, label, icon, value, placeholder, open, disable
 }) {
     return <div className="min-w-0"><span id={`${id}-label`} className={fieldLabel}>{label}<RequiredMark /></span>
         <button id={id} type="button" disabled={disabled} aria-labelledby={`${id}-label ${id}-value`} aria-expanded={open} aria-controls={open ? controls : undefined} aria-describedby={describedBy} onClick={onClick}
-            className={`${box} bg-white focus-visible:outline-2 focus-visible:outline-brand disabled:bg-neutral-50 ${open ? "border-brand" : "border-field hover:border-neutral-500 disabled:border-line"}`}>
+            className={`${box} bg-surface focus-visible:outline-2 focus-visible:outline-brand disabled:bg-neutral-50 ${open ? "border-brand" : "border-field hover:border-neutral-500 disabled:border-line"}`}>
             <AppIcon name={icon} className="size-[1.125rem] shrink-0 text-muted" /><span id={`${id}-value`} className={`min-w-0 flex-1 truncate ${value && !disabled ? "text-ink" : "text-muted"}`}>{value || placeholder}</span>
             <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} /></button></div>;
 }

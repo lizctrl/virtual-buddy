@@ -99,7 +99,7 @@ export default function HelpCenter() {
     }
 
     return <PageLayout>
-        <header className="relative overflow-hidden rounded-2xl bg-brand-strong p-5 text-white sm:p-7">
+        <header className="relative overflow-hidden rounded-2xl bg-hero p-5 text-white sm:p-7">
             <div className="relative z-10 min-w-0 xl:max-w-[62%]">
                 <h1 id="help-title" tabIndex={-1} className="rounded-sm text-2xl leading-tight font-semibold outline-none [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white lg:text-[1.875rem]">¿Cómo podemos ayudarte{name ? `, ${name}` : ""}?</h1>
                 <p className="mt-1.5 text-sm text-white/90 sm:text-[0.9375rem]">Encuentra respuestas, guías y soporte para utilizar Virtual Buddy.</p>
@@ -107,7 +107,7 @@ export default function HelpCenter() {
                     <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
                     <input ref={input} id="help-search" type="search" aria-label="Buscar en la ayuda" aria-keyshortcuts="Meta+K Control+K" autoComplete="off" value={query} maxLength={200} placeholder="Busca una pregunta o tema…"
                         onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }}
-                        className="h-12 w-full min-w-0 rounded-xl bg-white pr-12 pl-12 lg:pr-20 text-base text-ink outline-none placeholder:text-muted focus-visible:ring-3 focus-visible:ring-[#91D9CF] [&::-webkit-search-cancel-button]:hidden" />
+                        className="h-12 w-full min-w-0 rounded-xl bg-surface pr-12 pl-12 lg:pr-20 text-base text-ink outline-none placeholder:text-muted focus-visible:ring-3 focus-visible:ring-[#91D9CF] [&::-webkit-search-cancel-button]:hidden" />
                     {query ? <button type="button" aria-label="Limpiar la búsqueda" onClick={clear} className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-xl text-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand"><AppIcon name="close" className="size-[1.125rem]" /></button>
                         : keys && <kbd aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-line px-2 py-0.5 font-sans text-xs text-muted max-lg:hidden pointer-coarse:hidden">{keys}</kbd>}
                 </div>
@@ -122,7 +122,7 @@ export default function HelpCenter() {
                     {results.length ? <>
                         <h2 id="help-results-title" className={`${heading} mb-3`}>{results.length} {results.length === 1 ? "resultado" : "resultados"}</h2>
                         <HelpQuestions articles={results} terms={terms} showCategory onOpen={openArticle} />
-                    </> : <div className="rounded-card border border-line bg-white p-6 text-center shadow-card">
+                    </> : <div className="rounded-card border border-line bg-surface p-6 text-center shadow-card">
                         <h2 id="help-results-title" className="text-base font-semibold text-ink">No encontramos una respuesta para tu búsqueda</h2>
                         <p className="mt-1 text-sm text-muted">Prueba con otras palabras o contacta con nosotros.</p>
                         <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" className={panelSecondary} onClick={clear}>Limpiar búsqueda</button>
@@ -137,7 +137,7 @@ export default function HelpCenter() {
                         </div>
                         <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3">{categories.map(id => <li key={id} className="min-w-0">
                             <button type="button" aria-pressed={chosen === id} onClick={() => show(id)}
-                                className="group/topic flex h-full w-full min-w-0 items-start gap-3 rounded-card border border-line bg-white p-3 text-left shadow-card transition-colors duration-150 hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-pressed:border-brand @max-md:flex-col @max-md:gap-2 @md:p-4">
+                                className="group/topic flex h-full w-full min-w-0 items-start gap-3 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-colors duration-150 hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-pressed:border-brand @max-md:flex-col @max-md:gap-2 @md:p-4">
                                 <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-control @md:size-11 ${tones[looks[id].tone]}`}><AppIcon name={looks[id].icon} /></span>
                                 <span className="min-w-0 flex-1"><span className="block text-[0.9375rem] leading-snug font-semibold text-ink">{helpCategories[id].title}</span>
                                     <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted @max-md:hidden">{helpCategories[id].text}</span></span>
@@ -156,17 +156,17 @@ export default function HelpCenter() {
             </div>
 
             <div className="grid min-w-0 items-start gap-4 md:max-xl:grid-cols-2">
-                <section aria-labelledby="help-contact-title" className="rounded-card border border-line bg-white p-4 shadow-card">
+                <section aria-labelledby="help-contact-title" className="rounded-card border border-line bg-surface p-4 shadow-card">
                     <h2 id="help-contact-title" className="text-base font-semibold text-ink">¿Necesitas más ayuda?</h2>
                     <p className="text-sm text-muted">Estamos aquí para ayudarte.</p>
                     <a href={helpSupport.whatsappUrl} target="_blank" rel="noopener noreferrer"
                         className="mt-4 flex min-h-16 items-center gap-3 rounded-card border border-success-200 bg-success-50 p-3 transition-colors duration-150 hover:border-success-300 hover:bg-success-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-control bg-success-500 text-white"><AppIcon name="message" /></span>
+                        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-control bg-success-500 text-on-brand"><AppIcon name="message" /></span>
                         <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Escríbenos por WhatsApp</span><span className="block text-[0.8125rem] text-neutral-700">Habla con nuestro equipo de soporte</span><span className="sr-only"> (abre otra pestaña)</span></span>
                         <AppIcon name="open" className="size-4 shrink-0 text-success-700" /></a>
                     <p className="mt-3 text-[0.8125rem] text-muted"><span className="tabular-nums">{helpSupport.phone}</span>. No compartas contraseñas ni datos de pago.</p>
                 </section>
-                <section aria-labelledby="help-resources-title" className="rounded-card border border-line bg-white p-4 pb-2 shadow-card">
+                <section aria-labelledby="help-resources-title" className="rounded-card border border-line bg-surface p-4 pb-2 shadow-card">
                     <h2 id="help-resources-title" className="mb-2 text-base font-semibold text-ink">Recursos útiles</h2>
                     <ul>{guides.map(guide => <li key={guide.id}><button type="button" className={resource} onClick={() => openArticle(guide.id)}><Resource {...guide} /></button></li>)}
                         {documents.map(({ href, ...rest }) => <li key={href}><Link href={href} className={resource}><Resource {...rest} /></Link></li>)}</ul>

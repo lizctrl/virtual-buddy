@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
+import ThemeSync from "./components/theme/ThemeSync";
 import { siteUrl } from "./lib/site";
+import { themeScript } from "./lib/theme";
 
 const description =
   "Encuentra negocios de Costa Rica y agenda tu cita en línea. Para negocios: agenda, servicios y horarios en un solo lugar.";
@@ -25,11 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      // Browser extensions can add attributes before React hydrates this element.
+      // The theme script and browser extensions add attributes before React hydrates this element.
       suppressHydrationWarning
       className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body className="min-h-full flex flex-col"><ThemeSync />{children}</body>
     </html>
   );
 }

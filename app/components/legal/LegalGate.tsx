@@ -30,7 +30,7 @@ export default function LegalGate({ onAccepted }: { onAccepted: () => void }) {
     }
 
     return (
-        <section aria-labelledby="legal-gate-title" className="mx-auto max-w-xl space-y-4 rounded-2xl border border-line bg-white p-5 text-neutral-700 sm:p-8">
+        <section aria-labelledby="legal-gate-title" className="mx-auto max-w-xl space-y-4 rounded-2xl border border-line bg-surface p-5 text-neutral-700 sm:p-8">
             <h1 id="legal-gate-title" ref={heading} tabIndex={-1} className="text-2xl font-bold text-neutral-900 outline-none">Antes de continuar</h1>
             <p>Lee y acepta nuestra política de privacidad y las condiciones de uso para seguir usando tu cuenta. Tus citas y negocios no cambian.</p>
             <form onSubmit={submit} aria-busy={saving} className="space-y-4">

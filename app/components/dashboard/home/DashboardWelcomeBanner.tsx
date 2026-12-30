@@ -29,7 +29,7 @@ export function BannerBackground({ fields, image }: { fields: BusinessCoverField
     const chosen = isBannerStyle(fields.bannerStyle) ? fields.bannerStyle : "gradient";
     if (chosen === "minimal") return null;
     const color = coverHex(fields.coverColor);
-    if (chosen === "image" && image) return <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[inherit] bg-neutral-900">
+    if (chosen === "image" && image) return <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[inherit] bg-[#10282d]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={image} alt="" draggable={false} className="size-full" style={positionStyle(bannerPosition(fields))} />
         {/* Con cualquier foto, el texto blanco queda sobre un fondo oscuro. */}
@@ -57,7 +57,7 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
     const person = userName?.trim();
     const light = fields.bannerStyle === "minimal";
     const date = today.format(new Date());
-    return <section aria-labelledby="dashboard-greeting" className={`relative isolate min-w-0 rounded-card ${light ? "border border-line bg-white shadow-card" : "text-white"}`}>
+    return <section aria-labelledby="dashboard-greeting" className={`relative isolate min-w-0 rounded-card ${light ? "border border-line bg-surface shadow-card" : "text-white"}`}>
         <div className="absolute inset-0 -z-10 rounded-[inherit]"><BannerBackground fields={fields} image={image} /></div>
         <div className={`flex min-w-0 flex-col justify-center gap-4 p-5 ${compact ? "@3xl:px-6 @3xl:py-5" : "@3xl:min-h-48 @3xl:gap-5 @3xl:p-7"}`}>
             <div className={`min-w-0 @3xl:max-w-[62%] ${onEdit ? "pr-12 @3xl:pr-0" : ""}`}>
@@ -65,7 +65,7 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
                 <p className={`mt-1.5 text-sm [overflow-wrap:anywhere] @3xl:text-base ${light ? "text-muted" : ""}`}>Aquí tienes un resumen de {name}. <span className="block">{date[0].toUpperCase() + date.slice(1)}</span></p>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-                <div className={`relative flex min-h-13 max-w-full min-w-0 items-center gap-3 rounded-control bg-white py-1.5 pr-3 pl-1.5 text-ink ${light ? "border border-line" : ""} has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-current`}>
+                <div className={`relative flex min-h-13 max-w-full min-w-0 items-center gap-3 rounded-control bg-surface py-1.5 pr-3 pl-1.5 text-ink ${light ? "border border-line" : ""} has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-current`}>
                     <BusinessIdentity name={name} color={fields.coverColor} logo={logo} small />
                     <p className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] @3xl:text-lg">{name}</p>
                     {businesses.length > 1 && <>
@@ -79,7 +79,7 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
                     <span aria-hidden="true" className={`size-1.5 rounded-full ${open ? "bg-success" : "bg-pending-500"}`} />{open ? "Negocio activo" : "Reservas en pausa"}</span>}
             </div>
         </div>
-        {onEdit && <button type="button" onClick={onEdit} className="absolute top-3 right-3 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-white px-3 text-sm font-semibold text-ink shadow-card hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:min-h-10">
+        {onEdit && <button type="button" onClick={onEdit} className="absolute top-3 right-3 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:min-h-10">
             <AppIcon name="edit" className="size-4 shrink-0" /><span className="sr-only @3xl:not-sr-only">Editar banner</span></button>}
     </section>;
 }

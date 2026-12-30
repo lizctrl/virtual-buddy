@@ -57,7 +57,7 @@ export default function BusinessAppearance({ businessId, name, cover, logo, onSa
                     <div className="mt-2 flex flex-wrap gap-2">
                         {(Object.keys(coverColors) as CoverColor[]).map(key => <label key={key} title={coverColors[key].label} className="relative cursor-pointer">
                             <input type="radio" name="cover-color" value={key} checked={color === key} onChange={() => { setColor(key); }} aria-label={coverColors[key].label} className="peer sr-only" />
-                            <span aria-hidden="true" style={{ backgroundColor: coverColors[key].hex }} className={`flex size-11 items-center justify-center rounded-full border-2 border-white text-lg font-bold text-transparent ring-1 ring-line peer-checked:text-white peer-checked:ring-2 peer-checked:ring-neutral-900 ${focusRing}`}>✓</span>
+                            <span aria-hidden="true" style={{ backgroundColor: coverColors[key].hex }} className={`flex size-11 items-center justify-center rounded-full border-2 border-surface text-lg font-bold text-transparent ring-1 ring-line peer-checked:text-white peer-checked:ring-2 peer-checked:ring-neutral-900 ${focusRing}`}>✓</span>
                         </label>)}
                     </div>
                 </fieldset>

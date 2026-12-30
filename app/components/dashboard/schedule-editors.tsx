@@ -20,21 +20,21 @@ const selectedDate = new Intl.DateTimeFormat("es-CR", { day: "numeric", month: "
 const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 /** El número se ve siempre: relleno en el paso que se está usando y en blanco en los demás. */
 function StepNumber({ children, active }: { children: string; active: boolean }) {
-    return <><span className={`mr-2 inline-grid size-7 place-items-center rounded-full align-middle text-sm font-bold ${active ? "bg-brand text-white" : "bg-white text-brand-800 ring-1 ring-inset ring-brand-300"}`}>{children}</span><span className="sr-only">. </span></>;
+    return <><span className={`mr-2 inline-grid size-7 place-items-center rounded-full align-middle text-sm font-bold ${active ? "bg-brand text-on-brand" : "bg-surface text-brand-800 ring-1 ring-inset ring-brand-300"}`}>{children}</span><span className="sr-only">. </span></>;
 }
 const stepTitle = "shrink-0 rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 
-export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-white lg:min-h-10 xl:flex-none";
+export const choice = "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:bg-brand aria-pressed:text-on-brand lg:min-h-10 xl:flex-none";
 /** Cada paso tiene su tono; el que se está usando lleva borde grueso y su número relleno. */
 const panel = (tone: string, active: boolean, space = "p-3 sm:p-4 xl:p-5") => `relative min-w-0 rounded-xl max-sm:-mx-2 ${space} ${tone} ${active ? "ring-2 ring-brand" : "ring-1 ring-line/60"}`;
 const pressed = "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
-const periodChoice = `inline-flex min-h-11 items-center rounded-full border border-line bg-white px-3.5 text-sm font-medium text-neutral-800 hover:border-brand-300 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white xl:min-h-9 xl:w-full xl:justify-between xl:gap-2 xl:rounded-none xl:border-0 xl:px-3 ${pressed} xl:focus-visible:-outline-offset-2`;
+const periodChoice = `inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-medium text-neutral-800 hover:border-brand-300 hover:bg-brand-50 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand xl:min-h-9 xl:w-full xl:justify-between xl:gap-2 xl:rounded-none xl:border-0 xl:px-3 ${pressed} xl:focus-visible:-outline-offset-2`;
 const wayChoice = `min-h-11 min-w-0 rounded-lg px-1 text-sm font-semibold text-neutral-700 hover:text-ink aria-pressed:bg-brand-soft aria-pressed:text-brand-strong xl:min-h-9 ${pressed}`;
 /** Desde y Hasta: la casilla con borde petróleo es la que llena el próximo toque. */
-const rangeEnd = (next: boolean) => `flex min-h-14 min-w-0 flex-col justify-center rounded-xl border bg-white px-3 py-1.5 text-left leading-tight disabled:cursor-default ${pressed} ${next ? "border-brand ring-1 ring-brand" : "border-line enabled:hover:border-brand-300"}`;
+const rangeEnd = (next: boolean) => `flex min-h-14 min-w-0 flex-col justify-center rounded-xl border bg-surface px-3 py-1.5 text-left leading-tight disabled:cursor-default ${pressed} ${next ? "border-brand ring-1 ring-brand" : "border-line enabled:hover:border-brand-300"}`;
 /** El borde y el fondo los pone el panel de la pestaña. */
 const inPanel = "min-w-0 p-4 sm:p-5";
-const weekdayChoice = "h-11 max-w-14 min-w-9 flex-1 rounded-full xl:size-10 xl:flex-none border border-line bg-white text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
+const weekdayChoice = "h-11 max-w-14 min-w-9 flex-1 rounded-full xl:size-10 xl:flex-none border border-line bg-surface text-sm font-semibold text-neutral-500 line-through transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-success-300 aria-pressed:bg-success-100 aria-pressed:text-success-900 aria-pressed:no-underline";
 
 export type WeeklyRow = {
     id: number; venueId: number | null; managed?: boolean; weekDay: string; startTime: string; endTime: string; service: { id: number; name: string };
@@ -491,7 +491,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                             </div>
                             {!single && <div role="group" aria-labelledby={`${reviewId}-periods`} className="min-w-0">
                                 <p id={`${reviewId}-periods`} className="mb-1.5 text-sm text-neutral-600">O usa un atajo</p>
-                                <div className="flex flex-wrap gap-1.5 xl:block xl:divide-y xl:divide-line xl:overflow-hidden xl:rounded-xl xl:border xl:border-line xl:bg-white">
+                                <div className="flex flex-wrap gap-1.5 xl:block xl:divide-y xl:divide-line xl:overflow-hidden xl:rounded-xl xl:border xl:border-line xl:bg-surface">
                                     {presets.flatMap(({ periods }) => periods).map((preset, index) => <button key={preset.label} type="button" className={periodChoice} aria-pressed={period?.label === preset.label}
                                         aria-labelledby={`${reviewId}-period-${index}`} aria-describedby={`${reviewId}-range-${index}`} onClick={() => { choosePeriod(preset); onShowDay?.(preset.start); }}>
                                         <span id={`${reviewId}-period-${index}`}>{preset.label}</span>
@@ -502,7 +502,7 @@ export function DatedEditor({ endpoint, venueEndpoint, services, venues, onAddVe
                         </div>
                         {periodError && <p role="alert" className="mt-3 rounded-lg bg-danger-50 p-3 text-sm text-danger-800">{periodError}</p>}
                     </section>
-                    <section aria-labelledby={`${reviewId}-hours`} {...stepProps(3)} className={`${panel("bg-white", active === 3)} flex flex-col ${step === "days" ? "max-lg:hidden" : ""}`}>
+                    <section aria-labelledby={`${reviewId}-hours`} {...stepProps(3)} className={`${panel("bg-surface", active === 3)} flex flex-col ${step === "days" ? "max-lg:hidden" : ""}`}>
                         {mode === "INTERVALS" ? <WeeklyHoursGrid heading={hoursHeading} soft={!chosenDays} shown={step} label="Horario de las fechas elegidas" columns={[{ key: "hours", label: "Fechas elegidas", short: "Atiendes", hours }]}
                             onChange={changes => setHours(changes.hours)} disabled={busy} />
                             : <><div className="mb-3">{hoursHeading}</div><HoursFields hours={hours} label={group ? "Horario del evento" : "Horas de inicio"}

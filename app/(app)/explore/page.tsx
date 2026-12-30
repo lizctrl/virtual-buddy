@@ -17,7 +17,7 @@ import { coverHex, isCoverArt } from "@/app/lib/business-cover";
 import type { PublicBusiness } from "@/app/lib/public-business";
 
 const pageSize = 12;
-const card = "group flex h-full min-w-0 overflow-hidden rounded-card border border-line bg-white transition hover:border-brand hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
+const card = "group flex h-full min-w-0 overflow-hidden rounded-card border border-line bg-surface transition hover:border-brand hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
 const cardAction = "inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-800";
 
 export default function ExplorePage() {
@@ -85,22 +85,22 @@ export default function ExplorePage() {
                             <label htmlFor="directory-search" className="sr-only">Buscar negocios o servicios</label>
                             <input ref={searchInput} id="directory-search" type="search" placeholder="Buscar negocios o servicios" value={search}
                                 onChange={event => { setSearch(event.target.value); setLimit(pageSize); }}
-                                className="min-h-11 w-full min-w-0 rounded-control border border-field bg-white py-2 pr-3 pl-11 text-base text-neutral-900 placeholder:text-neutral-600 focus-visible:outline-2 focus-visible:outline-brand-700" />
+                                className="min-h-11 w-full min-w-0 rounded-control border border-field bg-surface py-2 pr-3 pl-11 text-base text-neutral-900 placeholder:text-neutral-600 focus-visible:outline-2 focus-visible:outline-brand-700" />
                         </div>
                         <Select id="directory-province" label="Provincia" value={provinceCode}
                             options={[{ label: "Todas", value: 0 }, ...provinces.map(item => ({ label: item.name, value: item.code }))]}
                             onChange={event => { setProvinceCode(Number(event.target.value)); setCantonCode(0); setLimit(pageSize); }}
-                            className="min-w-0 w-full bg-white text-sm" />
+                            className="min-w-0 w-full bg-surface text-sm" />
                         {province && <Select id="directory-canton" label="Cantón" value={cantonCode}
                             options={[{ label: "Todos", value: 0 }, ...province.cantons.map(([value, label]) => ({ value, label }))]}
                             onChange={event => { setCantonCode(Number(event.target.value)); setLimit(pageSize); }}
-                            className="min-w-0 w-full bg-white text-sm" />}
+                            className="min-w-0 w-full bg-surface text-sm" />}
                     </div>
                 </PanelSection>
 
                 <section aria-label="Resultados" aria-busy={!businesses && !error}>
                     {error && (
-                        <div ref={errorAlert} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4 text-sm text-danger-800">
+                        <div ref={errorAlert} role="alert" tabIndex={-1} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 text-sm text-danger-800">
                             <p>No se pudo cargar el directorio. {error}</p>
                             <button type="button" className={panelSecondary} onClick={() => { focusAfterRetry.current = true; setError(""); setBusinesses(null); setRetry(n => n + 1); requestAnimationFrame(() => loadStatus.current?.focus()); }}>Reintentar</button>
                         </div>
@@ -121,7 +121,7 @@ export default function ExplorePage() {
                                 {hasFilters && <button type="button" className={panelSecondary} onClick={clearFilters}>Limpiar filtros</button>}
                             </>} end={<p role="status" className="text-sm text-neutral-600">{count > shown ? `Mostrando ${shown} de ${count}` : hasFilters && count > 0 ? `${count} ${count === 1 ? "encontrado" : "encontrados"}` : ""}</p>} />
                             {count === 0 && (
-                                <div role="status" className="rounded-card border border-line bg-white p-7 text-center">
+                                <div role="status" className="rounded-card border border-line bg-surface p-7 text-center">
                                     <p className="font-semibold text-neutral-900">{hasFilters ? "No encontramos coincidencias." : "Todavía no hay resultados para mostrar."}</p>
                                     {hasFilters && <p className="mt-1 text-sm text-neutral-600">Prueba con otra palabra u otro lugar.</p>}
                                 </div>
@@ -137,7 +137,7 @@ export default function ExplorePage() {
                                                     {isCoverArt(business.coverArt) && <CoverArtIcon art={business.coverArt} className="absolute right-4 -bottom-4 size-20 -rotate-12 opacity-30" />}
                                                 </span>
                                                 <div className="flex flex-1 flex-col px-4 pb-4 sm:px-5">
-                                                    <span className="relative -mt-6 self-start rounded-2xl bg-white p-1"><BusinessIdentity name={business.name} color={business.coverColor} logo={logoUrl(business)} /></span>
+                                                    <span className="relative -mt-6 self-start rounded-2xl bg-surface p-1"><BusinessIdentity name={business.name} color={business.coverColor} logo={logoUrl(business)} /></span>
                                                     <h2 className="mt-2 text-lg leading-snug font-bold text-ink [overflow-wrap:anywhere]">{business.name}</h2>
                                                     {summary && <p className="mt-0.5 line-clamp-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">{summary}</p>}
                                                     {business.location && <p className="mt-2 flex items-start gap-1.5 text-sm text-neutral-600"><AppIcon name="location" className="mt-0.5 size-4 shrink-0 text-brand" />{business.location.canton}, {business.location.province}</p>}

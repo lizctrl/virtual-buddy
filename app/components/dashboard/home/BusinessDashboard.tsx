@@ -142,7 +142,7 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
         <PageActions><button ref={customize} type="button" disabled={!saved} aria-expanded={!!draft} aria-haspopup="dialog" className={panelSecondary} onClick={() => open("content")}><SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />Personalizar dashboard</button></PageActions>
         <p role="status" className="sr-only">{said}</p>
         <div className="@container min-w-0 space-y-[var(--home-gap,1.25rem)]" style={compact ? compactSizes : undefined}>
-            {loadError && !saved && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4 text-sm text-ink"><p>No se pudo cargar tu diseño, así que ves el original. {loadError}</p>
+            {loadError && !saved && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 text-sm text-ink"><p>No se pudo cargar tu diseño, así que ves el original. {loadError}</p>
                 <button type="button" className={panelSecondary} onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Reintentar</button></div>}
             <DashboardWelcomeBanner userName={user.name} name={business.name} logo={shownLogo} image={shownBanner} compact={compact}
                 fields={{ ...business, ...identity }} open={overview.data?.canAcceptBookings}
@@ -151,7 +151,7 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
                 onMove: (id, target) => setWidgets(moveItem(settings.widgets, id, target), `${widgetRegistry[id as WidgetId].name}: movida.`),
                 onSize: (id, size) => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, size } : widget), "Tamaño cambiado."),
                 onHide: id => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, visible: false } : widget), "Tarjeta oculta.")
-            } : undefined} /> : <div className="rounded-card border border-line bg-white p-5"><WidgetSkeleton lines={6} /></div>}
+            } : undefined} /> : <div className="rounded-card border border-line bg-surface p-5"><WidgetSkeleton lines={6} /></div>}
         </div>
         {draft && <DashboardCustomizer business={business} settings={draft.settings} identity={draft.identity} tab={tab} busy={busy} dirty={dirty} onTab={setTab}
             onSettings={change} onIdentity={next => { setDraft(current => current && { ...current, identity: { ...current.identity, ...next } }); }} onCancel={() => dirty ? setDiscarding(true) : close()} onSave={save} />}

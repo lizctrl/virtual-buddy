@@ -78,7 +78,7 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
         <p className="mb-6 text-sm text-neutral-500">{activationRequest ? "TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito." : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}</p>
         <form ref={form} onSubmit={handleSubmit} aria-busy={loading}
             onChange={() => { setDirty(true); setDiscarding(false); }}
-            className="rounded-xl border border-neutral-200 bg-white p-6">
+            className="rounded-xl border border-neutral-200 bg-surface p-6">
             <fieldset disabled={loading || discarding} className="flex min-w-0 flex-col gap-4">
                 <Input id="name" name="name" label="Nombre del negocio" maxLength={100} autoFocus={!!onCancel}
                     value={name} onChange={event => { setName(event.target.value); setErrors(previous => ({ ...previous, name: undefined })); }}

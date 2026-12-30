@@ -13,7 +13,7 @@ import PanelSection, { PublishedChip } from "./PanelSection";
 import { panelSecondary } from "./panel-styles";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
-const card = "min-w-0 rounded-card border border-line bg-white shadow-card";
+const card = "min-w-0 rounded-card border border-line bg-surface shadow-card";
 function PausedNotice() {
     return <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.</p>;
 }

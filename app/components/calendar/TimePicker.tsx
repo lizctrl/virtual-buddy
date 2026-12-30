@@ -4,7 +4,7 @@ import { useId } from "react";
 
 export const hourNames = Array.from({ length: 24 }, (_, hour) => `${hour % 12 || 12} ${hour < 12 ? "a. m." : "p. m."}`);
 const minutes = Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0"));
-const control = "min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-white px-3 text-sm tabular-nums text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60";
+const control = "min-h-11 w-full min-w-0 rounded-lg border border-neutral-500 bg-surface px-3 text-sm tabular-nums text-neutral-900 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60";
 
 /** Wall-clock input only. This component never decides whether a turn is free. */
 export default function TimePicker({ value, onChange, label, name, disabled, invalid, describedBy, required = true, allowEndOfDay = false }: {

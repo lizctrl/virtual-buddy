@@ -12,7 +12,7 @@ import { addRange, dayNames, durationText, weekTemplates, withBreak, type descri
 
 const tool = "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-semibold text-ink transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 disabled:opacity-50 disabled:hover:bg-transparent xl:min-h-9";
 const dangerTool = tool.replace("text-ink", "text-danger-700").replace("hover:bg-brand-50", "hover:bg-danger-50");
-const dayToggle = "h-11 min-w-0 flex-1 rounded-lg border border-line bg-white text-sm font-semibold text-neutral-700 transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white disabled:opacity-40 xl:h-9";
+const dayToggle = "h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface text-sm font-semibold text-neutral-700 transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand disabled:opacity-40 xl:h-9";
 type Days = Record<string, Hours[]>;
 
 function Tool({ icon, danger, children, ...props }: { icon: AppIconName; danger?: boolean; children: ReactNode; disabled?: boolean; onClick: () => void; "aria-expanded"?: boolean; "aria-describedby"?: string }) {
@@ -76,7 +76,7 @@ export default function WeekInspector({ week, days, duration, selection, time, t
             {openDays.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>}
     </DayChooser>;
 
-    return <aside aria-labelledby={titleId} className="week-inspector sticky z-[15] min-w-0 rounded-xl border border-line bg-white text-sm text-ink max-xl:shadow-bar"
+    return <aside aria-labelledby={titleId} className="week-inspector sticky z-[15] min-w-0 rounded-xl border border-line bg-surface text-sm text-ink max-xl:shadow-bar"
         onKeyDown={event => { if (event.key === "Escape" && selection) { event.preventDefault(); act(() => onSelect(null)); } }}>
         <div className="flex min-h-12 items-center gap-2 px-4 xl:pt-2">
             <div className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ export default function WeekInspector({ week, days, duration, selection, time, t
                     <Tool icon="break" disabled={!Object.keys(breaks).length} onClick={() => act(() => onChange(breaks, null))}>Agregar descanso a todos</Tool>
                     <Tool icon="calendar" aria-expanded={shown === "template"} onClick={() => toggle("template")}>Usar plantilla</Tool>
                     {shown === "template" && <div data-panel role="group" aria-label="Plantillas" className="my-2 scroll-mb-32 space-y-1 rounded-xl bg-brand-50 p-2">
-                        {weekTemplates.map(template => <button key={template.name} type="button" className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-700" onClick={() => act(() => onTemplate(template.days))}>
+                        {weekTemplates.map(template => <button key={template.name} type="button" className="block min-h-11 w-full rounded-lg px-2 py-1.5 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-brand-700" onClick={() => act(() => onTemplate(template.days))}>
                             <span className="block font-semibold">{template.name}</span><span className="block text-xs text-neutral-600">{template.detail}</span></button>)}
                         <p className="px-2 py-1 text-xs text-neutral-600">Reemplaza las horas marcadas. Se publica al guardar.</p>
                     </div>}

@@ -28,7 +28,7 @@ export function ChatSample() {
     return <Phone label="mensajes entre un cliente y un negocio, de 9:02 a. m. a 2:38 p. m., y la cita aún sin confirmar.">
         <p className="mt-3 flex items-center gap-2.5 border-b border-line pb-3 font-semibold"><span className="flex size-8 items-center justify-center rounded-full bg-neutral-200 text-xs">LM</span>Laura Mena</p>
         <div className="mt-3 flex flex-1 flex-col justify-between">
-            {chat.map(([client, time, text], index) => <p key={time} style={step(index)} className={`${client ? styles.fromLeft : styles.fromRight} w-fit max-w-[88%] rounded-2xl px-3.5 py-2 ${index === 2 || index === 3 ? "max-md:hidden" : ""} ${client ? "rounded-bl-sm border border-line bg-white" : "ml-auto rounded-br-sm bg-neutral-200"}`}>{text}<span className="mt-0.5 block text-right text-xs text-neutral-700">{time}</span></p>)}
+            {chat.map(([client, time, text], index) => <p key={time} style={step(index)} className={`${client ? styles.fromLeft : styles.fromRight} w-fit max-w-[88%] rounded-2xl px-3.5 py-2 ${index === 2 || index === 3 ? "max-md:hidden" : ""} ${client ? "rounded-bl-sm border border-line bg-surface" : "ml-auto rounded-br-sm bg-neutral-200"}`}>{text}<span className="mt-0.5 block text-right text-xs text-neutral-700">{time}</span></p>)}
         </div>
     </Phone>;
 }
@@ -37,9 +37,9 @@ export function BookedSample() {
     return <Phone label="la misma cita, elegida y confirmada en la app.">
         <p className="mt-3 flex items-center gap-2.5 border-b border-line pb-3 font-semibold"><span className="flex size-8 items-center justify-center rounded-full text-xs text-white" style={{ backgroundColor: coverHex("terracota") }}>EA</span>Estudio Aurora</p>
         <div className="mt-4 space-y-2.5">
-            {[["Servicio", "Corte clásico"], ["Día", "Jueves 14"], ["Hora", "10:30 a. m."]].map(([label, value], index) => <p key={label} style={step(index)} className={`${styles.booked} flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3.5 max-md:py-2.5`}><span className="text-muted">{label}</span><strong className="text-base">{value}</strong></p>)}
+            {[["Servicio", "Corte clásico"], ["Día", "Jueves 14"], ["Hora", "10:30 a. m."]].map(([label, value], index) => <p key={label} style={step(index)} className={`${styles.booked} flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 max-md:py-2.5`}><span className="text-muted">{label}</span><strong className="text-base">{value}</strong></p>)}
         </div>
-        <p className={`${styles.confirmed} mt-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl bg-success text-xl font-bold text-white`}><span className="flex size-16 items-center justify-center rounded-full bg-white text-success"><AppIcon name="success" className="size-9" /></span>Cita confirmada</p>
+        <p className={`${styles.confirmed} mt-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl bg-success text-xl font-bold text-on-brand`}><span className="flex size-16 items-center justify-center rounded-full bg-surface text-success"><AppIcon name="success" className="size-9" /></span>Cita confirmada</p>
     </Phone>;
 }
 
@@ -47,9 +47,9 @@ const found: [CoverArt, CoverColor, string, string][] = [["barberia", "terracota
 
 export function ExploreSample() {
     return <Sample label="la búsqueda de negocios por nombre y lugar, con tres resultados.">
-        <p className="flex items-center gap-2.5 rounded-xl border border-line bg-white px-4 py-3 text-sm text-muted shadow-card"><AppIcon name="explore" className="size-4.5 text-brand-700" />Busca un negocio o un servicio</p>
+        <p className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted shadow-card"><AppIcon name="explore" className="size-4.5 text-brand-700" />Busca un negocio o un servicio</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            {found.map(([art, color, name, place], index) => <div key={name} className="flex items-center gap-3 overflow-clip rounded-xl border border-line bg-white text-ink sm:block">
+            {found.map(([art, color, name, place], index) => <div key={name} className="flex items-center gap-3 overflow-clip rounded-xl border border-line bg-surface text-ink sm:block">
                 <span className={`relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden text-white sm:h-18 sm:w-full ${styles.uncover}`} style={{ ...step(index), backgroundColor: coverHex(color) }}><CoverArtIcon art={art} className="size-9" /></span>
                 <p className="min-w-0 text-xs text-muted sm:p-3"><strong className="block text-sm text-ink">{name}</strong>{place}</p>
             </div>)}
@@ -64,22 +64,22 @@ export function HoursSample() {
     return <Sample label="una semana con las mañanas, tardes y noches en que atiende el negocio.">
         <div className="grid grid-cols-[auto_repeat(6,minmax(0,1fr))] items-center gap-1.5 text-center text-xs font-semibold text-neutral-700">
             <span />{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map(day => <span key={day}>{day}</span>)}
-            {open.flatMap((row, part) => [<span key={part} className="pr-1 text-left">{["Mañana", "Tarde", "Noche"][part]}</span>, ...row.map((on, day) => <span key={`${part}-${day}`} style={step(day + part)} className={`${on ? styles.fill : ""} flex h-11 items-center justify-center rounded-lg ${on ? "bg-success-200 text-success-800" : "border border-dashed border-neutral-300 bg-white"}`}>{on ? <AppIcon name="success" className="size-4" /> : null}</span>)])}
+            {open.flatMap((row, part) => [<span key={part} className="pr-1 text-left">{["Mañana", "Tarde", "Noche"][part]}</span>, ...row.map((on, day) => <span key={`${part}-${day}`} style={step(day + part)} className={`${on ? styles.fill : ""} flex h-11 items-center justify-center rounded-lg ${on ? "bg-success-200 text-success-800" : "border border-dashed border-neutral-300 bg-surface"}`}>{on ? <AppIcon name="success" className="size-4" /> : null}</span>)])}
         </div>
     </Sample>;
 }
 
 export function SeatsSample() {
-    return <Sample label="una clase de doce cupos con nueve ocupados." className="rounded-xl border border-line bg-white p-4 text-ink shadow-card">
+    return <Sample label="una clase de doce cupos con nueve ocupados." className="rounded-xl border border-line bg-surface p-4 text-ink shadow-card">
         <p className="flex justify-between gap-2 text-sm"><strong>Clase funcional</strong><span className="text-muted">9 de 12</span></p>
         <div className="mt-3 grid grid-cols-6 gap-2">
-            {Array.from({ length: 12 }, (_, index) => <span key={index} style={step(index % 6)} className={`${index < 9 ? styles.fill : ""} mx-auto flex size-9 items-center max-[360px]:size-7 justify-center rounded-full ${index < 9 ? "bg-brand text-white" : "border-2 border-dashed border-neutral-300"}`}>{index < 9 && <AppIcon name="profile" className="size-4" />}</span>)}
+            {Array.from({ length: 12 }, (_, index) => <span key={index} style={step(index % 6)} className={`${index < 9 ? styles.fill : ""} mx-auto flex size-9 items-center max-[360px]:size-7 justify-center rounded-full ${index < 9 ? "bg-brand text-on-brand" : "border-2 border-dashed border-neutral-300"}`}>{index < 9 && <AppIcon name="profile" className="size-4" />}</span>)}
         </div>
     </Sample>;
 }
 
 export function CalendarSample() {
-    return <Sample label="la cita dentro del calendario personal del cliente." className="overflow-clip rounded-xl border border-line bg-white text-ink shadow-card">
+    return <Sample label="la cita dentro del calendario personal del cliente." className="overflow-clip rounded-xl border border-line bg-surface text-ink shadow-card">
         <p className="border-b border-line px-4 py-2.5 text-sm font-bold">Jueves 14</p>
         <div className="space-y-2 p-4 text-xs">
             <p className="rounded-lg bg-neutral-100 px-3 py-2 text-neutral-700">9:00 · Reunión</p>
@@ -91,7 +91,7 @@ export function CalendarSample() {
 const clients: [string, number][] = [["Laura Mena", 4], ["Diego Rojas", 3], ["Mariana Solís", 2]];
 
 export function ClientsSample() {
-    return <Sample label="tres clientes con la cantidad de citas de cada uno." className="rounded-xl border border-line bg-white px-4 py-2 text-sm text-ink shadow-card">
+    return <Sample label="tres clientes con la cantidad de citas de cada uno." className="rounded-xl border border-line bg-surface px-4 py-2 text-sm text-ink shadow-card">
         {clients.map(([name, total], index) => <p key={name} style={step(index)} className={`${styles.pop} flex items-center gap-3 border-b border-line py-2 last:border-0`}><span className="flex size-8 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-deep">{name.split(" ").map(word => word[0]).join("")}</span><strong className="flex-1">{name}</strong><span className="text-xs text-muted">{total} citas</span></p>)}
     </Sample>;
 }

@@ -99,7 +99,7 @@ Tokens en `app/globals.css`: tinta #182033, auxiliar #58677e, línea #e7eaf1,
 selección #eef2ff, radio de control .75rem, tarjeta1.25rem, sombra3% y unidad
 base .25rem. Inter es la fuente efectiva; AppIcon centraliza los iconos Lucide.
 Espaciado: múltiplos de4px; títulos de página24–30px y encabezados de sección
-18–20px. No hay tema oscuro. Button comparte marca, bordes y alturas de44px;
+18–20px. Tema oscuro: ver «Apariencia». Button comparte marca, bordes y alturas de44px;
 Input/Select conservan etiquetas y errores conectados, sin variantes duplicadas.
 Calendario conserva sus componentes y estados pastel. Diálogos existentes
 conservan Escape, foco y confirmación destructiva contextual.
@@ -206,3 +206,15 @@ Los valores viven en `app/globals.css`; esta sección sustituye cualquier color 
 - Banner brand-strong de unos 185px con saludo, buscador e ilustración decorativa solo desde 1280px. Es el único encabezado de página con fondo de color, además de la portada del negocio.
 - Temas en tarjetas blancas; el color va solo en el icono. Preguntas en una sola superficie con separadores, sobre `details` nativo.
 - Al buscar, los resultados reemplazan temas y preguntas. Contacto y recursos: columna de 19.5rem desde 1280px y debajo en pantallas menores.
+
+## Apariencia: Claro, Oscuro y Sistema (2026-12-29)
+
+- Los valores de los dos temas viven solo en `app/globals.css`: `:root, [data-theme="light"]` y `[data-theme="dark"]`. Un color nuevo se define en los dos (`tests/theme.test.ts` lo exige y mide el contraste).
+- Un componente usa los mismos nombres en ambos temas y nunca pregunta cuál está activo:
+  - Fondos: `bg-canvas` (página), `bg-surface` (tarjeta, campo), `bg-raised` (menú, ventana, cajón), `bg-neutral-50/100` (hover), `bg-overlay/…` (velo).
+  - Texto: `text-ink`, `text-muted`. Sobre un color sólido (`bg-brand`, `bg-danger`…), `text-on-brand`.
+  - Lo apagado (otro mes, día cerrado) usa `bg-canvas`, no `neutral-50`.
+- No usar `bg-white` ni `text-white`, salvo sobre lo que no cambia con el tema: color, logo y banner del negocio, y paneles siempre oscuros.
+- En oscuro las escalas se invierten: 50 es el fondo más suave y 900 el texto más fuerte.
+- Una zona sobre una foto clara fija `data-theme="light"` (portada). Las miniaturas de Apariencia usan el mismo recurso.
+- El acento personal de Inicio se recalcula para cada tema en `accentTokens(color, dark)`; el elegido no cambia.

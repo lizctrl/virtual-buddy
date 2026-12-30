@@ -101,7 +101,7 @@ export default function BookingCalendar({ slots, day, value, onDayChange, onChan
                         aria-label={`${dayLabel.format(date)}, ${available ? "con horarios" : "sin horarios"}`} onClick={() => key !== day && onDayChange(key)}
                         className="group/day flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-neutral-500 focus-visible:outline-2 focus-visible:outline-brand-700 enabled:text-ink">
                         <span aria-hidden="true" className="text-xs font-medium text-neutral-600">{weekdayLetter.format(date)}</span>
-                        <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-base ${key === day ? "bg-brand-700 font-semibold text-white" : available ? "font-semibold group-hover/day:bg-brand-100" : ""}`}>{date.getUTCDate()}</span>
+                        <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-base ${key === day ? "bg-brand-700 font-semibold text-on-brand" : available ? "font-semibold group-hover/day:bg-brand-100" : ""}`}>{date.getUTCDate()}</span>
                         <span aria-hidden="true" className={`size-1 rounded-full ${available ? "bg-brand" : ""}`} />
                     </button>;
                 })}

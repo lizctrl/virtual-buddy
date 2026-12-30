@@ -97,7 +97,7 @@ export default function DayScene({ children }: { children: ReactNode }) {
 
     const lights = Array.from({ length: LIGHTS }, (_, index) => <span key={index} className={`${styles.light} ${styles[`light${index + 1}`]}`} style={{ "--k": index } as CSSProperties} />);
 
-    return <section ref={root} aria-labelledby="home-title" data-stage={stage} className={styles.root}>
+    return <section ref={root} aria-labelledby="home-title" data-theme="light" data-stage={stage} className={styles.root}>
         <div className={styles.pin}>
             <div aria-hidden="true" className={styles.stage}>
                 {lights}

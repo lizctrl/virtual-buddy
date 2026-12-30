@@ -39,7 +39,7 @@ export default function Input({
                     type={isPassword && passwordVisible ? "text" : type}
                     id={fieldId}
                     className={`
-                        min-h-(--app-control) w-full bg-white text-neutral-900
+                        min-h-(--app-control) w-full bg-surface text-neutral-900
                         border
                         rounded-control
                         px-3

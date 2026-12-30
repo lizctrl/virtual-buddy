@@ -99,7 +99,7 @@ export default function AdminPage() {
         confirm({ action: "activate", ...(kind === "request" ? { requestId: Number(id) } : { businessId: Number(id) }), paymentId, planId: number(form, "planId"), periodStart, periodEnd }, "¿Activar este negocio?", `${target}: se usará el pago de ${paid ? money(paid.currency, paid.amount) : `#${paymentId}`} y podrá recibir citas nuevas. Período: ${formatDate(periodStart)} al ${formatDate(periodEnd)}`);
     }
 
-    if (failure?.denied) return <section aria-labelledby="admin-denied" className="mx-auto max-w-lg rounded-card border border-line bg-white p-6 text-center shadow-card">
+    if (failure?.denied) return <section aria-labelledby="admin-denied" className="mx-auto max-w-lg rounded-card border border-line bg-surface p-6 text-center shadow-card">
         <AlertIcon look="warning" small />
         <h1 id="admin-denied" className="mt-4 text-2xl font-bold text-ink">Acceso restringido</h1>
         <p role="alert" className="mt-2 text-base text-neutral-700">Solo puede entrar quien administra Virtual Buddy. {failure.message}</p>
