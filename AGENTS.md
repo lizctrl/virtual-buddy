@@ -865,3 +865,10 @@ Solicitud directa PO: rama independiente codex/uxui-teal-redesign y checkout ais
 
 - El tamaño compacto del panel depende del puntero, no solo del ancho: un iPad horizontal mide más de 1024 px y se toca con el dedo. Para compactar un control usar `lg:pointer-fine:min-h-9`, no `lg:min-h-9`; `--app-control` ya lo hace. Con `pointer: coarse` los campos usan 16 px para que Safari no acerque la pantalla.
 - Revisado con WebKit y pantalla táctil simulada, sin guardar datos: 744, 820 y 1024 en vertical; 1133, 1180 y 1366 en horizontal, y 507 (pantalla dividida). Sin desbordes. Falta un iPad real. Las horas de la semana en «Bloquear tiempo» miden 26 px de alto en todos los tamaños.
+
+### Inicio de sesión ilustrado — 2026-12-29
+
+- `/login` usa `LoginShell` (diseño pedido por la propietaria con una imagen). Registro y contraseña siguen en `AuthShell`.
+- El panel petróleo es igual en claro y oscuro: fija `data-theme="dark"` y sus colores en `login.module.css`. No poner colores sueltos en los campos o avisos.
+- `LoginIllustration` es un SVG propio y decorativo, sin textos ni datos. Desde 768 px se ve a la izquierda del formulario; en celular queda solo el formulario.
+- `Input` acepta `icon` y `labelHidden`: la etiqueta sigue existiendo para lectores de pantalla.

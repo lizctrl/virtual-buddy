@@ -2,17 +2,22 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { t } from "@/app/lib/i18n";
-import { useId, useState, InputHTMLAttributes, Ref } from "react";
+import { useId, useState, InputHTMLAttributes, ReactNode, Ref } from "react";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
     label?: string;
     error?: string;
+    /** El nombre lo leen los lectores de pantalla; a la vista queda el icono con el texto de ejemplo. */
+    labelHidden?: boolean;
+    icon?: ReactNode;
     ref?: Ref<HTMLInputElement>;
 }
 
 export default function Input({
     label,
     error,
+    labelHidden = false,
+    icon,
     id,
     className = "",
     type,
@@ -29,13 +34,14 @@ export default function Input({
             {label && (
                 <label
                     htmlFor={fieldId}
-                    className="text-label font-medium text-neutral-700"
+                    className={labelHidden ? "sr-only" : "text-label font-medium text-neutral-700"}
                 >
                     {label}
                 </label>
             )}
 
             <div className="relative min-w-0">
+                {icon && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-1 grid w-14 place-items-center">{icon}</span>}
                 <input
                     type={isPassword && passwordVisible ? "text" : type}
                     id={fieldId}
