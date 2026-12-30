@@ -21,7 +21,7 @@ afterEach(cleanup);
 describe('Owner P0 dashboards with simulated transport',()=>{
  it('shows server totals beyond 100 and transparent automation coverage',async()=>{
   render(createElement(OwnerHome,{businessId:7,section:'statistics'}));
-  await screen.findByText('321');expect(screen.getByText('66.7%')).toBeTruthy();expect(screen.getByRole('list',{name:'Por dónde llegaron'}).textContent).toBe('WhatsApp4Virtual Buddy2Sin origen indicado315');expect(screen.getByText('20')).toBeTruthy();expect(screen.getByText('No hay precios ni moneda.')).toBeTruthy();
+  await screen.findByText('321');expect(screen.getByText('66.7%')).toBeTruthy();expect(screen.getByRole('list',{name:'Por dónde llegaron'}).textContent).toBe('WhatsApp4Virtual Buddy2Sin origen indicado315');expect(screen.getByText('Sin contar 20 antiguas')).toBeTruthy();expect(screen.getByText('No hay precios ni moneda.')).toBeTruthy();
  });
  it('keeps an expired subscription distinct from a live one and preserves the support action',async()=>{
   vi.mocked(apiGet).mockResolvedValue(ok({...data,business:{...data.business,pilotAccess:false},canAcceptBookings:false,subscription:{id:1,businessId:7,planId:2,amount:'100.00',currency:'CRC',intervalMonths:1,status:'ACTIVE',periodStart:'2026-01-01T06:00:00Z',periodEnd:'2026-02-01T06:00:00Z'}}));

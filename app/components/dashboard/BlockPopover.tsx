@@ -7,6 +7,7 @@ import type { Range } from "@/app/lib/block-ranges";
 import { parseDay } from "@/app/lib/calendar";
 import { dayMinutes, dayOf, durationText, minuteOf, wallOf, wallText } from "./block-selection";
 import { panelPrimary, panelSecondary } from "./panel-styles";
+import { dateFormat, t } from "@/app/lib/i18n";
 import { field } from "./schedule-controls";
 
 /** Panel pequeño junto a lo elegido; en el celular sube desde abajo. No bloquea el calendario. */
@@ -39,14 +40,14 @@ export default function BlockPopover({ title, anchor, onClose, children }: { tit
             className="detail-in fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] space-y-3 overflow-y-auto rounded-t-2xl border border-line bg-raised p-4 text-sm text-ink shadow-popover focus:outline-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:w-80 sm:rounded-xl">
             <div className="flex items-start justify-between gap-2">
                 <h4 id={titleId} className="min-w-0 pt-2 text-base font-semibold break-words first-letter:uppercase">{title}</h4>
-                <button type="button" aria-label="Cerrar" title="Cerrar" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 sm:size-9"><AppIcon name="close" className="size-5" /></button>
+                <button type="button" aria-label={t("Cerrar")} title={t("Cerrar")} onClick={close} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 sm:size-9"><AppIcon name="close" className="size-5" /></button>
             </div>
             {children}
         </div>
     </>;
 }
 
-const fullDate = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const fullDate = dateFormat({ weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** La fecha en palabras; al tocarla se abre un calendario pequeño. */
 function DateField({ label, value, min, onChange }: { label: string; value: string; min: string; onChange: (day: string) => void }) {
@@ -66,9 +67,9 @@ function DateField({ label, value, min, onChange }: { label: string; value: stri
 export function DatesForm({ day, today, onAdd }: { day: string; today: string; onAdd: (range: Range) => void }) {
     const [dates, setDates] = useState({ first: day, last: day });
     return <form className="space-y-3" onSubmit={event => { event.preventDefault(); onAdd({ start: wallOf(dates.first), end: wallOf(dates.last, dayMinutes) }); }}>
-        <DateField label="Primer día" value={dates.first} min={today} onChange={first => setDates({ first, last: dates.last < first ? first : dates.last })} />
-        <DateField label="Último día" value={dates.last} min={dates.first} onChange={last => setDates({ ...dates, last })} />
-        <button className={`${panelPrimary} w-full`}>Seleccionar días</button>
+        <DateField label={t("Primer día")} value={dates.first} min={today} onChange={first => setDates({ first, last: dates.last < first ? first : dates.last })} />
+        <DateField label={t("Último día")} value={dates.last} min={dates.first} onChange={last => setDates({ ...dates, last })} />
+        <button className={`${panelPrimary} w-full`}>{t("Seleccionar días")}</button>
     </form>;
 }
 
@@ -79,15 +80,15 @@ export function TimesForm({ range, limit, onChange }: { range: Range; limit: num
     const errorId = useId();
     const parse = (time: string) => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
     const day = dayOf(range.start), start = wallOf(day, parse(times.start)), end = wallOf(day, parse(times.end) || (times.end === "00:00" ? dayMinutes : NaN));
-    const error = !(end > start) ? "El final debe ser después del inicio." : end <= limit ? "Ese tiempo ya pasó." : "";
+    const error = !(end > start) ? t("El final debe ser después del inicio.") : end <= limit ? t("Ese tiempo ya pasó.") : "";
     const changed = start !== range.start || end !== range.end;
     return <form noValidate onSubmit={event => { event.preventDefault(); if (!error) onChange({ start, end }); }}>
         <div className="grid grid-cols-2 gap-3">
-            {([["Desde", "start"], ["Hasta", "end"]] as const).map(([label, key]) => <label key={key} className="min-w-0 font-semibold">{label}
+            {([[t("Desde"), "start"], [t("Hasta"), "end"]] as const).map(([label, key]) => <label key={key} className="min-w-0 font-semibold">{label}
                 <input type="time" className={`${field} mt-1.5 min-h-11 font-normal`} value={times[key]} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={event => setTimes({ ...times, [key]: event.target.value })} /></label>)}
         </div>
-        {error ? <p id={errorId} role="alert" className="mt-2 text-danger-800">{error}</p> : <p className="mt-2 text-neutral-600">Duración: {durationText(end - start)}</p>}
-        {changed && <button className={`${panelSecondary} mt-2 w-full`} disabled={Boolean(error)}>Aplicar horas</button>}
+        {error ? <p id={errorId} role="alert" className="mt-2 text-danger-800">{error}</p> : <p className="mt-2 text-neutral-600">{t("Duración:")} {durationText(end - start)}</p>}
+        {changed && <button className={`${panelSecondary} mt-2 w-full`} disabled={Boolean(error)}>{t("Aplicar horas")}</button>}
     </form>;
 }
 

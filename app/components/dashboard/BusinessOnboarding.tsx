@@ -10,6 +10,7 @@ import { apiPost } from "@/app/lib/api/client";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
 import { LocationFields } from "./BusinessLocation";
 import { businessCreateFields } from "./business-create-form";
+import { t } from "@/app/lib/i18n";
 import { panelSecondary } from "./panel-styles";
 
 export default function BusinessOnboarding({ onCreated, onCancel, activationRequest = false, onRequested }: {
@@ -51,21 +52,21 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
         setLoading(true);
         try {
             if (activationRequest) {
-                const result = await runRequest({ busy: "Enviando solicitud…", failed: "No pudimos enviar tu solicitud", request: () => apiPost("/api/v1/commerce", fields.data) });
+                const result = await runRequest({ busy: t("Enviando solicitud…"), failed: t("No pudimos enviar tu solicitud"), request: () => apiPost("/api/v1/commerce", fields.data) });
                 if (!result.ok) return;
                 setDirty(false);
                 onRequested?.();
                 return;
             }
-            const result = await runRequest({ busy: "Creando negocio…", failed: "No pudimos crear el negocio", request: () => apiPost<{ business: OwnedBusiness }>("/api/v1/business", fields.data) });
+            const result = await runRequest({ busy: t("Creando negocio…"), failed: t("No pudimos crear el negocio"), request: () => apiPost<{ business: OwnedBusiness }>("/api/v1/business", fields.data) });
             if (!result.ok) return;
             const created = result.data?.business;
             if (!created) {
-                await showWarning({ title: "No pudimos confirmar tu negocio", text: "Es posible que ya se haya creado. Revisa el panel antes de volver a intentarlo." });
+                await showWarning({ title: t("No pudimos confirmar tu negocio"), text: t("Es posible que ya se haya creado. Revisa el panel antes de volver a intentarlo.") });
                 return;
             }
             setDirty(false);
-            await showSuccess({ title: "¡Negocio creado correctamente!", details: [["Negocio", created.name]] });
+            await showSuccess({ title: t("¡Negocio creado correctamente!"), details: [[t("Negocio"), created.name]] });
             onCreated?.(created);
         } finally {
             submitting.current = false;
@@ -74,29 +75,29 @@ export default function BusinessOnboarding({ onCreated, onCancel, activationRequ
     }
 
     return <div className="mx-auto max-w-lg">
-        <h1 className="page-title mb-2">{activationRequest ? "Solicita activar tu negocio" : onCancel ? "Nuevo negocio" : "Crea tu negocio"}</h1>
-        <p className="mb-6 text-sm text-neutral-500">{activationRequest ? "TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito." : "Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios."}</p>
+        <h1 className="page-title mb-2">{activationRequest ? t("Solicita activar tu negocio") : onCancel ? t("Nuevo negocio") : t("Crea tu negocio")}</h1>
+        <p className="mb-6 text-sm text-neutral-500">{activationRequest ? t("TI revisará tu solicitud y verificará el pago antes de autorizar tu negocio y activar la suscripción. Reservar como cliente sigue siendo gratuito.") : t("Empieza por crear tu negocio. Después podrás agregar catálogos, servicios y horarios.")}</p>
         <form ref={form} onSubmit={handleSubmit} aria-busy={loading}
             onChange={() => { setDirty(true); setDiscarding(false); }}
             className="rounded-xl border border-neutral-200 bg-surface p-6">
             <fieldset disabled={loading || discarding} className="flex min-w-0 flex-col gap-4">
-                <Input id="name" name="name" label="Nombre del negocio" maxLength={100} autoFocus={!!onCancel}
+                <Input id="name" name="name" label={t("Nombre del negocio")} maxLength={100} autoFocus={!!onCancel}
                     value={name} onChange={event => { setName(event.target.value); setErrors(previous => ({ ...previous, name: undefined })); }}
                     error={errors.name} required className="w-full min-w-0" />
-                <Input id="description" name="description" label="Descripción" maxLength={1000}
+                <Input id="description" name="description" label={t("Descripción")} maxLength={1000}
                     value={description} onChange={event => { setDescription(event.target.value); setErrors(previous => ({ ...previous, description: undefined })); }}
                     error={errors.description} required className="w-full min-w-0" />
-                <p className="text-xs text-neutral-600">El nombre, la descripción y la ubicación se muestran públicamente. Evita incluir datos privados.</p>
+                <p className="text-xs text-neutral-600">{t("El nombre, la descripción y la ubicación se muestran públicamente. Evita incluir datos privados.")}</p>
                 <LocationFields />
                 {errors.cantonCode && <p role="alert" className="text-sm text-danger-800">{errors.cantonCode}</p>}
-                <Button type="submit" disabled={discarding}>{loading ? (activationRequest ? "Enviando…" : "Creando…") : activationRequest ? "Enviar solicitud" : "Crear negocio"}</Button>
+                <Button type="submit" disabled={discarding}>{loading ? (activationRequest ? t("Enviando…") : t("Creando…")) : activationRequest ? t("Enviar solicitud") : t("Crear negocio")}</Button>
                 {onCancel ? <button ref={cancel} type="button" className={panelSecondary}
-                    onClick={() => { if (dirty) setDiscarding(true); else onCancel(); }}>Cancelar</button>
-                    : <p className="text-center text-sm text-neutral-500">¿Solo quieres reservar servicios? <Link href="/explore" className="font-medium text-brand-600 hover:underline">Explora como cliente</Link></p>}
+                    onClick={() => { if (dirty) setDiscarding(true); else onCancel(); }}>{t("Cancelar")}</button>
+                    : <p className="text-center text-sm text-neutral-500">{t("¿Solo quieres reservar servicios?")} <Link href="/explore" className="font-medium text-brand-600 hover:underline">{t("Explora como cliente")}</Link></p>}
             </fieldset>
             {discarding && <DiscardDraftDialog
-                question="¿Descartar los datos del nuevo negocio?"
-                description="Aún no se han guardado. Si sales, tendrás que escribirlos de nuevo."
+                question={t("¿Descartar los datos del nuevo negocio?")}
+                description={t("Aún no se han guardado. Si sales, tendrás que escribirlos de nuevo.")}
                 onKeep={continueEditing} onDiscard={() => onCancel?.()} />}
         </form>
     </div>;

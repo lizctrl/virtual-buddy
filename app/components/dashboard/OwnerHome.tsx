@@ -11,11 +11,12 @@ import AppIcon from "@/app/components/ui/AppIcon";
 import { displayMoney } from "@/app/lib/service-pricing";
 import PanelSection, { PublishedChip } from "./PanelSection";
 import { panelSecondary } from "./panel-styles";
+import { t } from "@/app/lib/i18n";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 
 const card = "min-w-0 rounded-card border border-line bg-surface shadow-card";
 function PausedNotice() {
-    return <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.</p>;
+    return <p role="status" className="rounded-xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-950">{t("No se admiten nuevas reservas. Tu historial y las citas existentes se conservan; puedes consultar tu agenda y cancelar una reserva si corresponde.")}</p>;
 }
 
 /** Estadísticas y Suscripción. Inicio está en home/BusinessDashboard. */
@@ -50,13 +51,13 @@ export default function OwnerHome({ businessId, section }: {
         return <div className="space-y-4">{now && !now.canAcceptBookings && <PausedNotice />}
             <OwnerStatistics insights={insights} now={now} data={current?.data} error={current?.error} period={{ from, until }} onPeriod={setPeriod} onRetry={reload} /></div>;
     }
-    if (!current?.data) return <div className={`${card} p-5`}><RequestFeedback loading="Consultando tu negocio…" error={current?.error} onRetry={reload} /></div>;
+    if (!current?.data) return <div className={`${card} p-5`}><RequestFeedback loading={t("Consultando tu negocio…")} error={current?.error} onRetry={reload} /></div>;
     const data = current.data;
     // Un estado ACTIVE también puede pertenecer a un período futuro o vencido.
-    const subscriptionStatus = data.business.pilotAccess ? "En etapa de prueba" : !data.subscription ? "Sin suscripción"
+    const subscriptionStatus = data.business.pilotAccess ? t("En etapa de prueba") : !data.subscription ? t("Sin suscripción")
         : data.subscription.status === "ACTIVE" && !data.canAcceptBookings
-            ? +new Date(data.subscription.periodStart) > +new Date() ? "Aún no vigente" : +new Date(data.subscription.periodEnd) <= +new Date() ? "Vencida" : "No disponible"
-            : ({ ACTIVE: "Activa", SUSPENDED: "Suspendida", CANCELLED: "Cancelada" }[data.subscription.status] ?? data.subscription.status);
+            ? +new Date(data.subscription.periodStart) > +new Date() ? t("Aún no vigente") : +new Date(data.subscription.periodEnd) <= +new Date() ? t("Vencida") : t("No disponible")
+            : ({ ACTIVE: t("Activa"), SUSPENDED: t("Suspendida"), CANCELLED: t("Cancelada") }[data.subscription.status] ?? data.subscription.status);
 
     const paused = !data.canAcceptBookings && <PausedNotice />;
 
@@ -64,14 +65,14 @@ export default function OwnerHome({ businessId, section }: {
     return <div className="min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]">
         {paused}
         <PanelSection id="subscription-title" icon="subscription" tone={business.pilotAccess ? "petrol" : data.canAcceptBookings ? "green" : "sand"} title={subscriptionStatus} text={business.name}
-            aside={<PublishedChip on={data.canAcceptBookings} yes="Recibe reservas" no="Reservas en pausa" />}>
+            aside={<PublishedChip on={data.canAcceptBookings} yes={t("Recibe reservas")} no={t("Reservas en pausa")} />}>
             {subscription ? <dl className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">{subscription.intervalMonths === 1 ? "Cada mes" : `Cada ${subscription.intervalMonths} meses`}</dt><dd className="mb-0.5 text-2xl font-bold tracking-tight text-ink tabular-nums">{displayMoney(subscription.amount, subscription.currency)}</dd></div>
-                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">Vencimiento</dt><dd className="mb-0.5 text-lg font-bold text-ink">{formatAppointment(subscription.periodEnd)}</dd></div>
-            </dl> : <p className="text-sm text-neutral-700">{business.pilotAccess ? "Tu negocio está en etapa de prueba hasta que el equipo de Virtual Buddy lo revise. Todavía no tiene plan ni precio." : "El equipo de Virtual Buddy activa tu plan cuando confirma el pago."}</p>}
+                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">{subscription.intervalMonths === 1 ? t("Cada mes") : t("Cada {intervalMonths} meses", { intervalMonths: subscription.intervalMonths })}</dt><dd className="mb-0.5 text-2xl font-bold tracking-tight text-ink tabular-nums">{displayMoney(subscription.amount, subscription.currency)}</dd></div>
+                <div className="flex flex-col-reverse justify-end"><dt className="text-sm text-neutral-600">{t("Vencimiento")}</dt><dd className="mb-0.5 text-lg font-bold text-ink">{formatAppointment(subscription.periodEnd)}</dd></div>
+            </dl> : <p className="text-sm text-neutral-700">{business.pilotAccess ? t("Tu negocio está en etapa de prueba hasta que el equipo de Virtual Buddy lo revise. Todavía no tiene plan ni precio.") : t("El equipo de Virtual Buddy activa tu plan cuando confirma el pago.")}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
-                <p className="text-sm text-neutral-600">¿Tienes dudas sobre tu plan?</p>
-                <Link href="/help" className={panelSecondary}><AppIcon name="help" className="size-4 shrink-0" />Contactar con soporte</Link>
+                <p className="text-sm text-neutral-600">{t("¿Tienes dudas sobre tu plan?")}</p>
+                <Link href="/help" className={panelSecondary}><AppIcon name="help" className="size-4 shrink-0" />{t("Contactar con soporte")}</Link>
             </div>
         </PanelSection>
     </div>;

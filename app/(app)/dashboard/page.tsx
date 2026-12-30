@@ -35,6 +35,7 @@ import { useUrlPlace, writePlace } from "@/app/lib/url-place";
 import { rememberBusinessSelection, restoreBusinessSelection } from "@/app/lib/business-selection";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
+import { t } from "@/app/lib/i18n";
 import { loadOwnedBusinesses, type OwnedBusiness as Business } from "@/app/lib/owned-businesses";
 
 type Tab =
@@ -57,15 +58,15 @@ const tabPlaces: Record<Tab, string> = {
 type AvailabilityExit = { kind: "business"; id: number } | { kind: "tab"; id: Tab; /** Cita que se abre al llegar a la Agenda. */ open?: { day: string; id: number } };
 
 const tabs: { id: Tab; label: string; icon: AppIconName; hint: string }[] = [
-    { id: "overview", label: "Inicio", icon: "panel", hint: "Resumen de tu negocio." },
-    { id: "appointments", label: "Agenda", icon: "calendar", hint: "Consulta y organiza tus citas." },
-    { id: "reservations", label: "Reservas", icon: "reservations", hint: "Todas las citas: las que reservan tus clientes y las que agendas tú." },
-    { id: "moderation", label: "Clientes", icon: "clients", hint: "Las personas que tienen o han tenido citas contigo." },
-    { id: "catalogs", label: "Servicios", icon: "services", hint: "Gestiona los servicios que tus clientes pueden reservar." },
-    { id: "availability", label: "Disponibilidad", icon: "hours", hint: "Define cuándo pueden reservar tus clientes." },
-    { id: "statistics", label: "Estadísticas", icon: "statistics", hint: "Descubre cómo va tu negocio." },
-    { id: "location", label: "Mi negocio", icon: "business", hint: "Cómo te ven y te encuentran tus clientes." },
-    { id: "subscription", label: "Suscripción", icon: "subscription", hint: "El estado de tu plan en Virtual Buddy." }
+    { id: "overview", get label() { return t("Inicio"); }, icon: "panel", get hint() { return t("Resumen de tu negocio."); } },
+    { id: "appointments", get label() { return t("Agenda"); }, icon: "calendar", get hint() { return t("Consulta y organiza tus citas."); } },
+    { id: "reservations", get label() { return t("Reservas"); }, icon: "reservations", get hint() { return t("Todas las citas: las que reservan tus clientes y las que agendas tú."); } },
+    { id: "moderation", get label() { return t("Clientes"); }, icon: "clients", get hint() { return t("Las personas que tienen o han tenido citas contigo."); } },
+    { id: "catalogs", get label() { return t("Servicios"); }, icon: "services", get hint() { return t("Gestiona los servicios que tus clientes pueden reservar."); } },
+    { id: "availability", get label() { return t("Disponibilidad"); }, icon: "hours", get hint() { return t("Define cuándo pueden reservar tus clientes."); } },
+    { id: "statistics", get label() { return t("Estadísticas"); }, icon: "statistics", get hint() { return t("Descubre cómo va tu negocio."); } },
+    { id: "location", get label() { return t("Mi negocio"); }, icon: "business", get hint() { return t("Cómo te ven y te encuentran tus clientes."); } },
+    { id: "subscription", get label() { return t("Suscripción"); }, icon: "subscription", get hint() { return t("El estado de tu plan en Virtual Buddy."); } }
 ];
 
 export default function DashboardPage() {
@@ -156,7 +157,9 @@ export default function DashboardPage() {
         if (availabilityDraft.current.busy) {
             // Otro clic en el mismo destino también debe volver a enfocar el aviso.
             setNavigationAttempt(attempt => attempt + 1);
-            setNavigationError(`Espera a que termine ${tab === "overview" ? "el guardado" : "la publicación de disponibilidad"} antes de cambiar de ${target.kind === "business" ? "negocio" : "sección"}.`);
+            setNavigationError(target.kind === "business"
+                ? tab === "overview" ? t("Espera a que termine el guardado antes de cambiar de negocio.") : t("Espera a que termine la publicación de disponibilidad antes de cambiar de negocio.")
+                : tab === "overview" ? t("Espera a que termine el guardado antes de cambiar de sección.") : t("Espera a que termine la publicación de disponibilidad antes de cambiar de sección."));
         } else if (availabilityDraft.current.dirty) {
             setPendingExit({ target, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null });
         } else completeAvailabilityExit(target);
@@ -215,7 +218,7 @@ export default function DashboardPage() {
             .then(me => {
                 if (!active) return;
                 if (!me.ok) {
-                    setError(me.status === 401 ? "Inicia sesión para gestionar tus negocios." : me.message);
+                    setError(me.status === 401 ? t("Inicia sesión para gestionar tus negocios.") : me.message);
                     setUser(null);
                     return null;
                 }
@@ -244,17 +247,17 @@ export default function DashboardPage() {
     if (loading) {
         return (
             <>
-                <p role="status" className="text-neutral-500">Cargando tu panel…</p>
+                <p role="status" className="text-neutral-500">{t("Cargando tu panel…")}</p>
             </>
         );
     }
 
     if (error || !user) return <PageLayout>
-        <PageHeader title="No se pudo cargar el panel" />
-        <RequestFeedback loading="Cargando tu panel…" error={error || "No se pudo cargar tu cuenta."}
+        <PageHeader title={t("No se pudo cargar el panel")} />
+        <RequestFeedback loading={t("Cargando tu panel…")} error={error || t("No se pudo cargar tu cuenta.")}
             successFocusId="business-title"
             onRetry={() => { pendingFocus.current = "business-title"; setError(null); setLoading(true); setReloadCount(n => n + 1); }} />
-        {!user && <Link className="inline-flex min-h-11 items-center text-brand-700 underline" href="/login?intent=business">Iniciar sesión</Link>}
+        {!user && <Link className="inline-flex min-h-11 items-center text-brand-700 underline" href="/login?intent=business">{t("Iniciar sesión")}</Link>}
     </PageLayout>;
 
     if (!businesses.length) return <BusinessActivation />;
@@ -269,10 +272,10 @@ export default function DashboardPage() {
     return (
         <>
             {pendingExit && exitTarget && <DiscardDraftDialog
-                question={tab === "overview" ? "¿Descartar los cambios de tu dashboard?" : exitTarget.kind === "business" ? "¿Descartar la disponibilidad y cambiar de negocio?" : "¿Descartar la disponibilidad y cambiar de sección?"}
-                description={tab === "overview" ? `El diseño y la identidad de ${business.name} quedarán como estaban.` : exitTarget.kind === "business"
-                    ? `Cambiar de ${business.name} a ${businesses.find(item => item.id === exitTarget.id)?.name ?? "otro negocio"} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.`
-                    : `Ir a ${tabs.find(item => item.id === exitTarget.id)?.label} descartará las fechas, exclusiones y horas sin guardar de ${business.name}. Los horarios publicados y las reservas se conservan.`}
+                question={tab === "overview" ? t("¿Descartar los cambios de tu dashboard?") : exitTarget.kind === "business" ? t("¿Descartar la disponibilidad y cambiar de negocio?") : t("¿Descartar la disponibilidad y cambiar de sección?")}
+                description={tab === "overview" ? t("El diseño y la identidad de {name} quedarán como estaban.", { name: business.name }) : exitTarget.kind === "business"
+                    ? t("Cambiar de {name} a {name2} descartará las fechas, exclusiones y horas sin guardar. Los horarios publicados y las reservas se conservan.", { name: business.name, name2: businesses.find(item => item.id === exitTarget.id)?.name ?? t("otro negocio") })
+                    : t("Ir a {label} descartará las fechas, exclusiones y horas sin guardar de {name}. Los horarios publicados y las reservas se conservan.", { label: tabs.find(item => item.id === exitTarget.id)?.label, name: business.name })}
                 onKeep={keepAvailabilityDraft} onDiscard={() => {
                     const target = exitTarget;
                     availabilityDraft.current = { dirty: false, busy: false };
@@ -291,13 +294,11 @@ export default function DashboardPage() {
             <PageLayout>
             <PageHeader id="business-title" title={<>{current.label}<span className="sr-only"> · {business.name}</span></>} description={tab === "overview" ? undefined : current.hint}
                 status={tab === "availability" && !creating && <span role="status"><ModeBadge editing={editingAvailability} /></span>}
-                primaryAction={tab === "overview" ? <Button type="button" onClick={() => requestTabChange("appointments")}>Ver agenda</Button>
-                    : (tab === "appointments" || tab === "reservations") && <button type="button" aria-haspopup="dialog" onClick={startFromHeader} className={panelPrimary}><AppIcon name="plus" className="size-4 shrink-0" />Nueva cita</button>}
+                primaryAction={tab === "overview" ? <Button type="button" onClick={() => requestTabChange("appointments")}>{t("Ver agenda")}</Button>
+                    : (tab === "appointments" || tab === "reservations") && <button type="button" aria-haspopup="dialog" onClick={startFromHeader} className={panelPrimary}><AppIcon name="plus" className="size-4 shrink-0" />{t("Nueva cita")}</button>}
                 secondaryActions={tab === "appointments" ? <button type="button" onClick={() => requestTabChange("availability")} className={panelSecondary}>
-                    <AppIcon name="edit" className="size-4 shrink-0" />Modificar horario
-                </button> : tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
-                    <span aria-hidden="true">+</span> Solicitar otro negocio
-                </button>}>
+                    <AppIcon name="edit" className="size-4 shrink-0" />{t("Modificar horario")}</button> : tab === "location" && <button id="new-business-button" type="button" className={panelSecondary} onClick={openCreate}>
+                    <span aria-hidden="true">+</span> {t("Solicitar otro negocio")}</button>}>
                 {/* On a phone the menu that names the business is closed. */}
                 {businesses.length > 1 && tab !== "overview" && <p aria-hidden="true" className="mt-0.5 text-sm font-semibold break-words text-brand-700 md:hidden">{business.name}</p>}
             </PageHeader>
@@ -309,7 +310,7 @@ export default function DashboardPage() {
                 <p className="text-sm text-danger-600">{error}</p>
             )}
 
-            <SectionNavigation label="Gestión de tu negocio" activeKey={tab} sidebar={!creating}>
+            <SectionNavigation label={t("Gestión de tu negocio")} activeKey={tab} sidebar={!creating}>
                 {tabs.map(t => (
                     <button
                         key={t.id}
@@ -327,7 +328,7 @@ export default function DashboardPage() {
                         <AppIcon name={t.icon} className="size-4 shrink-0" />{t.label}
                     </button>
                 ))}
-                <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand"><AppIcon name="settings" className="mr-3 size-4 shrink-0" />Ajustes</Link>
+                <Link href="/profile" className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-medium text-muted hover:text-brand"><AppIcon name="settings" className="mr-3 size-4 shrink-0" />{t("Ajustes")}</Link>
             </SectionNavigation>
 
             {tab === "overview" && <BusinessDashboard key={business.id} business={business} businesses={businesses} user={user}

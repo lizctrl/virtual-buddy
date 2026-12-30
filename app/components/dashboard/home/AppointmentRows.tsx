@@ -9,10 +9,11 @@ import type { OwnerOverview } from "@/app/lib/owner-overview-types";
 import { AppointmentDetail } from "../AgendaDay";
 import type { Appointment as FullAppointment, AppointmentChange } from "../agenda-events";
 import { applyAppointmentChange, saveAppointmentChange } from "../appointment-change";
+import { dateFormat, t } from "@/app/lib/i18n";
 import { useHome } from "./home-context";
 
 export type HomeAppointment = OwnerOverview["todayAppointments"][number];
-const time = new Intl.DateTimeFormat("es-CR", { hour: "numeric", minute: "2-digit", timeZone: calendarTimeZone });
+const time = dateFormat({ hour: "numeric", minute: "2-digit", timeZone: calendarTimeZone });
 const chip = "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium";
 
 function Row({ appointment, next, busy, onOpen }: { appointment: HomeAppointment; next: boolean; busy: boolean; onOpen: (id: number, trigger: HTMLElement) => void }) {
@@ -23,12 +24,12 @@ function Row({ appointment, next, busy, onOpen }: { appointment: HomeAppointment
             className={`-mx-2 flex min-h-14 w-[calc(100%+1rem)] min-w-0 items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left @max-md:flex-wrap @max-md:justify-between focus-visible:outline-2 focus-visible:outline-brand ${next ? "bg-brand-soft" : "hover:bg-neutral-50"}`}>
             <time dateTime={appointment.dueDate} className="w-20 shrink-0 text-sm font-semibold text-brand-strong">{time.format(new Date(appointment.dueDate))}</time>
             <span className="flex min-w-0 flex-1 items-center gap-3 @max-md:order-last @max-md:basis-full"><RowCircle small icon="profile" name={appointment.client} />
-                <span className="min-w-0"><span className="block text-sm font-semibold text-ink">{appointment.client}</span><span className={`mt-0.5 block text-sm ${next ? "text-neutral-700" : "text-muted"}`}>{appointment.service}{length > 0 && ` · ${length} min`}</span></span></span>
+                <span className="min-w-0"><span className="block text-sm font-semibold text-ink">{appointment.client}</span><span className={`mt-0.5 block text-sm ${next ? "text-neutral-700" : "text-muted"}`}>{appointment.service}{length > 0 && ` ${t("· {length} min", { length })}`}</span></span></span>
             <span className="flex flex-wrap justify-end gap-1.5">
-                {next && <span className={`${chip} bg-group-100 text-group-900`}>Próxima</span>}
-                <span className={`${chip} ${pending ? "bg-pending-100 text-pending-900" : "bg-success-100 text-success-900"}`}>{pending ? "Pendiente" : "Confirmada"}</span>
+                {next && <span className={`${chip} bg-group-100 text-group-900`}>{t("Próxima")}</span>}
+                <span className={`${chip} ${pending ? "bg-pending-100 text-pending-900" : "bg-success-100 text-success-900"}`}>{pending ? t("Pendiente") : t("Confirmada")}</span>
             </span>
-            <AppIcon name="forward" className="size-4 shrink-0 text-muted @max-md:hidden" /><span className="sr-only">{busy ? "Abriendo…" : "Ver información completa"}</span>
+            <AppIcon name="forward" className="size-4 shrink-0 text-muted @max-md:hidden" /><span className="sr-only">{busy ? t("Abriendo…") : t("Ver información completa")}</span>
         </button>
     </li>;
 }
@@ -48,7 +49,7 @@ export default function AppointmentRows({ items, nextId, fallbackId }: { items: 
             ownerId: String(ownerId), businessId: String(businessId), business: "true", state: "true", idFrom: String(id), idTo: String(id), limit: "1"
         })}`);
         if (!result.ok) return { message: result.message };
-        return { appointment: result.data.appointments[0], message: "Esta cita ya no está disponible. Actualiza la página." };
+        return { appointment: result.data.appointments[0], message: t("Esta cita ya no está disponible. Actualiza la página.") };
     }
 
     async function open(id: number, trigger: HTMLElement) {

@@ -2,18 +2,19 @@ import { mergeRanges, subtractRanges, totalLength, type Range } from "@/app/lib/
 import { clock, closingClock, generateSlots, type Hours } from "@/app/lib/flexible-schedule";
 import { maxDuration } from "@/app/lib/calendar";
 import { spokenTime } from "./schedule-block-form";
-import { daysOfWeek } from "./week-days";
+import { daysOfWeek, dayWord } from "./week-days";
+import { formatLocale, msg, t } from "@/app/lib/i18n";
 import { paintHours } from "./WeeklyHoursGrid";
 
 /** Preview validation only: the API remains authoritative for ownership and conflicts. */
 export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], duration: number): string {
-    if (!days.length) return "Marca en el calendario al menos un día de atención.";
-    if (!Number.isInteger(duration) || duration < 1 || duration > maxDuration) return "Revisa la duración de los servicios seleccionados.";
+    if (!days.length) return t("Marca en el calendario al menos un día de atención.");
+    if (!Number.isInteger(duration) || duration < 1 || duration > maxDuration) return t("Revisa la duración de los servicios seleccionados.");
     for (const day of days) {
         const overlap = day.hours.length === 2 && day.hours[0].start < day.hours[1].end! && day.hours[1].start < day.hours[0].end!;
         if (!day.hours.length || day.hours.length > 2 || day.hours.some(hour => !clock.test(hour.start) || !closingClock.test(hour.end ?? "")) ||
             overlap || !generateSlots("2000-01-01", "INTERVALS", day.hours, duration))
-            return "Revisa el calendario: cada tramo marcado debe alcanzar para tus servicios, antes y después del descanso.";
+            return t("Revisa el calendario: cada tramo marcado debe alcanzar para tus servicios, antes y después del descanso.");
     }
     return "";
 }
@@ -21,8 +22,9 @@ export function weeklyHoursError(days: { weekDay: string; hours: Hours[] }[], du
 const minutes = (time = "") => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 /** La semana ya calculada: única fuente del inspector y de la validación. */
 export function describeWeek(days: Record<string, Hours[]>) {
-    const span = ({ start, end }: Range) => `${spokenTime(start)} – ${end === 1440 ? "medianoche" : spokenTime(end)}`;
-    const list = daysOfWeek.map(([key, label]) => {
+    const span = ({ start, end }: Range) => `${spokenTime(start)} – ${end === 1440 ? t("medianoche") : spokenTime(end)}`;
+    const list = daysOfWeek.map(([key, name]) => {
+        const label = t(name);
         const open = mergeRanges((days[key] ?? []).map(toRange));
         const whole = { start: open[0]?.start ?? 0, end: open.at(-1)?.end ?? 0 };
         return { key, label, minutes: totalLength(open), hours: open.length ? span(whole) : "", breaks: subtractRanges([whole], open).map(span) };
@@ -48,12 +50,13 @@ export const durationText = (hours: Hours[]) => spokenDuration(totalLength(hours
 /** "Lunes a viernes", "Lunes, miércoles y viernes", "Sábado y domingo". */
 export function dayNames(keys: string[]) {
     const runs: string[][] = [];
-    daysOfWeek.forEach(([key, label], index) => {
+    daysOfWeek.forEach(([key, name], index) => {
+        const label = t(name);
         if (!keys.includes(key)) return;
         if (index && runs.length && keys.includes(daysOfWeek[index - 1][0])) runs.at(-1)!.push(label);
         else runs.push([label]);
     });
-    const text = new Intl.ListFormat("es", { type: "conjunction" }).format(runs.flatMap(run => run.length > 2 ? [`${run[0]} a ${run.at(-1)}`] : run)).toLowerCase();
+    const text = dayWord(new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(runs.flatMap(run => run.length > 2 ? [t("{start} a {end}", { start: run[0], end: run.at(-1) })] : run)));
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -73,14 +76,14 @@ export function withBreak(hours: Hours[] | undefined, duration: number): Hours[]
 
 /** Por qué un intervalo corregido a mano no se puede aplicar. */
 export function intervalError(time: Hours, others: Hours[]): string {
-    if (!clock.test(time.start) || !closingClock.test(time.end ?? "")) return "Elige la hora de inicio y la de final.";
-    if (time.end! <= time.start) return "El final debe ser después del inicio.";
-    return others.some(other => time.start < other.end! && other.start < time.end!) ? "Se cruza con el otro intervalo de este día." : "";
+    if (!clock.test(time.start) || !closingClock.test(time.end ?? "")) return t("Elige la hora de inicio y la de final.");
+    if (time.end! <= time.start) return t("El final debe ser después del inicio.");
+    return others.some(other => time.start < other.end! && other.start < time.end!) ? t("Se cruza con el otro intervalo de este día.") : "";
 }
 
 const template = (name: string, detail: string, count: number, hours: Hours[]) => ({ name, detail, days: Object.fromEntries(daysOfWeek.slice(0, count).map(([key]) => [key, hours.map(hour => ({ ...hour }))])) as Record<string, Hours[]> });
 export const weekTemplates = [
-    template("Lunes a viernes", "8:00 am – 5:00 pm", 5, [{ start: "08:00", end: "17:00" }]),
-    template("Lunes a viernes, con descanso", "8:00 am – 5:00 pm, descanso 12:00 pm – 1:00 pm", 5, [{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }]),
-    template("Lunes a sábado", "9:00 am – 6:00 pm", 6, [{ start: "09:00", end: "18:00" }])
+    template(msg("Lunes a viernes"), msg("8:00 am – 5:00 pm"), 5, [{ start: "08:00", end: "17:00" }]),
+    template(msg("Lunes a viernes, con descanso"), msg("8:00 am – 5:00 pm, descanso 12:00 pm – 1:00 pm"), 5, [{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }]),
+    template(msg("Lunes a sábado"), msg("9:00 am – 6:00 pm"), 6, [{ start: "09:00", end: "18:00" }])
 ];

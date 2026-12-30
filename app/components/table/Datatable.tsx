@@ -3,6 +3,7 @@
 import { ReactNode, useState } from "react";
 
 import Checkbox from "../ui/Checkbox";
+import { t } from "@/app/lib/i18n";
 import Pagination from "./Pagination";
 
 type Alignment = "left" | "center" | "right";
@@ -92,7 +93,7 @@ export default function Datatable<T>({
     rowKey,
     loading = false,
     error = null,
-    emptyMessage = "No hay registros para mostrar.",
+    emptyMessage = t("No hay registros para mostrar."),
     sortBy,
     sortOrder = "asc",
     onSortChange,
@@ -214,7 +215,7 @@ export default function Datatable<T>({
                                     className="w-10 px-4 py-3"
                                 >
                                     <Checkbox
-                                        aria-label="Seleccionar todas las filas"
+                                        aria-label={t("Seleccionar todas las filas")}
                                         checked={allSelected}
                                         indeterminate={someSelected}
                                         onChange={toggleAll}
@@ -294,9 +295,7 @@ export default function Datatable<T>({
                                 <th
                                     scope="col"
                                     className="sr-only"
-                                >
-                                    Acciones
-                                </th>
+                                >{t("Acciones")}</th>
                             )}
                         </tr>
                     </thead>
@@ -422,7 +421,7 @@ export default function Datatable<T>({
                                                 }
                                             >
                                                 <Checkbox
-                                                    aria-label={`Seleccionar fila ${key}`}
+                                                    aria-label={t("Seleccionar fila {key}", { key })}
                                                     checked={isSelected}
                                                     onChange={() =>
                                                         toggleRow(key)

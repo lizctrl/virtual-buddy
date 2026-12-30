@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { isLocale, localeCookie, requestLanguage, type Locale } from ".";
+import { isLocale, localeCookie, requestLanguage, withLanguage, type Locale } from ".";
 import { en } from "./en";
 
 /** El idioma elegido o, la primera vez, el del navegador: inglés si es el que prefiere, español en otro caso. */
@@ -15,6 +15,9 @@ export async function preferredLocale(): Promise<Locale> {
 
 /** Al empezar cada página, layout o `generateMetadata` de servidor que muestre textos. */
 export async function loadLocale() {
-    const locale = await preferredLocale();
-    return requestLanguage().current = { locale, messages: locale === "en" ? en : {} };
+    return requestLanguage().current = languageOf(await preferredLocale());
 }
+
+const languageOf = (locale: Locale) => ({ locale, messages: locale === "en" ? en : {} });
+/** Escribe algo en el idioma de quien lo va a leer, no en el de esta solicitud. */
+export const inLocale = <T extends string | object>(locale: Locale, write: () => T extends Promise<unknown> ? never : T) => withLanguage(languageOf(locale), write);

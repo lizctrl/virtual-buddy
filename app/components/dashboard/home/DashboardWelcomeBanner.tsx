@@ -6,10 +6,11 @@ import BusinessIdentity from "@/app/components/directory/BusinessIdentity";
 import AppIcon from "@/app/components/ui/AppIcon";
 import { coverHex, isBannerStyle, type BusinessBannerFields, type BusinessCoverFields } from "@/app/lib/business-cover";
 import { calendarTimeZone } from "@/app/lib/calendar";
+import { dateFormat, t } from "@/app/lib/i18n";
 import { centered, positionStyle, type ImagePosition } from "@/app/lib/image-file";
 
 /** 5:00 a 11:59 días, 12:00 a 18:59 tardes y el resto noches. */
-export const greetingAt = (hour: number) => hour >= 5 && hour < 12 ? "Buenos días" : hour >= 12 && hour < 19 ? "Buenas tardes" : "Buenas noches";
+export const greetingAt = (hour: number) => hour >= 5 && hour < 12 ? t("Buenos días") : hour >= 12 && hour < 19 ? t("Buenas tardes") : t("Buenas noches");
 const subscribeMinute = (update: () => void) => {
     const timer = window.setInterval(update, 30_000);
     // Una pestaña dormida no corre el reloj: al volver se corrige enseguida.
@@ -17,8 +18,8 @@ const subscribeMinute = (update: () => void) => {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", update); };
 };
 /** Usa la hora del dispositivo y cambia sola, sin recargar. */
-export const useGreeting = () => useSyncExternalStore(subscribeMinute, () => greetingAt(new Date().getHours()), () => "Hola");
-const today = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
+export const useGreeting = () => useSyncExternalStore(subscribeMinute, () => greetingAt(new Date().getHours()), () => t("Hola"));
+const today = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: calendarTimeZone });
 
 export const bannerPosition = (fields: BusinessBannerFields): ImagePosition => ({
     x: fields.bannerX ?? centered.x, y: fields.bannerY ?? centered.y, zoom: fields.bannerZoom ?? centered.zoom
@@ -61,8 +62,8 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
         <div className="absolute inset-0 -z-10 rounded-[inherit]"><BannerBackground fields={fields} image={image} /></div>
         <div className={`flex min-w-0 flex-col justify-center gap-4 p-5 ${compact ? "@3xl:px-6 @3xl:py-5" : "@3xl:min-h-48 @3xl:gap-5 @3xl:p-7"}`}>
             <div className={`min-w-0 @3xl:max-w-[62%] ${onEdit ? "pr-12 @3xl:pr-0" : ""}`}>
-                <h2 id="dashboard-greeting" className="text-2xl leading-tight font-semibold [overflow-wrap:anywhere] @3xl:text-[2rem]">¡{greeting}{person && `, ${person}`}!</h2>
-                <p className={`mt-1.5 text-sm [overflow-wrap:anywhere] @3xl:text-base ${light ? "text-muted" : ""}`}>Aquí tienes un resumen de {name}. <span className="block">{date[0].toUpperCase() + date.slice(1)}</span></p>
+                <h2 id="dashboard-greeting" className="text-2xl leading-tight font-semibold [overflow-wrap:anywhere] @3xl:text-[2rem]">{person ? t("¡{greeting}, {person}!", { greeting, person }) : t("¡{greeting}!", { greeting })}</h2>
+                <p className={`mt-1.5 text-sm [overflow-wrap:anywhere] @3xl:text-base ${light ? "text-muted" : ""}`}>{t("Aquí tienes un resumen de {name}.", { name })} <span className="block">{date[0].toUpperCase() + date.slice(1)}</span></p>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <div className={`relative flex min-h-13 max-w-full min-w-0 items-center gap-3 rounded-control bg-surface py-1.5 pr-3 pl-1.5 text-ink ${light ? "border border-line" : ""} has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-2 has-[select:focus-visible]:outline-current`}>
@@ -70,16 +71,16 @@ export default function DashboardWelcomeBanner({ userName, name, fields, logo, i
                     <p className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] @3xl:text-lg">{name}</p>
                     {businesses.length > 1 && <>
                         <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
-                        <select aria-label="Cambiar de negocio" value={selected} onChange={event => onSelect(Number(event.target.value))} className="absolute inset-0 size-full cursor-pointer text-base opacity-0">
+                        <select aria-label={t("Cambiar de negocio")} value={selected} onChange={event => onSelect(Number(event.target.value))} className="absolute inset-0 size-full cursor-pointer text-base opacity-0">
                             {businesses.map(business => <option key={business.id} value={business.id}>{business.name}</option>)}
                         </select>
                     </>}
                 </div>
                 {open !== undefined && <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${open ? "bg-success-100 text-success-900" : "bg-pending-100 text-pending-900"}`}>
-                    <span aria-hidden="true" className={`size-1.5 rounded-full ${open ? "bg-success" : "bg-pending-500"}`} />{open ? "Negocio activo" : "Reservas en pausa"}</span>}
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${open ? "bg-success" : "bg-pending-500"}`} />{open ? t("Negocio activo") : t("Reservas en pausa")}</span>}
             </div>
         </div>
         {onEdit && <button type="button" onClick={onEdit} className="absolute top-3 right-3 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-surface px-3 text-sm font-semibold text-ink shadow-card hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:min-h-10">
-            <AppIcon name="edit" className="size-4 shrink-0" /><span className="sr-only @3xl:not-sr-only">Editar banner</span></button>}
+            <AppIcon name="edit" className="size-4 shrink-0" /><span className="sr-only @3xl:not-sr-only">{t("Editar banner")}</span></button>}
     </section>;
 }

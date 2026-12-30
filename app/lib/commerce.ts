@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { ApiResponse } from "./api/responses";
 import { positiveId } from "./api/input";
+import { msg } from "./i18n";
 import type { AdminCommerceAction, CommerceCapabilities } from "./commerce-types";
 
 type DB = Prisma.TransactionClient;
@@ -209,7 +210,7 @@ export async function adminCommerceOverview(params = new URLSearchParams(), now 
     return serializeCommerce({
         counts: { users, businesses, activeBusinesses, authorizedOwners: authorizations.length, reservations, pendingRequests, pendingPayments, expiredSubscriptions, upcomingRenewals },
         recurring: [...currencies.entries()].map(([currency, value]) => ({ currency, mrr: value.mrr.toFixed(2), arr: value.mrr.mul(12).toFixed(2), collected: value.collected.toFixed(2) })),
-        cashTrend, methodology: "MRR y ARR son una fotografía de suscripciones vigentes. Cobros: pagos manuales verificados por fecha de pago; tendencia de los últimos seis meses UTC sobre todos los registros, sin combinar monedas. Fechas históricas desconocidas no generan crecimiento estimado.",
+        cashTrend, methodology: msg("MRR y ARR son una fotografía de suscripciones vigentes. Cobros: pagos manuales verificados por fecha de pago; tendencia de los últimos seis meses UTC sobre todos los registros, sin combinar monedas. Fechas históricas desconocidas no generan crecimiento estimado."),
         requests, plans, payments, subscriptions, businesses: businessRows, users: userRows, owners, audits,
         totals: { requests: requestTotal, plans: planTotal, payments: paymentTotal, subscriptions: subscriptionTotal, businesses, users, owners: ownerTotal, audits: auditTotal }, generatedAt: now.toISOString()
     });

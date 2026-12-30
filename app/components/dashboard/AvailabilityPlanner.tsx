@@ -19,22 +19,24 @@ import { blockText, spokenHours } from "./schedule-block-form";
 import { loadCatalogs, type Service } from "./business-catalogs";
 import { panelSecondary } from "./panel-styles";
 import { action, card, daysOfWeek, VenueEditor } from "./schedule-controls";
+import { dayWord } from "./week-days";
 import { DatedEditor, WeeklyEditor, weeklyDays, type WeeklyRow } from "./schedule-editors";
 import RequestFeedback from "@/app/components/ui/RequestFeedback";
+import { currentLocale, dateFormat, t } from "@/app/lib/i18n";
 import DiscardDraftDialog from "@/app/components/ui/DiscardDraftDialog";
 
 type DatedRow = Omit<WeeklyRow, "weekDay"> & { date: string; status: string; replacesWeekly: boolean };
 type CalendarData = { entries: AvailabilityEntry[]; venues: Venue[]; weekly: WeeklyRow[]; dated: DatedRow[]; blocks: Block[] };
 type Editor = { kind: "weekly" } | { kind: "dated"; mode: ScheduleMode; entry?: AvailabilityEntry; edit: boolean };
-const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dateName = new Intl.DateTimeFormat("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const monthName = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const dateName = dateFormat({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const weekdayName = {
     format(date: Date) {
-        const name = daysOfWeek[(date.getUTCDay() + 6) % 7][1].toLowerCase();
-        return name.endsWith("s") ? name : `${name}s`;
+        const name = dayWord(t(daysOfWeek[(date.getUTCDay() + 6) % 7][1]));
+        return currentLocale() === "en" || name.endsWith("s") ? name : `${name}s`;
     }
 };
-const removalDateName = new Intl.DateTimeFormat("es-CR", { dateStyle: "full", timeZone: "UTC" });
+const removalDateName = dateFormat({ dateStyle: "full", timeZone: "UTC" });
 const dots = { individual: "bg-brand-500", group: "bg-group-500", weekly: "bg-success-500", block: "bg-blocked-500" };
 const marks = { individual: "profile", group: "clients", block: "block" } as const;
 function Mark({ tone }: { tone: keyof typeof marks }) {
@@ -265,7 +267,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
 
     async function legacyRemoved() {
         changed();
-        await showSuccess({ title: "¡Horario eliminado correctamente!", text: "Tus clientes ya no verán esas horas." });
+        await showSuccess({ title: t("¡Horario eliminado correctamente!"), text: t("Tus clientes ya no verán esas horas.") });
         dayHeadingRef.current?.focus();
     }
 
@@ -297,16 +299,16 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
         try {
             const group = entry.mode === "GROUP";
             const result = await confirmAction({
-                title: group ? "¿Eliminar este evento grupal?" : "¿Eliminar esta disponibilidad?", danger: true,
-                action: "Sí, eliminar", busy: "Eliminando…", failed: group ? "No pudimos eliminar el evento" : "No pudimos eliminar la disponibilidad",
-                text: `Tus otros horarios y reservas no cambian.${entry.replacesWeekly ? " Este día dejará de reemplazar tu horario habitual." : ""}`,
-                details: [["Servicio", entry.service.name], ["Lugar", entry.venue.name], ["Fecha", removalDateName.format(parseDay(entry.date)!)], ["Horario", entry.hours.map(hour => spokenHours(hour.start, hour.end)).join(", ")]],
+                title: group ? t("¿Eliminar este evento grupal?") : t("¿Eliminar esta disponibilidad?"), danger: true,
+                action: t("Sí, eliminar"), busy: t("Eliminando…"), failed: group ? t("No pudimos eliminar el evento") : t("No pudimos eliminar la disponibilidad"),
+                text: t("Tus otros horarios y reservas no cambian.") + (entry.replacesWeekly ? ` ${t("Este día dejará de reemplazar tu horario habitual.")}` : ""),
+                details: [[t("Servicio"), entry.service.name], [t("Lugar"), entry.venue.name], [t("Fecha"), removalDateName.format(parseDay(entry.date)!)], [t("Horario"), entry.hours.map(hour => spokenHours(hour.start, hour.end)).join(", ")]],
                 request: () => apiDelete(`${endpoint}&id=${entry.id}`)
             });
             if (!result) return;
             if (result.ok || result.status === 409 || result.status === 404) changed();
             if (!result.ok) return;
-            await showSuccess({ title: group ? "¡Evento grupal eliminado correctamente!" : "¡Disponibilidad eliminada correctamente!", text: "Tus clientes ya no podrán reservar en esas horas." });
+            await showSuccess({ title: group ? t("¡Evento grupal eliminado correctamente!") : t("¡Disponibilidad eliminada correctamente!"), text: t("Tus clientes ya no podrán reservar en esas horas.") });
             headingRef.current?.focus();
         } finally {
             deleting.current = false;
@@ -327,13 +329,13 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                         const { entries, recurring, dated, blocks } = itemsFor(day);
                         const markers: Marker[] = [
                             ...entries.map(entry => ({ text: `${entry.venue.name} · ${entry.service.name}`, tone: entry.mode === "GROUP" ? "group" as const : "individual" as const })),
-                            ...(recurring.length ? [{ text: "Horario habitual", tone: "weekly" as const }] : []),
-                            ...(dated.some(row => row.status === "available") ? [{ text: "Apertura puntual", tone: "individual" as const }] : []),
-                            ...(blocks.length || dated.some(row => row.status !== "available") ? [{ text: "Bloqueo", tone: "block" as const }] : [])
+                            ...(recurring.length ? [{ text: t("Horario habitual"), tone: "weekly" as const }] : []),
+                            ...(dated.some(row => row.status === "available") ? [{ text: t("Apertura puntual"), tone: "individual" as const }] : []),
+                            ...(blocks.length || dated.some(row => row.status !== "available") ? [{ text: t("Bloqueo"), tone: "block" as const }] : [])
                         ];
                         // El horario habitual está en casi todos los días: aquí solo se marca lo especial.
                         const shown = markers.filter(marker => marker.tone !== "weekly");
-                        for (const marker of shown) seen.set(marker.tone === "group" ? "Evento grupal" : marker.tone === "individual" && marker.text !== "Apertura puntual" ? "Horario personalizado" : marker.text, marker.tone);
+                        for (const marker of shown) seen.set(marker.tone === "group" ? t("Evento grupal") : marker.tone === "individual" && marker.text !== t("Apertura puntual") ? t("Horario personalizado") : marker.text, marker.tone);
                         return <button key={day} data-calendar-day={day} type="button" aria-pressed={selection.includes(day)} aria-current={day === today ? "date" : undefined}
                             aria-label={`${dateName.format(date)}${markers.length ? `, ${markers.map(marker => marker.text).join(", ")}` : ""}`}
                             disabled={day < today}
@@ -348,7 +350,7 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                         </button>;
                     })}
                 </MonthGrid>
-                {seen.size > 0 && <ul aria-label="Lo que ya tienes" className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-xs text-neutral-600">
+                {seen.size > 0 && <ul aria-label={t("Lo que ya tienes")} className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-xs text-neutral-600">
                     {[...seen].map(([text, tone]) => <li key={text} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-1.5 rounded-full ${dots[tone]}`} />{text}</li>)}
                 </ul>}
             </div>
@@ -370,38 +372,38 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
     const editorProps = { venueEndpoint, services: services ?? [], venues, onAddVenue: saveVenue, onClose: closeEditor };
 
     return (
-        <section lang="es" aria-labelledby="availability-heading" className="relative min-w-0 space-y-5 text-neutral-900">
+        <section aria-labelledby="availability-heading" className="relative min-w-0 space-y-5 text-neutral-900">
             {pendingEditorChange && <DiscardDraftDialog
-                question="¿Descartar los cambios de disponibilidad?"
-                description="Las fechas y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan."
+                question={t("¿Descartar los cambios de disponibilidad?")}
+                description={t("Las fechas y horas que preparaste aún no se han guardado. Si sales, perderás este borrador; los horarios publicados y las reservas se conservan.")}
                 onKeep={keepDraft} onDiscard={() => {
                     const run = pendingEditorChange.run;
                     onDraftStateChange({ dirty: false, busy: false });
                     setPendingEditorChange(null);
                     run();
                 }} />}
-            <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="sr-only">Tu disponibilidad</h2>
+            <h2 id="availability-heading" ref={headingRef} tabIndex={-1} className="sr-only">{t("Tu disponibilidad")}</h2>
             {/* Pestañas sobre una línea: la elegida lleva fondo claro, letra gruesa y subrayado. */}
             <div ref={tabs} className="scroll-mt-4 rounded-card border border-line bg-surface shadow-card">
-            <PageToolbar attached label="Qué quieres hacer" className="mx-1.5 pt-1.5 sm:mx-5 sm:pt-3 [&>div]:w-full [&>div]:flex-nowrap [&>div]:items-stretch [&>div]:gap-0.5 sm:[&>div]:gap-1" center={<>
-                <Tab icon="calendar" name="Calendario" short="Calendario" active={!editing} disabled={removing !== null} onOpen={showCalendar} />
-                <Tab icon={managed.length ? "edit" : "hours"} short="Horario" active={editor?.kind === "weekly"} disabled={unavailable} onOpen={() => start({ kind: "weekly" })}
-                    name={loadError ? "Horario no disponible" : !data || !services ? "Cargando horario…" : managed.length ? "Editar horario" : "Configurar horario"} />
-                <Tab icon="add" name="Agregar fechas" short="Fechas" active={editor?.kind === "dated" && editor.mode !== "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "INTERVALS", edit: false })} />
-                <Tab icon="clients" name="Crear evento grupal" short="Grupal" active={editor?.kind === "dated" && editor.mode === "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "GROUP", edit: false })} />
-                <Tab icon="block" name="Bloquear tiempo" short="Bloquear" active={blocking} disabled={!data || removing !== null} onOpen={startBlocking} />
+            <PageToolbar attached label={t("Qué quieres hacer")} className="mx-1.5 pt-1.5 sm:mx-5 sm:pt-3 [&>div]:w-full [&>div]:flex-nowrap [&>div]:items-stretch [&>div]:gap-0.5 sm:[&>div]:gap-1" center={<>
+                <Tab icon="calendar" name={t("Calendario")} short={t("Calendario")} active={!editing} disabled={removing !== null} onOpen={showCalendar} />
+                <Tab icon={managed.length ? "edit" : "hours"} short={t("Horario")} active={editor?.kind === "weekly"} disabled={unavailable} onOpen={() => start({ kind: "weekly" })}
+                    name={loadError ? t("Horario no disponible") : !data || !services ? t("Cargando horario…") : managed.length ? t("Editar horario") : t("Configurar horario")} />
+                <Tab icon="add" name={t("Agregar fechas")} short={t("Fechas")} active={editor?.kind === "dated" && editor.mode !== "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "INTERVALS", edit: false })} />
+                <Tab icon="clients" name={t("Crear evento grupal")} short={t("Grupal")} active={editor?.kind === "dated" && editor.mode === "GROUP"} disabled={unavailable} onOpen={() => start({ kind: "dated", mode: "GROUP", edit: false })} />
+                <Tab icon="block" name={t("Bloquear tiempo")} short={t("Bloquear")} active={blocking} disabled={!data || removing !== null} onOpen={startBlocking} />
             </>} />
             {/* «Bloquear tiempo» carga y avisa por su cuenta. */}
-            {(editor ? loadError || !data || !services : loadError && !blocking) && <div className="p-4 pb-0 sm:p-5 sm:pb-0"><RequestFeedback loading="Cargando disponibilidad…" error={loadError} onRetry={retryLoading} successFocusId="availability-heading" /></div>}
+            {(editor ? loadError || !data || !services : loadError && !blocking) && <div className="p-4 pb-0 sm:p-5 sm:pb-0"><RequestFeedback loading={t("Cargando disponibilidad…")} error={loadError} onRetry={retryLoading} successFocusId="availability-heading" /></div>}
             {editor && <div ref={editorAnchor} tabIndex={-1} className="focus:outline-none">
                 {editor.kind === "weekly" ? <WeeklyEditor {...editorProps} endpoint={`/api/v1/business-schedule/weekly?businessId=${businessId}`}
-                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved({ title: "¡Horario eliminado correctamente!", text: "Tus citas, las fechas que agregaste y los bloqueos se conservan." })} onSave={() => saved({ title: managed.length ? "¡Horario actualizado correctamente!" : "¡Horario guardado correctamente!", text: "Se repite todas las semanas, en todos los meses." })} /> :
+                    key={`weekly-${editorVersion}`} replaces={!managed.length && Boolean(data?.weekly.length)} rows={managed.length ? managed : shared} onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange} onRemove={() => saved({ title: t("¡Horario eliminado correctamente!"), text: t("Tus citas, las fechas que agregaste y los bloqueos se conservan.") })} onSave={() => saved({ title: managed.length ? t("¡Horario actualizado correctamente!") : t("¡Horario guardado correctamente!"), text: t("Se repite todas las semanas, en todos los meses.") })} /> :
                     <DatedEditor key={`${editor.mode}-${editor.entry?.id ?? "new"}-${editor.edit}-${editorVersion}`} {...editorProps}
                         onClose={() => requestEditorChange(closeEditor)} onDraftStateChange={onDraftStateChange}
                         endpoint={endpoint} entry={editor.entry} edit={editor.edit} initialMode={editor.mode} hasWeekly={Boolean(data?.weekly.length)}
-                        onSave={() => saved(editor.edit ? { title: "¡Disponibilidad actualizada correctamente!", text: "Tus clientes ya ven los cambios." }
-                            : editor.mode === "GROUP" ? { title: "¡Evento grupal creado correctamente!", text: "Tus clientes ya pueden reservar su cupo." }
-                            : { title: "¡Disponibilidad agregada correctamente!", text: "Tus clientes ya pueden reservar en esas fechas." })}
+                        onSave={() => saved(editor.edit ? { title: t("¡Disponibilidad actualizada correctamente!"), text: t("Tus clientes ya ven los cambios.") }
+                            : editor.mode === "GROUP" ? { title: t("¡Evento grupal creado correctamente!"), text: t("Tus clientes ya pueden reservar su cupo.") }
+                            : { title: t("¡Disponibilidad agregada correctamente!"), text: t("Tus clientes ya pueden reservar en esas fechas.") })}
                         onShowDay={showDay}
                         calendar={(dates, onDay) => renderCalendar(dates, day => { setSelected(day); onDay(day); })} />}
             </div>}
@@ -413,27 +415,27 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
             </div>
             {/* Lo configurado para el día elegido en el calendario: aquí se edita o se quita. */}
             {!editing && !loadError && <details id="schedule-day-detail" className={card} aria-busy={!data}>
-                <summary className="cursor-pointer font-semibold">Horarios configurados del <span>{dateName.format(selectedDay).replace(",", "")}</span></summary>
+                <summary className="cursor-pointer font-semibold">{t("Horarios configurados del")} <span>{dateName.format(selectedDay).replace(",", "")}</span></summary>
                 <div className="mt-3">
                     <h3 id="schedule-day" ref={dayHeadingRef} tabIndex={-1} className="sr-only">{dateName.format(selectedDay)}</h3>
-                    {!data && <p className="text-sm text-neutral-600">Cargando…</p>}
-                    {view.replaces && <p className="mt-1 text-sm text-brand-800">El horario habitual se reemplazó para este día.</p>}
-                    {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-neutral-600">Sin horarios configurados para este día.</p>}
+                    {!data && <p className="text-sm text-neutral-600">{t("Cargando…")}</p>}
+                    {view.replaces && <p className="mt-1 text-sm text-brand-800">{t("El horario habitual se reemplazó para este día.")}</p>}
+                    {data && !loadError && !view.recurring.length && !view.entries.length && !view.dated.length && !view.blocks.length && <p className="mt-2 text-sm text-neutral-600">{t("Sin horarios configurados para este día.")}</p>}
                     <ul className="mt-2 space-y-2">
                         {view.recurring.map(row => !isManaged(row)
                             ? <LegacyHours key={`weekly-${row.id}`} kind="weekly" id={row.id} service={row.service.name} hours={spokenHours(row.startTime, row.endTime)}
-                                scope={`todos los ${weekdayName.format(selectedDay)}`} note="Horario habitual" onRemoved={() => void legacyRemoved()} />
+                                scope={t("todos los {day}", { day: weekdayName.format(selectedDay) })} note={t("Horario habitual")} onRemoved={() => void legacyRemoved()} />
                             : <li key={`weekly-${row.id}`} className="min-w-0 rounded-lg bg-neutral-50 p-3 text-sm break-words">
                                 <strong>{row.service.name}</strong> · {spokenHours(row.startTime, row.endTime)}{row.venueId !== null && ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}
-                                <span className="block text-xs text-neutral-600">Horario habitual</span>
+                                <span className="block text-xs text-neutral-600">{t("Horario habitual")}</span>
                             </li>)}
                         {openings.map(({ row, rows }) => <LegacyHours key={`dated-${row.id}`} kind="dated" id={row.id} hours={`${spokenHours(row.startTime, row.endTime)}${row.venueId === null ? "" : ` · ${venues.find(venue => venue.id === row.venueId)?.name ?? ""}`}`}
-                            service={rows.length === 1 ? row.service.name : services?.every(service => rows.some(item => item.service.id === service.id)) ? "Todos tus servicios" : rows.map(item => item.service.name).join(", ")}
+                            service={rows.length === 1 ? row.service.name : services?.every(service => rows.some(item => item.service.id === service.id)) ? t("Todos tus servicios") : rows.map(item => item.service.name).join(", ")}
                             endpoint={rows.length > 1 ? `${endpoint}&openingId=${row.id}` : undefined}
-                            scope={dateName.format(selectedDay)} note={row.status === "available" ? "Apertura puntual" : "Bloqueo por servicio"} onRemoved={() => void legacyRemoved()} />)}
+                            scope={dateName.format(selectedDay)} note={row.status === "available" ? t("Apertura puntual") : t("Bloqueo por servicio")} onRemoved={() => void legacyRemoved()} />)}
                         {view.blocks.map(block => <li key={`block-${block.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blocked-100 p-3 text-sm text-blocked-900">
-                            <p className="min-w-0"><Mark tone="block" /><strong>{block.reason || "Tiempo bloqueado"}</strong> · {blockText(block.startsAt, block.endsAt)}</p>
-                            <button type="button" className={`${action} min-h-11 bg-surface`} aria-label={`Quitar bloqueo, ${blockText(block.startsAt, block.endsAt)}`} onClick={() => void unblock(block)}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button>
+                            <p className="min-w-0"><Mark tone="block" /><strong>{block.reason || t("Tiempo bloqueado")}</strong> · {blockText(block.startsAt, block.endsAt)}</p>
+                            <button type="button" className={`${action} min-h-11 bg-surface`} aria-label={t("Quitar bloqueo, {startsAt}", { startsAt: blockText(block.startsAt, block.endsAt) })} onClick={() => void unblock(block)}><AppIcon name="remove" className="size-4 shrink-0" />{t("Quitar bloqueo")}</button>
                         </li>)}
                         {view.entries.map(entry => {
                             const reservations = entry.slots.flatMap(slot => slot.appointments);
@@ -445,39 +447,39 @@ export default function AvailabilityPlanner({ businessId, ownerId, onDraftStateC
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="min-w-0 text-sm">
                                         <strong>{entry.service.name}</strong> · {entry.venue.name}
-                                        <p className="text-xs text-neutral-700"><Mark tone={group ? "group" : "individual"} />{group ? "Evento grupal" : "Sesiones individuales"} · {entry.durationMinutes} min</p>
+                                        <p className="text-xs text-neutral-700"><Mark tone={group ? "group" : "individual"} />{group ? t("Evento grupal") : t("Sesiones individuales")} · {entry.durationMinutes} {t("min")}</p>
                                     </div>
                                     <div className="flex flex-wrap gap-1">
                                         <button type="button" className={action} disabled={reservations.length > 0 || selected < today || removing !== null}
-                                            onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: true })}><AppIcon name="edit" className="size-4 shrink-0" />Editar</button>
-                                        <button type="button" className={action} disabled={removing !== null} onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: false })}>Duplicar</button>
+                                            onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: true })}><AppIcon name="edit" className="size-4 shrink-0" />{t("Editar")}</button>
+                                        <button type="button" className={action} disabled={removing !== null} onClick={() => start({ kind: "dated", mode: entry.mode, entry, edit: false })}>{t("Duplicar")}</button>
                                         <button type="button" className={`${action} text-danger-800`} disabled={reservations.length > 0 || removing !== null}
-                                            onClick={() => void remove(entry)}><AppIcon name="remove" className="size-4 shrink-0" />Eliminar</button>
+                                            onClick={() => void remove(entry)}><AppIcon name="remove" className="size-4 shrink-0" />{t("Eliminar")}</button>
                                     </div>
                                 </div>
-                                <p className="mt-1 text-sm">{group ? `${reservations.length} / ${entry.capacity} participantes · ${remaining} cupos disponibles` :
-                                    `${confirmed} confirmadas · ${remaining} turnos disponibles`}</p>
+                                <p className="mt-1 text-sm">{group ? t("{count} / {capacity} participantes · {remaining} cupos disponibles", { count: reservations.length, capacity: entry.capacity, remaining }) :
+                                    t("{confirmed} confirmadas · {remaining} turnos disponibles", { confirmed, remaining })}</p>
                                 <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
                                     {entry.slots.map(slot => <li key={slot.id} className="rounded bg-surface px-2 py-1">
-                                        {spokenHours(time(slot.startsAt), time(slot.endsAt))}{slot.blocked ? " · Bloqueado" : !group && slot.appointments.length ? " · Reservado" : ""}
+                                        {spokenHours(time(slot.startsAt), time(slot.endsAt))}{slot.blocked ? ` ${t("· Bloqueado")}` : !group && slot.appointments.length ? ` ${t("· Reservado")}` : ""}
                                     </li>)}
                                 </ul>
-                                {reservations.length > 0 && <p className="mt-2 text-xs text-neutral-700">Para editar o eliminar este horario, cancela primero las reservas desde Agenda.</p>}
+                                {reservations.length > 0 && <p className="mt-2 text-xs text-neutral-700">{t("Para editar o eliminar este horario, cancela primero las reservas desde Agenda.")}</p>}
                             </li>;
                         })}
                     </ul>
                 </div>
             </details>}
             <div hidden={!data || !services || Boolean(loadError)} ><details className={card}>
-                <summary className="cursor-pointer font-semibold">Lugares de atención</summary>
+                <summary className="cursor-pointer font-semibold">{t("Lugares de atención")}</summary>
                 <ul className="mt-3 space-y-2">
                     {venues.map(venue => <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 p-3 text-sm">
-                        <div className="min-w-0 max-w-full break-words"><strong>{venue.name}</strong> · {venue.state ? "Activo" : "Inactivo"}
+                        <div className="min-w-0 max-w-full break-words"><strong>{venue.name}</strong> · {venue.state ? t("Activo") : t("Inactivo")}
                             {venue.address && <p className="break-words text-neutral-600">{venue.address}</p>}</div>
-                        <button type="button" className={action} onClick={() => setEditingVenue(venue.id)}><AppIcon name="edit" className="size-4 shrink-0" />Editar lugar</button>
+                        <button type="button" className={action} onClick={() => setEditingVenue(venue.id)}><AppIcon name="edit" className="size-4 shrink-0" />{t("Editar lugar")}</button>
                     </li>)}
                 </ul>
-                <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>+ Agregar lugar</button>
+                <button type="button" className={`${panelSecondary} mt-2`} onClick={() => setEditingVenue("new")}>{t("+ Agregar lugar")}</button>
                 {editingVenue !== null && <VenueEditor key={editingVenue} endpoint={venueEndpoint}
                     initial={activeVenue} onSave={saveVenue} onClose={() => setEditingVenue(null)} />}
             </details></div>

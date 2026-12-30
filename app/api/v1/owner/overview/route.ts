@@ -1,3 +1,4 @@
+import { msg } from "@/app/lib/i18n";
 import { ownerMetricWindows } from "@/app/lib/owner-metric-windows";
 import { apiEndpoint } from '@/app/lib/api/endpoint';
 import { ApiResponse } from '@/app/lib/api/responses';
@@ -112,7 +113,7 @@ async function handleGET(request: Request) { return commerceResponse(async () =>
  activity:activity.map(row=>({id:row.id,service:row.service.name,createdAt:row.createdAt.toISOString(),status:row.status})),
  subscription:subscription?JSON.parse(JSON.stringify(subscription)) as SubscriptionView:null,canAcceptBookings:eligible>0,
  automation:{autonomous,measured,unknown,percentage:measured?Math.round(autonomous/measured*1000)/10:null},
- unavailable:[{label:'Ingresos recibidos por tu negocio',reason:'Virtual Buddy no registra los cobros de tus servicios.'},{label:'Ocupación',reason:'Falta una capacidad publicada consolidada que permita calcular un porcentaje fiable.'},{label:'Reservas fuera de horario comercial',reason:'No existe una instantánea del horario comercial al crear cada reserva.'},{label:'Tiempo ahorrado estimado',reason:'No se ha validado un tiempo base de gestión manual; no se estima sin esa metodología.'}]};
+ unavailable:[{label:msg("Ingresos recibidos por tu negocio"),reason:msg("Virtual Buddy no registra los cobros de tus servicios.")},{label:msg("Ocupación"),reason:msg("Falta una capacidad publicada consolidada que permita calcular un porcentaje fiable.")},{label:msg("Reservas fuera de horario comercial"),reason:msg("No existe una instantánea del horario comercial al crear cada reserva.")},{label:msg("Tiempo ahorrado estimado"),reason:msg("No se ha validado un tiempo base de gestión manual; no se estima sin esa metodología.")}]};
  return Response.json(ApiResponse.success('Resumen del negocio.',data));
 }); }
 export const GET = apiEndpoint(handleGET, "owner/overview", "GET");

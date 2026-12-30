@@ -3,7 +3,8 @@ import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dateFormat, setLanguage, t } from "@/app/lib/i18n";
 import { en } from "@/app/lib/i18n/en";
-import { preferredLocale } from "@/app/lib/i18n/server";
+import { inLocale, preferredLocale } from "@/app/lib/i18n/server";
+import { helpArticles, helpSupport, searchHelp } from "@/app/lib/help";
 import { formatServiceMoney } from "@/app/lib/service-pricing";
 import { apiErrorMessage } from "@/app/lib/api/error-messages";
 import { blockText } from "@/app/components/dashboard/schedule-block-form";
@@ -51,6 +52,35 @@ describe("translations", () => {
         expect(t("Mañana||parte del día")).toBe("Morning");
         expect(t("Mañana")).toBe("Tomorrow");
         expect(t("Texto sin traducir {n}", { n: 2 })).toBe("Texto sin traducir 2");
+    });
+});
+
+describe("text for another reader", () => {
+    it("uses their language only while it writes, even if it fails", () => {
+        expect(inLocale("en", () => t("Mis citas"))).toBe("My appointments");
+        expect(t("Mis citas")).toBe("Mis citas");
+        expect(() => inLocale("en", (): string => { throw new Error("x"); })).toThrow("x");
+        expect(t("Mis citas")).toBe("Mis citas");
+        setLanguage(english);
+        expect(inLocale("es", () => t("Mis citas"))).toBe("Mis citas");
+    });
+});
+
+describe("help in English", () => {
+    it("finds answers with English words and names the English buttons", () => {
+        setLanguage(english);
+        const first = (query: string) => searchHelp(query)[0]?.id;
+        expect(first("how do I cancel my appointment")).toBe("cancelaciones");
+        expect(first("changing my password")).toBe("contrasena");
+        expect(first("vacation")).toBe("bloqueos");
+        expect(first("prices")).toBe("precios");
+        expect(first("lunch")).toBe("descansos");
+        expect(decodeURIComponent(helpSupport.whatsappUrl)).toContain("Hi, I need help");
+        // Every quoted button exists with that same name.
+        const names = new Set(Object.values(en)), quoted = helpArticles.flatMap(article => [article.answer, ...article.steps ?? [], article.note ?? ""]).flatMap(text => [...text.matchAll(/“([^”]+)”/g)].map(match => match[1]));
+        expect(quoted.length).toBeGreaterThan(20);
+        expect(quoted.filter(name => !names.has(name) && name !== "Haircuts")).toEqual([]);
+        expect(helpArticles.flatMap(article => [article.title, article.answer, ...article.steps ?? [], article.note ?? "", article.route?.label ?? ""]).filter(text => /[¿¡«ñ]/.test(text))).toEqual([]);
     });
 });
 

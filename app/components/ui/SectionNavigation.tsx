@@ -1,6 +1,7 @@
 "use client";
 import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { t } from "@/app/lib/i18n";
 import { SidebarSlotsContext } from "@/app/components/layout/SidebarSlots";
 
 /** Coloca las mismas acciones en el lateral; fuera del shell conserva la barra original. */
@@ -29,7 +30,7 @@ export default function SectionNavigation({ label, activeKey, children, classNam
         return () => observer.disconnect();
     }, [activeKey, destination]);
     if (destination) return createPortal(<div className="sidebar-management">
-        <p className="sidebar-group-label px-3 pb-2 text-xs font-medium">Gestión</p>
+        <p className="sidebar-group-label px-3 pb-2 text-xs font-medium">{t("Gestión")}</p>
         <nav aria-label={label} onClick={slots.collapseMenu} className="sidebar-section-navigation">{children}</nav>
     </div>, destination);
     return <nav ref={navigation} aria-label={label} className={`dashboard-tabs flex flex-wrap ${className}`}>{children}</nav>;

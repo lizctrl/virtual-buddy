@@ -1,3 +1,4 @@
+import { t } from "@/app/lib/i18n";
 import PageLayout from "@/app/components/layout/PageLayout";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,12 +7,15 @@ import LegalDocument, { SpanishOnlyNotice } from "@/app/components/legal/LegalDo
 import { loadLocale } from "@/app/lib/i18n/server";
 import { legalDraft, legalTexts } from "@/app/lib/legal";
 
-export const metadata: Metadata = {
-    title: "Privacidad y condiciones de uso",
-    description: "La política de privacidad y las condiciones de uso de Virtual Buddy, en una sola página.",
-    alternates: { canonical: "/legal" },
-    ...(legalDraft && { robots: { index: false } })
-};
+export async function generateMetadata(): Promise<Metadata> {
+    await loadLocale();
+    return {
+        title: t("Privacidad y condiciones de uso"),
+        description: t("La política de privacidad y las condiciones de uso de Virtual Buddy, en una sola página."),
+        alternates: { canonical: "/legal" },
+        ...(legalDraft && { robots: { index: false } })
+    };
+}
 
 /** Los dos textos que se aceptan juntos al crear la cuenta. */
 export default async function LegalPage() {

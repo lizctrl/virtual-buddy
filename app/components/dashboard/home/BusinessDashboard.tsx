@@ -17,6 +17,7 @@ import DashboardGrid from "./DashboardGrid";
 import DashboardWelcomeBanner from "./DashboardWelcomeBanner";
 import { identityChanged, identityOf, saveDashboard, settingsChanged, type IdentityDraft } from "./dashboard-draft";
 import { HomeProvider, useOverview, type OwnerDestination } from "./home-context";
+import { t } from "@/app/lib/i18n";
 import { WidgetSkeleton, widgetRegistry } from "./widgets";
 
 /** Evita el parpadeo al volver a Inicio. Lo que manda es el servidor, que se consulta siempre. */
@@ -111,20 +112,20 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
                 onSettings: next => { cache.set(cacheKey, next); setSaved(next); }
             });
             const uploading = !!identity.logo || !!identity.banner;
-            const labels = { busy: uploading ? "Subiendo imagen…" : "Guardando cambios…", failed: "No pudimos guardar los cambios" };
+            const labels = { busy: uploading ? t("Subiendo imagen…") : t("Guardando cambios…"), failed: t("No pudimos guardar los cambios") };
             // Lo que se pierde al guardar se pregunta; lo demás se puede volver a cambiar.
-            const lost = [identity.logo === null && "tu logotipo", identity.banner === null && "tu banner"].filter(Boolean).join(" y ");
+            const lost = [identity.logo === null && t("tu logotipo"), identity.banner === null && t("tu banner")].filter(Boolean).join(t(" y "));
             const result = lost || reset ? await confirmAction({
-                ...labels, request, danger: !!lost, action: lost ? "Sí, eliminar" : "Sí, restablecer",
-                title: lost ? "¿Eliminar la imagen de tu negocio?" : "¿Restablecer el diseño original?",
-                text: [lost && `Se eliminará ${lost} y tus clientes dejarán de verlo.`, reset && "Tus tarjetas, atajos y colores volverán a estar como al principio."].filter(Boolean).join(" ")
+                ...labels, request, danger: !!lost, action: lost ? t("Sí, eliminar") : t("Sí, restablecer"),
+                title: lost ? t("¿Eliminar la imagen de tu negocio?") : t("¿Restablecer el diseño original?"),
+                text: [lost && t("Se eliminará {lost} y tus clientes dejarán de verlo.", { lost }), reset && t("Tus tarjetas, atajos y colores volverán a estar como al principio.")].filter(Boolean).join(" ")
             }) : await runRequest({ ...labels, request });
             if (!result?.ok) return;
             close();
             const changes = [identity.logo !== undefined && "logo", identity.banner !== undefined && "banner", settingsChanged(settings, saved) && "settings"].filter(Boolean);
-            void showToast(changes.length === 1 && changes[0] === "logo" ? `¡Logotipo ${identity.logo ? "actualizado" : "eliminado"} correctamente!`
-                : changes.length === 1 && changes[0] === "banner" ? `¡Banner ${identity.banner ? "actualizado" : "eliminado"} correctamente!`
-                : reset ? "¡Diseño restablecido correctamente!" : "¡Dashboard personalizado correctamente!");
+            void showToast(changes.length === 1 && changes[0] === "logo" ? identity.logo ? t("¡Logotipo actualizado correctamente!") : t("¡Logotipo eliminado correctamente!")
+                : changes.length === 1 && changes[0] === "banner" ? identity.banner ? t("¡Banner actualizado correctamente!") : t("¡Banner eliminado correctamente!")
+                : reset ? t("¡Diseño restablecido correctamente!") : t("¡Dashboard personalizado correctamente!"));
         } finally {
             saving.current = false;
             setBusy(false);
@@ -139,23 +140,23 @@ export default function BusinessDashboard({ business, businesses, user, onSelect
         business, ownerId: user.id, data: overview.data ?? null, error: overview.error, version: overview.version,
         settings: settings ?? defaultDashboard(), actions: settings?.actions ?? [], onAction, reload: overview.retry, onChanged: overview.refresh
     }}>
-        <PageActions><button ref={customize} type="button" disabled={!saved} aria-expanded={!!draft} aria-haspopup="dialog" className={panelSecondary} onClick={() => open("content")}><SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />Personalizar dashboard</button></PageActions>
+        <PageActions><button ref={customize} type="button" disabled={!saved} aria-expanded={!!draft} aria-haspopup="dialog" className={panelSecondary} onClick={() => open("content")}><SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />{t("Personalizar dashboard")}</button></PageActions>
         <p role="status" className="sr-only">{said}</p>
         <div className="@container min-w-0 space-y-[var(--home-gap,1.25rem)]" style={compact ? compactSizes : undefined}>
-            {loadError && !saved && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 text-sm text-ink"><p>No se pudo cargar tu diseño, así que ves el original. {loadError}</p>
-                <button type="button" className={panelSecondary} onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Reintentar</button></div>}
+            {loadError && !saved && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 text-sm text-ink"><p>{t("No se pudo cargar tu diseño, así que ves el original.")} {loadError}</p>
+                <button type="button" className={panelSecondary} onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>{t("Reintentar")}</button></div>}
             <DashboardWelcomeBanner userName={user.name} name={business.name} logo={shownLogo} image={shownBanner} compact={compact}
                 fields={{ ...business, ...identity }} open={overview.data?.canAcceptBookings}
                 businesses={businesses} selected={business.id} onSelect={onSelect} onEdit={saved && !draft ? () => open("identity") : undefined} />
             {settings ? <DashboardGrid widgets={settings.widgets} editing={draft && !busy ? {
                 onMove: (id, target) => setWidgets(moveItem(settings.widgets, id, target), `${widgetRegistry[id as WidgetId].name}: movida.`),
-                onSize: (id, size) => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, size } : widget), "Tamaño cambiado."),
-                onHide: id => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, visible: false } : widget), "Tarjeta oculta.")
+                onSize: (id, size) => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, size } : widget), t("Tamaño cambiado.")),
+                onHide: id => setWidgets(settings.widgets.map(widget => widget.id === id ? { ...widget, visible: false } : widget), t("Tarjeta oculta."))
             } : undefined} /> : <div className="rounded-card border border-line bg-surface p-5"><WidgetSkeleton lines={6} /></div>}
         </div>
         {draft && <DashboardCustomizer business={business} settings={draft.settings} identity={draft.identity} tab={tab} busy={busy} dirty={dirty} onTab={setTab}
             onSettings={change} onIdentity={next => { setDraft(current => current && { ...current, identity: { ...current.identity, ...next } }); }} onCancel={() => dirty ? setDiscarding(true) : close()} onSave={save} />}
-        {discarding && <DiscardDraftDialog question="¿Descartar los cambios de tu dashboard?" description="Volverás a ver tu diseño anterior. Tus citas y tus datos no cambian."
+        {discarding && <DiscardDraftDialog question={t("¿Descartar los cambios de tu dashboard?")} description={t("Volverás a ver tu diseño anterior. Tus citas y tus datos no cambian.")}
             onKeep={() => setDiscarding(false)} onDiscard={close} />}
     </HomeProvider>;
 }

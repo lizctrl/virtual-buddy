@@ -3,6 +3,7 @@ import { plainName, validEmail } from "@/app/lib/appointment-client";
 import { calendarDate, calendarInstant } from "@/app/lib/calendar";
 import type { BookingSlot } from "@/app/lib/flexible-schedule";
 import type { BookingEmailOutcome } from "@/app/lib/booking-email";
+import { t } from "@/app/lib/i18n";
 import { clockTime } from "../agenda-events";
 
 export type AccountClient = { type: "account"; id?: number; name: string; email: string };
@@ -28,16 +29,16 @@ const spoken = (day: string, minutes: number) => clockTime.format(+calendarInsta
 export function slotFor(slots: BookingSlot[], { day, start, end }: AppointmentStart): { slot: BookingSlot | null; notice: string } {
     if (!day || start === undefined) return { slot: null, notice: "" };
     const ofDay = slots.filter(slot => calendarDate(new Date(slot.startsAt)) === day);
-    if (!ofDay.length) return { slot: null, notice: "Ese día no tiene horas libres para este servicio. Elige otra fecha." };
+    if (!ofDay.length) return { slot: null, notice: t("Ese día no tiene horas libres para este servicio. Elige otra fecha.") };
     if (end !== undefined) {
         const inside = ofDay.find(slot => minuteOf(slot.startsAt, day) >= start && minuteOf(slot.endsAt, day) <= end);
         if (inside) return { slot: inside, notice: "" };
-        return { slot: null, notice: `Este servicio no cabe entre ${spoken(day, start)} y ${spoken(day, end)}. Elige otra hora.` };
+        return { slot: null, notice: t("Este servicio no cabe entre {day} y {day2}. Elige otra hora.", { day: spoken(day, start), day2: spoken(day, end) }) };
     }
     const at = ofDay.find(slot => minuteOf(slot.startsAt, day) === start)
         // Se tocó media hora de la agenda: sirve la primera cita que empieza dentro de ella.
         ?? ofDay.find(slot => minuteOf(slot.startsAt, day) > start && minuteOf(slot.startsAt, day) < start + 30);
-    return at ? { slot: at, notice: "" } : { slot: null, notice: `A las ${spoken(day, start)} no hay espacio para este servicio. Elige otra hora.` };
+    return at ? { slot: at, notice: "" } : { slot: null, notice: t("A las {day} no hay espacio para este servicio. Elige otra hora.", { day: spoken(day, start) }) };
 }
 
 /** Al cambiar de servicio o actualizar las horas, conserva la hora elegida solo si sigue libre. */
@@ -47,23 +48,23 @@ export const sameSlot = (slots: BookingSlot[], slot: BookingSlot | null) =>
 const phoneOk = (phone: string) => !phone.trim() || (phone.replace(/\D/g, "").length >= 7 && /^[+\d][\d\s().-]*$/.test(phone.trim()));
 /** Los datos de contacto son opcionales; si se escriben, deben servir. */
 export const contactErrors = ({ phone, email }: Pick<AppointmentDraft, "phone" | "email">) => ({
-    phone: phoneOk(phone) ? "" : "Revisa el teléfono.", email: !email.trim() || validEmail(email.trim()) ? "" : "Revisa el correo."
+    phone: phoneOk(phone) ? "" : t("Revisa el teléfono."), email: !email.trim() || validEmail(email.trim()) ? "" : t("Revisa el correo.")
 });
 
 /** Lo que falta para poder agendar, en el orden del formulario. */
 export function missingFields(draft: AppointmentDraft, serviceId: number | null): string[] {
     const missing: string[] = [];
     if (!draft.client) {
-        if (draft.type === "account") missing.push("el cliente");
+        if (draft.type === "account") missing.push(t("el cliente"));
         else {
-            if (!draft.name.trim()) missing.push("el nombre del cliente");
+            if (!draft.name.trim()) missing.push(t("el nombre del cliente"));
             const { phone, email } = contactErrors(draft);
-            if (phone) missing.push("corregir el teléfono");
-            if (email) missing.push("corregir el correo");
+            if (phone) missing.push(t("corregir el teléfono"));
+            if (email) missing.push(t("corregir el correo"));
         }
     }
-    if (!serviceId) missing.push("el servicio");
-    if (!draft.slot) missing.push("la hora");
+    if (!serviceId) missing.push(t("el servicio"));
+    if (!draft.slot) missing.push(t("la hora"));
     return missing;
 }
 

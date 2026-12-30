@@ -25,7 +25,19 @@ let current: Language | null = null;
 /** Solo en el navegador (y en las pruebas), donde hay una sola persona. */
 export const setLanguage = (language: Language) => { current = language; };
 
+let forced: Language | null = null;
+/**
+ * Para lo que lee otra persona, como un correo: usa su idioma y no el de quien hizo la solicitud. `write` no puede ser
+ * asíncrona; así nada más corre mientras tanto y el idioma nunca pasa a otra solicitud.
+ */
+export function withLanguage<T extends string | object>(language: Language, write: () => T extends Promise<unknown> ? never : T): T {
+    const previous = forced;
+    forced = language;
+    try { return write(); } finally { forced = previous; }
+}
+
 function language(): Language {
+    if (forced) return forced;
     if (current) return current;
     if (typeof window !== "undefined" || process.env.NODE_ENV === "test") return spanish;
     // `t` se llama mientras se dibuja: aquí `use` solo lee el contexto.
@@ -42,7 +54,7 @@ export function t(text: string, values?: Values) {
 }
 
 /** Marca un texto de una constante que se traduce al mostrarlo, con `t(texto)`. */
-export const msg = (text: string) => text;
+export const msg = <T extends string>(text: T): T => text;
 
 /** Fechas y números se escriben como en el idioma elegido. La hora es siempre la de Costa Rica o la que indique `options`. */
 export const formatLocale = () => currentLocale() === "en" ? "en-US" : "es-CR";

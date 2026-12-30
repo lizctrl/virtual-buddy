@@ -1,9 +1,10 @@
+import { t } from "@/app/lib/i18n";
 /** Preferencias de Inicio de una persona en un negocio. Las comparten la pantalla y la API. */
 export const widgetSizes = {
-    small: { label: "Pequeña", span: 3 },
-    medium: { label: "Mediana", span: 5 },
-    large: { label: "Grande", span: 7 },
-    full: { label: "Ancho completo", span: 12 }
+    small: { get label() { return t("Pequeña"); }, span: 3 },
+    medium: { get label() { return t("Mediana"); }, span: 5 },
+    large: { get label() { return t("Grande"); }, span: 7 },
+    full: { get label() { return t("Ancho completo"); }, span: 12 }
 } as const;
 export type WidgetSize = keyof typeof widgetSizes;
 
@@ -34,12 +35,12 @@ export type DashboardLayout = typeof layouts[number];
 
 /** Acentos con los que se lee bien el texto blanco. Un color propio se ajusta en dashboard-accent.ts. */
 export const accents = {
-    petroleo: { label: "Verde petróleo", hex: "#087D83" },
-    morado: { label: "Morado", hex: "#6D4BB8" },
-    azul: { label: "Azul", hex: "#2563AE" },
-    rosa: { label: "Rosa", hex: "#B83268" },
-    naranja: { label: "Naranja", hex: "#B4500F" },
-    verde: { label: "Verde", hex: "#2F7A3E" }
+    petroleo: { get label() { return t("Verde petróleo"); }, hex: "#087D83" },
+    morado: { get label() { return t("Morado"); }, hex: "#6D4BB8" },
+    azul: { get label() { return t("Azul"); }, hex: "#2563AE" },
+    rosa: { get label() { return t("Rosa"); }, hex: "#B83268" },
+    naranja: { get label() { return t("Naranja"); }, hex: "#B4500F" },
+    verde: { get label() { return t("Verde"); }, hex: "#2F7A3E" }
 } as const;
 export type Accent = keyof typeof accents;
 export const isHex = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);

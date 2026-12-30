@@ -15,7 +15,7 @@ const ActionsContext = createContext<{ slot: HTMLDivElement | null; setSlot: (el
 export default function PageLayout({ children, className = "" }: { children: ReactNode; className?: string }) {
     const [slot, setSlot] = useState<HTMLDivElement | null>(null);
     return <ActionsContext.Provider value={{ slot, setSlot }}>
-        <div lang="es" className={`mx-auto w-full min-w-0 max-w-[120rem] space-y-6 ${className}`}>{children}</div>
+        <div className={`mx-auto w-full min-w-0 max-w-[120rem] space-y-6 ${className}`}>{children}</div>
     </ActionsContext.Provider>;
 }
 

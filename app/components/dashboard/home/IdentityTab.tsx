@@ -10,6 +10,7 @@ import type { OwnedBusiness } from "@/app/lib/owned-businesses";
 import { BannerBackground, bannerPosition } from "./DashboardWelcomeBanner";
 import type { IdentityDraft } from "./dashboard-draft";
 import ImagePositioner from "./ImagePositioner";
+import { t } from "@/app/lib/i18n";
 import { Group, swatch, textButton } from "./customizer-parts";
 
 const imageButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50 lg:min-h-8";
@@ -33,7 +34,7 @@ function ImageDrop({ kind, action, disabled, onFile, children }: { kind: ImageKi
         className={`rounded-control ${over ? "outline-2 outline-offset-4 outline-brand" : ""}`}>
         {children(<button type="button" disabled={disabled} aria-describedby={help} className={imageButton} onClick={() => input.current?.click()}><AppIcon name="photo" className="size-4 shrink-0" />{action}</button>)}
         <input ref={input} type="file" accept={imageTypes.join(",")} className="hidden" aria-label={action} tabIndex={-1} onChange={event => { void pick(event.target.files?.[0]); event.target.value = ""; }} />
-        <p id={help} className="mt-2 text-xs text-muted">Elige o arrastra una imagen JPG, PNG o WebP de hasta {megabytes(original)}. Ideal: {width} × {height} px.</p>
+        <p id={help} className="mt-2 text-xs text-muted">{t("Elige o arrastra una imagen JPG, PNG o WebP de hasta {size}. Ideal: {width} × {height} px.", { size: megabytes(original), width, height })}</p>
         {error && <p role="alert" className="mt-1.5 text-sm text-danger-800">{error}</p>}
     </div>;
 }
@@ -46,32 +47,32 @@ export default function IdentityTab({ business, draft, disabled, onChange }: { b
     const bannerImage = draft.banner?.url ?? savedBanner;
     const style: BannerStyle = isBannerStyle(draft.bannerStyle) && (draft.bannerStyle !== "image" || bannerImage) ? draft.bannerStyle : "gradient";
     const logo = draft.logo?.url ?? savedLogo;
-    const removeLogo = logo && <button type="button" disabled={disabled} aria-label="Eliminar logo" title="Eliminar logo" className={removeButton} onClick={() => onChange({ logo: business.logoVersion ? null : undefined })}><AppIcon name="remove" className="size-4" /></button>;
-    const removeBanner = bannerImage && <button type="button" disabled={disabled} aria-label="Eliminar banner" title="Eliminar banner" className={removeButton} onClick={() => onChange({ banner: business.bannerVersion ? null : undefined, bannerStyle: null, bannerX: null, bannerY: null, bannerZoom: null })}><AppIcon name="remove" className="size-4" /></button>;
+    const removeLogo = logo && <button type="button" disabled={disabled} aria-label={t("Eliminar logo")} title={t("Eliminar logo")} className={removeButton} onClick={() => onChange({ logo: business.logoVersion ? null : undefined })}><AppIcon name="remove" className="size-4" /></button>;
+    const removeBanner = bannerImage && <button type="button" disabled={disabled} aria-label={t("Eliminar banner")} title={t("Eliminar banner")} className={removeButton} onClick={() => onChange({ banner: business.bannerVersion ? null : undefined, bannerStyle: null, bannerX: null, bannerY: null, bannerZoom: null })}><AppIcon name="remove" className="size-4" /></button>;
     return <div className="space-y-6">
-        <Group title="Logo" note="Lo ven tus clientes">
-            <ImageDrop kind="logo" action={logo ? "Cambiar logo" : "Subir logo"} disabled={disabled} onFile={file => onChange({ logo: { file, url: URL.createObjectURL(file), position: centered } })}>
+        <Group title={t("Logo")} note={t("Lo ven tus clientes")}>
+            <ImageDrop kind="logo" action={logo ? t("Cambiar logo") : t("Subir logo")} disabled={disabled} onFile={file => onChange({ logo: { file, url: URL.createObjectURL(file), position: centered } })}>
                 {pick => draft.logo ? <>
-                    <ImagePositioner src={draft.logo.url} ratio="1" width="w-32" label="tu logo" position={draft.logo.position} onChange={position => onChange({ logo: { ...draft.logo!, position } })} />
+                    <ImagePositioner src={draft.logo.url} ratio="1" width="w-32" label={t("tu logo")} position={draft.logo.position} onChange={position => onChange({ logo: { ...draft.logo!, position } })} />
                     <div className="flex gap-1.5">{pick}{removeLogo}</div></>
                     : <div className="flex items-center gap-4"><BusinessIdentity name={business.name} color={color} logo={logo} large />
                         <div className="flex flex-wrap gap-1.5">{pick}{removeLogo}</div></div>}
             </ImageDrop>
         </Group>
-        <Group title="Color de marca" value={coverColors[color].label} note="Lo ven tus clientes">
-            <div role="radiogroup" aria-label="Color de marca" className="flex flex-wrap gap-2 lg:gap-1">{(Object.keys(coverColors) as CoverColor[]).map(key => <label key={key} title={coverColors[key].label} className="relative cursor-pointer">
+        <Group title={t("Color de marca")} value={coverColors[color].label} note={t("Lo ven tus clientes")}>
+            <div role="radiogroup" aria-label={t("Color de marca")} className="flex flex-wrap gap-2 lg:gap-1">{(Object.keys(coverColors) as CoverColor[]).map(key => <label key={key} title={coverColors[key].label} className="relative cursor-pointer">
                 <input type="radio" name="brand-color" checked={color === key} disabled={disabled} aria-label={coverColors[key].label} onChange={() => onChange({ coverColor: key })} className="peer sr-only" />
                 <span aria-hidden="true" style={{ backgroundColor: coverColors[key].hex }} className={swatch}>✓</span></label>)}</div>
         </Group>
-        <Group title="Banner" note="Solo en tu Inicio">
-            <ImageDrop kind="banner" action={bannerImage ? "Cambiar banner" : "Subir banner"} disabled={disabled} onFile={file => onChange({
+        <Group title={t("Banner")} note={t("Solo en tu Inicio")}>
+            <ImageDrop kind="banner" action={bannerImage ? t("Cambiar banner") : t("Subir banner")} disabled={disabled} onFile={file => onChange({
                 banner: { file, url: URL.createObjectURL(file), position: centered }, bannerStyle: "image", bannerX: centered.x, bannerY: centered.y, bannerZoom: centered.zoom })}>
                 {pick => <>
-                    {style === "image" && bannerImage ? <ImagePositioner src={bannerImage} ratio="4" label="tu banner" position={bannerPosition(draft)} onChange={({ x, y, zoom }) => onChange({ bannerX: x, bannerY: y, bannerZoom: zoom })} />
+                    {style === "image" && bannerImage ? <ImagePositioner src={bannerImage} ratio="4" label={t("tu banner")} position={bannerPosition(draft)} onChange={({ x, y, zoom }) => onChange({ bannerX: x, bannerY: y, bannerZoom: zoom })} />
                         : <div aria-hidden="true" className="relative aspect-4/1 rounded-control border border-line bg-surface"><BannerBackground fields={{ ...draft, coverColor: color, bannerStyle: style }} image={null} /></div>}
                     <div className="mt-2 flex gap-1.5">{pick}{removeBanner}</div></>}
             </ImageDrop>
-            <div role="radiogroup" aria-label="Fondo del banner" className="grid grid-cols-3 gap-x-2 gap-y-3 pt-1">{(Object.keys(bannerStyles) as BannerStyle[]).filter(key => key !== "image" || bannerImage).map(key => <label key={key} className="relative cursor-pointer">
+            <div role="radiogroup" aria-label={t("Fondo del banner")} className="grid grid-cols-3 gap-x-2 gap-y-3 pt-1">{(Object.keys(bannerStyles) as BannerStyle[]).filter(key => key !== "image" || bannerImage).map(key => <label key={key} className="relative cursor-pointer">
                 <input type="radio" name="banner-style" checked={style === key} disabled={disabled} onChange={() => onChange({ bannerStyle: key })} className="peer sr-only" />
                 <span aria-hidden="true" className="relative block h-10 overflow-hidden rounded-control border border-line bg-surface peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-brand peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
                     <BannerBackground fields={{ ...draft, coverColor: color, bannerStyle: key }} image={bannerImage} /></span>
@@ -79,6 +80,6 @@ export default function IdentityTab({ business, draft, disabled, onChange }: { b
         </Group>
         <button type="button" disabled={disabled} className={`${textButton} -ml-2 text-xs`} onClick={() => onChange({
             coverColor: null, bannerStyle: null, bannerX: null, bannerY: null, bannerZoom: null,
-            logo: business.logoVersion ? null : undefined, banner: business.bannerVersion ? null : undefined })}><AppIcon name="undo" className="size-3.5 shrink-0" />Restaurar identidad original</button>
+            logo: business.logoVersion ? null : undefined, banner: business.bannerVersion ? null : undefined })}><AppIcon name="undo" className="size-3.5 shrink-0" />{t("Restaurar identidad original")}</button>
     </div>;
 }

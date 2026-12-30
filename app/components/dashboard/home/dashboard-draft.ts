@@ -3,6 +3,7 @@ import type { BusinessBannerFields } from "@/app/lib/business-cover";
 import type { ImageKind } from "@/app/lib/business-image";
 import type { DashboardSettings } from "@/app/lib/dashboard-layout";
 import { optimizeImage, type ImagePosition } from "@/app/lib/image-file";
+import { t } from "@/app/lib/i18n";
 import type { OwnedBusiness } from "@/app/lib/owned-businesses";
 
 /** Una imagen elegida que todavía no se guarda. */
@@ -30,15 +31,15 @@ export async function saveDashboard({ business, identity, settings, saved, onIde
     onIdentity: (fields: Partial<OwnedBusiness>) => void; onPicture: (kind: ImageKind, version: string | null) => void; onSettings: (settings: DashboardSettings) => void;
 }): Promise<Saved> {
     const done: string[] = [];
-    const failed = (message: string): Saved => ({ ok: false, data: null, code: null, status: 400, message: done.length ? `Ya se guardó ${done.join(" y ")}. Falta el resto: ${message}` : message });
-    for (const [kind, name] of [["logo", "el logo"], ["banner", "el banner"]] as const) {
+    const failed = (message: string): Saved => ({ ok: false, data: null, code: null, status: 400, message: done.length ? t("Ya se guardó {join}. Falta el resto: {message}", { join: done.join(t(" y ")), message }) : message });
+    for (const [kind, name] of [["logo", t("el logo")], ["banner", t("el banner")]] as const) {
         const picked = identity[kind];
         if (picked === undefined) continue;
         const url = `/api/v1/business/${business.id}/image/${kind}`;
         let file: Blob | null = null;
         if (picked) {
             try { file = await optimizeImage(picked.file, kind, picked.position); }
-            catch { return failed(`No se pudo preparar ${name}. Prueba con otra imagen.`); }
+            catch { return failed(t("No se pudo preparar {name}. Prueba con otra imagen.", { name })); }
         }
         const result = file ? await apiUpload<{ version: string }>(url, file) : await apiDelete<{ version: null }>(url);
         if (!result.ok) return failed(result.message);
@@ -52,7 +53,7 @@ export async function saveDashboard({ business, identity, settings, saved, onIde
         const result = await apiPatch<Partial<OwnedBusiness>>(`/api/v1/business/${business.id}`, fields);
         if (!result.ok) return failed(result.message);
         onIdentity(result.data);
-        done.push("la identidad");
+        done.push(t("la identidad"));
     }
     if (settingsChanged(settings, saved)) {
         const result = await apiPut<{ settings: DashboardSettings }>(`/api/v1/owner/dashboard?businessId=${business.id}`, settings);

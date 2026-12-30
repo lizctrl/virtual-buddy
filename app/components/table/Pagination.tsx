@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/app/lib/i18n";
 import Button from "../ui/Button";
 
 interface PaginationProps {
@@ -36,12 +37,9 @@ export default function Pagination({
                 onClick={() =>
                     onPageChange(page - 1)
                 }
-            >
-                Anterior
-            </Button>
+            >{t("Anterior")}</Button>
 
-            <span className="text-sm">
-                Página {page} de {totalPages}
+            <span className="text-sm">{t("Página {page} de {total}", { page, total: totalPages })}
             </span>
 
             <Button
@@ -50,9 +48,7 @@ export default function Pagination({
                 onClick={() =>
                     onPageChange(page + 1)
                 }
-            >
-                Siguiente
-            </Button>
+            >{t("Siguiente")}</Button>
 
         </div>
     );

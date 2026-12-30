@@ -296,7 +296,7 @@ export default function AppointmentCalendar(props: CalendarProps) {
     </div>;
 
     return (
-        <section lang="es" aria-label={title}
+        <section aria-label={title}
             className={`relative min-w-0 ${personal ? card : bare ? "" : "space-y-4"}`}>
             {!personal ? <h2 id="owner-calendar-title" tabIndex={-1} className="sr-only">{title}</h2> : <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-card border-b border-neutral-100 bg-surface px-4 py-5 sm:px-6">
                 <div className="flex items-center gap-3">

@@ -21,15 +21,16 @@ import { field } from "./schedule-controls";
 import { spokenTime } from "./schedule-block-form";
 import { PageFooter } from "@/app/components/layout/PageLayout";
 import { useBlockDraft } from "./use-block-draft";
+import { dateFormat, msg, t } from "@/app/lib/i18n";
 import { cellProps, useCalendarSelection, type Cell } from "./use-calendar-selection";
 
 type View = "year" | "month" | "week" | "day";
-const views = [["year", "Año"], ["month", "Mes"], ["week", "Semana"], ["day", "Día"]] as const;
-const units = { year: "año", month: "mes", week: "semana", day: "día" };
-const wholeText = { year: "", month: "Todo el mes", week: "Toda la semana", day: "Todo el día" };
+const views = [["year", msg("Año")], ["month", msg("Mes")], ["week", msg("Semana")], ["day", msg("Día")]] as const;
+const units = { get year() { return t("año"); }, get month() { return t("mes"); }, get week() { return t("semana"); }, get day() { return t("día"); } };
+const wholeText = { year: "", get month() { return t("Todo el mes"); }, get week() { return t("Toda la semana"); }, get day() { return t("Todo el día"); } };
 const longPeriod = 7 * dayMinutes;
-const monthTitle = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayTitle = new Intl.DateTimeFormat("es-CR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const monthTitle = dateFormat({ month: "long", year: "numeric", timeZone: "UTC" });
+const dayTitle = dateFormat({ weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 type Review = { reservations: number; firstReservations: string[]; blocks: { id: number }[] };
 type Loaded = { key: string; schedule?: Openings; appointments?: Appointment[]; error?: string };
@@ -88,7 +89,7 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
 
     const bookings: Booking[] = current?.schedule ? calendarEvents(current.appointments!, current.schedule.entries)
         .map(row => ({ row, seats: row.group ? occupiedSeats(row.group.participants) : occupiedSeats([row]) })).filter(({ row, seats }) => seats > 0 || row.group && !row.group.blocked)
-        .map(({ row, seats }) => ({ id: row.id, seats, title: row.group ? `${row.service?.name ?? "Evento grupal"} · ${seats} inscritos` : [clientName(row), row.service?.name].filter(Boolean).join(" · ") || "Cita", start: wallInstant(row.dueDate), end: row.endsAt ? wallInstant(row.endsAt) : wallInstant(row.dueDate) + slotMinutes })) : [];
+        .map(({ row, seats }) => ({ id: row.id, seats, title: row.group ? t("{name} · {seats} inscritos", { name: row.service?.name ?? t("Evento grupal"), seats }) : [clientName(row), row.service?.name].filter(Boolean).join(" · ") || t("Cita"), start: wallInstant(row.dueDate), end: row.endsAt ? wallInstant(row.endsAt) : wallInstant(row.dueDate) + slotMinutes })) : [];
     function infoFor(date: string): DayInfo | null {
         if (!current?.schedule) return null;
         const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -160,7 +161,7 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     const usable = { start: Math.max(period.start, wallOf(today)), end: period.end };
     const allPicked = clipRanges(shown, usable).length > 0 && coversRange(mergeRanges([...shown, ...savedRanges]), usable);
     const text = view === "year" ? day.slice(0, 4) : view === "month" ? monthTitle.format(parseDay(day)!) : view === "week" ? daysText(dayOf(period.start), dayOf(period.end - 1), today) : dayTitle.format(parseDay(day)!);
-    const label = view === "month" ? <button type="button" {...cellProps("week", period)} disabled={busy} aria-pressed={allPicked} aria-label={`${text}: seleccionar todo el mes`} title="Seleccionar todo el mes"
+    const label = view === "month" ? <button type="button" {...cellProps("week", period)} disabled={busy} aria-pressed={allPicked} aria-label={t("{text}: seleccionar todo el mes", { text })} title={t("Seleccionar todo el mes")}
         className="-mx-2 min-h-11 rounded-lg px-2 transition-colors first-letter:uppercase hover:bg-warning-100 focus-visible:outline-2 focus-visible:outline-brand-700">{text}</button> : <span className="inline-block first-letter:uppercase">{text}</span>;
 
     // Lo último que se tocó: sus horas exactas, su motivo y los bloqueos que ya tenía.
@@ -184,13 +185,13 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
 
     const body = { blocks: summary.pending.map(range => ({ startsAt: wallText(range.start), endsAt: wallText(range.end) })), ...(reason.trim() && { reason: reason.trim() }) };
     async function finish(result: Review) {
-        const kept = result.reservations ? ` ${result.reservations === 1 ? "La cita que tenías se conserva." : `Las ${result.reservations} citas que tenías se conservan.`}` : "";
+        const kept = result.reservations ? ` ${result.reservations === 1 ? t("La cita que tenías se conserva.") : t("Las {reservations} citas que tenías se conservan.", { reservations: result.reservations })}` : "";
         setReason("");
         setTouched(null);
         reset();
         setReload(value => value + 1);
         onChange();
-        const undone = await showSuccess({ title: "¡Tiempo bloqueado correctamente!", text: `Tus clientes no podrán reservar en ese tiempo.${kept}`, details: [["Cuándo", summary.period]], secondary: "Deshacer" });
+        const undone = await showSuccess({ title: t("¡Tiempo bloqueado correctamente!"), text: t("Tus clientes no podrán reservar en ese tiempo.") + kept, details: [[t("Cuándo"), summary.period]], secondary: t("Deshacer") });
         if (undone) await undoSave(result.blocks.map(block => block.id));
     }
     async function run(task: () => Promise<void>) {
@@ -204,8 +205,8 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
         }
     }
     const save = () => run(async () => {
-        const request = { busy: "Guardando bloqueos…", failed: "No pudimos guardar los bloqueos" };
-        const check = await runRequest({ ...request, busy: "Revisando tus citas…", request: () => apiPost<Review>(url, { ...body, dryRun: true }) });
+        const request = { busy: t("Guardando bloqueos…"), failed: t("No pudimos guardar los bloqueos") };
+        const check = await runRequest({ ...request, busy: t("Revisando tus citas…"), request: () => apiPost<Review>(url, { ...body, dryRun: true }) });
         if (!check.ok) return;
         const { reservations, firstReservations } = check.data;
         if (!reservations && totalLength(summary.pending) < longPeriod) {
@@ -217,18 +218,18 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
         const dates = firstReservations.map(date => `${daysText(dayOf(wallInstant(date)), dayOf(wallInstant(date)), today)}, ${spokenTime(minuteOf(wallInstant(date)))}`);
         const result = await confirmAction({
             ...request, icon: reservations ? "warning" : "question",
-            title: !reservations ? "¿Guardar estos bloqueos?" : one ? "Ya tienes una cita en ese tiempo" : `Ya tienes ${reservations} citas en ese tiempo`,
-            text: !reservations ? "Tus clientes no podrán reservar en ese tiempo. No tienes citas ahí."
-                : `${one ? "No se cancela. Si no puedes atenderla, cámbiala o cancélala" : "No se cancelan. Si no puedes atenderlas, cámbialas o cancélalas"} desde la Agenda.`,
-            details: [["Bloqueo", summary.title], ["Cuándo", summary.period],
-                [one ? "Cita" : "Citas", dates.length ? [...dates, ...(reservations > dates.length ? [`y ${reservations - dates.length} más`] : [])].join("\n") : undefined]],
-            action: reservations ? "Bloquear igual" : "Guardar bloqueos", cancel: "Volver",
+            title: !reservations ? t("¿Guardar estos bloqueos?") : one ? t("Ya tienes una cita en ese tiempo") : t("Ya tienes {reservations} citas en ese tiempo", { reservations }),
+            text: !reservations ? t("Tus clientes no podrán reservar en ese tiempo. No tienes citas ahí.")
+                : one ? t("No se cancela. Si no puedes atenderla, cámbiala o cancélala desde la Agenda.") : t("No se cancelan. Si no puedes atenderlas, cámbialas o cancélalas desde la Agenda."),
+            details: [[t("Bloqueo"), summary.title], [t("Cuándo"), summary.period],
+                [one ? t("Cita") : t("Citas"), dates.length ? [...dates, ...(reservations > dates.length ? [t("y {reservations} más", { reservations: reservations - dates.length })] : [])].join("\n") : undefined]],
+            action: reservations ? t("Bloquear igual") : t("Guardar bloqueos"), cancel: t("Volver"),
             request: () => apiPost<Review>(url, { ...body, ...(reservations && { keepReservations: true }) })
         });
         if (result?.ok) await finish(result.data);
     });
     async function undoSave(ids: number[]) {
-        const result = await runRequest({ busy: "Deshaciendo el bloqueo…", failed: "No pudimos deshacer el bloqueo", request: () => apiDelete(`${url}&ids=${ids.join(",")}`) });
+        const result = await runRequest({ busy: t("Deshaciendo el bloqueo…"), failed: t("No pudimos deshacer el bloqueo"), request: () => apiDelete(`${url}&ids=${ids.join(",")}`) });
         if (!result.ok) return;
         setReload(value => value + 1);
         onChange();
@@ -245,19 +246,19 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
     const shared = { today, limit, draft: shown, saved };
     const tool = `${calendarControl} gap-2 max-sm:px-2 sm:min-h-9 sm:min-w-9`;
     const link = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50 sm:min-h-9";
-    return <section aria-label="Bloquear tiempo" aria-busy={busy} className="min-w-0 space-y-3 p-4 sm:p-5">
+    return <section aria-label={t("Bloquear tiempo")} aria-busy={busy} className="min-w-0 space-y-3 p-4 sm:p-5">
         <div ref={surface} {...selection.handlers} className="min-w-0 select-none [-webkit-touch-callout:none]">
-            <h3 ref={headingRef} tabIndex={-1} className="sr-only">Bloquear tiempo</h3>
+            <h3 ref={headingRef} tabIndex={-1} className="sr-only">{t("Bloquear tiempo")}</h3>
             <CalendarToolbar compact label={label} unit={units[view]} atStart={period.start <= wallOf(today)} onMove={move} onToday={() => { setZoom(""); setPanel(null); onShowDay(today); }}>
-                <SegmentedControl label="Vista del calendario" value={view} options={views} onChange={changeView} />
+                <SegmentedControl label={t("Vista del calendario")} value={view} options={views.map(([key, text]) => [key, t(text)] as const)} onChange={changeView} />
             </CalendarToolbar>
             <div className="mb-2 flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {view !== "year" && <button type="button" {...cellProps("week", period)} disabled={busy} aria-pressed={allPicked} className={`${tool} aria-pressed:border-warning-400 aria-pressed:bg-warning-100 aria-pressed:text-warning-900`}>{wholeText[view]}</button>}
-                <button type="button" className={tool} disabled={busy} aria-haspopup="dialog" onClick={event => { anchor.current = event.currentTarget; setPanel("dates"); }}>Elegir fechas</button>
-                <p className="hidden min-w-0 flex-1 text-xs text-neutral-600 lg:block">{view === "year" ? "Clic para elegir un mes. Doble clic para abrirlo." : view === "month" ? "Clic para elegir un día. Doble clic para ver sus horas." : "Arrastra sobre las horas que quieres bloquear."}</p>
+                <button type="button" className={tool} disabled={busy} aria-haspopup="dialog" onClick={event => { anchor.current = event.currentTarget; setPanel("dates"); }}>{t("Elegir fechas")}</button>
+                <p className="hidden min-w-0 flex-1 text-xs text-neutral-600 lg:block">{view === "year" ? t("Clic para elegir un mes. Doble clic para abrirlo.") : view === "month" ? t("Clic para elegir un día. Doble clic para ver sus horas.") : t("Arrastra sobre las horas que quieres bloquear.")}</p>
                 <div className="ml-auto flex gap-1">
-                    <button type="button" className={tool} aria-label="Deshacer" title="Deshacer" disabled={!canUndo || busy} onClick={undo}><AppIcon name="undo" className="size-4" /></button>
-                    <button type="button" className={tool} aria-label="Rehacer" title="Rehacer" disabled={!canRedo || busy} onClick={redo}><AppIcon name="redo" className="size-4" /></button>
+                    <button type="button" className={tool} aria-label={t("Deshacer")} title={t("Deshacer")} disabled={!canUndo || busy} onClick={undo}><AppIcon name="undo" className="size-4" /></button>
+                    <button type="button" className={tool} aria-label={t("Rehacer")} title={t("Rehacer")} disabled={!canRedo || busy} onClick={redo}><AppIcon name="redo" className="size-4" /></button>
                 </div>
             </div>
             {loadError && <div className="mb-3"><RequestFeedback loading="" error={loadError} onRetry={() => { setSavedBlocks({}); setReload(value => value + 1); }} /></div>}
@@ -272,34 +273,34 @@ export default function BlockEditor({ businessId, ownerId, today, day, headingRe
             status={<div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-0.5">
                     <div role="status" className="min-w-0 text-sm break-words"><p className="font-semibold text-ink">{summary.title}</p><p className="text-neutral-600 first-letter:uppercase">{summary.period}</p></div>
                     <div className="-ml-2 flex flex-wrap">
-                        {touched && lastDay && <button type="button" className={link} disabled={busy} onClick={() => selection.openDay(touched)}><AppIcon name="hours" className="size-4 shrink-0" />Elegir horas</button>}
-                        {touched?.kind === "month" && <button type="button" className={link} disabled={busy} onClick={() => open(touched)}><AppIcon name="calendar" className="size-4 shrink-0" />Abrir mes</button>}
-                        <button type="button" className={link} disabled={busy} aria-haspopup="dialog" onClick={event => showDetails(event.currentTarget)}><AppIcon name="note" className="size-4 shrink-0" />{reason.trim() ? "Ver motivo" : "Detalles"}</button>
-                        <button type="button" className={link} disabled={busy} onClick={() => { setPanel(null); commit([]); }}><span>Limpiar<span className="max-sm:sr-only"> selección</span></span></button>
+                        {touched && lastDay && <button type="button" className={link} disabled={busy} onClick={() => selection.openDay(touched)}><AppIcon name="hours" className="size-4 shrink-0" />{t("Elegir horas")}</button>}
+                        {touched?.kind === "month" && <button type="button" className={link} disabled={busy} onClick={() => open(touched)}><AppIcon name="calendar" className="size-4 shrink-0" />{t("Abrir mes")}</button>}
+                        <button type="button" className={link} disabled={busy} aria-haspopup="dialog" onClick={event => showDetails(event.currentTarget)}><AppIcon name="note" className="size-4 shrink-0" />{reason.trim() ? t("Ver motivo") : t("Detalles")}</button>
+                        <button type="button" className={link} disabled={busy} onClick={() => { setPanel(null); commit([]); }}><span>{t("Limpiar")}<span className="max-sm:sr-only"> {t("selección")}</span></span></button>
                     </div>
                 </div>}>
-                    <button type="button" className={panelSecondary} disabled={busy} onClick={onClose}>Cancelar</button>
-                    <button type="button" className={`${panelPrimary} max-sm:flex-1`} disabled={busy || !summary.pending.length} onClick={() => void save()}>{!busy && <AppIcon name="block" className="size-4 shrink-0" />}{busy ? "Guardando…" : "Guardar bloqueos"}</button>
+                    <button type="button" className={panelSecondary} disabled={busy} onClick={onClose}>{t("Cancelar")}</button>
+                    <button type="button" className={`${panelPrimary} max-sm:flex-1`} disabled={busy || !summary.pending.length} onClick={() => void save()}>{!busy && <AppIcon name="block" className="size-4 shrink-0" />}{busy ? t("Guardando…") : t("Guardar bloqueos")}</button>
         </PageFooter>}
-        {panel === "dates" && <BlockPopover title="Elegir fechas" anchor={anchor} onClose={() => setPanel(null)}>
+        {panel === "dates" && <BlockPopover title={t("Elegir fechas")} anchor={anchor} onClose={() => setPanel(null)}>
             <DatesForm day={day < today ? today : day} today={today} onAdd={range => { commit(mergeRanges([...draft, range])); setTouched({ kind: "day", ...range }); setPanel(null); onShowDay(dayOf(range.start)); }} />
         </BlockPopover>}
         {panel === "details" && target && <BlockPopover title={chosen ? rangeText(chosen, today) : rangeText(target, today)} anchor={anchor} onClose={() => setPanel(null)}>
             {chosen && <>
                 {isPartial(chosen) ? <TimesForm key={`${chosen.start}-${chosen.end}`} range={chosen} limit={now} onChange={changeRange} />
-                    : <p className="text-neutral-600">Duración: {(chosen.end - chosen.start) % dayMinutes ? durationText(chosen.end - chosen.start) : (chosen.end - chosen.start) === dayMinutes ? "todo el día" : `${(chosen.end - chosen.start) / dayMinutes} días`}</p>}
-                <label className="block font-semibold">Motivo <span className="font-normal text-neutral-600">(opcional)</span>
-                    <input type="text" className={`${field} mt-1.5 min-h-11 font-normal placeholder:text-neutral-500`} maxLength={100} value={reason} placeholder="Ej. Reunión, vacaciones" onChange={event => setReason(event.target.value)} />
-                    <span className="mt-1 block text-xs font-normal text-neutral-600">Solo lo ves tú. Vale para todo lo seleccionado.</span></label>
-                <button type="button" className={`${panelSecondary} w-full`} onClick={() => { commit(subtractRanges(draft, [chosen])); setPanel(null); }}>Quitar de la selección</button>
+                    : <p className="text-neutral-600">{t("Duración:")} {(chosen.end - chosen.start) % dayMinutes ? durationText(chosen.end - chosen.start) : (chosen.end - chosen.start) === dayMinutes ? t("todo el día") : t("{count} días", { count: (chosen.end - chosen.start) / dayMinutes })}</p>}
+                <label className="block font-semibold">{t("Motivo")} <span className="font-normal text-neutral-600">{t("(opcional)")}</span>
+                    <input type="text" className={`${field} mt-1.5 min-h-11 font-normal placeholder:text-neutral-500`} maxLength={100} value={reason} placeholder={t("Ej. Reunión, vacaciones")} onChange={event => setReason(event.target.value)} />
+                    <span className="mt-1 block text-xs font-normal text-neutral-600">{t("Solo lo ves tú. Vale para todo lo seleccionado.")}</span></label>
+                <button type="button" className={`${panelSecondary} w-full`} onClick={() => { commit(subtractRanges(draft, [chosen])); setPanel(null); }}>{t("Quitar de la selección")}</button>
             </>}
-            {savedHere.length > 0 && <ul aria-label="Bloqueos guardados" className="space-y-2">
+            {savedHere.length > 0 && <ul aria-label={t("Bloqueos guardados")} className="space-y-2">
                 {savedHere.slice(0, 5).map(block => <li key={block.id} className="space-y-2 rounded-lg bg-blocked-100 p-3 text-blocked-900">
-                    <p className="flex gap-2 font-semibold"><AppIcon name="block" className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{block.reason || "Bloqueado"}<span className="block font-normal first-letter:uppercase">{rangeText(block, today)}</span></span></p>
-                    <button type="button" className={`${panelSecondary} w-full`} onClick={() => { setPanel(null); void remove(block); }}><AppIcon name="remove" className="size-4 shrink-0" />Quitar bloqueo</button></li>)}
-                {savedHere.length > 5 && <li className="text-neutral-600">Hay {savedHere.length - 5} más. Abre el día para verlos.</li>}
+                    <p className="flex gap-2 font-semibold"><AppIcon name="block" className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{block.reason || t("Bloqueado")}<span className="block font-normal first-letter:uppercase">{rangeText(block, today)}</span></span></p>
+                    <button type="button" className={`${panelSecondary} w-full`} onClick={() => { setPanel(null); void remove(block); }}><AppIcon name="remove" className="size-4 shrink-0" />{t("Quitar bloqueo")}</button></li>)}
+                {savedHere.length > 5 && <li className="text-neutral-600">{t("Hay {count} más. Abre el día para verlos.", { count: savedHere.length - 5 })}</li>}
             </ul>}
-            {view !== "day" && touched && touched.kind !== "week" && !(chosen && lastDay) && <button type="button" className={`${panelSecondary} w-full`} onClick={() => open(touched)}>{touched.kind === "month" ? "Abrir mes" : "Abrir día"}</button>}
+            {view !== "day" && touched && touched.kind !== "week" && !(chosen && lastDay) && <button type="button" className={`${panelSecondary} w-full`} onClick={() => open(touched)}>{touched.kind === "month" ? t("Abrir mes") : t("Abrir día")}</button>}
         </BlockPopover>}
     </section>;
 }

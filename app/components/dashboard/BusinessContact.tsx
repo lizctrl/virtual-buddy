@@ -30,11 +30,11 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
         submitting.current = true;
         setSaving(true);
         try {
-            const result = await runRequest({ busy: "Guardando cambios…", failed: "No pudimos guardar el WhatsApp", request: () => apiPatch<{ whatsapp: string | null }>(`/api/v1/business/${businessId}`, { whatsapp: digits }) });
+            const result = await runRequest({ busy: t("Guardando cambios…"), failed: t("No pudimos guardar el WhatsApp"), request: () => apiPatch<{ whatsapp: string | null }>(`/api/v1/business/${businessId}`, { whatsapp: digits }) });
             if (!result.ok) return;
             setValue(result.data.whatsapp ? formatWhatsapp(result.data.whatsapp) : "");
             onSave(result.data.whatsapp);
-            void showToast(result.data.whatsapp ? "¡WhatsApp actualizado correctamente!" : "Tu negocio ya no muestra WhatsApp");
+            void showToast(result.data.whatsapp ? t("¡WhatsApp actualizado correctamente!") : t("Tu negocio ya no muestra WhatsApp"));
         } finally {
             submitting.current = false;
             setSaving(false);
@@ -42,16 +42,16 @@ export default function BusinessContact({ businessId, whatsapp, onSave }: {
     }
 
     return (
-        <PanelSection id="business-contact-title" icon="message" tone="green" title="WhatsApp" text="Para que tus clientes te escriban."
-            aside={<PublishedChip on={!!whatsapp} yes="Visible" no="Opcional" />}>
+        <PanelSection id="business-contact-title" icon="message" tone="green" title="WhatsApp" text={t("Para que tus clientes te escriban.")}
+            aside={<PublishedChip on={!!whatsapp} yes={t("Visible")} no={t("Opcional")} />}>
             <form onSubmit={save} aria-busy={saving} className="min-w-0 space-y-4">
                 <fieldset disabled={saving} className="min-w-0">
-                    <Input id="business-whatsapp" type="tel" autoComplete="off" maxLength={30} label="Número de WhatsApp" placeholder="8888 7777"
+                    <Input id="business-whatsapp" type="tel" autoComplete="off" maxLength={30} label={t("Número de WhatsApp")} placeholder="8888 7777"
                         aria-describedby="business-whatsapp-help" error={fieldError || undefined} value={value}
                         onChange={event => { setValue(event.target.value); setFieldError(""); }} />
-                    <p id="business-whatsapp-help" className="mt-1 text-xs text-neutral-600">Es público: usa el número del negocio. Déjalo vacío para no mostrarlo.</p>
+                    <p id="business-whatsapp-help" className="mt-1 text-xs text-neutral-600">{t("Es público: usa el número del negocio. Déjalo vacío para no mostrarlo.")}</p>
                 </fieldset>
-                <PageFooter><button type="submit" className={panelPrimary} disabled={saving}>{saving ? "Guardando…" : "Guardar WhatsApp"}</button></PageFooter>
+                <PageFooter><button type="submit" className={panelPrimary} disabled={saving}>{saving ? t("Guardando…") : t("Guardar WhatsApp")}</button></PageFooter>
             </form>
         </PanelSection>
     );

@@ -1,5 +1,6 @@
 import { dayKey, monthDays, parseDay } from "@/app/lib/calendar";
 import { clipRanges, coversRange, mergeRanges, subtractRanges, totalLength, type Range } from "@/app/lib/block-ranges";
+import { currentLocale, dateFormat, t } from "@/app/lib/i18n";
 import { spokenTime } from "./schedule-block-form";
 
 /** Todo el calendario de bloqueos cuenta en minutos de reloj de Costa Rica, sin pasar por la zona del navegador. */
@@ -53,18 +54,22 @@ export function applyDrag(draft: Range[], { op, from, to, segment }: Drag, limit
     return mergeRanges([...subtractRanges(draft, [segment]), next]);
 }
 
-const monthName = new Intl.DateTimeFormat("es-CR", { month: "long", timeZone: "UTC" });
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-const joined = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items.at(-1)}`;
+const monthName = dateFormat({ month: "long", timeZone: "UTC" });
+const joined = (items: string[]) => items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + t(" y ") + items.at(-1);
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function durationText(minutes: number) {
     const hours = Math.floor(minutes / 60), rest = minutes % 60;
-    return joined([hours ? plural(hours, "hora", "horas") : "", rest ? plural(rest, "minuto", "minutos") : ""].filter(Boolean));
+    return joined([!hours ? "" : hours === 1 ? t("1 hora") : t("{count} horas", { count: hours }), !rest ? "" : rest === 1 ? t("1 minuto") : t("{count} minutos", { count: rest })].filter(Boolean));
 }
 
 /** "4 al 10 de enero", "29 de diciembre". El año solo aparece si no es el actual. */
 export function daysText(first: string, last: string, today: string) {
+    if (currentLocale() === "en") {
+        const named = (day: string, withMonth = true) => `${withMonth ? `${monthName.format(parseDay(day)!)} ` : ""}${Number(day.slice(8))}`;
+        const year = last.slice(0, 4) === today.slice(0, 4) ? "" : `, ${last.slice(0, 4)}`;
+        return first === last ? named(last) + year : `${named(first)} to ${named(last, first.slice(0, 7) !== last.slice(0, 7))}${year}`;
+    }
     const named = (day: string, withMonth = true) => `${Number(day.slice(8))}${withMonth ? ` de ${monthName.format(parseDay(day)!)}` : ""}`;
     const year = last.slice(0, 4) === today.slice(0, 4) ? "" : ` de ${last.slice(0, 4)}`;
     return first === last ? `${named(last)}${year}` : `${named(first, first.slice(0, 7) !== last.slice(0, 7))} al ${named(last)}${year}`;
@@ -74,9 +79,9 @@ export function daysText(first: string, last: string, today: string) {
 export function rangeText({ start, end }: Range, today: string) {
     const first = dayOf(start), last = dayOf(end - 1);
     if (minuteOf(start) === 0 && minuteOf(end) === 0) return daysText(first, last, today);
-    const until = minuteOf(end) ? spokenTime(minuteOf(end)) : "medianoche";
+    const until = minuteOf(end) ? spokenTime(minuteOf(end)) : t("medianoche");
     return first === last ? `${daysText(first, last, today)}, ${spokenTime(minuteOf(start))} – ${until}`
-        : `${daysText(first, first, today)}, ${spokenTime(minuteOf(start))}, al ${daysText(last, last, today)}, ${until}`;
+        : t("{first}, {from}, al {last}, {to}", { first: daysText(first, first, today), from: spokenTime(minuteOf(start)), last: daysText(last, last, today), to: until });
 }
 
 /** Lo elegido, sin contar dos veces ni lo que ya estaba bloqueado. */
@@ -95,14 +100,20 @@ export function describeSelection(draft: Range[], saved: Range[], today: string)
 
     let title: string, period: string;
     if (wholeMonths) {
-        title = plural(months.length, "mes seleccionado", "meses seleccionados");
-        const name = (month: string) => `${monthName.format(parseDay(`${month}-01`)!)}${month.slice(0, 4) === today.slice(0, 4) ? "" : ` de ${month.slice(0, 4)}`}`;
+        title = months.length === 1 ? t("1 mes seleccionado") : t("{count} meses seleccionados", { count: months.length });
+        const only = (month: string) => monthName.format(parseDay(`${month}-01`)!);
+        const withYear = (month: string, text: string) => month.slice(0, 4) === today.slice(0, 4) ? text : t("{month} de {year}", { month: text, year: month.slice(0, 4) });
         const sameYear = months.every(month => month.slice(0, 4) === months[0].slice(0, 4));
-        period = capital(sameYear ? `${joined(months.map(month => monthName.format(parseDay(`${month}-01`)!)))}${name(months[0]).includes(" de ") ? ` de ${months[0].slice(0, 4)}` : ""}` : joined(months.map(name)));
+        period = capital(sameYear ? withYear(months[0], joined(months.map(only))) : joined(months.map(month => withYear(month, only(month)))));
     } else {
         const time = hours ? durationText(hours) : "";
-        title = !full.length ? `${time} ${/^\d+ minutos?$/.test(time) ? "seleccionados" : hours === 60 ? "seleccionada" : "seleccionadas"}`
-            : `${wholeWeeks ? plural(weeks.length, "semana", "semanas") : plural(full.length, "día", "días")}${time ? ` y ${time}` : ""} ${wholeWeeks ? "seleccionadas" : full.length === 1 && !time ? "seleccionado" : "seleccionados"}`;
+        if (!full.length) title = /^\d+ minut/.test(time) ? t("{time} seleccionados", { time }) : hours === 60 ? t("{time} seleccionada", { time }) : t("{time} seleccionadas", { time });
+        else {
+            const size = wholeWeeks ? weeks.length : full.length;
+            const count = wholeWeeks ? size === 1 ? t("1 semana") : t("{count} semanas", { count: size }) : size === 1 ? t("1 día") : t("{count} días", { count: size });
+            const all = time ? count + t(" y ") + time : count;
+            title = wholeWeeks ? t("{time} seleccionadas", { time: all }) : size === 1 && !time ? t("{time} seleccionado", { time: all }) : t("{time} seleccionados", { time: all });
+        }
         const runs = mergeRanges(touched.map(dayRange));
         period = pending.length === 1 && !full.length ? rangeText(pending[0], today)
             : runs.length <= 3 ? joined(runs.map((run, index) => {
@@ -110,7 +121,7 @@ export function describeSelection(draft: Range[], saved: Range[], today: string)
                 const last = dayOf(run.end - 1), next = runs[index + 1];
                 return daysText(dayOf(run.start), last, next && dayOf(next.start).slice(0, 4) === last.slice(0, 4) ? last : today);
             }))
-            : `Entre el ${daysText(touched[0], touched[0], today)} y el ${daysText(touched.at(-1)!, touched.at(-1)!, today)}`;
+            : t("Entre el {touched} y el {at}", { touched: daysText(touched[0], touched[0], today), at: daysText(touched.at(-1)!, touched.at(-1)!, today) });
     }
     return { pending, days: full.length, title, period };
 }

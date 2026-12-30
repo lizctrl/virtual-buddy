@@ -15,14 +15,15 @@ import { BlockedChip, quietButton } from "./ClientBlock";
 import { moderateClient } from "./client-moderation";
 import ClientHistory from "./ClientHistory";
 import type { ChosenClient } from "./new-appointment/new-appointment";
+import { t } from "@/app/lib/i18n";
 import { panelCount, panelFilter } from "./panel-styles";
 
 type Client = KnownClient;
 
 const fullName = (client: Client) => `${client.name} ${client.last_name}`.trim();
 type Show = "all" | "account" | "external" | "blocked";
-const titles: Record<Show, string> = { all: "Tus clientes", account: "Usuarios de Virtual Buddy", external: "Clientes externos", blocked: "Clientes bloqueados" };
-const emptyText: Record<Show, string> = { all: "Los clientes aparecerán cuando tengan una cita en este negocio.", account: "Todavía no tienes clientes con cuenta.", external: "Todavía no tienes clientes externos.", blocked: "No tienes clientes bloqueados." };
+const titles: Record<Show, string> = { get all() { return t("Tus clientes"); }, get account() { return t("Usuarios de Virtual Buddy"); }, get external() { return t("Clientes externos"); }, get blocked() { return t("Clientes bloqueados"); } };
+const emptyText: Record<Show, string> = { get all() { return t("Los clientes aparecerán cuando tengan una cita en este negocio."); }, get account() { return t("Todavía no tienes clientes con cuenta."); }, get external() { return t("Todavía no tienes clientes externos."); }, get blocked() { return t("No tienes clientes bloqueados."); } };
 /** Las dos clases de cliente en una sola lista, por nombre. */
 type Row = { key: string; name: string; contact: string; client?: Client; chosen: ChosenClient };
 const rowsOf = (clients: Client[], external: ExternalPerson[]): Row[] => [
@@ -88,24 +89,24 @@ function ModerationPanel({ businessId, businessName, ownerId, refresh = 0, onNew
 
     return (
         <section ref={panel} aria-labelledby="moderation-title" aria-busy={saving !== null || (!clients && !loadError)} className="relative min-w-0 space-y-4">
-            <h2 id="moderation-title" ref={title} tabIndex={-1} className="sr-only">Clientes de {businessName}</h2>
-            {!clients && <RequestFeedback key={retry} loading="Cargando clientes…" error={loadError?.message} successFocusId="moderation-title"
+            <h2 id="moderation-title" ref={title} tabIndex={-1} className="sr-only">{t("Clientes de {name}", { name: businessName })}</h2>
+            {!clients && <RequestFeedback key={retry} loading={t("Cargando clientes…")} error={loadError?.message} successFocusId="moderation-title"
                 onRetry={loadError && [401, 403, 404].includes(loadError.status) ? undefined : () => { setLoadError(null); setRetry(n => n + 1); }} />}
-            {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">Iniciar sesión para gestionar el negocio</Link>}
-            {!!rows.length && <PageToolbar label="Filtrar y buscar clientes" start={<ul aria-label="Filtrar clientes" className="flex flex-wrap gap-1">
-                    {([["all", "Todos"], ["account", "Con cuenta"], ["external", "Externos"], ["blocked", "Bloqueados"]] as const).map(([key, name]) => <li key={key}><button type="button" aria-pressed={show === key} onClick={() => setShow(key)}
+            {loadError?.status === 401 && <Link href="/login?intent=business" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800 underline">{t("Iniciar sesión para gestionar el negocio")}</Link>}
+            {!!rows.length && <PageToolbar label={t("Filtrar y buscar clientes")} start={<ul aria-label={t("Filtrar clientes")} className="flex flex-wrap gap-1">
+                    {([["all", t("Todos")], ["account", t("Con cuenta")], ["external", t("Externos")], ["blocked", t("Bloqueados")]] as const).map(([key, name]) => <li key={key}><button type="button" aria-pressed={show === key} onClick={() => setShow(key)}
                         className={panelFilter}>{name}<span className={panelCount}>{rows.filter(row => inShow(row, key)).length}</span></button></li>)}
-                </ul>} end={<div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o contacto"
+                </ul>} end={<div className="w-full sm:w-72"><Input id="moderation-search" type="search" aria-label={t("Buscar cliente")} placeholder={t("Buscar por nombre o contacto")}
                     value={search} onChange={event => setSearch(event.target.value)} className="w-full bg-surface text-sm" /></div>} />}
 
             {clients && <section aria-labelledby="moderation-list-title" className="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
                 <div className="mb-4 flex items-center gap-3">
                     <span className={`${cardIcon} ${cardTones.petrol}`}><AppIcon name={show === "blocked" ? "block" : "clients"} className="size-[1.125rem]" /></span>
                     <div className="min-w-0"><h3 id="moderation-list-title" className="text-lg leading-tight font-bold text-ink">{titles[show]}</h3>
-                        <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? "persona" : "personas"}</p></div>
+                        <p role="status" className="text-sm text-neutral-600">{visible.length} {visible.length === 1 ? t("persona") : t("personas")}</p></div>
                 </div>
                 {!visible.length && <p className="rounded-xl border border-dashed border-line bg-surface px-4 py-6 text-center text-sm text-neutral-600">
-                    {query ? "No encontramos clientes con esa búsqueda." : emptyText[show]}
+                    {query ? t("No encontramos clientes con esa búsqueda.") : emptyText[show]}
                 </p>}
                 <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {visible.map(row => {
@@ -120,12 +121,12 @@ function ModerationPanel({ businessId, businessName, ownerId, refresh = 0, onNew
                                 </div>
                                 {client?.block && <BlockedChip />}
                             </div>
-                            {client?.block?.reason && <p className="mb-3 rounded-xl bg-blocked-100 px-3 py-2 text-sm break-words whitespace-pre-wrap text-blocked-900"><span className="font-semibold">Motivo:</span> {client.block.reason}</p>}
+                            {client?.block?.reason && <p className="mb-3 rounded-xl bg-blocked-100 px-3 py-2 text-sm break-words whitespace-pre-wrap text-blocked-900"><span className="font-semibold">{t("Motivo:")}</span> {client.block.reason}</p>}
                             <div className="mt-auto flex border-t border-line pt-1.5">
-                                {client && <button type="button" data-block className={`${quietButton} text-neutral-700 hover:bg-neutral-50`} aria-label={`${client.block ? "Desbloquear" : "Bloquear"} cliente: ${name}`} disabled={saving !== null}
-                                    onClick={() => void toggleBlock(client)}>{saving === client.id ? "Guardando…" : client.block ? "Desbloquear" : "Bloquear"}</button>}
-                                <button type="button" className={`${quietButton} text-neutral-700 hover:bg-neutral-50`} aria-label={`Ver citas de ${name}`} aria-haspopup="dialog" onClick={() => setHistory(row)}>Ver citas</button>
-                                {!client?.block && <button type="button" className={`${quietButton} text-brand-strong hover:bg-brand-soft`} aria-label={`Nueva cita para ${name}`} aria-haspopup="dialog" onClick={() => onNew(chosen)}>Nueva cita</button>}
+                                {client && <button type="button" data-block className={`${quietButton} text-neutral-700 hover:bg-neutral-50`} aria-label={client.block ? t("Desbloquear cliente: {name}", { name }) : t("Bloquear cliente: {name}", { name })} disabled={saving !== null}
+                                    onClick={() => void toggleBlock(client)}>{saving === client.id ? t("Guardando…") : client.block ? t("Desbloquear") : t("Bloquear")}</button>}
+                                <button type="button" className={`${quietButton} text-neutral-700 hover:bg-neutral-50`} aria-label={t("Ver citas de {name}", { name })} aria-haspopup="dialog" onClick={() => setHistory(row)}>{t("Ver citas")}</button>
+                                {!client?.block && <button type="button" className={`${quietButton} text-brand-strong hover:bg-brand-soft`} aria-label={t("Nueva cita para {name}", { name })} aria-haspopup="dialog" onClick={() => onNew(chosen)}>{t("Nueva cita")}</button>}
                             </div>
                         </li>;
                     })}

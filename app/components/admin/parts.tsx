@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { displayMoney } from "@/app/lib/service-pricing";
+import { dateFormat, t } from "@/app/lib/i18n";
 import type { AdminCommerceAction } from "@/app/lib/commerce-types";
 
 export type ConfirmAction = (action: AdminCommerceAction, title: string, detail: string) => void;
 
-const dateTime = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Costa_Rica" });
-const day = new Intl.DateTimeFormat("es-CR", { dateStyle: "medium", timeZone: "America/Costa_Rica" });
+const dateTime = dateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "America/Costa_Rica" });
+const day = dateFormat({ dateStyle: "medium", timeZone: "America/Costa_Rica" });
 export const formatDate = (value: string) => dateTime.format(new Date(value)).replace(/\s([ap]\.)\s(m\.)/, "\u00a0$1\u00a0$2");
 export const formatDay = (value: string) => day.format(new Date(value));
 export const money = (currency: string, amount: string) => displayMoney(amount, currency);
@@ -13,9 +14,9 @@ export const formText = (form: FormData, key: string) => String(form.get(key) ??
 
 const tones = { green: "bg-success-100 text-success-900", amber: "bg-pending-100 text-pending-900", red: "bg-danger-50 text-danger-800", orange: "bg-cancelled-100 text-cancelled-900", gray: "bg-neutral-100 text-neutral-700" };
 const statuses: Record<string, { label: string; tone: keyof typeof tones }> = {
-    PENDING: { label: "Pendiente", tone: "amber" }, VERIFIED: { label: "Comprobado", tone: "green" }, APPLIED: { label: "Ya usado", tone: "gray" },
-    ACTIVE: { label: "Activa", tone: "green" }, EXPIRED: { label: "Vencida", tone: "red" }, SUSPENDED: { label: "Suspendida", tone: "amber" },
-    CANCELLED: { label: "Cancelada", tone: "orange" }, APPROVED: { label: "Aprobada", tone: "green" }, REJECTED: { label: "Rechazada", tone: "orange" }, REVOKED: { label: "Retirado", tone: "gray" }
+    PENDING: { get label() { return t("Pendiente"); }, tone: "amber" }, VERIFIED: { get label() { return t("Comprobado"); }, tone: "green" }, APPLIED: { get label() { return t("Ya usado"); }, tone: "gray" },
+    ACTIVE: { get label() { return t("Activa"); }, tone: "green" }, EXPIRED: { get label() { return t("Vencida"); }, tone: "red" }, SUSPENDED: { get label() { return t("Suspendida"); }, tone: "amber" },
+    CANCELLED: { get label() { return t("Cancelada"); }, tone: "orange" }, APPROVED: { get label() { return t("Aprobada"); }, tone: "green" }, REJECTED: { get label() { return t("Rechazada"); }, tone: "orange" }, REVOKED: { get label() { return t("Retirado"); }, tone: "gray" }
 };
 export function StatusChip({ value, label }: { value: string; label?: string }) {
     const status = statuses[value] ?? { label: value, tone: "gray" as const };
@@ -40,6 +41,6 @@ export function Row({ title, chip, children, action }: { title: ReactNode; chip?
 
 /** El servidor envía solo las filas más recientes: se dice únicamente cuando faltan. */
 export function Partial({ shown, total }: { shown: number; total: number }) {
-    return total > shown ? <p className="mt-3 text-sm text-neutral-600">Se muestran {shown} de {total}.</p> : null;
+    return total > shown ? <p className="mt-3 text-sm text-neutral-600">{t("Se muestran {shown} de {total}.", { shown, total })}</p> : null;
 }
 export const folded = "flex min-h-11 cursor-pointer list-none items-center rounded-lg text-sm font-semibold text-brand-800 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden";
