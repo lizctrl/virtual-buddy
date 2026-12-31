@@ -159,6 +159,8 @@ message is rejected at `git commit` time. Bypass deliberately with
 ## Rules
 
 - Modify AGENTS.md y MEMORY.md after each task
+- `docs/GUIA_MIGRACION_NEON_PR15.md` is the runbook for applying SQL 0002-0006
+  to Neon before merging PR 15. Not applied yet (2026-12-31)
 
 ## Booking calendar
 
