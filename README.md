@@ -3,6 +3,9 @@
 Autoagendamiento para profesionales y negocios de Costa Rica. Una cuenta
 puede administrar negocios y reservar servicios como cliente.
 
+**¿Es tu primera vez aquí?** Empieza por la
+[guía para desarrolladores](docs/GUIA_PARA_DESARROLLADORES.md).
+
 ## Documentación de producto
 
 - [Visión](PRODUCT_VISION.md)

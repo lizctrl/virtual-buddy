@@ -159,6 +159,13 @@ message is rejected at `git commit` time. Bypass deliberately with
 ## Rules
 
 - Modify AGENTS.md y MEMORY.md after each task
+- `docs/GUIA_PARA_DESARROLLADORES.md` is the beginner guide (Spanish, written for
+  secondary-school readers). Update it in the same change when setup steps,
+  scripts, env variables, main folders, seed accounts or the delivery flow
+  change; its last section lists the triggers. Keep that reading level and
+  test every command you change
+- `docs/GUIA_MIGRACION_NEON_PR15.md` is the runbook for applying SQL 0002-0006
+  to Neon before merging PR 15. Not applied yet (2026-12-31)
 
 ## Booking calendar
 
